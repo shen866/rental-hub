@@ -1,0 +1,4 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["ModalFixture.tsx", "../src/vite-env.ts"]
+}

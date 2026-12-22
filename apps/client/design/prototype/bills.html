@@ -1,0 +1,62 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>RentalHub · 账单</title>
+<link rel="stylesheet" href="styles.css">
+</head><body data-tab="1">
+<div id="app"><nav></nav><main><div id="content">
+<header><h1>账单</h1>
+<div class="grow"></div>
+<button type="button" data-do="scope" class="scope portfolioSwitch" aria-haspopup="dialog" aria-label="切换公寓组合，当前为全部公寓"><template data-icon="i6"></template><span>全部公寓</span><template data-icon="i7"></template></button>
+<button type="button" data-do="hub" class="headIcon" aria-label="全部功能" title="全部功能"><template data-icon="i8"></template></button>
+<button type="button" data-do="profile" class="headIcon" aria-label="个人与系统" title="个人与系统"><template data-icon="i9"></template></button></header>
+<div class="billControls">
+<div class="billTools"><input id="billSearch" type="search" value="" placeholder="搜索租客、公寓或房号" aria-label="搜索账单">
+<button type="button" data-do="charge" class="soft labeledAction"><template data-icon="i16"></template><span>临时收费</span></button></div>
+ <div class="between billBar">
+<button type="button" data-do="toggleDue" class="billSwitch" role="switch" aria-label="只看未收" aria-checked="true"><i></i>只看未收</button>
+ <button type="button" data-do="billFilter" class="link textAction"><span>筛选</span></button>
+<button type="button" data-do="flows" class="link textAction"><span>收支流水</span></button></div></div>
+ <div class="grid" id="billRows">
+<section class="card pad"><h3 class="billTitle"><span>青禾里 · 1006</span><span class="tag unsent">未发送</span></h3><p class="muted">王宁 · 12 月账单</p><h2 class="billDue">¥2,950.00</h2>
+<div class="actions invoiceFoot">
+<button type="button" data-do="invoice:0-1006" class="outlinedIcon iconAction" aria-label="发送账单" title="发送账单"><template data-icon="i28"></template></button>
+<button type="button" data-do="pay:0-1006" class="primary iconAction" aria-label="登记收款" title="登记收款"><template data-icon="i29"></template></button></div></section>
+<section class="card pad"><h3 class="billTitle"><span>青禾里 · 812</span><span class="tag unsent">未发送</span></h3><p class="muted">陈悦 · 12 月账单</p><h2 class="billDue">¥2,750.00</h2>
+<div class="actions invoiceFoot">
+<button type="button" data-do="invoice:0-812" class="outlinedIcon iconAction" aria-label="发送账单" title="发送账单"><template data-icon="i28"></template></button>
+<button type="button" data-do="pay:0-812" class="primary iconAction" aria-label="登记收款" title="登记收款"><template data-icon="i29"></template></button></div></section>
+<section class="card pad"><h3 class="billTitle"><span>青禾里 · 401</span><span class="tag unsent">未发送</span></h3><p class="muted">林宁 · 12 月账单</p><h2 class="billDue">¥2,150.00</h2>
+<div class="actions invoiceFoot">
+<button type="button" data-do="invoice:0-401" class="outlinedIcon iconAction" aria-label="发送账单" title="发送账单"><template data-icon="i28"></template></button>
+<button type="button" data-do="pay:0-401" class="primary iconAction" aria-label="登记收款" title="登记收款"><template data-icon="i29"></template></button></div></section>
+<section class="card pad"><h3 class="billTitle"><span>青禾里 · 201</span><span class="tag unsent">未发送</span></h3><p class="muted">林宁 · 12 月账单</p><h2 class="billDue">¥2,400.00</h2>
+<div class="actions invoiceFoot">
+<button type="button" data-do="invoice:0-201" class="outlinedIcon iconAction" aria-label="发送账单" title="发送账单"><template data-icon="i28"></template></button>
+<button type="button" data-do="pay:0-201" class="primary iconAction" aria-label="登记收款" title="登记收款"><template data-icon="i29"></template></button></div></section>
+<section class="card pad"><h3 class="billTitle"><span>青禾里 · 103</span><span class="tag unsent">未发送</span></h3><p class="muted">杨晨 · 12 月账单</p><h2 class="billDue">¥2,100.00</h2>
+<div class="actions invoiceFoot">
+<button type="button" data-do="invoice:0-103" class="outlinedIcon iconAction" aria-label="发送账单" title="发送账单"><template data-icon="i28"></template></button>
+<button type="button" data-do="pay:0-103" class="primary iconAction" aria-label="登记收款" title="登记收款"><template data-icon="i29"></template></button></div></section>
+<section class="card pad"><h3 class="billTitle"><span>云庭 · 302</span><span class="tag unsent">未发送</span></h3><p class="muted">许悦 · 12 月账单</p><h2 class="billDue">¥2,300.00</h2>
+<div class="actions invoiceFoot">
+<button type="button" data-do="invoice:1-302" class="outlinedIcon iconAction" aria-label="发送账单" title="发送账单"><template data-icon="i28"></template></button>
+<button type="button" data-do="pay:1-302" class="primary iconAction" aria-label="登记收款" title="登记收款"><template data-icon="i29"></template></button></div></section>
+<section class="card pad"><h3 class="billTitle"><span>望江居 · 301</span><span class="tag unsent">未发送</span></h3><p class="muted">赵晨 · 12 月账单</p><h2 class="billDue">¥2,600.00</h2>
+<div class="actions invoiceFoot">
+<button type="button" data-do="invoice:2-301" class="outlinedIcon iconAction" aria-label="发送账单" title="发送账单"><template data-icon="i28"></template></button>
+<button type="button" data-do="pay:2-301" class="primary iconAction" aria-label="登记收款" title="登记收款"><template data-icon="i29"></template></button></div></section></div>
+</div></main></div>
+<dialog class="sheet"></dialog>
+<script src="icons.js"></script>
+<script src="nav.js"></script>
+<script src="panels/apartments.js"></script>
+<script src="panels/recruit.js"></script>
+<script src="panels/management.js"></script>
+<script src="panels/home.js"></script>
+<script src="panels/buildings.js"></script>
+<script src="panels/rooms.js"></script>
+<script src="panels/visits.js"></script>
+<script src="panels/leases.js"></script>
+<script src="panels/finance.js"></script>
+<script src="panels/operations.js"></script>
+<script src="panels/profile.js"></script>
+<script src="navigation.js"></script>
+</body></html>

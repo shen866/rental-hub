@@ -1,16 +1,23 @@
-import { Card } from '../../components/ui/Layout';
-import { Button } from '../../components/ui/Controls';
-import { useMutation } from '@tanstack/react-query';
 import {
   pendingCash,
   type OperatingApartmentDto,
 } from '@rental-hub/api-client';
+import { useMutation } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
+import { methods, OperationError } from '../../components/business';
+import { Button, Card, useDrawerBusy, useSuccess } from '../../components/ui';
 import { money } from '../../lib/money';
-import ActionError from '../../components/business/ActionError';
-import { methods } from './MethodField';
 
-/** 仅在原会员的公寓中核对。查无记录时不创建新请求号。 */
+/**
+ * 原交易核对。收付款后未能确认结果。
+ * 传原公寓成员 member，在原范围核对交易，重试时沿用原请求标识。
+ * 仅在原会员的公寓中核对。查无记录时不创建新请求号。
+ *
+ * @example
+ * ```tsx
+ * <CashRecovery member={member} />
+ * ```
+ */
 export default function CashRecovery({
   member,
 }: {
@@ -18,13 +25,22 @@ export default function CashRecovery({
 }) {
   const { scope, refresh, can, label } = useScope();
   const { membershipId, apartmentId } = member;
+  const success = useSuccess();
+  function resolved() {
+    success('已核对原交易');
+    refresh();
+  }
   const check = useMutation({
+    onSuccess: ({ matched }) => {
+      if (matched) resolved();
+    },
     mutationFn: async () => {
       const target = await scope.enter(apartmentId);
       return target.cash.reconcile();
     },
   });
   const retry = useMutation({
+    onSuccess: resolved,
     mutationFn: async () => {
       const target = await scope.enter(apartmentId);
       const { receipt, matched } = await target.cash.reconcile();
@@ -45,16 +61,8 @@ export default function CashRecovery({
     },
     onSuccess: refresh,
   });
+  useDrawerBusy(check.isPending || retry.isPending || reopen.isPending);
   const pending = pendingCash(membershipId);
-  if (check.data?.matched || retry.isSuccess)
-    return (
-      <div role="status">
-        已核对原交易
-        <Button variant="link" onClick={refresh}>
-          完成
-        </Button>
-      </div>
-    );
   if (!pending) return null;
   const { receipt } = pending;
   return (
@@ -82,7 +90,7 @@ export default function CashRecovery({
           : '租约 ' + receipt.leaseId}
       </small>
       <Button
-        variant="link"
+        appearance="link"
         disabled={check.isPending || retry.isPending || reopen.isPending}
         onClick={() => check.mutate()}
       >
@@ -103,7 +111,7 @@ export default function CashRecovery({
           )}
           {'attempt' in receipt && can(apartmentId, 'lease:manage') && (
             <Button
-              variant="link"
+              appearance="link"
               disabled={reopen.isPending || check.isPending}
               onClick={() => reopen.mutate(receipt.attempt)}
             >
@@ -113,7 +121,7 @@ export default function CashRecovery({
           {receipt.kind === 'collection' &&
             can(apartmentId, 'payment:collect') && (
               <Button
-                variant="link"
+                appearance="link"
                 disabled={retry.isPending || check.isPending}
                 onClick={() => retry.mutate()}
               >
@@ -122,7 +130,7 @@ export default function CashRecovery({
             )}
         </>
       )}
-      <ActionError error={check.error ?? retry.error ?? reopen.error} />
+      <OperationError error={check.error ?? retry.error ?? reopen.error} />
     </Card>
   );
 }

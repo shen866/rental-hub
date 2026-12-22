@@ -1,0 +1,36 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>RentalHub · 个人与系统</title>
+<link rel="stylesheet" href="styles.css">
+</head><body data-tab="5">
+<div id="app"><nav></nav><main><div id="content">
+<header>
+<button type="button" data-do="previous" class="headIcon" aria-label="返回" title="返回"><template data-icon="i39"></template></button><h1>个人与系统</h1>
+<div class="grow"></div>
+<button type="button" data-do="hub" class="headIcon" aria-label="全部功能" title="全部功能"><template data-icon="i8"></template></button>
+<button type="button" data-do="profile" class="headIcon" aria-label="个人与系统" title="个人与系统"><template data-icon="i9"></template></button></header>
+<div class="grid">
+<section class="card pad"><h3>个人账号</h3>
+<button type="button" data-do="security" class="list"><span class="symbol"><template data-icon="i40"></template></span><span class="grow"><b>账号与安全</b><small>登录、注册、绑定手机与密码</small></span><span class="tail"></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="previewRole" class="list"><span class="symbol"><template data-icon="i41"></template></span><span class="grow"><b>岗位视角</b><small>全部权限</small></span><span class="tail"></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="account" class="list"><span class="symbol"><template data-icon="i42"></template></span><span class="grow"><b>管理员</b><small>编辑个人信息</small></span><span class="tail"></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="archives" class="list"><span class="symbol"><template data-icon="i43"></template></span><span class="grow"><b>公寓管理</b><small>拥有与加入的公寓</small></span><span class="tail"></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="invite" class="list"><span class="symbol"><template data-icon="i44"></template></span><span class="grow"><b>加入公寓</b><small>邀请通知</small></span><span class="tail">1</span><span class="arrow"><template data-icon="i19"></template></span></button></section>
+<section class="card pad"><h3>系统</h3><a class="link" style="display:block;padding-block:16px" href="?start=empty" target="_blank" rel="noopener">首次使用预览 ↗</a>
+<button type="button" data-do="system" class="list"><span class="symbol"><template data-icon="i45"></template></span><span class="grow"><b>系统管理</b><small>角色、配额和短信设置</small></span><span class="tail"></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="reset" class="list"><span class="symbol"><template data-icon="i46"></template></span><span class="grow"><b>重置演示数据</b><small>恢复初始示例</small></span><span class="tail"></span><span class="arrow"><template data-icon="i19"></template></span></button></section></div>
+</div></main></div>
+<dialog class="sheet"></dialog>
+<script src="icons.js"></script>
+<script src="nav.js"></script>
+<script src="panels/apartments.js"></script>
+<script src="panels/recruit.js"></script>
+<script src="panels/management.js"></script>
+<script src="panels/home.js"></script>
+<script src="panels/buildings.js"></script>
+<script src="panels/rooms.js"></script>
+<script src="panels/visits.js"></script>
+<script src="panels/leases.js"></script>
+<script src="panels/finance.js"></script>
+<script src="panels/operations.js"></script>
+<script src="panels/profile.js"></script>
+<script src="navigation.js"></script>
+</body></html>

@@ -1,6 +1,12 @@
 import { useOutletContext } from 'react-router-dom';
-import type { createOperatingSession } from '@rental-hub/api-client';
-import type { Selection } from './ScopePicker';
+import type {
+  createOperatingSession,
+  ResolveOperatingScopeDto,
+} from '@rental-hub/api-client';
+
+export type Selection = Pick<ResolveOperatingScopeDto, 'type' | 'id'> & {
+  name: string;
+};
 
 type Scope = Awaited<
   ReturnType<ReturnType<typeof createOperatingSession>['select']>
@@ -19,7 +25,12 @@ export function useScope() {
     )?.permissions;
     return Boolean(grants?.includes('*') || grants?.includes(permission));
   }
-  function label(id: string, name: string) {
+  /** 独立任务可只传公寓 ID，同名公寓附加编号以便核对。 */
+  function label(
+    id: string,
+    name = context.scope.apartments.find((a) => a.apartmentId === id)?.name ??
+      id,
+  ) {
     return context.scope.apartments.some(
       (a) => a.name === name && a.apartmentId !== id,
     )

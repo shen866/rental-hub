@@ -1,0 +1,33 @@
+.preview-modal {
+  border: 0;
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  color: var(--text);
+  width: min(300px, 90vw);
+  padding: var(--lg);
+}
+.flex-sample {
+  height: 212px;
+  padding: var(--sm);
+  background: var(--surface);
+  border-radius: var(--control-radius);
+  overflow: auto;
+}
+.stage .flex-sample {
+  height: 116px;
+}
+.flex-sample > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: var(--tag-radius);
+  color: white;
+  font-weight: 600;
+}
+
+.flex-playground .seg {
+  margin: 0;
+}
+.flex-playground [aria-label='方向'] {
+  width: min(150px, 54%);
+}

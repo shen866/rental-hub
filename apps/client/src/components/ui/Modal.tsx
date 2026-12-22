@@ -1,0 +1,118 @@
+import {
+  useContext,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { ModalLayers, registerBackdrop } from './modalLayers';
+
+const defaultSurface =
+  'tw:w-[min(var(--confirm-width),90vw)] tw:max-h-[90dvh] tw:overflow-auto tw:p-xl tw:rounded-dialog tw:border-0 tw:bg-surface tw:text-text tw:shadow-modal';
+/** 原生模态层。默认使用居中卡片，完整自定义外观传 surfaceClassName。
+ * 有可见标题时传 labelledBy，initialFocus 在打开后优先于浏览器默认焦点。
+ * onOpen 可返回清理函数，随模态层关闭一起释放。
+ */
+export function Modal({
+  label,
+  labelledBy,
+  describedBy,
+  initialFocus,
+  surfaceClassName = defaultSurface,
+  className = '',
+  children,
+  footer,
+  onClose,
+  busy = false,
+  dismissible = true,
+  onOpen,
+}: {
+  label: string;
+  labelledBy?: string;
+  describedBy?: string;
+  initialFocus?:
+    | RefObject<HTMLElement | null>
+    | ((dialog: HTMLDialogElement) => HTMLElement | null);
+  className?: string;
+  surfaceClassName?: string;
+  children?: ReactNode;
+  footer?: ReactNode;
+  onClose: () => void;
+  busy?: boolean;
+  dismissible?: boolean;
+  onOpen?: (dialog: HTMLDialogElement) => () => void;
+}) {
+  const layers = useContext(ModalLayers);
+  const ref = useRef<HTMLDialogElement>(null);
+  const initialize = useEffectEvent((dialog: HTMLDialogElement) => {
+    const cleanup = onOpen?.(dialog);
+    const target =
+      typeof initialFocus === 'function'
+        ? initialFocus(dialog)
+        : initialFocus?.current;
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({
+        block: 'nearest',
+        container: 'nearest',
+      } as ScrollIntoViewOptions);
+    }
+    return cleanup;
+  });
+  useLayoutEffect(() => {
+    ref.current.scrollTop = 0;
+  }, [label]);
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    const releaseBackdrop = registerBackdrop(dialog);
+    const remove = layers?.mount(dialog);
+    const cleanup = initialize(dialog);
+    return () => {
+      cleanup?.();
+      dialog.close();
+      releaseBackdrop();
+      remove?.();
+    };
+  }, [layers]);
+  const canDismiss = dismissible && !busy;
+  return (
+    <dialog
+      className={
+        'tw:[:where(&:has(form))]:scroll-pt-hit tw:motion-reduce:animate-none ' +
+        surfaceClassName +
+        ' ' +
+        className
+      }
+      ref={ref}
+      aria-label={labelledBy ? undefined : label}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      aria-busy={busy}
+      onCancel={(e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (canDismiss) onClose();
+      }}
+      onClick={(e) => {
+        if (!canDismiss || e.target !== e.currentTarget) return;
+        const b = e.currentTarget.getBoundingClientRect();
+        if (
+          e.clientX < b.left ||
+          e.clientX > b.right ||
+          e.clientY < b.top ||
+          e.clientY > b.bottom
+        )
+          onClose();
+      }}
+    >
+      {children}
+      {footer && (
+        <footer className="tw:sticky tw:bottom-0 tw:z-2 tw:bg-surface">
+          {footer}
+        </footer>
+      )}
+    </dialog>
+  );
+}

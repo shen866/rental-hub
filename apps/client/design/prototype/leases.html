@@ -1,0 +1,607 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>RentalHub · 租约</title>
+<link rel="stylesheet" href="styles.css">
+</head><body data-tab="4">
+<div id="app"><nav></nav><main><div id="content">
+<header><h1>租约</h1>
+<div class="grow"></div>
+<button type="button" data-do="scope" class="scope portfolioSwitch" aria-haspopup="dialog" aria-label="切换公寓组合，当前为全部公寓"><template data-icon="i6"></template><span>全部公寓</span><template data-icon="i7"></template></button>
+<button type="button" data-do="hub" class="headIcon" aria-label="全部功能" title="全部功能"><template data-icon="i8"></template></button>
+<button type="button" data-do="profile" class="headIcon" aria-label="个人与系统" title="个人与系统"><template data-icon="i9"></template></button></header>
+<div class="billTools"><input id="tenantSearch" type="search" value="" placeholder="搜索租客、公寓或房号" aria-label="查找租约">
+<button type="button" data-do="deposits" class="link">押金台账<template data-icon="i11"></template></button></div>
+ <button type="button" data-do="urgent" class="soft wide leaseAlert"><template data-icon="i38"></template>7 天内到期 5 份 · 待退房 1 份<span class="arrow"><template data-icon="i19"></template></span></button>
+ <h3 class="leaseHeading">在租合约 · <span id="leaseCount">192</span></h3>
+<div class="grid" id="contracts">
+<button type="button" data-do="service:0-201" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 201</b><span class="tag leaving">待退房</span></span>
+ <span class="leasePerson">林宁</span><small class="leaseTerm">2026-10-01 至 2026-12-20</small>
+ <span class="leasePrice"><b>¥2,400</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-802" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 802</b><span class="tag free">即将到期</span></span>
+ <span class="leasePerson">许悦</span><small class="leaseTerm">2026-10-01 至 2026-12-22</small>
+ <span class="leasePrice"><b>¥2,450</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:1-302" class="card leaseCard"><span class="leaseTitle"><b>云庭 · 302</b><span class="tag free">即将到期</span></span>
+ <span class="leasePerson">许悦</span><small class="leaseTerm">2026-10-01 至 2026-12-24</small>
+ <span class="leasePrice"><b>¥2,300</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-1005" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 1005</b><span class="tag free">即将到期</span></span>
+ <span class="leasePerson">赵川</span><small class="leaseTerm">2026-10-01 至 2026-12-25</small>
+ <span class="leasePrice"><b>¥2,850</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-103" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 103</b><span class="tag free">即将到期</span></span>
+ <span class="leasePerson">杨晨</span><small class="leaseTerm">2026-10-01 至 2026-12-26</small>
+ <span class="leasePrice"><b>¥2,100</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:2-301" class="card leaseCard"><span class="leaseTitle"><b>望江居 · 301</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵晨</span><small class="leaseTerm">2026-10-01 至 2026-12-30</small>
+ <span class="leasePrice"><b>¥2,600</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-1012" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 1012</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈悦</span><small class="leaseTerm">2026-10-01 至 2027-01-28</small>
+ <span class="leasePrice"><b>¥2,850</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-920" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 920</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李川</span><small class="leaseTerm">2026-10-01 至 2027-01-28</small>
+ <span class="leasePrice"><b>¥2,900</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-805" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 805</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵川</span><small class="leaseTerm">2026-10-01 至 2027-01-28</small>
+ <span class="leasePrice"><b>¥2,750</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-506" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 506</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许宁</span><small class="leaseTerm">2026-10-01 至 2027-01-28</small>
+ <span class="leasePrice"><b>¥2,700</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-414" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 414</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王琪</span><small class="leaseTerm">2026-10-01 至 2027-01-28</small>
+ <span class="leasePrice"><b>¥2,750</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-207" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 207</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨悦</span><small class="leaseTerm">2026-10-01 至 2027-01-28</small>
+ <span class="leasePrice"><b>¥2,650</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-115" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 115</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周川</span><small class="leaseTerm">2026-10-01 至 2027-01-28</small>
+ <span class="leasePrice"><b>¥2,000</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-1013" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 1013</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵晨</span><small class="leaseTerm">2026-10-01 至 2027-01-29</small>
+ <span class="leasePrice"><b>¥2,950</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-507" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 507</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周悦</span><small class="leaseTerm">2026-10-01 至 2027-01-29</small>
+ <span class="leasePrice"><b>¥2,800</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-415" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 415</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨川</span><small class="leaseTerm">2026-10-01 至 2027-01-29</small>
+ <span class="leasePrice"><b>¥2,150</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-208" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 208</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李晨</span><small class="leaseTerm">2026-10-01 至 2027-01-29</small>
+ <span class="leasePrice"><b>¥2,050</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-1014" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 1014</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王琪</span><small class="leaseTerm">2026-10-01 至 2027-01-30</small>
+ <span class="leasePrice"><b>¥3,050</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-807" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 807</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨悦</span><small class="leaseTerm">2026-10-01 至 2027-01-30</small>
+ <span class="leasePrice"><b>¥2,950</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-715" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 715</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周川</span><small class="leaseTerm">2026-10-01 至 2027-01-30</small>
+ <span class="leasePrice"><b>¥2,300</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-508" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 508</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈晨</span><small class="leaseTerm">2026-10-01 至 2027-01-30</small>
+ <span class="leasePrice"><b>¥2,200</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-416" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 416</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李宁</span><small class="leaseTerm">2026-10-01 至 2027-01-30</small>
+ <span class="leasePrice"><b>¥2,250</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-301" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 301</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵宁</span><small class="leaseTerm">2026-10-01 至 2027-01-30</small>
+ <span class="leasePrice"><b>¥2,100</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-209" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 209</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林琪</span><small class="leaseTerm">2026-10-01 至 2027-01-30</small>
+ <span class="leasePrice"><b>¥2,150</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-117" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 117</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵悦</span><small class="leaseTerm">2026-10-01 至 2027-01-30</small>
+ <span class="leasePrice"><b>¥2,200</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:1-301" class="card leaseCard"><span class="leaseTitle"><b>云庭 · 301</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林宁</span><small class="leaseTerm">2026-10-01 至 2027-01-30</small>
+ <span class="leasePrice"><b>¥2,100</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-1015" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 1015</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨川</span><small class="leaseTerm">2026-10-01 至 2027-01-31</small>
+ <span class="leasePrice"><b>¥2,450</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-808" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 808</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李晨</span><small class="leaseTerm">2026-10-01 至 2027-01-31</small>
+ <span class="leasePrice"><b>¥2,350</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-716" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 716</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈宁</span><small class="leaseTerm">2026-10-01 至 2027-01-31</small>
+ <span class="leasePrice"><b>¥2,400</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-601" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 601</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林宁</span><small class="leaseTerm">2026-10-01 至 2027-01-31</small>
+ <span class="leasePrice"><b>¥2,250</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-509" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 509</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵琪</span><small class="leaseTerm">2026-10-01 至 2027-01-31</small>
+ <span class="leasePrice"><b>¥2,300</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-417" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 417</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林悦</span><small class="leaseTerm">2026-10-01 至 2027-01-31</small>
+ <span class="leasePrice"><b>¥2,350</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-302" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 302</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王悦</span><small class="leaseTerm">2026-10-01 至 2027-01-31</small>
+ <span class="leasePrice"><b>¥2,200</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-210" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 210</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许川</span><small class="leaseTerm">2026-10-01 至 2027-01-31</small>
+ <span class="leasePrice"><b>¥2,250</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-118" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 118</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王晨</span><small class="leaseTerm">2026-10-01 至 2027-01-31</small>
+ <span class="leasePrice"><b>¥2,300</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:2-302" class="card leaseCard"><span class="leaseTitle"><b>望江居 · 302</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王琪</span><small class="leaseTerm">2026-10-01 至 2027-01-31</small>
+ <span class="leasePrice"><b>¥2,200</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-1016" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 1016</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李宁</span><small class="leaseTerm">2026-10-01 至 2027-02-01</small>
+ <span class="leasePrice"><b>¥2,550</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-809" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 809</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林琪</span><small class="leaseTerm">2026-10-01 至 2027-02-01</small>
+ <span class="leasePrice"><b>¥2,450</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-717" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 717</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵悦</span><small class="leaseTerm">2026-10-01 至 2027-02-01</small>
+ <span class="leasePrice"><b>¥2,500</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-510" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 510</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王川</span><small class="leaseTerm">2026-10-01 至 2027-02-01</small>
+ <span class="leasePrice"><b>¥2,400</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-418" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 418</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许晨</span><small class="leaseTerm">2026-10-01 至 2027-02-01</small>
+ <span class="leasePrice"><b>¥2,450</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-211" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 211</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周宁</span><small class="leaseTerm">2026-10-01 至 2027-02-01</small>
+ <span class="leasePrice"><b>¥2,350</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-119" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 119</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨琪</span><small class="leaseTerm">2026-10-01 至 2027-02-01</small>
+ <span class="leasePrice"><b>¥2,400</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:1-303" class="card leaseCard"><span class="leaseTitle"><b>云庭 · 303</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周晨</span><small class="leaseTerm">2026-10-01 至 2027-02-01</small>
+ <span class="leasePrice"><b>¥2,300</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:2-303" class="card leaseCard"><span class="leaseTitle"><b>望江居 · 303</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨川</span><small class="leaseTerm">2026-10-01 至 2027-02-01</small>
+ <span class="leasePrice"><b>¥2,300</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-1017" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 1017</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林悦</span><small class="leaseTerm">2026-10-01 至 2027-02-02</small>
+ <span class="leasePrice"><b>¥2,650</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-902" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 902</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王悦</span><small class="leaseTerm">2026-10-01 至 2027-02-02</small>
+ <span class="leasePrice"><b>¥2,500</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-810" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 810</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许川</span><small class="leaseTerm">2026-10-01 至 2027-02-02</small>
+ <span class="leasePrice"><b>¥2,550</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-718" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 718</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王晨</span><small class="leaseTerm">2026-10-01 至 2027-02-02</small>
+ <span class="leasePrice"><b>¥2,600</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-603" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 603</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周晨</span><small class="leaseTerm">2026-10-01 至 2027-02-02</small>
+ <span class="leasePrice"><b>¥2,450</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-511" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 511</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨宁</span><small class="leaseTerm">2026-10-01 至 2027-02-02</small>
+ <span class="leasePrice"><b>¥2,500</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-419" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 419</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周琪</span><small class="leaseTerm">2026-10-01 至 2027-02-02</small>
+ <span class="leasePrice"><b>¥2,550</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-304" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 304</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李琪</span><small class="leaseTerm">2026-10-01 至 2027-02-02</small>
+ <span class="leasePrice"><b>¥2,400</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-212" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 212</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈悦</span><small class="leaseTerm">2026-10-01 至 2027-02-02</small>
+ <span class="leasePrice"><b>¥2,450</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-120" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 120</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李川</span><small class="leaseTerm">2026-10-01 至 2027-02-02</small>
+ <span class="leasePrice"><b>¥2,500</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:2-304" class="card leaseCard"><span class="leaseTitle"><b>望江居 · 304</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李宁</span><small class="leaseTerm">2026-10-01 至 2027-02-02</small>
+ <span class="leasePrice"><b>¥2,400</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-1018" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 1018</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许晨</span><small class="leaseTerm">2026-10-01 至 2027-02-03</small>
+ <span class="leasePrice"><b>¥2,750</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-903" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 903</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨晨</span><small class="leaseTerm">2026-10-01 至 2027-02-03</small>
+ <span class="leasePrice"><b>¥2,600</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-811" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 811</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周宁</span><small class="leaseTerm">2026-10-01 至 2027-02-03</small>
+ <span class="leasePrice"><b>¥2,650</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-719" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 719</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨琪</span><small class="leaseTerm">2026-10-01 至 2027-02-03</small>
+ <span class="leasePrice"><b>¥2,700</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-604" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 604</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈琪</span><small class="leaseTerm">2026-10-01 至 2027-02-03</small>
+ <span class="leasePrice"><b>¥2,550</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-512" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 512</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李悦</span><small class="leaseTerm">2026-10-01 至 2027-02-03</small>
+ <span class="leasePrice"><b>¥2,600</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-420" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 420</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈川</span><small class="leaseTerm">2026-10-01 至 2027-02-03</small>
+ <span class="leasePrice"><b>¥2,650</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-305" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 305</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林川</span><small class="leaseTerm">2026-10-01 至 2027-02-03</small>
+ <span class="leasePrice"><b>¥2,500</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-213" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 213</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵晨</span><small class="leaseTerm">2026-10-01 至 2027-02-03</small>
+ <span class="leasePrice"><b>¥2,550</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-1019" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 1019</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周琪</span><small class="leaseTerm">2026-10-01 至 2027-02-04</small>
+ <span class="leasePrice"><b>¥2,850</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-904" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 904</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李琪</span><small class="leaseTerm">2026-10-01 至 2027-02-04</small>
+ <span class="leasePrice"><b>¥2,700</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-812" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 812</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈悦</span><small class="leaseTerm">2026-10-01 至 2027-02-04</small>
+ <span class="leasePrice"><b>¥2,750</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-720" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 720</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李川</span><small class="leaseTerm">2026-10-01 至 2027-02-04</small>
+ <span class="leasePrice"><b>¥2,800</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-605" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 605</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵川</span><small class="leaseTerm">2026-10-01 至 2027-02-04</small>
+ <span class="leasePrice"><b>¥2,650</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-513" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 513</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林晨</span><small class="leaseTerm">2026-10-01 至 2027-02-04</small>
+ <span class="leasePrice"><b>¥2,700</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-306" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 306</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许宁</span><small class="leaseTerm">2026-10-01 至 2027-02-04</small>
+ <span class="leasePrice"><b>¥2,600</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-214" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 214</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王琪</span><small class="leaseTerm">2026-10-01 至 2027-02-04</small>
+ <span class="leasePrice"><b>¥2,650</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-905" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 905</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林川</span><small class="leaseTerm">2026-10-01 至 2027-02-05</small>
+ <span class="leasePrice"><b>¥2,800</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-813" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 813</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵晨</span><small class="leaseTerm">2026-10-01 至 2027-02-05</small>
+ <span class="leasePrice"><b>¥2,850</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-606" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 606</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王宁</span><small class="leaseTerm">2026-10-01 至 2027-02-05</small>
+ <span class="leasePrice"><b>¥2,750</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-514" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 514</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许琪</span><small class="leaseTerm">2026-10-01 至 2027-02-05</small>
+ <span class="leasePrice"><b>¥2,800</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-307" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 307</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周悦</span><small class="leaseTerm">2026-10-01 至 2027-02-05</small>
+ <span class="leasePrice"><b>¥2,700</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-215" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 215</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨川</span><small class="leaseTerm">2026-10-01 至 2027-02-05</small>
+ <span class="leasePrice"><b>¥2,050</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-906" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 906</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许宁</span><small class="leaseTerm">2026-10-01 至 2027-02-06</small>
+ <span class="leasePrice"><b>¥2,900</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-814" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 814</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王琪</span><small class="leaseTerm">2026-10-01 至 2027-02-06</small>
+ <span class="leasePrice"><b>¥2,950</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-607" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 607</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨悦</span><small class="leaseTerm">2026-10-01 至 2027-02-06</small>
+ <span class="leasePrice"><b>¥2,850</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-308" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 308</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈晨</span><small class="leaseTerm">2026-10-01 至 2027-02-06</small>
+ <span class="leasePrice"><b>¥2,100</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-216" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 216</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李宁</span><small class="leaseTerm">2026-10-01 至 2027-02-06</small>
+ <span class="leasePrice"><b>¥2,150</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-101" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 101</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵宁</span><small class="leaseTerm">2026-10-01 至 2027-02-06</small>
+ <span class="leasePrice"><b>¥2,000</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:1-101" class="card leaseCard"><span class="leaseTitle"><b>云庭 · 101</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林琪</span><small class="leaseTerm">2026-10-01 至 2027-02-06</small>
+ <span class="leasePrice"><b>¥2,100</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-907" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 907</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周悦</span><small class="leaseTerm">2026-10-01 至 2027-02-07</small>
+ <span class="leasePrice"><b>¥3,000</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-815" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 815</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨川</span><small class="leaseTerm">2026-10-01 至 2027-02-07</small>
+ <span class="leasePrice"><b>¥2,350</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-608" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 608</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李晨</span><small class="leaseTerm">2026-10-01 至 2027-02-07</small>
+ <span class="leasePrice"><b>¥2,250</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-516" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 516</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈宁</span><small class="leaseTerm">2026-10-01 至 2027-02-07</small>
+ <span class="leasePrice"><b>¥2,300</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-401" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 401</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林宁</span><small class="leaseTerm">2026-10-01 至 2027-02-07</small>
+ <span class="leasePrice"><b>¥2,150</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-309" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 309</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵琪</span><small class="leaseTerm">2026-10-01 至 2027-02-07</small>
+ <span class="leasePrice"><b>¥2,200</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-217" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 217</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林悦</span><small class="leaseTerm">2026-10-01 至 2027-02-07</small>
+ <span class="leasePrice"><b>¥2,250</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:1-102" class="card leaseCard"><span class="leaseTitle"><b>云庭 · 102</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许川</span><small class="leaseTerm">2026-10-01 至 2027-02-07</small>
+ <span class="leasePrice"><b>¥2,200</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:2-102" class="card leaseCard"><span class="leaseTitle"><b>望江居 · 102</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王悦</span><small class="leaseTerm">2026-10-01 至 2027-02-07</small>
+ <span class="leasePrice"><b>¥2,200</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-816" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 816</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李宁</span><small class="leaseTerm">2026-10-01 至 2027-02-08</small>
+ <span class="leasePrice"><b>¥2,450</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-701" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 701</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵宁</span><small class="leaseTerm">2026-10-01 至 2027-02-08</small>
+ <span class="leasePrice"><b>¥2,300</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-517" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 517</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵悦</span><small class="leaseTerm">2026-10-01 至 2027-02-08</small>
+ <span class="leasePrice"><b>¥2,400</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-402" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 402</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许悦</span><small class="leaseTerm">2026-10-01 至 2027-02-08</small>
+ <span class="leasePrice"><b>¥2,250</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-310" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 310</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王川</span><small class="leaseTerm">2026-10-01 至 2027-02-08</small>
+ <span class="leasePrice"><b>¥2,300</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-218" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 218</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许晨</span><small class="leaseTerm">2026-10-01 至 2027-02-08</small>
+ <span class="leasePrice"><b>¥2,350</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:1-103" class="card leaseCard"><span class="leaseTitle"><b>云庭 · 103</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周宁</span><small class="leaseTerm">2026-10-01 至 2027-02-08</small>
+ <span class="leasePrice"><b>¥2,300</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:2-103" class="card leaseCard"><span class="leaseTitle"><b>望江居 · 103</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨晨</span><small class="leaseTerm">2026-10-01 至 2027-02-08</small>
+ <span class="leasePrice"><b>¥2,300</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-1001" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 1001</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林宁</span><small class="leaseTerm">2026-10-01 至 2027-02-09</small>
+ <span class="leasePrice"><b>¥2,450</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-909" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 909</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵琪</span><small class="leaseTerm">2026-10-01 至 2027-02-09</small>
+ <span class="leasePrice"><b>¥2,500</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-817" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 817</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林悦</span><small class="leaseTerm">2026-10-01 至 2027-02-09</small>
+ <span class="leasePrice"><b>¥2,550</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-702" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 702</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王悦</span><small class="leaseTerm">2026-10-01 至 2027-02-09</small>
+ <span class="leasePrice"><b>¥2,400</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-610" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 610</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许川</span><small class="leaseTerm">2026-10-01 至 2027-02-09</small>
+ <span class="leasePrice"><b>¥2,450</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-518" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 518</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王晨</span><small class="leaseTerm">2026-10-01 至 2027-02-09</small>
+ <span class="leasePrice"><b>¥2,500</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-403" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 403</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周晨</span><small class="leaseTerm">2026-10-01 至 2027-02-09</small>
+ <span class="leasePrice"><b>¥2,350</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-104" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 104</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李琪</span><small class="leaseTerm">2026-10-01 至 2027-02-09</small>
+ <span class="leasePrice"><b>¥2,300</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:1-104" class="card leaseCard"><span class="leaseTitle"><b>云庭 · 104</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈悦</span><small class="leaseTerm">2026-10-01 至 2027-02-09</small>
+ <span class="leasePrice"><b>¥2,400</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:2-104" class="card leaseCard"><span class="leaseTitle"><b>望江居 · 104</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李琪</span><small class="leaseTerm">2026-10-01 至 2027-02-09</small>
+ <span class="leasePrice"><b>¥2,400</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-1002" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 1002</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许悦</span><small class="leaseTerm">2026-10-01 至 2027-02-10</small>
+ <span class="leasePrice"><b>¥2,550</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-910" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 910</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王川</span><small class="leaseTerm">2026-10-01 至 2027-02-10</small>
+ <span class="leasePrice"><b>¥2,600</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-818" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 818</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许晨</span><small class="leaseTerm">2026-10-01 至 2027-02-10</small>
+ <span class="leasePrice"><b>¥2,650</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-703" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 703</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨晨</span><small class="leaseTerm">2026-10-01 至 2027-02-10</small>
+ <span class="leasePrice"><b>¥2,500</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-611" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 611</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周宁</span><small class="leaseTerm">2026-10-01 至 2027-02-10</small>
+ <span class="leasePrice"><b>¥2,550</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-519" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 519</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨琪</span><small class="leaseTerm">2026-10-01 至 2027-02-10</small>
+ <span class="leasePrice"><b>¥2,600</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-404" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 404</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈琪</span><small class="leaseTerm">2026-10-01 至 2027-02-10</small>
+ <span class="leasePrice"><b>¥2,450</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-220" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 220</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈川</span><small class="leaseTerm">2026-10-01 至 2027-02-10</small>
+ <span class="leasePrice"><b>¥2,550</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-105" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 105</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林川</span><small class="leaseTerm">2026-10-01 至 2027-02-10</small>
+ <span class="leasePrice"><b>¥2,400</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-911" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 911</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨宁</span><small class="leaseTerm">2026-10-01 至 2027-02-11</small>
+ <span class="leasePrice"><b>¥2,700</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-612" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 612</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈悦</span><small class="leaseTerm">2026-10-01 至 2027-02-11</small>
+ <span class="leasePrice"><b>¥2,650</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-405" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 405</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵川</span><small class="leaseTerm">2026-10-01 至 2027-02-11</small>
+ <span class="leasePrice"><b>¥2,550</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-313" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 313</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林晨</span><small class="leaseTerm">2026-10-01 至 2027-02-11</small>
+ <span class="leasePrice"><b>¥2,600</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-106" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 106</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许宁</span><small class="leaseTerm">2026-10-01 至 2027-02-11</small>
+ <span class="leasePrice"><b>¥2,500</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-1004" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 1004</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈琪</span><small class="leaseTerm">2026-10-01 至 2027-02-12</small>
+ <span class="leasePrice"><b>¥2,750</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-912" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 912</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李悦</span><small class="leaseTerm">2026-10-01 至 2027-02-12</small>
+ <span class="leasePrice"><b>¥2,800</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-820" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 820</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈川</span><small class="leaseTerm">2026-10-01 至 2027-02-12</small>
+ <span class="leasePrice"><b>¥2,850</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-705" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 705</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林川</span><small class="leaseTerm">2026-10-01 至 2027-02-12</small>
+ <span class="leasePrice"><b>¥2,700</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-613" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 613</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵晨</span><small class="leaseTerm">2026-10-01 至 2027-02-12</small>
+ <span class="leasePrice"><b>¥2,750</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-406" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 406</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王宁</span><small class="leaseTerm">2026-10-01 至 2027-02-12</small>
+ <span class="leasePrice"><b>¥2,650</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-314" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 314</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许琪</span><small class="leaseTerm">2026-10-01 至 2027-02-12</small>
+ <span class="leasePrice"><b>¥2,700</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-107" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 107</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周悦</span><small class="leaseTerm">2026-10-01 至 2027-02-12</small>
+ <span class="leasePrice"><b>¥2,600</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-913" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 913</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林晨</span><small class="leaseTerm">2026-10-01 至 2027-02-13</small>
+ <span class="leasePrice"><b>¥2,900</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-706" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 706</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许宁</span><small class="leaseTerm">2026-10-01 至 2027-02-13</small>
+ <span class="leasePrice"><b>¥2,800</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-614" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 614</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王琪</span><small class="leaseTerm">2026-10-01 至 2027-02-13</small>
+ <span class="leasePrice"><b>¥2,850</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-315" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 315</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周川</span><small class="leaseTerm">2026-10-01 至 2027-02-13</small>
+ <span class="leasePrice"><b>¥2,100</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-1006" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 1006</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王宁</span><small class="leaseTerm">2026-10-01 至 2027-02-14</small>
+ <span class="leasePrice"><b>¥2,950</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-914" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 914</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许琪</span><small class="leaseTerm">2026-10-01 至 2027-02-14</small>
+ <span class="leasePrice"><b>¥3,000</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-707" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 707</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周悦</span><small class="leaseTerm">2026-10-01 至 2027-02-14</small>
+ <span class="leasePrice"><b>¥2,900</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-615" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 615</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨川</span><small class="leaseTerm">2026-10-01 至 2027-02-14</small>
+ <span class="leasePrice"><b>¥2,250</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-408" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 408</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李晨</span><small class="leaseTerm">2026-10-01 至 2027-02-14</small>
+ <span class="leasePrice"><b>¥2,150</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-316" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 316</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈宁</span><small class="leaseTerm">2026-10-01 至 2027-02-14</small>
+ <span class="leasePrice"><b>¥2,200</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-109" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 109</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵琪</span><small class="leaseTerm">2026-10-01 至 2027-02-14</small>
+ <span class="leasePrice"><b>¥2,100</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:1-201" class="card leaseCard"><span class="leaseTitle"><b>云庭 · 201</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵川</span><small class="leaseTerm">2026-10-01 至 2027-02-14</small>
+ <span class="leasePrice"><b>¥2,100</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:2-201" class="card leaseCard"><span class="leaseTitle"><b>望江居 · 201</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林悦</span><small class="leaseTerm">2026-10-01 至 2027-02-14</small>
+ <span class="leasePrice"><b>¥2,100</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-1007" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 1007</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨悦</span><small class="leaseTerm">2026-10-01 至 2027-02-15</small>
+ <span class="leasePrice"><b>¥3,050</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-915" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 915</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周川</span><small class="leaseTerm">2026-10-01 至 2027-02-15</small>
+ <span class="leasePrice"><b>¥2,400</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-708" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 708</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈晨</span><small class="leaseTerm">2026-10-01 至 2027-02-15</small>
+ <span class="leasePrice"><b>¥2,300</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-616" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 616</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李宁</span><small class="leaseTerm">2026-10-01 至 2027-02-15</small>
+ <span class="leasePrice"><b>¥2,350</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-501" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 501</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵宁</span><small class="leaseTerm">2026-10-01 至 2027-02-15</small>
+ <span class="leasePrice"><b>¥2,200</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-409" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 409</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林琪</span><small class="leaseTerm">2026-10-01 至 2027-02-15</small>
+ <span class="leasePrice"><b>¥2,250</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-317" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 317</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵悦</span><small class="leaseTerm">2026-10-01 至 2027-02-15</small>
+ <span class="leasePrice"><b>¥2,300</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-202" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 202</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许悦</span><small class="leaseTerm">2026-10-01 至 2027-02-15</small>
+ <span class="leasePrice"><b>¥2,150</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-110" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 110</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王川</span><small class="leaseTerm">2026-10-01 至 2027-02-15</small>
+ <span class="leasePrice"><b>¥2,200</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:2-202" class="card leaseCard"><span class="leaseTitle"><b>望江居 · 202</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许晨</span><small class="leaseTerm">2026-10-01 至 2027-02-15</small>
+ <span class="leasePrice"><b>¥2,200</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-1008" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 1008</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李晨</span><small class="leaseTerm">2026-10-01 至 2027-02-16</small>
+ <span class="leasePrice"><b>¥2,450</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-801" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 801</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林宁</span><small class="leaseTerm">2026-10-01 至 2027-02-16</small>
+ <span class="leasePrice"><b>¥2,350</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-709" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 709</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵琪</span><small class="leaseTerm">2026-10-01 至 2027-02-16</small>
+ <span class="leasePrice"><b>¥2,400</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-502" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 502</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王悦</span><small class="leaseTerm">2026-10-01 至 2027-02-16</small>
+ <span class="leasePrice"><b>¥2,300</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-410" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 410</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许川</span><small class="leaseTerm">2026-10-01 至 2027-02-16</small>
+ <span class="leasePrice"><b>¥2,350</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-203" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 203</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周晨</span><small class="leaseTerm">2026-10-01 至 2027-02-16</small>
+ <span class="leasePrice"><b>¥2,250</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-111" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 111</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨宁</span><small class="leaseTerm">2026-10-01 至 2027-02-16</small>
+ <span class="leasePrice"><b>¥2,300</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:1-203" class="card leaseCard"><span class="leaseTitle"><b>云庭 · 203</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨悦</span><small class="leaseTerm">2026-10-01 至 2027-02-16</small>
+ <span class="leasePrice"><b>¥2,300</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-917" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 917</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵悦</span><small class="leaseTerm">2026-10-01 至 2027-02-17</small>
+ <span class="leasePrice"><b>¥2,600</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-710" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 710</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王川</span><small class="leaseTerm">2026-10-01 至 2027-02-17</small>
+ <span class="leasePrice"><b>¥2,500</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-618" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 618</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许晨</span><small class="leaseTerm">2026-10-01 至 2027-02-17</small>
+ <span class="leasePrice"><b>¥2,550</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-503" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 503</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨晨</span><small class="leaseTerm">2026-10-01 至 2027-02-17</small>
+ <span class="leasePrice"><b>¥2,400</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-411" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 411</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周宁</span><small class="leaseTerm">2026-10-01 至 2027-02-17</small>
+ <span class="leasePrice"><b>¥2,450</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-319" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 319</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨琪</span><small class="leaseTerm">2026-10-01 至 2027-02-17</small>
+ <span class="leasePrice"><b>¥2,500</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-112" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 112</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李悦</span><small class="leaseTerm">2026-10-01 至 2027-02-17</small>
+ <span class="leasePrice"><b>¥2,400</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:1-204" class="card leaseCard"><span class="leaseTitle"><b>云庭 · 204</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李晨</span><small class="leaseTerm">2026-10-01 至 2027-02-17</small>
+ <span class="leasePrice"><b>¥2,400</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:2-204" class="card leaseCard"><span class="leaseTitle"><b>望江居 · 204</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈川</span><small class="leaseTerm">2026-10-01 至 2027-02-17</small>
+ <span class="leasePrice"><b>¥2,400</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-918" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 918</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王晨</span><small class="leaseTerm">2026-10-01 至 2027-02-18</small>
+ <span class="leasePrice"><b>¥2,700</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-803" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 803</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周晨</span><small class="leaseTerm">2026-10-01 至 2027-02-18</small>
+ <span class="leasePrice"><b>¥2,550</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-711" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 711</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨宁</span><small class="leaseTerm">2026-10-01 至 2027-02-18</small>
+ <span class="leasePrice"><b>¥2,600</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-619" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 619</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周琪</span><small class="leaseTerm">2026-10-01 至 2027-02-18</small>
+ <span class="leasePrice"><b>¥2,650</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-504" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 504</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李琪</span><small class="leaseTerm">2026-10-01 至 2027-02-18</small>
+ <span class="leasePrice"><b>¥2,500</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-412" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 412</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈悦</span><small class="leaseTerm">2026-10-01 至 2027-02-18</small>
+ <span class="leasePrice"><b>¥2,550</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-320" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 320</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李川</span><small class="leaseTerm">2026-10-01 至 2027-02-18</small>
+ <span class="leasePrice"><b>¥2,600</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-205" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 205</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵川</span><small class="leaseTerm">2026-10-01 至 2027-02-18</small>
+ <span class="leasePrice"><b>¥2,450</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-113" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 113</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">林晨</span><small class="leaseTerm">2026-10-01 至 2027-02-18</small>
+ <span class="leasePrice"><b>¥2,500</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-1011" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 1011</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">周宁</span><small class="leaseTerm">2026-10-01 至 2027-02-19</small>
+ <span class="leasePrice"><b>¥2,750</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-919" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 919</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">杨琪</span><small class="leaseTerm">2026-10-01 至 2027-02-19</small>
+ <span class="leasePrice"><b>¥2,800</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-804" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 804</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈琪</span><small class="leaseTerm">2026-10-01 至 2027-02-19</small>
+ <span class="leasePrice"><b>¥2,650</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-712" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 712</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">李悦</span><small class="leaseTerm">2026-10-01 至 2027-02-19</small>
+ <span class="leasePrice"><b>¥2,700</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-620" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 620</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">陈川</span><small class="leaseTerm">2026-10-01 至 2027-02-19</small>
+ <span class="leasePrice"><b>¥2,750</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-413" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 413</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">赵晨</span><small class="leaseTerm">2026-10-01 至 2027-02-19</small>
+ <span class="leasePrice"><b>¥2,650</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-206" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 206</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">王宁</span><small class="leaseTerm">2026-10-01 至 2027-02-19</small>
+ <span class="leasePrice"><b>¥2,550</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button>
+<button type="button" data-do="service:0-114" class="card leaseCard"><span class="leaseTitle"><b>青禾里 · 114</b><span class="tag rent">履约中</span></span>
+ <span class="leasePerson">许琪</span><small class="leaseTerm">2026-10-01 至 2027-02-19</small>
+ <span class="leasePrice"><b>¥2,600</b><small> / 月</small></span><span class="arrow"><template data-icon="i19"></template></span></button></div>
+</div></main></div>
+<dialog class="sheet"></dialog>
+<script src="icons.js"></script>
+<script src="nav.js"></script>
+<script src="panels/apartments.js"></script>
+<script src="panels/recruit.js"></script>
+<script src="panels/management.js"></script>
+<script src="panels/home.js"></script>
+<script src="panels/buildings.js"></script>
+<script src="panels/rooms.js"></script>
+<script src="panels/visits.js"></script>
+<script src="panels/leases.js"></script>
+<script src="panels/finance.js"></script>
+<script src="panels/operations.js"></script>
+<script src="panels/profile.js"></script>
+<script src="navigation.js"></script>
+</body></html>

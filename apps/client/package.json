@@ -8,12 +8,15 @@
   "scripts": {
     "dev": "vite --logLevel warn",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
-    "test:browser": "pnpm build && node test/browser.mjs",
-    "test:design": "node test/design.mjs",
     "preview": "vite preview",
     "lint": "eslint \"src/**/*.{ts,tsx}\" --fix",
     "lint:ci": "eslint \"src/**/*.{ts,tsx}\"",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "docs:dev": "vite --config vite.guide.config.ts",
+    "docs:build": "tsc -p guide/tsconfig.json && vite build --config vite.guide.config.ts",
+    "docs:preview": "vite preview --config vite.guide.config.ts",
+    "test:browser": "pnpm build && node test/browser.mjs",
+    "test:components": "node test/modal.mjs"
   },
   "dependencies": {
     "@rental-hub/api-client": "workspace:*",
@@ -24,11 +27,13 @@
     "react-router-dom": "^7.18.2"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.0.5",
-    "playwright": "1.61.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.7.3",
-    "vite": "^8.2.1"
+    "vite": "^8.2.1",
+    "playwright": "1.61.1"
   }
 }

@@ -1,17 +1,34 @@
-import { ApiError } from '@rental-hub/api-client';
-import { useScope } from '../../auth/useScope';
-
-/** 未收到明确结果时引导刷新核对，不自动重发写请求。 */
-export default function ActionError({ error }: { error: unknown }) {
-  const { refresh } = useScope();
-  if (!error) return null;
-  const known = error instanceof ApiError && error.status < 500;
+import { linkClasses } from '../ui/controlStyles';
+/** 展示调用方提供的错误和可选重试操作。 */
+export default function ActionError({
+  message,
+  retry,
+  busy = false,
+  action = '刷新核对',
+}: {
+  message?: string;
+  busy?: boolean;
+  retry?: () => void;
+  action?: string;
+}) {
+  if (!message && !retry) return null;
   return (
-    <div role="alert">
-      {known ? error.message : '未能确认结果，请刷新核对后再操作。'}
-      <button type="button" onClick={refresh}>
-        刷新核对
-      </button>
+    <div
+      role={message ? 'alert' : undefined}
+      className="tw:flex tw:items-center tw:justify-between tw:flex-wrap tw:gap-sm tw:bg-error-bg tw:rounded-control tw:px-md tw:text-error-fg"
+    >
+      {message}
+      {retry && (
+        <button
+          className={linkClasses + ' tw:shrink-0'}
+          type="button"
+          disabled={busy}
+          aria-busy={busy}
+          onClick={retry}
+        >
+          {action}
+        </button>
+      )}
     </div>
   );
 }

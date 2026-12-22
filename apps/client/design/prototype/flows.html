@@ -1,0 +1,37 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>RentalHub · 收支流水</title>
+<link rel="stylesheet" href="styles.css">
+</head><body data-tab="1">
+<div id="app"><nav></nav><main><div id="content">
+<header>
+<button type="button" data-do="backBills" class="headIcon" aria-label="返回" title="返回"><template data-icon="i39"></template></button><h1>收支流水</h1>
+<div class="grow"></div>
+<button type="button" data-do="scope" class="scope portfolioSwitch" aria-haspopup="dialog" aria-label="切换公寓组合，当前为全部公寓"><template data-icon="i6"></template><span>全部公寓</span><template data-icon="i7"></template></button>
+<button type="button" data-do="hub" class="headIcon" aria-label="全部功能" title="全部功能"><template data-icon="i8"></template></button>
+<button type="button" data-do="profile" class="headIcon" aria-label="个人与系统" title="个人与系统"><template data-icon="i9"></template></button></header>
+<div class="between sectionBar"><h3>收支流水</h3>
+<button type="button" data-do="flowFilter" class="link textAction"><span>筛选</span></button>
+<button type="button" data-do="expense" class="soft labeledAction"><template data-icon="i16"></template><span>登记支出</span></button></div>
+<div class="signPair" id="flowTools"><input id="flowQuery" type="search" placeholder="公寓或摘要"><select id="flowKind" data-choice="" aria-hidden="true"><option>全部收支</option><option>收入</option><option>支出</option></select>
+<button type="button" class="choiceTrigger" aria-haspopup="dialog" aria-expanded="false" data-empty="false" aria-label="收支类型，全部收支" aria-invalid="false"><span>全部收支</span><template data-icon="i33"></template></button></div>
+<div class="card" id="flowRows">
+<button type="button" data-do="flowDetail:0" class="billRow"><span class="billInfo"><b>1001 收款 · 转账</b><small>青禾里 · 2026-12-19</small></span><strong class="settled">+¥2,450.00</strong></button>
+<button type="button" data-do="flowDetail:1" class="billRow"><span class="billInfo"><b>907 收款 · 转账</b><small>青禾里 · 2026-12-19</small></span><strong class="settled">+¥3,000.00</strong></button>
+<button type="button" data-do="flowDetail:2" class="billRow"><span class="billInfo"><b>101 收款 · 转账</b><small>云庭 · 2026-12-19</small></span><strong class="settled">+¥2,100.00</strong></button>
+<button type="button" data-do="flowDetail:3" class="billRow"><span class="billInfo"><b>302 收款 · 转账</b><small>望江居 · 2026-12-19</small></span><strong class="settled">+¥2,200.00</strong></button></div>
+</div></main></div>
+<dialog class="sheet"></dialog>
+<script src="icons.js"></script>
+<script src="nav.js"></script>
+<script src="panels/apartments.js"></script>
+<script src="panels/recruit.js"></script>
+<script src="panels/management.js"></script>
+<script src="panels/home.js"></script>
+<script src="panels/buildings.js"></script>
+<script src="panels/rooms.js"></script>
+<script src="panels/visits.js"></script>
+<script src="panels/leases.js"></script>
+<script src="panels/finance.js"></script>
+<script src="panels/operations.js"></script>
+<script src="panels/profile.js"></script>
+<script src="navigation.js"></script>
+</body></html>

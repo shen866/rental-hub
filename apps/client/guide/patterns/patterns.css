@@ -1,0 +1,318 @@
+#patterns {
+  min-width: 0;
+}
+#pattern-content {
+  max-width: 1180px;
+  padding: 42px clamp(20px, 4vw, 64px) 26vh;
+}
+.pattern-kicker {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+}
+#pattern-content h1 {
+  margin: 0;
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+}
+.pattern-header > p:last-child {
+  max-width: 760px;
+  margin: 14px 0 0;
+  color: var(--secondary);
+}
+.pattern-section {
+  margin-top: 38px;
+}
+.pattern-section h2 {
+  margin: 0 0 14px;
+  font-size: 21px;
+  font-weight: 650;
+}
+.pattern-section > p {
+  max-width: 820px;
+  margin: 0 0 18px;
+  color: var(--secondary);
+  font-size: 14px;
+}
+.pattern-section > ul {
+  max-width: 940px;
+  margin: 0;
+  padding-left: 22px;
+  color: var(--text);
+}
+.pattern-section > ul > li {
+  margin: 8px 0;
+}
+.pattern-capabilities {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 8px 26px;
+  margin: 0;
+  padding: 0 !important;
+  list-style: none;
+  counter-reset: capability;
+}
+.pattern-capabilities li {
+  position: relative;
+  margin: 0;
+  padding-left: 32px;
+  counter-increment: capability;
+}
+.pattern-capabilities li::before {
+  position: absolute;
+  top: 1px;
+  left: 0;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--selected);
+  color: var(--accent);
+  content: counter(capability);
+  font-size: 12px;
+  font-weight: 650;
+}
+.pattern-sandbox {
+  min-width: 0;
+  border: 1px solid var(--divider);
+  border-radius: 12px;
+  padding: clamp(14px, 2vw, 22px);
+  background: var(--page);
+}
+.pattern-capability-demo {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+.pattern-capability-demo > [role='group'] {
+  align-self: start;
+}
+.pattern-demo-grid,
+.pattern-accounting-grid,
+.pattern-summary-demo-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  gap: 18px;
+  align-items: start;
+}
+.pattern-accounting-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pattern-demo-stage,
+.pattern-demo-readout,
+.pattern-demo-panel {
+  min-width: 0;
+  border: 1px solid var(--divider);
+  border-radius: 10px;
+  padding: 16px;
+  background: var(--surface);
+}
+.pattern-demo-stage {
+  padding: 18px;
+}
+.pattern-demo-readout h3,
+.pattern-demo-panel h3,
+.pattern-accounting-recovery h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.pattern-demo-readout dl,
+.pattern-form-result dl {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.pattern-demo-readout dl > div,
+.pattern-form-result dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--divider);
+}
+.pattern-demo-readout dt,
+.pattern-form-result dt {
+  color: var(--secondary);
+  font-size: 13px;
+}
+.pattern-demo-readout dd,
+.pattern-form-result dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pattern-demo-key {
+  max-width: 210px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 500 !important;
+}
+.pattern-demo-readout p,
+.pattern-demo-panel > small,
+.pattern-accounting-recovery small {
+  display: block;
+  margin: 10px 0 0;
+  color: var(--secondary);
+  font-size: 13px;
+}
+.pattern-demo-readout small {
+  display: block;
+  margin-top: 10px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.pattern-demo-status {
+  min-height: 2.9em;
+  margin: 12px 0 0;
+  color: var(--secondary);
+  font-size: 13px;
+}
+.pattern-room-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pattern-room-toolbar [role='group'] {
+  margin: 0;
+}
+.pattern-room-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pattern-room-stage {
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid var(--divider);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.pattern-room-stage > [data-room-matrix] {
+  border-radius: 0;
+  box-shadow: none !important;
+}
+.pattern-room-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  font-size: 14px;
+}
+.pattern-room-selection > div:first-child {
+  display: grid;
+  gap: 3px;
+}
+.pattern-room-selection span {
+  color: var(--secondary);
+  font-size: 13px;
+}
+.pattern-room-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.pattern-room-mini {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 150px;
+  color: var(--secondary);
+}
+.pattern-room-mini small {
+  font-size: 11px;
+}
+.pattern-room-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  color: var(--secondary);
+  font-size: 13px;
+}
+.pattern-form-result {
+  margin-top: 16px;
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--page);
+  font-size: 13px;
+}
+.pattern-form-result dl {
+  margin: 10px 0 0;
+}
+.pattern-accounting-recovery {
+  padding-top: 16px;
+  border-top: 1px solid var(--divider);
+}
+.pattern-accounting-recovery [role='alert'] {
+  margin: 0;
+}
+.pattern-parts {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0 !important;
+  border-top: 1px solid var(--divider);
+  list-style: none;
+}
+.pattern-part {
+  min-width: 0;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--divider);
+}
+.pattern-part > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.pattern-part strong {
+  font-size: 15px;
+}
+.pattern-part p {
+  flex-basis: 100%;
+  margin: 2px 0;
+  color: var(--secondary);
+  font-size: 14px;
+}
+.pattern-part small {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.pattern-part a {
+  color: var(--accent) !important;
+  font-size: 13px;
+  text-decoration: none;
+}
+.pattern-part-source {
+  margin-top: 8px;
+}
+.pattern-part-source > strong {
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 550;
+}
+.pattern-part-source .source-code {
+  margin-top: 8px;
+}
+
+@media (max-width: 800px) {
+  #pattern-content {
+    padding: 12px 16px 20vh;
+  }
+  .pattern-demo-grid,
+  .pattern-accounting-grid,
+  .pattern-summary-demo-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

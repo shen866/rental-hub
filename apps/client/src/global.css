@@ -1,6 +1,25 @@
+@import 'tailwindcss/theme.css' layer(theme) prefix(tw);
+@import 'tailwindcss/utilities.css' source('./') prefix(tw);
 @import './styles/tokens.css';
-@import './styles/components.css';
-@import './styles/controls.css';
+@custom-variant assistant-short (@media (max-height: 680px));
+@custom-variant assistant-flat (@media (max-height: 490px));
+@custom-variant short (@media (max-height: 540px));
+@custom-variant low (@media (max-height: 560px));
+
+/* 未引入 Preflight，分隔线只设置需要的那一边。 */
+@utility divider-t {
+  border-top: 1px solid var(--divider);
+}
+@utility divider-r {
+  border-right: 1px solid var(--divider);
+}
+@utility divider-b {
+  border-bottom: 1px solid var(--divider);
+}
+@utility divider-l {
+  border-left: 1px solid var(--divider);
+}
+
 @layer base {
   * {
     box-sizing: border-box;
@@ -13,7 +32,7 @@
       'PingFang SC',
       'Microsoft YaHei',
       sans-serif;
-    color: var(--ink);
+    color: var(--text);
     background: var(--page);
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
@@ -37,245 +56,52 @@
   }
   p,
   small {
-    color: var(--muted);
-    font-size: 13px;
+    color: var(--secondary);
+    font-size: var(--caption);
   }
   p {
-    margin-top: 6px;
+    @apply tw:mt-1.5;
+  }
+  b,
+  strong {
+    font-weight: 600;
   }
   a,
   button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--blue);
-    background: transparent;
-    border: none;
-    text-decoration: none;
-    gap: 6px;
-    min-height: var(--hit);
-    min-width: var(--hit);
     font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-    border-radius: 11px;
-    transition:
-      background-color 0.16s,
-      transform 0.16s;
+    @apply tw:inline-flex tw:items-center tw:justify-center tw:gap-1.5 tw:min-h-hit tw:min-w-hit;
+    @apply tw:font-semibold tw:text-accent tw:bg-transparent tw:border-0 tw:rounded-control tw:no-underline tw:cursor-pointer;
   }
   svg {
     flex: none;
-    font-size: 22px;
+    @apply tw:text-total;
+  }
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.45;
   }
   @media (hover: hover) {
     :is(button:enabled, a):hover {
       opacity: 0.76;
     }
-    :is(nav, .quick, .hub) :is(button:enabled, a):hover,
-    :is(.list, .scope, .round, .previewRooms):hover {
-      opacity: 1;
-      background: var(--tint);
-    }
   }
   :is(a, button:enabled):active {
-    transform: scale(0.978);
     opacity: 0.62;
   }
-  :focus-visible {
-    outline: 3px solid var(--blue);
-    outline-offset: 2px;
-  }
-  button:disabled {
-    cursor: default;
-    opacity: 0.55;
-  }
-  button.primary,
-  button.primary:hover:not(:disabled) {
-    background: var(--action);
-    color: white;
-    min-height: 48px;
-  }
-  button.primary:hover:not(:disabled) {
-    filter: brightness(0.9);
-  }
-  label {
-    display: grid;
-    gap: 6px;
-    font-weight: 600;
-  }
-  input {
-    min-width: 0;
-    width: 100%;
-    font: inherit;
-    font-weight: 400;
-    font-size: 16px;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 11px;
-    padding: 12px;
-    color: inherit;
-  }
-  [role='alert'] {
-    color: var(--danger);
-  }
-  .inset {
-    padding: var(--pad);
-  }
-  .stack,
-  .cards {
-    display: grid;
-    gap: var(--gap);
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
-  }
-  .line {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .card,
-  .matrix,
-  .option {
-    background: var(--paper);
-    border: 0;
-    min-width: 0;
-    box-shadow: var(--card-shadow);
-    border-radius: var(--radius);
-    padding: var(--pad);
-  }
-  .notice {
-    text-align: center;
-  }
-  .notice button {
-    margin-left: 6px;
-  }
-  .login .brand {
-    display: flex;
-    gap: 9px;
-    align-items: center;
-    font-size: 21px;
-    letter-spacing: -0.6px;
-    font-weight: 700;
-  }
-  .login .brand svg {
-    background: var(--action);
-    color: white;
-    border-radius: 11px;
-    padding: 7px;
-    font-size: 36px;
-  }
-  .login {
-    display: grid;
-    min-height: 100dvh;
-    place-items: center;
-    padding: var(--pad);
-  }
-  .login form {
-    width: min(100%, 390px);
-    gap: 20px;
-    padding: clamp(18px, 5vw, 32px);
-  }
-  .cards {
-    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
-  }
-  .cards article {
-    align-items: center;
-  }
-  .mini {
-    display: grid;
-    align-content: center;
-    justify-content: center;
-    width: 100%;
-    overflow: hidden;
-    max-height: 62px;
-  }
-  .floor {
-    display: flex;
-    gap: 6px;
-    width: max-content;
-    align-items: center;
-  }
-  .mini .floor {
-    gap: inherit;
-  }
-  i[data-tone] {
-    background: var(--solid);
-    border-radius: 1px;
-    display: inline-block;
-  }
-  .roomBar,
-  .building h2 {
-    background: var(--page);
-    position: sticky;
-    top: 0;
-    z-index: 3;
-    padding: 8px 0;
-  }
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 10px;
-    font-size: 13px;
-    margin-top: 6px;
-  }
-  .legend i {
-    width: 9px;
-    height: 9px;
-    margin-right: 4px;
-    border-radius: 3px;
-  }
-  .building {
-    min-width: 0;
-    scroll-margin-top: var(--room-top);
-  }
-  .building h2 {
-    top: var(--room-top);
-    z-index: 2;
-    font-size: 16px;
-  }
-  .matrix {
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    padding: 12px 8px 12px 0;
-    scroll-padding-inline-start: 48px;
-  }
-  .matrix button {
-    scroll-margin-block-start: calc(var(--room-top) + 44px);
-  }
-  .matrix button[data-tone] {
-    color: var(--fg);
-    background: var(--tone);
-    padding: 0 5px;
-  }
-  html:has(dialog:modal) {
-    overflow: hidden;
-  }
-  .option {
-    justify-content: space-between;
-    text-align: left;
-    color: var(--ink);
-    padding: 12px 16px;
-  }
-  .option small {
-    display: block;
-    font-weight: 400;
-  }
-  .option[aria-pressed='true'] {
-    color: var(--blue);
-    background: var(--tint);
-    border-color: var(--blue);
-  }
-  @media (prefers-reduced-motion: reduce) {
+  @media (prefers-reduced-motion: no-preference) {
     a,
     button {
-      transition: none;
+      transition:
+        background-color 0.16s,
+        transform 0.16s;
     }
-  }
-  .pair {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    :is(a, button:enabled):active {
+      transform: scale(0.978);
+    }
   }
   fieldset {
     margin: 0;
@@ -283,391 +109,65 @@
     padding: 0;
     min-width: 0;
   }
+  input,
   select {
-    color: inherit;
     font: inherit;
-    font-size: 16px;
-    border: 1px solid var(--line);
-    border-radius: 11px;
-    background: var(--paper);
-    width: 100%;
-    min-height: 44px;
-    padding: 8px;
-  }
-  .toolbar {
-    position: sticky;
-    top: 0;
-    background: var(--page);
-    z-index: 2;
-  }
-  .toolbar [aria-pressed='true'] {
-    background: var(--tint);
-    padding-inline: 12px;
-  }
-  dialog:has(form) {
-    scroll-padding-top: var(--hit);
-  }
-  .check {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: var(--hit);
-    font-weight: 400;
-  }
-  .check input {
-    width: 20px;
-    height: 20px;
-    margin: 0;
-    accent-color: var(--action);
-  }
-  .danger {
-    color: var(--danger);
-  }
-  .teamActions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .teamActions button {
-    padding-inline: 10px;
-    background: var(--page);
-  }
-  .roomCounts {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .roomPreview {
-    max-height: 32dvh;
-    overflow: auto;
-  }
-  .compactAction,
-  .badge {
-    flex: none;
-  }
-  .badge,
-  .calendar button[data-tone] {
-    background: var(--tone);
-    color: var(--fg);
-    padding: 5px 9px;
-    border-radius: 9px;
-  }
-  .calendar {
-    overflow: auto;
-    max-height: max(220px, calc(100dvh - 460px));
-    border-radius: var(--radius);
-    background: var(--paper);
-    border: 1px solid var(--line);
-    scroll-padding: 70px 0 0 88px;
-  }
-  .calendar table {
-    border-spacing: 4px;
-    width: 100%;
-    font-size: 13px;
-  }
-  .calendar th {
-    background: var(--paper);
-    min-width: 72px;
-    padding: 6px;
-  }
-  .calendar th:first-child {
-    position: sticky;
-    left: 0;
-    z-index: 1;
-    max-width: 88px;
-  }
-  .calendar thead th {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-  }
-  .calendar thead th:first-child {
-    z-index: 3;
-  }
-  .calendar th[aria-current] {
-    color: var(--blue);
-    background: var(--tint);
-    border-radius: 9px;
-  }
-  .calendar small {
-    display: block;
-  }
-  .calendar button {
-    width: 100%;
-    white-space: nowrap;
-  }
-  .roomBar select {
-    min-width: 0;
-  }
-  .roomBar .toolbar {
-    margin-bottom: 8px;
-  }
-  .login .line button {
-    font-size: 14px;
-    padding: 0;
-  }
-  .stack[hidden] {
-    display: none;
-  }
-
-  main summary {
-    cursor: pointer;
-    padding: 10px 0;
-    font-weight: 600;
-  }
-  main details[open] > summary {
-    color: var(--blue);
-    margin-bottom: 8px;
-  }
-  main .line {
-    flex-wrap: wrap;
-  }
-  main fieldset {
-    min-width: 0;
-  }
-  main .facts {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
-    gap: var(--gap);
-  }
-  main .facts strong {
-    display: block;
-    font-size: 1.17rem;
-    font-variant-numeric: tabular-nums;
-    margin-top: 4px;
-  }
-  main .entry {
-    border-bottom: 1px solid var(--line);
-    padding: 12px 0;
-  }
-  main .entry:last-child {
-    border: 0;
-  }
-  main .entry strong {
-    font-variant-numeric: tabular-nums;
-  }
-  main .stack > * {
-    min-width: 0;
-  }
-  .roomChoices {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    max-height: 220px;
-    overflow: auto;
-  }
-
-  strong,
-  b {
-    font-weight: 600;
-  }
-  nav a,
-  :is(
-      .hero,
-      .quick,
-      .aptActions,
-      .aptTop,
-      .timeline,
-      .choicePanel,
-      .datePanel,
-      .signRooms,
-      .numberPicker,
-      .batchConfirm,
-      .seg,
-      .walkFloor
-    )
-    button,
-  .list,
-  .leaseCard,
-  .portfolioOption,
-  .dash :is(button, a),
-  .headIcon,
-  .sheetHead button,
-  .directoryItem,
-  .slider button {
     color: inherit;
-    min-width: 0;
-    font-weight: 400;
-    padding: 0;
-    gap: 7px;
-    border-radius: 10px;
   }
-  .dash .primary {
-    min-height: 42px;
-    padding: 0 16px;
-    font-weight: 550;
-    border-radius: var(--control-radius);
-    color: var(--inverse);
+  :where(input, textarea)::placeholder {
+    color: var(--placeholder);
+    opacity: 1;
   }
-  .dash .card {
-    padding: 0;
+  :where(input, select, textarea):disabled {
+    color: var(--disabled);
   }
-  .hero,
-  .card.panel {
-    padding: var(--card-pad);
-    border-radius: var(--card-radius);
-    box-shadow: var(--card-shadow);
+  [role='alert'] {
+    color: var(--error-fg);
   }
-  .card.quick {
-    padding: 12px 4px;
-    align-self: start;
+  dialog:modal::backdrop {
+    background-color: var(--mask);
   }
-  .card.panel > h2 {
-    margin-bottom: 8px;
+  /* 仅在页面实际滚动的那一层保留滚动条占位，避免弹层开关时内容横移。 */
+  html:not(:has([data-page-scroll])),
+  [data-page-scroll] {
+    scrollbar-gutter: stable;
   }
-  nav svg,
-  .dash svg,
-  .directory svg {
-    display: block;
-  }
-  #app main {
-    height: 100dvh;
+  [data-page-scroll] {
     overflow: auto;
-    overscroll-behavior: contain;
   }
-  .sheet > .inset {
-    padding: var(--panel-gap) var(--panel-x)
-      max(16px, env(safe-area-inset-bottom));
-    gap: var(--panel-gap);
-  }
-  .sheetHead .round {
-    color: var(--text);
-    min-width: 0;
-  }
-  @keyframes up {
-    from {
-      opacity: 0;
-      transform: translateY(14px);
-    }
+  html:has(dialog:modal),
+  body:has(dialog:modal) [data-page-scroll] {
+    overflow: hidden;
   }
 }
-.viewControls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  justify-content: space-between;
+
+/* 覆盖抽屉自身的模糊样式，保留原生模态层的交互隔离。 */
+dialog:modal[data-covered]::backdrop {
+  background-color: transparent;
+  backdrop-filter: none;
 }
-.viewControls .slider {
-  flex: none;
-}
-.viewControls .legend {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-}
-.cards .card > .leaseCard {
-  padding: 0;
-  box-shadow: none;
-  border-radius: 0;
-}
-.cards .card:has(> .leaseCard) {
-  display: grid;
-  gap: 8px;
-}
-.cards .leaseCard + .line {
-  border-top: 1px solid var(--line);
-  justify-content: flex-end;
-  flex-wrap: wrap;
-}
-.cards .billRows .invoiceFoot {
-  flex-wrap: wrap;
-  max-width: 100px;
-}
-.cards .billTitle,
-.cards .billRows p {
-  overflow-wrap: anywhere;
-}
-.cards .aptInfo {
-  min-width: 0;
-}
-.cards .aptInfo .address {
-  white-space: normal;
-}
-.hero .focus button:disabled {
-  opacity: 1;
-  cursor: default;
-}
-.activity {
-  display: inline-block;
-  border: 2px solid var(--line);
-  border-top-color: var(--blue);
-  border-radius: 50%;
-  width: 16px;
-  height: 16px;
-  margin-right: 8px;
-  vertical-align: middle;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .activity {
-    animation: turn 1s linear infinite;
+
+@keyframes up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
   }
 }
-@keyframes turn {
-  to {
-    transform: rotate(360deg);
+@keyframes feedbackIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px) scale(0.97);
   }
 }
-@media (max-width: 360px) {
-  .viewControls {
-    flex-wrap: wrap;
+
+@keyframes assistantBlink {
+  0%,
+  46%,
+  50%,
+  100% {
+    transform: scaleY(1);
   }
-  .viewControls .legend {
-    flex-basis: 130px;
+  48% {
+    transform: scaleY(0.05);
   }
-}
-#app .rooms .floor > small {
-  left: 0;
-}
-.scopedPicker .signFilters:has(.intentTrigger) {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-.availability {
-  padding: 8px 12px;
-  font-size: 13px;
-  color: var(--vacant-fg);
-}
-.availability b + b {
-  color: var(--reserved-fg);
-}
-.controlField {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  font-weight: 600;
-}
-.panelField {
-  position: relative;
-  min-width: 0;
-}
-.panelField > .formBacking {
-  position: absolute;
-  top: 0;
-  left: 0;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  min-height: 0;
-  pointer-events: none;
-}
-.panelField > .choiceTrigger {
-  width: 100%;
-  min-width: 0;
-}
-.panelField [role='alert'] {
-  color: var(--danger);
-}
-.roomPreview .walkFloor > div > span {
-  background: var(--tint);
-  color: var(--blue);
-  padding: 10px 2px;
-  text-align: center;
-  overflow-wrap: anywhere;
-  border-radius: 10px;
-}
-.roomPreview .walkFloor > div > [data-existing='true'] {
-  background: var(--danger-bg);
-  color: var(--danger);
 }

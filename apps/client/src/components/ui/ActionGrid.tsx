@@ -1,0 +1,45 @@
+import { Badge } from './Badge';
+import { type IconName, Icon } from './Icon';
+
+export type Action = {
+  id: string;
+  disabled?: boolean;
+  icon: IconName;
+  label: string;
+  count?: number;
+  onClick: () => void;
+};
+/**
+ * 操作网格。详情内多项操作。
+ * items 定义各操作，每行四项，只显示图标、名称和可选数量角标。
+ *
+ * @example
+ * ```tsx
+ * <ActionGrid items={items} />
+ * ```
+ */
+export function ActionGrid({ items }: { items: Action[] }) {
+  if (!items.length) return null;
+  return (
+    <div data-drawer-surface="" className={aptActionsStyle}>
+      {items.map(({ id, disabled, icon, label, count, onClick }) => (
+        <button
+          className="tw:w-full tw:aspect-[10/9] tw:font-normal tw:min-w-0 tw:focus-visible:outline-accent tw:bg-surface tw:rounded-card tw:shadow-card tw:flex-col tw:p-[var(--action-pad)] tw:gap-xs tw:text-caption tw:text-text tw:max-phone:text-micro tw:wrap-anywhere"
+          key={id}
+          disabled={disabled}
+          type="button"
+          onClick={onClick}
+        >
+          <span className="tw:relative tw:grid tw:place-items-center tw:text-accent">
+            <Icon name={icon} size={21} />
+            <Badge label={count + ' 项待办'} count={count} />
+          </span>
+          <b>{label}</b>
+        </button>
+      ))}
+    </div>
+  );
+}
+const aptActionsStyle = [
+  'tw:grid tw:grid-cols-4 tw:text-center tw:gap-action-gap tw:mt-[var(--group-gap)]',
+].join(' ');

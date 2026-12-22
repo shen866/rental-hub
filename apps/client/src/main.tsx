@@ -1,4 +1,4 @@
-import { ConfirmationProvider } from './components/ui/Confirmation';
+import { FeedbackProvider } from './components/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
@@ -19,9 +19,9 @@ window.addEventListener('storage', (event) => {
 createRoot(document.getElementById('root')).render(
   <QueryClientProvider client={client}>
     <BrowserRouter basename={import.meta.env.BASE_URL}>
-      <ConfirmationProvider>
+      <FeedbackProvider>
         <App />
-      </ConfirmationProvider>
+      </FeedbackProvider>
     </BrowserRouter>
   </QueryClientProvider>,
 );

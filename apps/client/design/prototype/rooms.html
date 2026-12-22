@@ -1,0 +1,276 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>RentalHub · 房源</title>
+<link rel="stylesheet" href="styles.css">
+</head><body data-tab="3">
+<div id="app"><nav></nav><main><div id="content">
+<header><h1>房源</h1>
+<div class="grow"></div>
+<button type="button" data-do="scope" class="scope portfolioSwitch" aria-haspopup="dialog" aria-label="切换公寓组合，当前为全部公寓"><template data-icon="i6"></template><span>全部公寓</span><template data-icon="i7"></template></button>
+<button type="button" data-do="hub" class="headIcon" aria-label="全部功能" title="全部功能"><template data-icon="i8"></template></button>
+<button type="button" data-do="profile" class="headIcon" aria-label="个人与系统" title="个人与系统"><template data-icon="i9"></template></button></header>
+<div class="between housingSummary">
+<div class="roomTotals">224 间 · 在租 192 · 空置 32</div><select id="aptFilter" aria-label="选择公寓" data-choice="" aria-hidden="true"><option value="-1">全部公寓</option><option value="0">青禾里</option><option value="1">云庭</option><option value="2">望江居</option></select>
+<button type="button" class="choiceTrigger" aria-haspopup="dialog" aria-expanded="false" data-empty="false" aria-label="选择公寓，全部公寓" aria-invalid="false"><span>全部公寓</span><template data-icon="i33"></template></button></div>
+<div class="between viewbar">
+<div class="legend roomKey"><b>房间速览</b><span class="compactKeys"><span class="roomStatusTag">在租</span><span class="roomStatusTag vac">空置</span><span class="roomStatusTag repairKey">维修中</span></span></div>
+<div class="slider" style="--idx:0"><i></i>
+<button type="button" data-do="mode:0" class="" title="速览" aria-label="速览" aria-pressed="true"><template data-icon="i26"></template></button>
+<button type="button" data-do="mode:1" class="" title="日历" aria-label="日历" aria-pressed="false"><template data-icon="i34"></template></button>
+<button type="button" data-do="mode:2" class="" title="列表" aria-label="列表" aria-pressed="false"><template data-icon="i35"></template></button></div></div>
+<div class="stack">
+<div class="grid">
+<div class="stickyGroup" id="apt0">
+<div class="between groupBar">
+<button type="button" data-do="apt:0" class=""><h3>青禾里</h3><span class="arrow"><template data-icon="i19"></template></span></button><small>172 租 · 28 空</small></div>
+<div class="card pad roomScroll">
+<div class="rooms" style="width:1089px;grid-template-columns:29px repeat(20,minmax(45px,1fr))"><small>10F</small>
+<button type="button" data-do="room:0-1001" class="rent" aria-label="1001 在租 将退房">1001<span class="changeMark">将退房</span></button>
+<button type="button" data-do="room:0-1002" class="rent" aria-label="1002 在租 将入住">1002<span class="changeMark">将入住</span></button>
+<button type="button" data-do="room:0-1003" class="free" aria-label="1003 空置">1003</button>
+<button type="button" data-do="room:0-1004" class="rent" aria-label="1004 在租">1004</button>
+<button type="button" data-do="room:0-1005" class="rent" aria-label="1005 在租">1005</button>
+<button type="button" data-do="room:0-1006" class="rent" aria-label="1006 在租">1006</button>
+<button type="button" data-do="room:0-1007" class="rent" aria-label="1007 在租">1007</button>
+<button type="button" data-do="room:0-1008" class="rent" aria-label="1008 在租">1008</button>
+<button type="button" data-do="room:0-1009" class="free" aria-label="1009 空置 · 待带看">1009</button>
+<button type="button" data-do="room:0-1010" class="repair" aria-label="1010 维修中">1010</button>
+<button type="button" data-do="room:0-1011" class="rent" aria-label="1011 在租">1011</button>
+<button type="button" data-do="room:0-1012" class="rent" aria-label="1012 在租">1012</button>
+<button type="button" data-do="room:0-1013" class="rent" aria-label="1013 在租">1013</button>
+<button type="button" data-do="room:0-1014" class="rent" aria-label="1014 在租">1014</button>
+<button type="button" data-do="room:0-1015" class="rent" aria-label="1015 在租">1015</button>
+<button type="button" data-do="room:0-1016" class="rent" aria-label="1016 在租">1016</button>
+<button type="button" data-do="room:0-1017" class="rent" aria-label="1017 在租">1017</button>
+<button type="button" data-do="room:0-1018" class="rent" aria-label="1018 在租">1018</button>
+<button type="button" data-do="room:0-1019" class="rent" aria-label="1019 在租">1019</button>
+<button type="button" data-do="room:0-1020" class="free" aria-label="1020 空置 已预订">1020<span class="bookingMark">已预订</span></button><small>9F</small>
+<button type="button" data-do="room:0-901" class="free" aria-label="901 空置 已预订">901<span class="bookingMark">已预订</span></button>
+<button type="button" data-do="room:0-902" class="rent" aria-label="902 在租">902</button>
+<button type="button" data-do="room:0-903" class="rent" aria-label="903 在租">903</button>
+<button type="button" data-do="room:0-904" class="rent" aria-label="904 在租">904</button>
+<button type="button" data-do="room:0-905" class="rent" aria-label="905 在租">905</button>
+<button type="button" data-do="room:0-906" class="rent" aria-label="906 在租">906</button>
+<button type="button" data-do="room:0-907" class="rent" aria-label="907 在租">907</button>
+<button type="button" data-do="room:0-908" class="free" aria-label="908 空置 · 待带看">908</button>
+<button type="button" data-do="room:0-909" class="rent" aria-label="909 在租">909</button>
+<button type="button" data-do="room:0-910" class="rent" aria-label="910 在租">910</button>
+<button type="button" data-do="room:0-911" class="rent" aria-label="911 在租">911</button>
+<button type="button" data-do="room:0-912" class="rent" aria-label="912 在租">912</button>
+<button type="button" data-do="room:0-913" class="rent" aria-label="913 在租">913</button>
+<button type="button" data-do="room:0-914" class="rent" aria-label="914 在租">914</button>
+<button type="button" data-do="room:0-915" class="rent" aria-label="915 在租">915</button>
+<button type="button" data-do="room:0-916" class="free" aria-label="916 空置 已预订">916<span class="bookingMark">已预订</span></button>
+<button type="button" data-do="room:0-917" class="rent" aria-label="917 在租">917</button>
+<button type="button" data-do="room:0-918" class="rent" aria-label="918 在租">918</button>
+<button type="button" data-do="room:0-919" class="rent" aria-label="919 在租">919</button>
+<button type="button" data-do="room:0-920" class="rent" aria-label="920 在租">920</button><small>8F</small>
+<button type="button" data-do="room:0-801" class="rent" aria-label="801 在租">801</button>
+<button type="button" data-do="room:0-802" class="rent" aria-label="802 在租">802</button>
+<button type="button" data-do="room:0-803" class="rent" aria-label="803 在租">803</button>
+<button type="button" data-do="room:0-804" class="rent" aria-label="804 在租">804</button>
+<button type="button" data-do="room:0-805" class="rent" aria-label="805 在租">805</button>
+<button type="button" data-do="room:0-806" class="free" aria-label="806 空置 已预订">806<span class="bookingMark">已预订</span></button>
+<button type="button" data-do="room:0-807" class="rent" aria-label="807 在租">807</button>
+<button type="button" data-do="room:0-808" class="rent" aria-label="808 在租">808</button>
+<button type="button" data-do="room:0-809" class="rent" aria-label="809 在租">809</button>
+<button type="button" data-do="room:0-810" class="rent" aria-label="810 在租">810</button>
+<button type="button" data-do="room:0-811" class="rent" aria-label="811 在租">811</button>
+<button type="button" data-do="room:0-812" class="rent" aria-label="812 在租">812</button>
+<button type="button" data-do="room:0-813" class="rent" aria-label="813 在租">813</button>
+<button type="button" data-do="room:0-814" class="rent" aria-label="814 在租">814</button>
+<button type="button" data-do="room:0-815" class="rent" aria-label="815 在租">815</button>
+<button type="button" data-do="room:0-816" class="rent" aria-label="816 在租">816</button>
+<button type="button" data-do="room:0-817" class="rent" aria-label="817 在租">817</button>
+<button type="button" data-do="room:0-818" class="rent" aria-label="818 在租">818</button>
+<button type="button" data-do="room:0-819" class="free" aria-label="819 空置 · 待带看">819</button>
+<button type="button" data-do="room:0-820" class="rent" aria-label="820 在租">820</button><small>7F</small>
+<button type="button" data-do="room:0-701" class="rent" aria-label="701 在租">701</button>
+<button type="button" data-do="room:0-702" class="rent" aria-label="702 在租">702</button>
+<button type="button" data-do="room:0-703" class="rent" aria-label="703 在租">703</button>
+<button type="button" data-do="room:0-704" class="free" aria-label="704 空置 已预订">704<span class="bookingMark">已预订</span></button>
+<button type="button" data-do="room:0-705" class="rent" aria-label="705 在租">705</button>
+<button type="button" data-do="room:0-706" class="rent" aria-label="706 在租">706</button>
+<button type="button" data-do="room:0-707" class="rent" aria-label="707 在租">707</button>
+<button type="button" data-do="room:0-708" class="rent" aria-label="708 在租">708</button>
+<button type="button" data-do="room:0-709" class="rent" aria-label="709 在租">709</button>
+<button type="button" data-do="room:0-710" class="rent" aria-label="710 在租">710</button>
+<button type="button" data-do="room:0-711" class="rent" aria-label="711 在租">711</button>
+<button type="button" data-do="room:0-712" class="rent" aria-label="712 在租">712</button>
+<button type="button" data-do="room:0-713" class="free" aria-label="713 空置 · 待带看">713</button>
+<button type="button" data-do="room:0-714" class="free" aria-label="714 空置">714</button>
+<button type="button" data-do="room:0-715" class="rent" aria-label="715 在租">715</button>
+<button type="button" data-do="room:0-716" class="rent" aria-label="716 在租">716</button>
+<button type="button" data-do="room:0-717" class="rent" aria-label="717 在租">717</button>
+<button type="button" data-do="room:0-718" class="rent" aria-label="718 在租">718</button>
+<button type="button" data-do="room:0-719" class="rent" aria-label="719 在租">719</button>
+<button type="button" data-do="room:0-720" class="rent" aria-label="720 在租">720</button><small>6F</small>
+<button type="button" data-do="room:0-601" class="rent" aria-label="601 在租">601</button>
+<button type="button" data-do="room:0-602" class="free" aria-label="602 空置 · 待带看">602</button>
+<button type="button" data-do="room:0-603" class="rent" aria-label="603 在租">603</button>
+<button type="button" data-do="room:0-604" class="rent" aria-label="604 在租">604</button>
+<button type="button" data-do="room:0-605" class="rent" aria-label="605 在租">605</button>
+<button type="button" data-do="room:0-606" class="rent" aria-label="606 在租">606</button>
+<button type="button" data-do="room:0-607" class="rent" aria-label="607 在租">607</button>
+<button type="button" data-do="room:0-608" class="rent" aria-label="608 在租">608</button>
+<button type="button" data-do="room:0-609" class="free" aria-label="609 空置">609</button>
+<button type="button" data-do="room:0-610" class="rent" aria-label="610 在租">610</button>
+<button type="button" data-do="room:0-611" class="rent" aria-label="611 在租">611</button>
+<button type="button" data-do="room:0-612" class="rent" aria-label="612 在租">612</button>
+<button type="button" data-do="room:0-613" class="rent" aria-label="613 在租">613</button>
+<button type="button" data-do="room:0-614" class="rent" aria-label="614 在租">614</button>
+<button type="button" data-do="room:0-615" class="rent" aria-label="615 在租">615</button>
+<button type="button" data-do="room:0-616" class="rent" aria-label="616 在租">616</button>
+<button type="button" data-do="room:0-617" class="free" aria-label="617 空置 已预订">617<span class="bookingMark">已预订</span></button>
+<button type="button" data-do="room:0-618" class="rent" aria-label="618 在租">618</button>
+<button type="button" data-do="room:0-619" class="rent" aria-label="619 在租">619</button>
+<button type="button" data-do="room:0-620" class="rent" aria-label="620 在租">620</button><small>5F</small>
+<button type="button" data-do="room:0-501" class="rent" aria-label="501 在租">501</button>
+<button type="button" data-do="room:0-502" class="rent" aria-label="502 在租">502</button>
+<button type="button" data-do="room:0-503" class="rent" aria-label="503 在租">503</button>
+<button type="button" data-do="room:0-504" class="rent" aria-label="504 在租">504</button>
+<button type="button" data-do="room:0-505" class="repair" aria-label="505 维修中">505</button>
+<button type="button" data-do="room:0-506" class="rent" aria-label="506 在租">506</button>
+<button type="button" data-do="room:0-507" class="rent" aria-label="507 在租">507</button>
+<button type="button" data-do="room:0-508" class="rent" aria-label="508 在租">508</button>
+<button type="button" data-do="room:0-509" class="rent" aria-label="509 在租">509</button>
+<button type="button" data-do="room:0-510" class="rent" aria-label="510 在租">510</button>
+<button type="button" data-do="room:0-511" class="rent" aria-label="511 在租">511</button>
+<button type="button" data-do="room:0-512" class="rent" aria-label="512 在租">512</button>
+<button type="button" data-do="room:0-513" class="rent" aria-label="513 在租">513</button>
+<button type="button" data-do="room:0-514" class="rent" aria-label="514 在租">514</button>
+<button type="button" data-do="room:0-515" class="free" aria-label="515 空置 · 待带看">515</button>
+<button type="button" data-do="room:0-516" class="rent" aria-label="516 在租">516</button>
+<button type="button" data-do="room:0-517" class="rent" aria-label="517 在租">517</button>
+<button type="button" data-do="room:0-518" class="rent" aria-label="518 在租">518</button>
+<button type="button" data-do="room:0-519" class="rent" aria-label="519 在租">519</button>
+<button type="button" data-do="room:0-520" class="free" aria-label="520 空置 已预订">520<span class="bookingMark">已预订</span></button><small>4F</small>
+<button type="button" data-do="room:0-401" class="rent" aria-label="401 在租">401</button>
+<button type="button" data-do="room:0-402" class="rent" aria-label="402 在租">402</button>
+<button type="button" data-do="room:0-403" class="rent" aria-label="403 在租">403</button>
+<button type="button" data-do="room:0-404" class="rent" aria-label="404 在租">404</button>
+<button type="button" data-do="room:0-405" class="rent" aria-label="405 在租">405</button>
+<button type="button" data-do="room:0-406" class="rent" aria-label="406 在租">406</button>
+<button type="button" data-do="room:0-407" class="free" aria-label="407 空置 · 待带看">407</button>
+<button type="button" data-do="room:0-408" class="rent" aria-label="408 在租">408</button>
+<button type="button" data-do="room:0-409" class="rent" aria-label="409 在租">409</button>
+<button type="button" data-do="room:0-410" class="rent" aria-label="410 在租">410</button>
+<button type="button" data-do="room:0-411" class="rent" aria-label="411 在租">411</button>
+<button type="button" data-do="room:0-412" class="rent" aria-label="412 在租">412</button>
+<button type="button" data-do="room:0-413" class="rent" aria-label="413 在租">413</button>
+<button type="button" data-do="room:0-414" class="rent" aria-label="414 在租">414</button>
+<button type="button" data-do="room:0-415" class="rent" aria-label="415 在租">415</button>
+<button type="button" data-do="room:0-416" class="rent" aria-label="416 在租">416</button>
+<button type="button" data-do="room:0-417" class="rent" aria-label="417 在租">417</button>
+<button type="button" data-do="room:0-418" class="rent" aria-label="418 在租">418</button>
+<button type="button" data-do="room:0-419" class="rent" aria-label="419 在租">419</button>
+<button type="button" data-do="room:0-420" class="rent" aria-label="420 在租">420</button><small>3F</small>
+<button type="button" data-do="room:0-301" class="rent" aria-label="301 在租">301</button>
+<button type="button" data-do="room:0-302" class="rent" aria-label="302 在租">302</button>
+<button type="button" data-do="room:0-303" class="free" aria-label="303 空置 · 待带看">303</button>
+<button type="button" data-do="room:0-304" class="rent" aria-label="304 在租">304</button>
+<button type="button" data-do="room:0-305" class="rent" aria-label="305 在租">305</button>
+<button type="button" data-do="room:0-306" class="rent" aria-label="306 在租">306</button>
+<button type="button" data-do="room:0-307" class="rent" aria-label="307 在租">307</button>
+<button type="button" data-do="room:0-308" class="rent" aria-label="308 在租">308</button>
+<button type="button" data-do="room:0-309" class="rent" aria-label="309 在租">309</button>
+<button type="button" data-do="room:0-310" class="rent" aria-label="310 在租">310</button>
+<button type="button" data-do="room:0-311" class="free" aria-label="311 空置 已预订">311<span class="bookingMark">已预订</span></button>
+<button type="button" data-do="room:0-312" class="free" aria-label="312 空置">312</button>
+<button type="button" data-do="room:0-313" class="rent" aria-label="313 在租">313</button>
+<button type="button" data-do="room:0-314" class="rent" aria-label="314 在租">314</button>
+<button type="button" data-do="room:0-315" class="rent" aria-label="315 在租">315</button>
+<button type="button" data-do="room:0-316" class="rent" aria-label="316 在租">316</button>
+<button type="button" data-do="room:0-317" class="rent" aria-label="317 在租">317</button>
+<button type="button" data-do="room:0-318" class="free" aria-label="318 空置 · 待带看">318</button>
+<button type="button" data-do="room:0-319" class="rent" aria-label="319 在租">319</button>
+<button type="button" data-do="room:0-320" class="rent" aria-label="320 在租">320</button><small>2F</small>
+<button type="button" data-do="room:0-201" class="rent" aria-label="201 在租">201</button>
+<button type="button" data-do="room:0-202" class="rent" aria-label="202 在租">202</button>
+<button type="button" data-do="room:0-203" class="rent" aria-label="203 在租">203</button>
+<button type="button" data-do="room:0-204" class="free" aria-label="204 空置 · 待带看">204</button>
+<button type="button" data-do="room:0-205" class="rent" aria-label="205 在租">205</button>
+<button type="button" data-do="room:0-206" class="rent" aria-label="206 在租">206</button>
+<button type="button" data-do="room:0-207" class="rent" aria-label="207 在租">207</button>
+<button type="button" data-do="room:0-208" class="rent" aria-label="208 在租">208</button>
+<button type="button" data-do="room:0-209" class="rent" aria-label="209 在租">209</button>
+<button type="button" data-do="room:0-210" class="rent" aria-label="210 在租">210</button>
+<button type="button" data-do="room:0-211" class="rent" aria-label="211 在租">211</button>
+<button type="button" data-do="room:0-212" class="rent" aria-label="212 在租">212</button>
+<button type="button" data-do="room:0-213" class="rent" aria-label="213 在租">213</button>
+<button type="button" data-do="room:0-214" class="rent" aria-label="214 在租">214</button>
+<button type="button" data-do="room:0-215" class="rent" aria-label="215 在租">215</button>
+<button type="button" data-do="room:0-216" class="rent" aria-label="216 在租">216</button>
+<button type="button" data-do="room:0-217" class="rent" aria-label="217 在租">217</button>
+<button type="button" data-do="room:0-218" class="rent" aria-label="218 在租">218</button>
+<button type="button" data-do="room:0-219" class="free" aria-label="219 空置 已预订">219<span class="bookingMark">已预订</span></button>
+<button type="button" data-do="room:0-220" class="rent" aria-label="220 在租">220</button><small>1F</small>
+<button type="button" data-do="room:0-101" class="rent" aria-label="101 在租">101</button>
+<button type="button" data-do="room:0-102" class="free" aria-label="102 空置 已预订">102<span class="bookingMark">已预订</span></button>
+<button type="button" data-do="room:0-103" class="rent" aria-label="103 在租">103</button>
+<button type="button" data-do="room:0-104" class="rent" aria-label="104 在租">104</button>
+<button type="button" data-do="room:0-105" class="rent" aria-label="105 在租">105</button>
+<button type="button" data-do="room:0-106" class="rent" aria-label="106 在租">106</button>
+<button type="button" data-do="room:0-107" class="rent" aria-label="107 在租">107</button>
+<button type="button" data-do="room:0-108" class="repair" aria-label="108 维修中">108</button>
+<button type="button" data-do="room:0-109" class="rent" aria-label="109 在租">109</button>
+<button type="button" data-do="room:0-110" class="rent" aria-label="110 在租">110</button>
+<button type="button" data-do="room:0-111" class="rent" aria-label="111 在租">111</button>
+<button type="button" data-do="room:0-112" class="rent" aria-label="112 在租">112</button>
+<button type="button" data-do="room:0-113" class="rent" aria-label="113 在租">113</button>
+<button type="button" data-do="room:0-114" class="rent" aria-label="114 在租">114</button>
+<button type="button" data-do="room:0-115" class="rent" aria-label="115 在租">115</button>
+<button type="button" data-do="room:0-116" class="free" aria-label="116 空置 · 待带看">116</button>
+<button type="button" data-do="room:0-117" class="rent" aria-label="117 在租">117</button>
+<button type="button" data-do="room:0-118" class="rent" aria-label="118 在租">118</button>
+<button type="button" data-do="room:0-119" class="rent" aria-label="119 在租">119</button>
+<button type="button" data-do="room:0-120" class="rent" aria-label="120 在租">120</button></div></div></div>
+<div class="stickyGroup" id="apt1">
+<div class="between groupBar">
+<button type="button" data-do="apt:1" class=""><h3>云庭</h3><span class="arrow"><template data-icon="i19"></template></span></button><small>10 租 · 2 空</small></div>
+<div class="card pad roomScroll">
+<div class="rooms" style="width:241px;grid-template-columns:29px repeat(4,minmax(45px,1fr))"><small>3F</small>
+<button type="button" data-do="room:1-301" class="rent" aria-label="301 在租">301</button>
+<button type="button" data-do="room:1-302" class="rent" aria-label="302 在租">302</button>
+<button type="button" data-do="room:1-303" class="rent" aria-label="303 在租">303</button>
+<button type="button" data-do="room:1-304" class="repair" aria-label="304 维修中">304</button><small>2F</small>
+<button type="button" data-do="room:1-201" class="rent" aria-label="201 在租">201</button>
+<button type="button" data-do="room:1-202" class="free" aria-label="202 空置 已预订">202<span class="bookingMark">已预订</span></button>
+<button type="button" data-do="room:1-203" class="rent" aria-label="203 在租">203</button>
+<button type="button" data-do="room:1-204" class="rent" aria-label="204 在租">204</button><small>1F</small>
+<button type="button" data-do="room:1-101" class="rent" aria-label="101 在租">101</button>
+<button type="button" data-do="room:1-102" class="rent" aria-label="102 在租">102</button>
+<button type="button" data-do="room:1-103" class="rent" aria-label="103 在租">103</button>
+<button type="button" data-do="room:1-104" class="rent" aria-label="104 在租">104</button></div></div></div>
+<div class="stickyGroup" id="apt2">
+<div class="between groupBar">
+<button type="button" data-do="apt:2" class=""><h3>望江居</h3><span class="arrow"><template data-icon="i19"></template></span></button><small>10 租 · 2 空</small></div>
+<div class="card pad roomScroll">
+<div class="rooms" style="width:241px;grid-template-columns:29px repeat(4,minmax(45px,1fr))"><small>3F</small>
+<button type="button" data-do="room:2-301" class="rent" aria-label="301 在租">301</button>
+<button type="button" data-do="room:2-302" class="rent" aria-label="302 在租">302</button>
+<button type="button" data-do="room:2-303" class="rent" aria-label="303 在租">303</button>
+<button type="button" data-do="room:2-304" class="rent" aria-label="304 在租">304</button><small>2F</small>
+<button type="button" data-do="room:2-201" class="rent" aria-label="201 在租">201</button>
+<button type="button" data-do="room:2-202" class="rent" aria-label="202 在租">202</button>
+<button type="button" data-do="room:2-203" class="free" aria-label="203 空置 已预订">203<span class="bookingMark">已预订</span></button>
+<button type="button" data-do="room:2-204" class="rent" aria-label="204 在租">204</button><small>1F</small>
+<button type="button" data-do="room:2-101" class="free" aria-label="101 空置 · 待带看">101</button>
+<button type="button" data-do="room:2-102" class="rent" aria-label="102 在租">102</button>
+<button type="button" data-do="room:2-103" class="rent" aria-label="103 在租">103</button>
+<button type="button" data-do="room:2-104" class="rent" aria-label="104 在租">104</button></div></div></div></div></div>
+</div></main></div>
+<dialog class="sheet"></dialog>
+<script src="icons.js"></script>
+<script src="nav.js"></script>
+<script src="panels/apartments.js"></script>
+<script src="panels/recruit.js"></script>
+<script src="panels/management.js"></script>
+<script src="panels/home.js"></script>
+<script src="panels/buildings.js"></script>
+<script src="panels/rooms.js"></script>
+<script src="panels/visits.js"></script>
+<script src="panels/leases.js"></script>
+<script src="panels/finance.js"></script>
+<script src="panels/operations.js"></script>
+<script src="panels/profile.js"></script>
+<script src="navigation.js"></script>
+</body></html>
