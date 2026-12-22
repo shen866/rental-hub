@@ -16,7 +16,7 @@ export function ApartmentPage({
   const [params, set] = useSearchParams();
   const busy = useIsMutating() > 0;
   const view = params.get('view');
-  const id = params.get('apt') ?? scope.apartments[0]?.apartmentId;
+  const id = params.get('apt') ?? '';
   const member = scope.apartments.find((a) => a.apartmentId === id);
   if (!scope.apartments.length)
     return <Notice message="当前公寓组合没有可操作的公寓" />;
@@ -39,7 +39,13 @@ export function ApartmentPage({
           }
           options={[
             ...(!member
-              ? [{ value: '', label: '请重新选择公寓', disabled: true }]
+              ? [
+                  {
+                    value: '',
+                    label: id ? '请重新选择公寓' : '请选择公寓',
+                    disabled: true,
+                  },
+                ]
               : []),
             ...scope.apartments.map((a) => ({
               value: a.apartmentId,
@@ -53,9 +59,9 @@ export function ApartmentPage({
           <CashRecovery member={member} />
           {children(id)}
         </Flex>
-      ) : (
+      ) : id ? (
         <Notice message="原公寓不在当前公寓组合中，请重新选择" />
-      )}
+      ) : null}
     </Flex>
   );
 }

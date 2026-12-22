@@ -1,16 +1,25 @@
 import { clsx } from 'clsx';
-import { useContext, type CSSProperties } from 'react';
+import { useContext, useState, type CSSProperties } from 'react';
 import { MeterPicker } from '../pages/meter-readings/MeterPicker';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Entry } from '../auth/entry';
 import { surfaceClasses } from '../components/ui/styles';
-import { Button, Icon, StickyGroup } from '../components/ui';
-import { groups } from './directoryItems';
+import {
+  Button,
+  Empty,
+  Icon,
+  SearchField,
+  StickyGroup,
+} from '../components/ui';
+import { directorySections } from './directoryItems';
 
 /** 按业务模块分组，只暴露已有真实办理流程的操作。 */
 export default function Directory({ onNavigate }: { onNavigate?: () => void }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const open = useContext(Entry);
+  const [keyword, setKeyword] = useState('');
+  const sections = directorySections(keyword);
   const reading =
     location.pathname === '/all' &&
     new URLSearchParams(location.search).get('view') === 'read';
@@ -19,11 +28,29 @@ export default function Directory({ onNavigate }: { onNavigate?: () => void }) {
       void navigate(-1);
     else void navigate('/all', { replace: true });
   }
-  const open = useContext(Entry);
   return (
     <div className="tw:flex tw:flex-col">
       {reading && <MeterPicker close={closeReading} />}
-      {groups.map(([title, tone, items], index) => (
+      <SearchField
+        aria-label="搜索功能"
+        placeholder="搜索功能或分类"
+        value={keyword}
+        onChange={setKeyword}
+      />
+      <div aria-live="polite">
+        {!sections.length ? (
+          <Empty>没有匹配的功能，请换个关键词</Empty>
+        ) : (
+          keyword.trim() && (
+            <span className="tw:sr-only">
+              找到{' '}
+              {sections.reduce((sum, section) => sum + section.items.length, 0)}{' '}
+              个功能
+            </span>
+          )
+        )}
+      </div>
+      {sections.map(({ title, tone, items }, index) => (
         <StickyGroup
           sticky={!!onNavigate}
           key={tone}
@@ -59,7 +86,10 @@ export default function Directory({ onNavigate }: { onNavigate?: () => void }) {
                 </>
               );
               const handleSelect =
-                target === 'create' || target === 'join' || target === 'team'
+                target === 'create' ||
+                target === 'join' ||
+                target === 'team' ||
+                target === 'fees'
                   ? () => open(target)
                   : undefined;
               return handleSelect ? (
@@ -75,7 +105,7 @@ export default function Directory({ onNavigate }: { onNavigate?: () => void }) {
                 <Link
                   key={name}
                   className={directoryItemClasses}
-                  to={target ?? '/'}
+                  to={target}
                   state={
                     target === '/all?view=read'
                       ? { fromDirectory: true }

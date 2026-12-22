@@ -22,7 +22,7 @@ function fields(f: FormData) {
   };
 }
 /** 已签费用保留原约名称，设置仅影响后续选择。 */
-export function Fees({ id: apt }: { id?: string }) {
+export function Fees({ id: apt }: { id: string }) {
   const { can, label } = useScope();
   const [creating, create] = useState<string>();
   return (

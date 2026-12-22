@@ -20,7 +20,7 @@ import {
 import type { LeaseSelection } from './LeaseDetails';
 
 export const directories = {
-  people: '租客与房东',
+  people: '通讯录',
   archive: '办理记录',
   handoverLog: '交接结算单',
   CHECKOUT: '退房结算',

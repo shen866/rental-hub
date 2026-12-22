@@ -25,7 +25,7 @@ import {
 } from '../components/ui/styles';
 import { Button, Drawer, Icon } from '../components/ui';
 import { operations } from '../pages/operations/routes';
-import TeamPicker from '../pages/team/TeamPicker';
+import ManagementApartmentPicker from './ManagementApartmentPicker';
 import Directory from './Directory';
 import { viewTitles } from './directoryItems';
 import { PageHeader } from './PageHeader';
@@ -80,10 +80,13 @@ export default function ManagementShell({
   const managingApartments = useMatch('/apartments');
   const teamApartmentId = useMatch('/apartments/:apartmentId/team')?.params
     .apartmentId;
+  const feeApartmentId = pathname === '/fees' ? params.get('apt') : null;
+  const pickingFees = pathname === '/fees' && !feeApartmentId;
   const personal = pathname === '/profile' || pathname.startsWith('/profile/');
 
   const apartmentFilter =
     teamApartmentId ??
+    feeApartmentId ??
     (pathname === '/bills' || pathname === '/leases'
       ? params.get('apt')
       : null);
@@ -155,7 +158,11 @@ export default function ManagementShell({
       }
       apartmentFilter={apartmentFilter}
       permission={permission}
-      selection={managingApartments || teamApartmentId ? all : selection}
+      selection={
+        managingApartments || teamApartmentId || feeApartmentId
+          ? all
+          : selection
+      }
       refresh={refresh}
       rename={(id, name) => {
         if (selection.type === 'APARTMENT' && selection.id === id) {
@@ -203,7 +210,31 @@ export default function ManagementShell({
           '/imports': '数据迁移',
           '/assistant': '小栖 AI',
         }[pathname] ?? '全部功能'));
+  function selectTeam(id: string) {
+    close();
+    void navigate('/apartments/' + id + '/team', {
+      state: { fromTeamPicker: true },
+    });
+  }
+  function selectFees(id: string) {
+    close();
+    void navigate('/fees?apt=' + encodeURIComponent(id), {
+      state: { fromFeePicker: !pickingFees },
+    });
+  }
+  function closePicker() {
+    if (pickingFees) void navigate('/all', { replace: true });
+    else close();
+  }
   function back() {
+    if (
+      feeApartmentId &&
+      (location.state as { fromFeePicker?: boolean } | null)?.fromFeePicker
+    ) {
+      void navigate(-1);
+      setPanel('fees');
+      return;
+    }
     if (teamApartmentId) {
       const state = location.state as {
         fromApartmentDetail?: boolean;
@@ -323,7 +354,9 @@ export default function ManagementShell({
             </PageHeader>
 
             {accountStatus ??
-              (managingGroups ? (
+              (pickingFees ? (
+                <Directory />
+              ) : managingGroups ? (
                 <Outlet context={{ current: selection, selectScope }} />
               ) : personal ? (
                 <Outlet context={selectScope} />
@@ -334,12 +367,18 @@ export default function ManagementShell({
               ))}
           </div>
         </main>
-        {panel === 'team' && !teamApartmentId && (
-          <TeamPicker
-            onClose={close}
-            onBack={primary ? () => setPanel('directory') : undefined}
-          />
-        )}
+        {!accountStatus &&
+          !teamApartmentId &&
+          !feeApartmentId &&
+          (panel === 'team' || panel === 'fees' || pickingFees) && (
+            <ManagementApartmentPicker
+              title={panel === 'team' ? '成员与岗位' : '费用类型'}
+              permission={panel === 'team' ? 'user:manage' : 'settings:manage'}
+              onSelect={panel === 'team' ? selectTeam : selectFees}
+              onClose={closePicker}
+              onBack={primary ? () => setPanel('directory') : undefined}
+            />
+          )}
         {primary && panel === 'directory' && (
           <Drawer
             grouped
