@@ -50,11 +50,11 @@ export function DateField({
   const [local, set] = useState(defaultValue);
   const value = controlled ?? local;
   const trigger = useRef<HTMLButtonElement>(null);
-  const { error, handlers, clear } = useValidation(trigger);
+  const { error, handlers, touch } = useValidation(trigger);
 
   function change(next: string) {
     if (next === value) return;
-    clear();
+    touch();
     if (controlled === undefined) set(next);
     onChange?.(next);
     notify?.();

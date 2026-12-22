@@ -6,7 +6,12 @@ import {
   type Unit,
 } from '../../components/business';
 import { flatButtonClasses, rowClasses } from '../../components/ui/styles';
-import { Button, shiftDay } from '../../components/ui';
+import {
+  Button,
+  shiftDay,
+  StickyGroup,
+  StickyToolbar,
+} from '../../components/ui';
 
 type DayState = Pick<Unit, 'tone' | 'markers'>;
 type Track = { id: string; no: string; states: DayState[] };
@@ -117,11 +122,11 @@ export function Timeline({
         }
       >
         <div className="tw:w-max tw:min-w-full">
-          <div
-            className={clsx(
-              weekStyle,
-              'tw:sticky tw:top-0 tw:z-5 tw:bg-surface tw:h-14',
-            )}
+          <StickyToolbar
+            padded={false}
+            background="surface"
+            layer={5}
+            className={clsx(weekStyle, 'tw:h-14')}
           >
             <small
               className={clsx(
@@ -168,14 +173,18 @@ export function Timeline({
                 </div>
               );
             })}
-          </div>
+          </StickyToolbar>
           {groups.map((g) => (
-            <section key={g.id} className="tw:contents">
-              <div className="tw:sticky tw:top-14 tw:z-3 tw:p-0 tw:bg-selected tw:h-8.5">
+            <StickyGroup
+              key={g.id}
+              background="selected"
+              headingClassName="tw:[--group-top:--spacing(14)] tw:z-3 tw:h-8.5"
+              header={
                 <span className="tw:sticky tw:left-2.5 tw:inline-block tw:text-caption tw:leading-8.5">
                   {g.name} {g.rooms.length} 间
                 </span>
-              </div>
+              }
+            >
               {g.rooms.map((r) => (
                 <div key={r.id} className={clsx(weekStyle, 'tw:relative')}>
                   <b
@@ -246,7 +255,7 @@ export function Timeline({
                   ))}
                 </div>
               ))}
-            </section>
+            </StickyGroup>
           ))}
         </div>
       </div>

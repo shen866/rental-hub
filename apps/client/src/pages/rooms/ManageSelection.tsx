@@ -1,7 +1,14 @@
 import { clsx } from 'clsx';
 import { useState } from 'react';
 import { Matrix, roomStatusLabels } from '../../components/business';
-import { Button, Empty, Choice, Flex, SearchField } from '../../components/ui';
+import {
+  DrawerFooter,
+  Button,
+  Empty,
+  Choice,
+  Flex,
+  SearchField,
+} from '../../components/ui';
 import { money } from '../../lib/money';
 import { type Listing } from './ListingEditor';
 import { RoomLegend } from './RoomLegend';
@@ -58,7 +65,9 @@ export function ManageSelection({
       <>
         <h3>{name}</h3>
         <small>尚未录入房间</small>
-        <Button onClick={add}>新增房间</Button>
+        <DrawerFooter>
+          <Button onClick={add}>新增房间</Button>
+        </DrawerFooter>
       </>
     );
   const rent = single?.asking ?? single?.rent;
@@ -121,36 +130,36 @@ export function ManageSelection({
           <Empty>没有符合条件的房间</Empty>
         )}
       </div>
-      <div className="tw:flex tw:items-center tw:gap-1.5">
-        <div className="tw:grid tw:grow">
-          <b>已选 {ids.length} 间</b>
-          <small className="tw:text-micro">
-            {!ids.length
-              ? '点房号多选，点楼层整选'
-              : single
-                ? single.no + ' · ' + (rent ? money(rent) : '待定价')
-                : hidden
-                  ? '含 ' + hidden + ' 间筛选外房间'
-                  : '可按需修改四项资料'}
-          </small>
+      <DrawerFooter>
+        <div className="tw:flex tw:items-center tw:gap-1.5">
+          <div className="tw:grid tw:min-w-0 tw:grow tw:wrap-anywhere">
+            <b>已选 {ids.length} 间</b>
+            <small className="tw:text-micro">
+              {!ids.length
+                ? '点房号多选，点楼层整选'
+                : single
+                  ? single.no + ' · ' + (rent ? money(rent) : '待定价')
+                  : hidden
+                    ? '含 ' + hidden + ' 间筛选外房间'
+                    : '可按需修改四项资料'}
+            </small>
+          </div>
+          {single && (
+            <Button
+              appearance="link"
+              className="tw:shrink-0"
+              onClick={() => pick(single.id)}
+            >
+              详情
+            </Button>
+          )}
+          <div className="tw:shrink-0">
+            <Button disabled={!ids.length} onClick={() => apply(ids)}>
+              批量设置
+            </Button>
+          </div>
         </div>
-        {single && (
-          <Button
-            appearance="link"
-            className="tw:shrink-0"
-            onClick={() => pick(single.id)}
-          >
-            详情
-          </Button>
-        )}
-        <Button
-          className="tw:shrink-0"
-          disabled={!ids.length}
-          onClick={() => apply(ids)}
-        >
-          批量设置
-        </Button>
-      </div>
+      </DrawerFooter>
     </>
   );
 }

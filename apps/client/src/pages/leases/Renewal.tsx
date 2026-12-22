@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
 import { Notice, OperationError } from '../../components/business';
 import {
+  DrawerFooter,
   Button,
   DateField,
   FormItem,
@@ -121,9 +122,11 @@ export default function Renewal({
         <Note>确认续租后将取消 {terms.checkoutDate} 的退房预约。</Note>
       )}
       <OperationError error={renew.error} />
-      <Button type="submit" disabled={renew.isPending || preview.isFetching}>
-        {renew.isPending ? '正在续租…' : '确认续租'}
-      </Button>
+      <DrawerFooter>
+        <Button type="submit" disabled={renew.isPending || preview.isFetching}>
+          {renew.isPending ? '正在续租…' : '确认续租'}
+        </Button>
+      </DrawerFooter>
     </FormStack>
   );
 }

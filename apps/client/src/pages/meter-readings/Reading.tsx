@@ -1,10 +1,8 @@
-import { type MeterReadingTaskDto } from '@rental-hub/api-client';
-
-import { ReadingFields } from '../../components/business';
+import type { MeterReadingTaskDto } from '@rental-hub/api-client';
 import { Grid } from '../../components/ui';
-import { Transition } from './Transition';
+import { MeterInput } from './MeterInput';
 
-/** 每项按租约及月份独立命名。 */
+/** 水、电分别使用本表的前后期边界。 */
 export function Reading({
   task,
   allow,
@@ -12,16 +10,22 @@ export function Reading({
   task: MeterReadingTaskDto;
   allow: boolean;
 }) {
-  const key = task.taskId;
   return (
-    <>
-      <ReadingFields water={key + 'w'} power={key + 'p'} suffix="读数" />
-      {allow && (
-        <Grid columns={2}>
-          <Transition title="水表" prefix={key + 'w'} />
-          <Transition title="电表" prefix={key + 'p'} />
-        </Grid>
-      )}
-    </>
+    <Grid columns={1} gap="lg">
+      <MeterInput
+        title="水表"
+        prefix={task.taskId + 'w'}
+        previous={task.previousWaterValue}
+        next={task.nextWaterValue}
+        allow={allow}
+      />
+      <MeterInput
+        title="电表"
+        prefix={task.taskId + 'p'}
+        previous={task.previousPowerValue}
+        next={task.nextPowerValue}
+        allow={allow}
+      />
+    </Grid>
   );
 }

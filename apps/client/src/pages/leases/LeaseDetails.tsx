@@ -7,11 +7,13 @@ import {
   moveInControllerList,
   type LeaseRowDto,
 } from '@rental-hub/api-client';
+import { Fragment } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import { useScope } from '../../auth/useScope';
 import { Notice, OperationError } from '../../components/business';
 import {
+  DrawerFooter,
   Button,
   FormStack,
   TextInput,
@@ -146,6 +148,7 @@ export default function LeaseDetails({
           (!s.mergedBills.length || s.settlementNetAmount === 0),
       )
     : [];
+  const SettlementActions = voidable.length === 1 ? DrawerFooter : Fragment;
 
   /** 取消预约需先向用户核对退房日期。 */
   function go(name: string) {
@@ -314,13 +317,15 @@ export default function LeaseDetails({
               label="作废原因"
               pattern=".*\S.*"
             />
-            <Button
-              tone="danger"
-              type="submit"
-              disabled={write.isPending || query.isFetching}
-            >
-              作废结算
-            </Button>
+            <SettlementActions>
+              <Button
+                tone="danger"
+                type="submit"
+                disabled={write.isPending || query.isFetching}
+              >
+                作废结算
+              </Button>
+            </SettlementActions>
           </FormStack>
         ))}
       {tab === '办理入住' && (

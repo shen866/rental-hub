@@ -22,7 +22,7 @@ panels["read:0-301"] = `<div class="sheetHead between"><span style="width:40px">
 <div class="taskPicker">
 <div class="opsBar">
 <button type="button" data-do="batchRead" class="soft textAction"><span>批量抄表</span></button>
-<button type="button" data-do="meterLog" class="soft textAction"><span>历史与纠正</span></button></div>
+</div>
 <div class="signFilters quickRoomFilters"><input id="findUnit" type="search" placeholder="公寓或房号" aria-label="搜索公寓或房号" value=""><select id="chooseBuilding" aria-label="筛选公寓"><option value="">全部公寓</option><option value="0">青禾里</option><option value="1">云庭</option><option value="2">望江居</option></select></div>
 <div class="signBody signFloors">
 <section class="stickyGroup">

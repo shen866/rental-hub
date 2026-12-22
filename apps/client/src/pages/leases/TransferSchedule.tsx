@@ -2,6 +2,7 @@ import type { ListOptionsRoomOptionDto } from '@rental-hub/api-client';
 import { type LeaseDetailResponseDto } from '@rental-hub/api-client';
 import { Brief } from '../../components/business';
 import {
+  DrawerFooter,
   Button,
   DateField,
   FormItem,
@@ -113,9 +114,7 @@ export function TransferSchedule({
             </Info>
             <Info label="到期日">{end ?? '不定期'}</Info>
           </div>
-          <Button type="button" appearance="soft" onClick={() => select('')}>
-            重新选择房间
-          </Button>
+
           <Grid columns={2}>
             <TextInput
               label="新房水表底数"
@@ -133,9 +132,15 @@ export function TransferSchedule({
             />
           </Grid>
           <TextInput label="交接说明" name="planNote" />
-          <Button type="submit" disabled={pending || !choice}>
-            {day === today ? '预留并办理换房' : '预约换房'}
-          </Button>
+          <DrawerFooter>
+            <Button type="button" appearance="soft" onClick={() => select('')}>
+              重新选择房间
+            </Button>
+
+            <Button type="submit" disabled={pending || !choice}>
+              {day === today ? '预留并办理换房' : '预约换房'}
+            </Button>
+          </DrawerFooter>
         </>
       )}
     </>

@@ -1,6 +1,13 @@
 import { FieldChange } from '../../ui/formControl';
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
+  Fragment,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
+import {
+  DrawerFooter,
   Button,
   FieldStack,
   FormStack,
@@ -9,6 +16,7 @@ import {
 } from '../../ui';
 
 export type ActionProps = {
+  inline?: boolean;
   title: string;
   children?: ReactNode;
   confirm?: string;
@@ -20,6 +28,7 @@ export type ActionProps = {
 };
 /** 保存提交快照并在确认后交给调用方，表单不依赖路由、公寓会话或请求库。 */
 export function Action({
+  inline,
   title,
   children,
   confirm,
@@ -29,6 +38,7 @@ export function Action({
   onChange,
   error,
 }: ActionProps) {
+  const Actions = inline ? Fragment : DrawerFooter;
   const ask = useConfirmation();
   const [asking, setAsking] = useState(false);
   const confirming = useRef(false);
@@ -69,13 +79,15 @@ export function Action({
         <FieldChange value={pending ? undefined : onChange}>
           {children}
         </FieldChange>
-        <Button
-          type="submit"
-          appearance={confirm ? 'plain' : 'primary'}
-          tone={confirm ? 'danger' : 'default'}
-        >
-          {title}
-        </Button>
+        <Actions>
+          <Button
+            type="submit"
+            appearance={confirm ? 'plain' : 'primary'}
+            tone={confirm ? 'danger' : 'default'}
+          >
+            {title}
+          </Button>
+        </Actions>
       </FieldStack>
       {error}
     </FormStack>

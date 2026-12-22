@@ -11,8 +11,8 @@ import {
   usePickerSearch,
   type PickerProps,
 } from '../../components/business';
-import { lineClasses, stickyGroupClasses } from '../../components/ui/styles';
-import { Button, Empty, GroupBar } from '../../components/ui';
+import { lineClasses } from '../../components/ui/styles';
+import { Button, Empty, StickyGroup } from '../../components/ui';
 import { FilterTrigger } from './FilterTrigger';
 import { RentalMatrix } from './RentalMatrix';
 import { initial, matchesViewing, release, type Candidate } from './viewing';
@@ -105,13 +105,13 @@ export function ViewingPicker({
             const groups = Array.from(Map.groupBy(rows, (r) => r.floor));
 
             return (
-              <section key={id} className={stickyGroupClasses}>
-                <GroupBar
-                  title={rows[0].apartment}
-                  count={rows.length + ' 间'}
-                />
+              <StickyGroup
+                key={id}
+                title={rows[0].apartment}
+                count={rows.length + ' 间'}
+              >
                 <RentalMatrix groups={groups} cell={cell} />
-              </section>
+              </StickyGroup>
             );
           },
         )}

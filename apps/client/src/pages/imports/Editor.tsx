@@ -27,6 +27,7 @@ export function Editor({
         {sheet.title} · {row ? '第 ' + row.rowNumber + ' 行' : '新增'}
       </h3>
       <OperatingAction
+        inline
         invalidate="apartment"
         id={id}
         title="保存并校验"
@@ -80,6 +81,7 @@ export function Editor({
       </OperatingAction>
       {row && (
         <OperatingAction
+          inline
           invalidate="apartment"
           id={id}
           title="删除记录"

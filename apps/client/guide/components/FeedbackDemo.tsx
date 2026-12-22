@@ -73,7 +73,6 @@ export function FeedbackDemo({
         grouped
         cancelLabel="取消"
 
-        className="tw:[--drawer-max-height:92dvh]"
         bodyClassName="tw:min-h-0 tw:overflow-auto tw:overscroll-contain tw:grid tw:gap-lg tw:py-lg tw:px-(--panel-x)"
         footerClassName={clsx(
           'tw:flex-none tw:grid tw:items-center tw:grid-cols-[1fr_2fr] tw:gap-[10px]',

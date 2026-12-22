@@ -1,7 +1,13 @@
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
 import { moveInControllerRecord } from '@rental-hub/api-client';
 import { OperationError } from '../../../components/business';
-import { Button, FormStack, Note, TextInput } from '../../../components/ui';
+import {
+  DrawerFooter,
+  Button,
+  FormStack,
+  Note,
+  TextInput,
+} from '../../../components/ui';
 import { useLeaseWrite } from './useLeaseWrite';
 /** 办理入住页签使用当前租约的详情快照。 */
 export function MoveIn({
@@ -43,9 +49,11 @@ export function MoveIn({
             }}
           >
             <TextInput label="交房备注" name="note" maxLength={500} required />
-            <Button type="submit" disabled={busy}>
-              确认入住交接
-            </Button>
+            <DrawerFooter>
+              <Button type="submit" disabled={busy}>
+                确认入住交接
+              </Button>
+            </DrawerFooter>
           </FormStack>
         ) : (
           <small>当前租约无需办理入住</small>

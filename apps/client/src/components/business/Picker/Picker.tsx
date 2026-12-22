@@ -4,8 +4,7 @@ import { useState } from 'react';
 import { Choice } from '../../ui/Choice/Choice';
 import { flatButtonClasses } from '../../ui/controlStyles';
 import { Empty } from '../../ui/Empty';
-import { GroupBar } from '../../ui/GroupBar';
-import { stickyGroupClasses } from '../../ui/structureStyles';
+import { StickyGroup } from '../../ui/StickyGroup';
 import { PickerSearch } from './PickerSearch';
 import {
   byFloorAndNumber,
@@ -131,20 +130,20 @@ export function Picker<T extends PickerItem>({
           ([id, rows]) => {
             const groups = Array.from(Map.groupBy(rows, (r) => r.floor));
             return groups.map(([f, units]) => (
-              <section key={id + '-' + f} className={stickyGroupClasses}>
-                <GroupBar
-                  title={
-                    <>
-                      {rows[0].apartment}
-                      {f && ' · ' + floorLabel(f)}
-                    </>
-                  }
-                  count={
-                    <>
-                      {units.length} {unit}
-                    </>
-                  }
-                />
+              <StickyGroup
+                key={id + '-' + f}
+                title={
+                  <>
+                    {rows[0].apartment}
+                    {f && ' · ' + floorLabel(f)}
+                  </>
+                }
+                count={
+                  <>
+                    {units.length} {unit}
+                  </>
+                }
+              >
                 <div
                   className={clsx(
                     'tw:gap-1.5 tw:mb-xs',
@@ -154,7 +153,7 @@ export function Picker<T extends PickerItem>({
                 >
                   {units.map(cell)}
                 </div>
-              </section>
+              </StickyGroup>
             ));
           },
         )}

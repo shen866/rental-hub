@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { useScope } from '../../auth/useScope';
 import { Notice, OperationError } from '../../components/business';
 import {
+  DrawerFooter,
   ActionGrid,
   type Action,
   Button,
@@ -113,9 +114,11 @@ export default function Recurring({
               step=".01"
               min=".01"
             />
-            <Button type="submit" disabled={save.isPending}>
-              增加约定费用
-            </Button>
+            <DrawerFooter>
+              <Button type="submit" disabled={save.isPending}>
+                增加约定费用
+              </Button>
+            </DrawerFooter>
           </FormStack>
         </>
       ),
@@ -155,9 +158,11 @@ export default function Recurring({
                   ]}
                 />
               </FormItem>
-              <Button type="submit" tone="danger" disabled={save.isPending}>
-                停用费用
-              </Button>
+              <DrawerFooter>
+                <Button type="submit" tone="danger" disabled={save.isPending}>
+                  停用费用
+                </Button>
+              </DrawerFooter>
             </FormStack>
           </>
         ),

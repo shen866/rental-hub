@@ -47,6 +47,7 @@ export function TextInput({ label, error, ...props }: TextInputProps) {
     input = (
       <textarea
         rows={3}
+        ref={validation.handlers.ref}
         {...attrs}
         {...accessibility}
         onInvalid={(event) => {
@@ -55,7 +56,7 @@ export function TextInput({ label, error, ...props }: TextInputProps) {
         }}
         onInput={(event) => {
           onInput?.(event);
-          validation.handlers.onInput();
+          validation.handlers.onInput(event);
         }}
         className={clsx(
           'tw:min-w-0 tw:w-full tw:p-2.5',
@@ -80,6 +81,7 @@ export function TextInput({ label, error, ...props }: TextInputProps) {
         {...(decimal
           ? { type: 'number', step: '0.01', inputMode: 'decimal' as const }
           : {})}
+        ref={validation.handlers.ref}
         {...attrs}
         {...accessibility}
         onInvalid={(event) => {
@@ -88,7 +90,7 @@ export function TextInput({ label, error, ...props }: TextInputProps) {
         }}
         onInput={(event) => {
           onInput?.(event);
-          validation.handlers.onInput();
+          validation.handlers.onInput(event);
         }}
         className={clsx(
           styles.control,

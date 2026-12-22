@@ -1,7 +1,12 @@
 import { clsx } from 'clsx';
 import { type ReactNode } from 'react';
-import { formFooterClasses } from '../../components/ui/styles';
-import { Button, Card, Grid, TextInput } from '../../components/ui';
+import {
+  DrawerFooter,
+  Button,
+  Card,
+  Grid,
+  TextInput,
+} from '../../components/ui';
 
 /** 临时收费选项切换时同步项目名称、单价并重置数量。 */
 export function ChargeFields({
@@ -66,6 +71,7 @@ export function ChargeFields({
           required
           label="收费项目"
           name="name"
+          pattern=".*\S.*"
           maxLength={50}
           value={name}
           onChange={(e) => rename(e.target.value)}
@@ -93,8 +99,7 @@ export function ChargeFields({
           />
         </Grid>
       </Card>
-      <div />
-      <div data-drawer-footer className={formFooterClasses}>
+      <DrawerFooter>
         {error}
         <div className="tw:flex tw:items-center tw:justify-between tw:mb-md">
           <div>
@@ -108,7 +113,7 @@ export function ChargeFields({
         <Button type="submit" disabled={disabled}>
           加入待收账单
         </Button>
-      </div>
+      </DrawerFooter>
     </>
   );
 }

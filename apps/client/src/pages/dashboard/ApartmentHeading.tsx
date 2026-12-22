@@ -5,8 +5,8 @@ import { Button } from '../../components/ui';
 const headingSummaryClasses =
   'tw:text-secondary tw:text-caption tw:max-wide:text-micro';
 const headingClasses = clsx(
-  'tw:flex tw:items-center tw:gap-md tw:justify-between tw:mb-2.5',
-  'tw:max-desktop:mb-1.75 tw:max-desktop:gap-xs',
+  'tw:flex tw:items-center tw:gap-md tw:justify-between',
+  'tw:max-desktop:gap-xs',
 );
 /** 房态加载不完整时，调用方只展示公寓数量。 */
 export function ApartmentHeading({
@@ -16,13 +16,7 @@ export function ApartmentHeading({
   actions: { manage: () => void; create: () => void };
 }) {
   return (
-    <div
-      className={clsx(
-        'tw:mt-0',
-        headingClasses,
-        'tw:max-desktop:mt-2.25 tw:sticky tw:top-0 tw:z-4 tw:bg-page tw:py-1.5',
-      )}
-    >
+    <div className={clsx('tw:mt-0', headingClasses, 'tw:py-1.5')}>
       <div className="tw:flex tw:items-center tw:gap-2.25 tw:flex-wrap tw:max-handset-wide:gap-1.5 tw:max-narrow:gap-xs">
         <h2 className="tw:max-desktop:text-section-title tw:max-narrow:text-control-size">
           公寓

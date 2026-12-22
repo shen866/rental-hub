@@ -2,6 +2,7 @@ import type { TransferHandoverDto } from '@rental-hub/api-client';
 import { type LeaseDetailResponseDto } from '@rental-hub/api-client';
 import { ReadingFields } from '../../components/business';
 import {
+  DrawerFooter,
   Button,
   DateField,
   Flex,
@@ -56,6 +57,8 @@ export function TransferTerms({
       </small>
       <ReadingFields
         water="finalWater"
+        minWater={balance.water.previousValue ?? 0}
+        minPower={balance.power.previousValue ?? 0}
         power="finalPower"
         suffix="终读数（原房）"
       />
@@ -145,9 +148,13 @@ export function TransferTerms({
         name="inspection"
         defaultValue={lease.planNote}
       />
-      <Button appearance="link" type="submit" disabled={pending}>
-        试算换房
-      </Button>
+      {!reviewing && (
+        <DrawerFooter>
+          <Button appearance="link" type="submit" disabled={pending}>
+            试算换房
+          </Button>
+        </DrawerFooter>
+      )}
     </Flex>
   );
 }

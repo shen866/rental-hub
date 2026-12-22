@@ -1,12 +1,6 @@
 import { clsx } from 'clsx';
-import { betweenClasses } from './layoutStyles';
 import styles from './structureStyles.module.css';
 
-export const groupBarClasses = clsx(
-  betweenClasses,
-  'tw:sticky tw:top-[var(--group-top,0)] tw:z-2 tw:bg-page tw:min-h-submit tw:py-0 tw:px-xs',
-  'tw:[&_button]:text-left tw:[&_button]:wrap-anywhere',
-);
 // 顶部留白随页头滚走，所有吸顶工具栏都以滚动容器的上沿为起点。
 export const mainContentClasses = clsx(
   styles.content,
@@ -21,4 +15,10 @@ export const mainFrameClasses = clsx(
   'tw:max-desktop:m-0 tw:max-desktop:px-lg tw:max-desktop:pb-23.5',
   'tw:max-compact-wide:px-2.5',
 );
-export const stickyGroupClasses = 'tw:contents';
+
+const stickyBase = 'tw:sticky tw:bg-(--sticky-bg) tw:shadow-sticky-edge';
+export const stickyBackground = {
+  page: clsx(stickyBase, 'tw:[--sticky-bg:var(--page)]'),
+  surface: clsx(stickyBase, 'tw:[--sticky-bg:var(--surface)]'),
+  selected: clsx(stickyBase, 'tw:[--sticky-bg:var(--selected)]'),
+};

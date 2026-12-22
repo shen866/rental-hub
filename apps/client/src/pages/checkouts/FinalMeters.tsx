@@ -5,8 +5,8 @@ import type {
   SettleCheckoutDto,
 } from '@rental-hub/api-client';
 import { useState } from 'react';
-import { formFooterClasses } from '../../components/ui/styles';
 import {
+  DrawerFooter,
   Button,
   Card,
   Choice,
@@ -71,11 +71,13 @@ function preview(m: FinalMeterContextDto, r: Reading) {
 }
 /** 交接前先补齐周期账单，尾期水电与最终验收在同一事务落账。 */
 export function FinalMeters({
+  hidden,
   balance,
   allow,
   busy,
   next,
 }: {
+  hidden: boolean;
   balance: CheckoutMeterBalanceDto;
   allow: boolean;
   busy: boolean;
@@ -87,6 +89,8 @@ export function FinalMeters({
   const p = preview(balance.power, power);
   return (
     <FormStack
+      hidden={hidden}
+      step
       onSubmit={(e) => {
         e.preventDefault();
         if (!busy)
@@ -201,11 +205,11 @@ export function FinalMeters({
       <small>
         先补齐周期账单，终读数和尾期费用随交接结算保存。以核对结算单为准。
       </small>
-      <div data-drawer-footer className={formFooterClasses}>
+      <DrawerFooter>
         <Button type="submit" disabled={busy}>
           {busy ? '正在出账…' : '确认抄表并出账'}
         </Button>
-      </div>
+      </DrawerFooter>
     </FormStack>
   );
 }

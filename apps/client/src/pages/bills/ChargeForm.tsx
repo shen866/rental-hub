@@ -50,12 +50,12 @@ export function ChargeForm({
     Math.round(Number(rate) * 100) * Math.round(Number(quantity) * 100);
   const amount = Math.round(product / 100) / 100;
   const balance = Number((summary.totalDueAmount + amount).toFixed(2));
-  const valid =
-    !!name.trim() &&
+  const amountError =
     Number(rate) > 0 &&
     Number(quantity) > 0 &&
-    Number.isSafeInteger(product) &&
-    amount > 0;
+    (!Number.isSafeInteger(product) || amount <= 0);
+  const valid =
+    !!name.trim() && Number(rate) > 0 && Number(quantity) > 0 && !amountError;
   const success = useSuccess();
   const save = useMutation({
     mutationFn: async () =>
@@ -81,7 +81,8 @@ export function ChargeForm({
   useDrawerBusy(save.isPending);
   return (
     <FormStack
-      className="tw:grid tw:gap-md tw:min-h-full tw:grid-rows-[auto_auto_1fr_auto]"
+      step
+      className="tw:grid tw:gap-md"
       onSubmit={(e) => {
         e.preventDefault();
         if (valid && !save.isPending) save.mutate();
@@ -132,7 +133,15 @@ export function ChargeForm({
         amount={money(amount)}
         balance={money(balance)}
         disabled={!valid || save.isPending}
-        error={<OperationError error={save.error} />}
+        error={
+          amountError ? (
+            <small role="alert">
+              请调整单价或数量，收费金额须至少为 0.01 元且在有效范围内
+            </small>
+          ) : (
+            <OperationError error={save.error} />
+          )
+        }
       />
     </FormStack>
   );

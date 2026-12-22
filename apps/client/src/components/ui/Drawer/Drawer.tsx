@@ -2,6 +2,7 @@ import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { Button } from '../Button';
+import { FooterTarget } from './DrawerFooter';
 import { DrawerActivity } from './drawerBusy';
 import { drawerBodyPadding, drawerFooterClasses } from '../layoutStyles';
 import { Modal } from '../Modal/Modal';
@@ -9,7 +10,7 @@ import { Modal } from '../Modal/Modal';
 /**
  * 任务抽屉。保留列表位置的同时查看详情或办理任务。
  * title 标明任务，onClose 退出，嵌套步骤通过 onBack 返回。
- * footer 放固定操作或提示。表单内的提交栏由表单自行布局。
+ * 操作按钮优先放 footer，内层表单可通过 DrawerFooter 放入同一操作区。
  * className、bodyClassName、footerClassName 承载页面专属布局；不传时使用默认抽屉布局。
  * 正文独立滚动，子元素布局由调用方控制。cancelLabel 用文字取消并隐藏关闭按钮。
  * 抽屉的返回与关闭拥有独立语义，写入期间禁止中断。
@@ -27,6 +28,7 @@ export default function Drawer({
   onBack,
   grouped = false,
   headerExtra,
+  headerAction,
   className = '',
   bodyClassName,
   footerClassName,
@@ -40,6 +42,7 @@ export default function Drawer({
 
   grouped?: boolean;
   headerExtra?: ReactNode;
+  headerAction?: ReactNode;
   className?: string;
   bodyClassName?: string;
   footerClassName?: string;
@@ -49,9 +52,22 @@ export default function Drawer({
   | { onBack?: () => void; cancelLabel?: never }
   | { cancelLabel: string; onBack?: never }
 )) {
+  const [footerTarget, setFooterTarget] = useState<HTMLElement | null>(null);
   const heading = useId();
   const [count, report] = useState(0);
   const busy = pending || count > 0;
+  const action = !onBack && !cancelLabel ? headerAction : undefined;
+  const closeButton = (
+    <Button
+      className={headerButtonClasses}
+      appearance="round"
+      label="关闭"
+      icon="Close"
+      iconSize={18}
+      disabled={busy}
+      onClick={onClose}
+    />
+  );
   return (
     <DrawerActivity.Provider value={report}>
       <Modal
@@ -68,7 +84,10 @@ export default function Drawer({
         <header className="tw:flex-none tw:z-5">
           <div
             className={clsx(
-              'tw:grid tw:grid-cols-[--spacing(10)_minmax(0,1fr)_--spacing(10)] tw:items-center tw:gap-sm',
+              'tw:grid tw:items-center tw:gap-sm',
+              action
+                ? 'tw:grid-cols-[1fr_auto_1fr]'
+                : 'tw:grid-cols-[--spacing(10)_minmax(0,1fr)_--spacing(10)]',
               'tw:pt-[var(--drawer-head-top,var(--bar-y))] tw:pb-(--bar-y) tw:px-(--panel-x)',
               'tw:divider-b tw:bg-surface',
             )}
@@ -96,6 +115,8 @@ export default function Drawer({
                 disabled={busy}
                 onClick={onBack}
               />
+            ) : action ? (
+              closeButton
             ) : (
               <span />
             )}
@@ -105,19 +126,7 @@ export default function Drawer({
             >
               {title}
             </h2>
-            {cancelLabel ? (
-              <span />
-            ) : (
-              <Button
-                className={headerButtonClasses}
-                appearance="round"
-                label="关闭"
-                icon="Close"
-                iconSize={18}
-                disabled={busy}
-                onClick={onClose}
-              />
-            )}
+            {cancelLabel ? <span /> : (action ?? closeButton)}
           </div>
           {headerExtra}
         </header>
@@ -130,13 +139,17 @@ export default function Drawer({
             bodyClassName ?? drawerBodyPadding,
           )}
         >
-          {children}
+          <FooterTarget value={footerTarget}>{children}</FooterTarget>
         </div>
-        {footer && (
-          <footer className={footerClassName ?? drawerFooterClasses}>
-            {footer}
-          </footer>
-        )}
+        <footer
+          ref={setFooterTarget}
+          className={clsx(
+            footerClassName ?? drawerFooterClasses,
+            'tw:empty:hidden',
+          )}
+        >
+          {footer}
+        </footer>
       </Modal>
     </DrawerActivity.Provider>
   );
@@ -146,7 +159,7 @@ const sheetClasses = clsx(
   'tw:border-0 tw:rounded-[var(--drawer-radius,var(--sheet-radius))]',
   'tw:overscroll-contain',
   'tw:p-0 tw:w-[var(--drawer-width,min(var(--sheet-width),96%))]',
-  'tw:max-h-[var(--drawer-max-height,89dvh)]',
+  'tw:max-h-[80dvh]',
   'tw:text-text',
   'tw:backdrop:[backdrop-filter:blur(var(--drawer-blur))]',
   'tw:max-desktop:m-[auto_0_0] tw:max-desktop:w-[var(--drawer-width,100%)]',

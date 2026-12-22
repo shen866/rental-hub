@@ -165,7 +165,7 @@ export default function RoomsPage() {
           <TaskDrawer
             bodyClassName={
               task === '房间管理' && id
-                ? 'tw:flex tw:flex-col tw:flex-1 tw:gap-2.5 tw:p-[--spacing(2.5)_var(--md)_var(--bar-bottom)]'
+                ? 'tw:flex tw:flex-col tw:flex-1 tw:gap-2.5 tw:py-2.5 tw:px-md'
                 : undefined
             }
             title={view === 'initialize' ? '新建公寓' : task}
@@ -292,9 +292,9 @@ export default function RoomsPage() {
 }
 
 const matrixDrawerClasses = clsx(
-  'tw:[--drawer-width:min(var(--room-manager-width),100%)] tw:[--drawer-max-height:94dvh]',
-  'tw:max-w-full tw:h-[min(var(--room-manager-height),94dvh)]',
+  'tw:[--drawer-width:min(var(--room-manager-width),100%)]',
+  'tw:max-w-full tw:h-[var(--room-manager-height)]',
   'tw:overflow-hidden',
-  'tw:max-drawer:h-dvh tw:max-drawer:[--drawer-max-height:100dvh]',
+  'tw:max-drawer:h-dvh',
   'tw:max-sheet:[--drawer-radius:0] tw:max-sheet:[--drawer-head-top:var(--bar-top)]',
 );

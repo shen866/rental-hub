@@ -85,6 +85,15 @@ export default function App() {
             />
           }
         />
+        <Route
+          path="meters"
+          element={
+            <Navigate
+              replace
+              to={{ pathname: '/rooms', search: location.search }}
+            />
+          }
+        />
         <Route path="rooms" element={<RoomsPage key={location.key} />} />
       </Route>
       <Route

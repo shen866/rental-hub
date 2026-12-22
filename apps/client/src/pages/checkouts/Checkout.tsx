@@ -16,8 +16,8 @@ import {
   OperationError,
   SettlementBreakdown,
 } from '../../components/business';
-import { formFooterClasses } from '../../components/ui/styles';
 import {
+  DrawerFooter,
   Button,
   Card,
   Choice,
@@ -213,7 +213,7 @@ export default function Checkout({
       </Note>
       <OperationError error={plan.error} />
       {scheduling ? (
-        <FormStack onSubmit={schedule}>
+        <FormStack step onSubmit={schedule}>
           <FormItem label="计划退房日期">
             <DateField
               label="计划退房日期"
@@ -242,9 +242,11 @@ export default function Checkout({
               />
             </FormItem>
           )}
-          <Button type="submit" disabled={plan.isPending}>
-            确认预约
-          </Button>
+          <DrawerFooter>
+            <Button type="submit" disabled={plan.isPending}>
+              确认预约
+            </Button>
+          </DrawerFooter>
         </FormStack>
       ) : (
         <>
@@ -263,6 +265,7 @@ export default function Checkout({
             <>
               <div hidden={!!readings}>
                 <FinalMeters
+                  hidden={!!readings}
                   balance={current}
                   allow={
                     can(apartmentId, 'meter:record') &&
@@ -275,6 +278,7 @@ export default function Checkout({
               </div>
               {readings && (
                 <FormStack
+                  step
                   className=""
                   onSubmit={calculate}
                   hidden={Boolean(review)}
@@ -297,16 +301,7 @@ export default function Checkout({
                       水 {readings.finalWaterReading} 吨 · 电{' '}
                       {readings.finalPowerReading} 度
                     </Info>
-                    <Button
-                      appearance="link"
-                      type="button"
-                      onClick={() => {
-                        prepare.reset();
-                        quote.reset();
-                      }}
-                    >
-                      返回抄表
-                    </Button>
+
                     {current.unpaidAmount > 0 &&
                       can(apartmentId, 'bill:view') &&
                       can(apartmentId, 'payment:collect') && (
@@ -411,16 +406,27 @@ export default function Checkout({
                       />
                     )}
                     <OperationError error={quote.error} />
-                    <div data-drawer-footer className={formFooterClasses}>
+                    <DrawerFooter>
+                      <Button
+                        appearance="link"
+                        type="button"
+                        onClick={() => {
+                          prepare.reset();
+                          quote.reset();
+                        }}
+                      >
+                        返回抄表
+                      </Button>
+
                       <Button type="submit">
                         {quote.isPending ? '正在试算…' : '核对结算单'}
                       </Button>
-                    </div>
+                    </DrawerFooter>
                   </FieldStack>
                 </FormStack>
               )}
               {review && (
-                <FormStack onSubmit={confirm}>
+                <FormStack step onSubmit={confirm}>
                   <SettlementBreakdown
                     title="合并结算明细"
                     items={review.items}
@@ -443,19 +449,20 @@ export default function Checkout({
                   {net !== 0 && <PaymentMethodField label="结算方式" />}
                   {!allowed && <span role="alert">没有本次收退款权限</span>}
                   <OperationError error={settle.error} />
-                  <Button
-                    appearance="link"
-                    type="button"
-                    disabled={settle.isPending}
-                    onClick={() => {
-                      void balance.refetch();
-                      quote.reset();
-                      settle.reset();
-                    }}
-                  >
-                    返回重新试算
-                  </Button>
-                  <div data-drawer-footer className={formFooterClasses}>
+                  <DrawerFooter>
+                    <Button
+                      appearance="link"
+                      type="button"
+                      disabled={settle.isPending}
+                      onClick={() => {
+                        void balance.refetch();
+                        quote.reset();
+                        settle.reset();
+                      }}
+                    >
+                      返回重新试算
+                    </Button>
+
                     <Button type="submit" disabled={!allowed || !settle.isIdle}>
                       {net < 0
                         ? '确认已退款并结算'
@@ -463,7 +470,7 @@ export default function Checkout({
                           ? '确认已补收并结算'
                           : '确认结算'}
                     </Button>
-                  </div>
+                  </DrawerFooter>
                 </FormStack>
               )}
             </>

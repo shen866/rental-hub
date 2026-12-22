@@ -24,7 +24,10 @@ export function OperatingAction({
   done,
   ...form
 }: OperatingWrite &
-  Pick<ActionProps, 'title' | 'children' | 'confirm' | 'disabled'> & {
+  Pick<
+    ActionProps,
+    'inline' | 'title' | 'children' | 'confirm' | 'disabled'
+  > & {
     done?: () => void;
   }) {
   const success = useSuccess();

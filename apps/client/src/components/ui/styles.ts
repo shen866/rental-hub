@@ -16,15 +16,10 @@ export {
   betweenClasses,
   cardClasses,
   drawerBodyPadding,
-  formFooterClasses,
   lineClasses,
   rowClasses,
   stackClasses,
   stackLayoutClasses,
   surfaceClasses,
 } from './layoutStyles';
-export {
-  mainContentClasses,
-  mainFrameClasses,
-  stickyGroupClasses,
-} from './structureStyles';
+export { mainContentClasses, mainFrameClasses } from './structureStyles';

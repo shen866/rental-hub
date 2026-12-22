@@ -104,7 +104,11 @@ export default function Profile({ logout }: { logout: () => void }) {
         )}
       </Grid>
       {section === 'security' ? (
-        <Drawer title="账号与安全" onClose={close}>
+        <Drawer
+          title="账号与安全"
+          onClose={close}
+          footer={<Button onClick={exit}>退出登录</Button>}
+        >
           <Card className="tw:[--card-background:var(--account-panel)] tw:text-inverse">
             <strong>{user.username}</strong>
             <p>{user.account.replace(/^(\d{3})\d{4}/, '$1****')}</p>
@@ -120,11 +124,11 @@ export default function Profile({ logout }: { logout: () => void }) {
             description="退出当前会话并重新登录"
             onClick={exit}
           />
-          <Button onClick={exit}>退出登录</Button>
         </Drawer>
       ) : section === 'account' ? (
         <Drawer title="个人账号" onClose={close}>
           <Submit
+            footer
             label="保存"
             done={close}
             save={(f) =>

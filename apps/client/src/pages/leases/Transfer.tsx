@@ -11,6 +11,7 @@ import { useState, type FormEvent } from 'react';
 import { useScope } from '../../auth/useScope';
 import { Brief, OperationError } from '../../components/business';
 import {
+  DrawerFooter,
   Button,
   FormStack,
   Info,
@@ -79,7 +80,8 @@ export default function Transfer({
       page,
       targetRoomId,
     ],
-    enabled: !!day,
+    enabled:
+      !!day && (!!targetRoomId || (day >= earliest && (!end || day <= end))),
     queryFn: async () => {
       const target = await scope.enter(apartmentId);
       return (
@@ -152,7 +154,7 @@ export default function Transfer({
       confirm.mutate(form.get('method') as PaymentMethod);
   }
   return (
-    <FormStack onSubmit={submit}>
+    <FormStack step onSubmit={submit}>
       <OperationError
         error={
           rooms.error ??
@@ -196,18 +198,20 @@ export default function Transfer({
             <Info label="到期日">{end ?? '不定期'}</Info>
           </div>
           {!review && (
-            <Button
-              appearance="link"
-              type="button"
-              disabled={pending}
-              onClick={() =>
-                void ask('确认取消换房预约并释放目标房间？').then((ok) => {
-                  if (ok) plan.mutate(null);
-                })
-              }
-            >
-              取消换房预约
-            </Button>
+            <DrawerFooter>
+              <Button
+                appearance="link"
+                type="button"
+                disabled={pending}
+                onClick={() =>
+                  void ask('确认取消换房预约并释放目标房间？').then((ok) => {
+                    if (ok) plan.mutate(null);
+                  })
+                }
+              >
+                取消换房预约
+              </Button>
+            </DrawerFooter>
           )}
           {day > today ? (
             <small>交接日到达后可办理换房。</small>

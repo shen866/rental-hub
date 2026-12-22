@@ -37,11 +37,6 @@ export const primaryClasses = clsx(
   'tw:enabled:hover:brightness-90 tw:enabled:hover:bg-hover tw:enabled:hover:opacity-100',
   'tw:enabled:active:bg-pressed',
 );
-export const stickyToolbarClasses = clsx(
-  'tw:sticky tw:top-0 tw:z-4',
-  'tw:bg-page',
-  'tw:-mt-1.5 tw:pt-1.5 tw:pb-[var(--toolbar-bottom,--spacing(1.5))]',
-);
 export const flatButtonClasses = styles.flatButtons;
 
 export const searchInputClasses = clsx(

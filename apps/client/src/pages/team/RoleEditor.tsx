@@ -4,7 +4,13 @@ import {
   type CreateRoleDto,
 } from '@rental-hub/api-client';
 import { useState, type FormEvent } from 'react';
-import { Button, Card, FormStack, TextInput } from '../../components/ui';
+import {
+  DrawerFooter,
+  Button,
+  Card,
+  FormStack,
+  TextInput,
+} from '../../components/ui';
 import { permissionName } from './permissions';
 
 /** 依赖的权限自动勾选，移除依赖项前提示先取消上层权限。 */
@@ -62,7 +68,9 @@ export default function RoleEditor({
           );
         })}
       </Card>
-      <Button type="submit">保存岗位</Button>
+      <DrawerFooter>
+        <Button type="submit">保存岗位</Button>
+      </DrawerFooter>
     </FormStack>
   );
 }

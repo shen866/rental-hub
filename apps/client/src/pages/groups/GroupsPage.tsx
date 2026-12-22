@@ -16,6 +16,7 @@ import { useState } from 'react';
 import { actionRowClasses } from '../../components/ui/styles';
 import { Notice } from '../../components/business';
 import {
+  DrawerFooter,
   Button,
   Card,
   Drawer,
@@ -259,24 +260,26 @@ export default function GroupsPage() {
                 }
               />
             ))}
-            <Button
-              disabled={
-                !name ||
-                (!!group && (name !== group.name || !membershipChanged))
-              }
-              onClick={() =>
-                save(() =>
-                  group
-                    ? replace(group.id, {
-                        apartmentIds: ids,
-                        version: group.version,
-                      })
-                    : create({ name, apartmentIds: ids }),
-                )
-              }
-            >
-              {group ? '保存公寓' : '创建组合'}
-            </Button>
+            <DrawerFooter>
+              <Button
+                disabled={
+                  !name ||
+                  (!!group && (name !== group.name || !membershipChanged))
+                }
+                onClick={() =>
+                  save(() =>
+                    group
+                      ? replace(group.id, {
+                          apartmentIds: ids,
+                          version: group.version,
+                        })
+                      : create({ name, apartmentIds: ids }),
+                  )
+                }
+              >
+                {group ? '保存公寓' : '创建组合'}
+              </Button>
+            </DrawerFooter>
           </FieldStack>
         </Drawer>
       )}

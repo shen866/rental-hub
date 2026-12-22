@@ -89,8 +89,10 @@ export default function ManagementShell({
   const navigate = useNavigate();
   const busy = useIsMutating() > 0;
   const operation = operations.find(([path]) => path === pathname);
-  const permission =
-    pathname === '/imports'
+  const reading = pathname === '/all' && view === 'read';
+  const permission = reading
+    ? 'bill:view'
+    : pathname === '/imports'
       ? 'import:manage'
       : (operation?.[2] ??
         (managingApartments
@@ -324,7 +326,7 @@ export default function ManagementShell({
                 <Outlet context={{ current: selection, selectScope }} />
               ) : personal ? (
                 <Outlet context={selectScope} />
-              ) : pathname === '/all' ? (
+              ) : pathname === '/all' && !reading ? (
                 <Outlet />
               ) : (
                 operatingView

@@ -1,6 +1,11 @@
 import { leaseContractsControllerUpload } from '@rental-hub/api-client';
 import { OperationError } from '../../../components/business';
-import { Button, FormStack, TextInput } from '../../../components/ui';
+import {
+  DrawerFooter,
+  Button,
+  FormStack,
+  TextInput,
+} from '../../../components/ui';
 import { MAX_FILES } from './contractFilesLimit';
 import { useLeaseWrite } from './useLeaseWrite';
 
@@ -47,9 +52,11 @@ export function UploadContract({
           name="file"
         />
         <small>最多 {MAX_FILES} 份，每份不超过 10 MB</small>
-        <Button type="submit" disabled={busy}>
-          上传附件
-        </Button>
+        <DrawerFooter>
+          <Button type="submit" disabled={busy}>
+            上传附件
+          </Button>
+        </DrawerFooter>
       </FormStack>
     </>
   );

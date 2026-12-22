@@ -37,7 +37,6 @@ panels["hub"] = `<div class="sheetHead between"><span style="width:40px"></span>
 <button type="button" data-do="charge" class="directoryItem"><template data-icon="i73"></template><span>临时收费</span></button>
 <button type="button" data-do="failures" class="directoryItem"><template data-icon="i74"></template><span>出账异常</span></button>
 <button type="button" data-do="read" class="directoryItem"><template data-icon="i14"></template><span>水电抄表</span></button>
-<button type="button" data-do="meterLog" class="directoryItem"><template data-icon="i75"></template><span>抄表记录</span></button>
 <button type="button" data-do="feeTypes" class="directoryItem"><template data-icon="i76"></template><span>费用类型</span></button></div></section>
 <section style="--module-color:var(--dashboard)"><h3>收支与经营</h3>
 <div class="hub card">

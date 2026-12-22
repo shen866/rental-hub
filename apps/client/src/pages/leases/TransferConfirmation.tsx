@@ -4,7 +4,7 @@ import {
   PaymentMethodField,
   SettlementBreakdown,
 } from '../../components/business';
-import { Button } from '../../components/ui';
+import { DrawerFooter, Button } from '../../components/ui';
 import { money } from '../../lib/money';
 /** 核对同一份试算的收付金额与交接读数。 */
 export function TransferConfirmation({
@@ -73,17 +73,19 @@ export function TransferConfirmation({
         ]}
       />
       {net !== 0 && <PaymentMethodField />}
-      <Button type="submit" disabled={!allowed || !idle}>
-        {allowed ? '确认换房并结算' : '缺少收付权限'}
-      </Button>
-      <Button
-        appearance="link"
-        type="button"
-        disabled={pending}
-        onClick={reset}
-      >
-        重新试算
-      </Button>
+      <DrawerFooter>
+        <Button type="submit" disabled={!allowed || !idle}>
+          {allowed ? '确认换房并结算' : '缺少收付权限'}
+        </Button>
+        <Button
+          appearance="link"
+          type="button"
+          disabled={pending}
+          onClick={reset}
+        >
+          重新试算
+        </Button>
+      </DrawerFooter>
     </>
   );
 }

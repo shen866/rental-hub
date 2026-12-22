@@ -17,6 +17,7 @@ import {
   OperationError,
 } from '../../components/business';
 import {
+  DrawerFooter,
   Button,
   Card,
   Flex,
@@ -196,24 +197,26 @@ export default function Deposits({
             )}
           </p>
           <p>{draft.note}</p>
-          <Button
-            disabled={save.isPending || !canSubmit}
-            onClick={() => save.mutate(draft)}
-          >
-            确认{labels[draft.kind]}
-          </Button>
-          <Button
-            appearance="link"
-            disabled={save.isPending}
-            onClick={() => {
-              review(undefined);
-              save.reset();
-              void changed();
-              void keys.refetch();
-            }}
-          >
-            返回修改
-          </Button>
+          <DrawerFooter>
+            <Button
+              disabled={save.isPending || !canSubmit}
+              onClick={() => save.mutate(draft)}
+            >
+              确认{labels[draft.kind]}
+            </Button>
+            <Button
+              appearance="link"
+              disabled={save.isPending}
+              onClick={() => {
+                review(undefined);
+                save.reset();
+                void changed();
+                void keys.refetch();
+              }}
+            >
+              返回修改
+            </Button>
+          </DrawerFooter>
         </Card>
       )}
       {kind && canSubmit && summary && (
@@ -239,6 +242,7 @@ export default function Deposits({
               </p>
             )}
             <FormStack
+              hidden={!!draft}
               key={kind}
               onSubmit={(e) => {
                 e.preventDefault();
@@ -310,13 +314,17 @@ export default function Deposits({
                 />
               )}
               <TextInput label="说明" name="note" maxLength={300} />
-              <Button type="submit">核对金额</Button>
+              <DrawerFooter>
+                <Button type="submit">核对金额</Button>
+              </DrawerFooter>
             </FormStack>
           </Card>
         </div>
       )}
       {kind && !canSubmit && !draft && (
-        <Button onClick={() => open('押金详情')}>返回押金详情</Button>
+        <DrawerFooter>
+          <Button onClick={() => open('押金详情')}>返回押金详情</Button>
+        </DrawerFooter>
       )}
       {panel === '押金详情' && (
         <>

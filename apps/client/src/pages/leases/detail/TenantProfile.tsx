@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useScope } from '../../../auth/useScope';
 import { OperationError } from '../../../components/business';
 import {
+  DrawerFooter,
   ActionGrid,
   type Action,
   Card,
@@ -92,9 +93,11 @@ export function TenantProfile({
                     required={key === 'name' || key === 'phone'}
                   />
                 ))}
-                <Button type="submit" disabled={busy}>
-                  保存租客档案
-                </Button>
+                <DrawerFooter>
+                  <Button type="submit" disabled={busy}>
+                    保存租客档案
+                  </Button>
+                </DrawerFooter>
               </FormStack>
             </>
           ),

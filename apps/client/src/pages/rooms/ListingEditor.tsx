@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { type Unit } from '../../components/business';
-import { formFooterClasses } from '../../components/ui/styles';
 import {
+  DrawerFooter,
   Button,
   Card,
   Choice,
@@ -181,13 +181,13 @@ export function ListingEditor({
             );
           })}
         </Card>
-        <div data-drawer-footer className={formFooterClasses}>
+        <DrawerFooter>
           {error && <p role="alert">{error}</p>}
           <Button type="submit" disabled={busy || !enabled.length}>
             保存修改
             {!room && enabled.length ? ' · ' + enabled.length + ' 项' : ''}
           </Button>
-        </div>
+        </DrawerFooter>
       </FormStack>
       {confirm && (
         <ConfirmationDialog

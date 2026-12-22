@@ -7,6 +7,7 @@ import { useState, type FormEvent } from 'react';
 import { apartmentHeaderClasses } from '../components/business/styles';
 import { Notice } from '../components/business';
 import {
+  DrawerFooter,
   Button,
   Card,
   Flex,
@@ -143,12 +144,14 @@ export default function Invitations({ onClose, enter }: EntryProps) {
                 : '加入结果未确认，请返回核对公寓列表。'}
             </p>
           )}
-          <Button
-            type="submit"
-            disabled={accept.isPending || !selected.permissions}
-          >
-            确认加入
-          </Button>
+          <DrawerFooter>
+            <Button
+              type="submit"
+              disabled={accept.isPending || !selected.permissions}
+            >
+              确认加入
+            </Button>
+          </DrawerFooter>
         </FormStack>
       )}
     </Drawer>

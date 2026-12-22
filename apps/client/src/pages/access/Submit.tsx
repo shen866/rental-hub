@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Notice } from '../../components/business';
 import {
+  DrawerFooter,
   Button,
   FormStack,
   TextInput,
@@ -12,6 +13,7 @@ import {
 
 /** 表单凭证仅在提交期间读取，完成后刷新服务端状态。 */
 export function Submit({
+  footer,
   label,
   children,
   save,
@@ -20,6 +22,7 @@ export function Submit({
   done,
   endsSession,
 }: {
+  footer?: boolean;
   label: string;
   children?: ReactNode;
   save: (form: FormData) => Promise<unknown>;
@@ -28,6 +31,7 @@ export function Submit({
   endsSession?: boolean;
   done?: () => void;
 }) {
+  const Actions = footer ? DrawerFooter : Fragment;
   const client = useQueryClient(),
     success = useSuccess(),
     ask = useConfirmation();
@@ -69,9 +73,11 @@ export function Submit({
         />
       )}
       {action.error && <Notice error={action.error} />}
-      <Button type="submit" disabled={action.isPending}>
-        {action.isPending ? '提交中…' : label}
-      </Button>
+      <Actions>
+        <Button type="submit" disabled={action.isPending}>
+          {action.isPending ? '提交中…' : label}
+        </Button>
+      </Actions>
     </FormStack>
   );
 }

@@ -76,7 +76,7 @@ const catalog: [string, [string, string, string, DemoGroup][]][] = [
         '基础与导航',
       ],
       [
-        'GroupBar',
+        'StickyGroup',
         '分组标题',
         '按公寓或楼层展示房间，滚动时保留当前组的名称和房间数。',
         '基础与导航',

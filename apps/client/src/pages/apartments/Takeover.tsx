@@ -11,6 +11,7 @@ import { useState, type FormEvent } from 'react';
 import { useScope } from '../../auth/useScope';
 import { Notice, OperationError } from '../../components/business';
 import {
+  DrawerFooter,
   Button,
   Choice,
   DateField,
@@ -129,16 +130,18 @@ export default function Takeover({
     >
       <OperationError error={contract.error || create.error} />
       {existing ? (
-        <Button
-          disabled={busy}
-          onClick={() => {
-            void askUser('确认已实际接管 ' + a.name + '？').then((ok) => {
-              if (ok) contract.mutate(undefined);
-            });
-          }}
-        >
-          确认已接管
-        </Button>
+        <DrawerFooter>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              void askUser('确认已实际接管 ' + a.name + '？').then((ok) => {
+                if (ok) contract.mutate(undefined);
+              });
+            }}
+          >
+            确认已接管
+          </Button>
+        </DrawerFooter>
       ) : (
         <FormStack
           className=""
@@ -160,17 +163,19 @@ export default function Takeover({
                   required
                   pattern="1[0-9]{10}"
                 />
-                <Button type="submit">保存房东</Button>
-                <Button
-                  appearance="link"
-                  type="button"
-                  onClick={() => {
-                    create.reset();
-                    add(false);
-                  }}
-                >
-                  返回
-                </Button>
+                <DrawerFooter>
+                  <Button type="submit">保存房东</Button>
+                  <Button
+                    appearance="link"
+                    type="button"
+                    onClick={() => {
+                      create.reset();
+                      add(false);
+                    }}
+                  >
+                    返回
+                  </Button>
+                </DrawerFooter>
               </>
             ) : (
               <>
@@ -269,7 +274,9 @@ export default function Takeover({
                 <small>
                   按月支付，从合同开始日计租。仅在已实际接管后确认。
                 </small>
-                <Button type="submit">签约并确认接管</Button>
+                <DrawerFooter>
+                  <Button type="submit">签约并确认接管</Button>
+                </DrawerFooter>
               </>
             )}
           </FieldStack>

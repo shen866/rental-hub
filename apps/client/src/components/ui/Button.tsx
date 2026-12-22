@@ -1,5 +1,6 @@
 import { clsx } from 'clsx';
-import { type ComponentProps, type ReactNode } from 'react';
+import { StepInvalid, FooterForm } from './formControl';
+import { useContext, type ComponentProps, type ReactNode } from 'react';
 import {
   headerIconClasses,
   linkClasses,
@@ -67,6 +68,8 @@ export function Button(props: ButtonProps) {
     className,
     ...button
   } = props;
+  const footerForm = useContext(FooterForm);
+  const invalid = useContext(StepInvalid);
   const iconOnly = label !== undefined;
   const style = clsx(
     buttonStyles[appearance],
@@ -94,7 +97,9 @@ export function Button(props: ButtonProps) {
       data-size={size}
       data-button-tone={tone === 'default' ? undefined : tone}
       className={style}
+      form={footerForm}
       {...button}
+      disabled={button.disabled || (button.type === 'submit' && invalid)}
     >
       {icon && (
         <Icon name={icon} size={iconSize ?? (iconOnly ? undefined : 17)} />

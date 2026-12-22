@@ -12,6 +12,17 @@ import { allPages } from '../../lib/allPages';
 /** 各栋只请求已授权的任务。待抄按房间去重，带看剔除已关闭记录。 */
 export function useTaskCounts() {
   const { scope, can } = useScope();
+  const failures = useQueries({
+    queries: scope.apartments
+      .filter(({ apartmentId }) => can(apartmentId, 'bill:view'))
+      .map(({ apartmentId: id }) => ({
+        queryKey: [...scope.queryKey, id, 'billFailures'],
+        queryFn: async ({ signal }: { signal: AbortSignal }) => {
+          const { request } = await scope.enter(id);
+          return (await billsControllerFailures({ ...request, signal })).data;
+        },
+      })),
+  });
   const results = useQueries({
     queries: scope.apartments.map(({ apartmentId: id }) => ({
       queryKey: [...scope.queryKey, id, 'task-counts'],
@@ -20,8 +31,7 @@ export function useTaskCounts() {
         const r = { ...(await scope.enter(id)).request, signal };
         const bill = can(id, 'bill:view'),
           lease = can(id, 'lease:view');
-        const [failures, meters, visits, orders, bookings] = await Promise.all([
-          bill ? billsControllerFailures(r) : undefined,
+        const [meters, visits, orders, bookings] = await Promise.all([
           bill
             ? allPages((page, pageSize) =>
                 meterReadingsControllerListTasks(
@@ -43,7 +53,6 @@ export function useTaskCounts() {
             : undefined,
         ]);
         return {
-          failures: failures?.data.length,
           meters: meters
             ? new Set(meters.map((t) => t.roomId)).size
             : undefined,
@@ -54,9 +63,7 @@ export function useTaskCounts() {
       },
     })),
   });
-  function count(
-    key: 'failures' | 'meters' | 'visits' | 'orders' | 'bookings',
-  ) {
+  function count(key: 'meters' | 'visits' | 'orders' | 'bookings') {
     const values = results.map((result) => result.data?.[key]);
     if (
       results.some((r) => r.error || !r.data) ||
@@ -65,5 +72,10 @@ export function useTaskCounts() {
       return undefined;
     return values.reduce<number>((total, n) => total + (n ?? 0), 0);
   }
-  return { count, failed: results.find((r) => r.error) };
+  return {
+    count,
+    failureCount: failures.reduce((sum, r) => sum + (r.data?.length ?? 0), 0),
+    incompleteFailures: failures.some((r) => r.isPending || r.isError),
+    failed: results.some((r) => r.isError) || failures.some((r) => r.isError),
+  };
 }

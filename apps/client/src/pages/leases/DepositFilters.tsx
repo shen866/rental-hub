@@ -1,4 +1,4 @@
-import { Choice, SearchField } from '../../components/ui';
+import { Choice, SearchField, StickyToolbar } from '../../components/ui';
 
 /** 押金列表共享吸顶筛选，状态码由各数据源提供。 */
 export function DepositFilters({
@@ -15,7 +15,12 @@ export function DepositFilters({
   change: (key: string) => void;
 }) {
   return (
-    <div className="tw:grid tw:grid-cols-2 tw:gap-md tw:py-sm tw:sticky tw:top-0 tw:z-2 tw:bg-surface">
+    <StickyToolbar
+      padded={false}
+      background="surface"
+      layer={2}
+      className="tw:grid tw:grid-cols-2 tw:gap-md tw:py-sm"
+    >
       <SearchField
         aria-label="查找押金"
         placeholder="租客或房号"
@@ -28,6 +33,6 @@ export function DepositFilters({
         options={options}
         onChange={change}
       />
-    </div>
+    </StickyToolbar>
   );
 }

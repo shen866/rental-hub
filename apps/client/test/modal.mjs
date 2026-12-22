@@ -414,6 +414,64 @@ async function verify(browser, serve, width) {
   assert(await disabled.isDisabled());
   await disabledLabel.click({ force: true });
   assert(!(await disabled.isChecked()));
+  const reading = page.locator('input[name=water]');
+  const submitReading = button('提交读数');
+  const usage = page.getByText(/本期用量/);
+  assert(await submitReading.isDisabled());
+  for (const [value, message] of [
+    ['9', '不能小于 10'],
+    ['26', '不能大于 25'],
+    ['12.345', '最多保留两位小数'],
+    ['', '请填写此项'],
+  ]) {
+    await reading.fill(value);
+    assert(await submitReading.isDisabled());
+    assert.equal(await usage.innerText(), '本期用量 —');
+    assert.equal(await reading.getAttribute('aria-invalid'), 'true');
+    assert(await page.getByText(message, { exact: true }).isVisible());
+  }
+  for (const [value, expected] of [
+    ['10', '0'],
+    ['12.34', '2.34'],
+    ['25', '15'],
+  ]) {
+    await reading.fill(value);
+    assert(await submitReading.isEnabled());
+    assert.equal(await usage.innerText(), '本期用量 ' + expected + ' 吨');
+    assert.equal(await reading.getAttribute('aria-invalid'), null);
+  }
+  assert(
+    await submitReading.evaluate((el) => {
+      const footer = el.closest('footer');
+      const drawer = el.closest('dialog');
+      const body = drawer.querySelector('[data-drawer-body]');
+      if (
+        footer?.parentElement !== drawer ||
+        el.form !== body.querySelector('input[name=water]').form
+      )
+        return false;
+      return [0, body.scrollHeight / 2, body.scrollHeight].every((y) => {
+        body.scrollTop = y;
+        return (
+          Math.abs(
+            footer.getBoundingClientRect().bottom -
+              drawer.getBoundingClientRect().bottom,
+          ) < 1 &&
+          body.getBoundingClientRect().bottom <=
+            footer.getBoundingClientRect().top + 1
+        );
+      });
+    }),
+  );
+  await click('切换读数锁定');
+  assert(await submitReading.isDisabled());
+  await click('切换读数锁定');
+  await submitReading.click();
+  await button('返回修改 25').waitFor();
+  assert.equal(await submitReading.count(), 0);
+  await click('返回修改 25');
+  assert.equal(await reading.inputValue(), '25');
+  assert(await submitReading.isEnabled());
   const room301 = page.getByRole('button', { name: '301', exact: true });
   const room302 = page.getByRole('button', { name: '302', exact: true });
   assert.equal(await room301.getAttribute('aria-pressed'), 'true');

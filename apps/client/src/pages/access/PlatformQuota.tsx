@@ -16,6 +16,7 @@ export function PlatformQuota({
 }) {
   return (
     <Submit
+      footer={scope === 'defaults'}
       reason
       label="保存配额"
       save={(f) =>

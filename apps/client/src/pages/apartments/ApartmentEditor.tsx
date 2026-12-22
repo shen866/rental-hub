@@ -10,6 +10,7 @@ import type { FormEvent } from 'react';
 import { useScope } from '../../auth/useScope';
 import { OperationError } from '../../components/business';
 import {
+  DrawerFooter,
   Button,
   FieldStack,
   FormStack,
@@ -103,9 +104,11 @@ export function ApartmentEditor({
           defaultValue={a.defaultPowerUnitPrice ?? ''}
         />
         <OperationError error={update.error} />
-        <Button type="submit">
-          {utilitiesOnly ? '保存水电单价' : '保存档案'}
-        </Button>
+        <DrawerFooter>
+          <Button type="submit">
+            {utilitiesOnly ? '保存水电单价' : '保存档案'}
+          </Button>
+        </DrawerFooter>
       </FieldStack>
     </FormStack>
   );

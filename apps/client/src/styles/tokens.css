@@ -693,5 +693,8 @@
   --radius-sheet: var(--sheet-radius);
   --radius-tag: var(--tag-radius);
   --shadow-card: var(--card-shadow);
+  /* 吸顶背景横向覆盖卡片投影，不改变标题宽度或滚动范围。 */
+  --shadow-sticky-edge:
+    var(--sm) 0 0 var(--sticky-bg), calc(-1 * var(--sm)) 0 0 var(--sticky-bg);
   --shadow-selection: var(--selection-shadow);
 }

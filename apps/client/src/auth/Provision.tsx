@@ -10,6 +10,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { Notice, TaskDrawer } from '../components/business';
 import {
+  DrawerFooter,
   Button,
   Card,
   FieldStack,
@@ -104,12 +105,14 @@ export default function Provision({ onClose, enter }: EntryProps) {
           {assign.error ? (
             <>
               <p>部分组合未加入，请重试。已加入的组合会保留。</p>
-              <Button onClick={() => assign.mutate(assign.variables)}>
-                重试加入组合
-              </Button>
-              <Button appearance="link" onClick={resume}>
-                跳过未完成的组合
-              </Button>
+              <DrawerFooter>
+                <Button onClick={() => assign.mutate(assign.variables)}>
+                  重试加入组合
+                </Button>
+                <Button appearance="link" onClick={resume}>
+                  跳过未完成的组合
+                </Button>
+              </DrawerFooter>
             </>
           ) : (
             <small>正在准备房间初始化…</small>
@@ -209,7 +212,9 @@ export default function Provision({ onClose, enter }: EntryProps) {
                           : '创建结果未确认，请保留原资料重试。'}
                       </p>
                     )}
-                    <Button type="submit">下一步 · 初始化房间</Button>
+                    <DrawerFooter>
+                      <Button type="submit">下一步 · 初始化房间</Button>
+                    </DrawerFooter>
                   </FieldStack>
                 </FormStack>
               )}

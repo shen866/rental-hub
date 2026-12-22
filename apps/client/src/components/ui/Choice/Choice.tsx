@@ -34,7 +34,7 @@ export function Choice({
   const [local, setLocal] = useState(defaultValue);
   const anchor = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const { error, handlers, clear } = useValidation(anchor);
+  const { error, handlers, touch } = useValidation(anchor);
   const candidate = controlled ?? local;
   const value = options.some((o) => o.value === candidate)
     ? candidate
@@ -42,7 +42,7 @@ export function Choice({
       ? ''
       : (options.find((o) => !o.disabled)?.value ?? '');
   function change(next: string) {
-    clear();
+    touch();
     if (controlled === undefined) setLocal(next);
     onChange?.(next);
     notify?.();

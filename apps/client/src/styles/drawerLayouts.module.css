@@ -16,7 +16,6 @@
 .admin:has([data-drawer-steps], [data-drawer-preview]) {
   @variant max-sheet {
     height: 100dvh;
-    --drawer-max-height: 100dvh;
     --drawer-radius: 0;
   }
 }

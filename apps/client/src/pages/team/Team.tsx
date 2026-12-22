@@ -24,6 +24,7 @@ import { apartmentHeaderClasses } from '../../components/business/styles';
 import { Notice, OperationError } from '../../components/business';
 import { cardClasses } from '../../components/ui/styles';
 import {
+  DrawerFooter,
   Button,
   Card,
   Disclosure,
@@ -399,7 +400,9 @@ export default function Team({
                   autoComplete="current-password"
                   required
                 />
-                <Button type="submit">确认交接</Button>
+                <DrawerFooter>
+                  <Button type="submit">确认交接</Button>
+                </DrawerFooter>
               </FormStack>
             ) : (
               <Assignment

@@ -34,7 +34,6 @@ export function ViewingFilter({
   return (
     <Drawer
       grouped
-      className={filterDrawerClasses}
       bodyClassName={filterBodyClasses}
       footerClassName={filterFooterClasses}
       cancelLabel="取消"
@@ -152,7 +151,6 @@ export function ViewingFilter({
   );
 }
 
-const filterDrawerClasses = 'tw:[--drawer-max-height:92dvh]';
 const filterBodyClasses = 'tw:grid tw:gap-lg tw:py-lg tw:px-(--panel-x)';
 const filterFooterClasses = clsx(
   'tw:flex-none tw:grid tw:items-center tw:gap-2.5 tw:grid-cols-[1fr_2fr]',

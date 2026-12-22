@@ -15,6 +15,7 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import {
+  DrawerFooter,
   Button,
   Drawer,
   FieldStack,
@@ -240,7 +241,9 @@ export default function AccountAccess({
                 : '网络异常，请核对后重试'}
             </small>
           )}
-          <Button type="submit">确认{titles[mode]}</Button>
+          <DrawerFooter>
+            <Button type="submit">确认{titles[mode]}</Button>
+          </DrawerFooter>
         </FieldStack>
       </FormStack>
     </Drawer>

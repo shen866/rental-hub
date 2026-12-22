@@ -5,6 +5,7 @@ import {
 } from '@rental-hub/api-client';
 import { useState, type FormEvent } from 'react';
 import {
+  DrawerFooter,
   Button,
   Card,
   FormItem,
@@ -111,9 +112,11 @@ export default function Assignment({
         </Card>
       )}
       {!member && <small>重新邀请同一账号会使之前的邀请失效。</small>}
-      <Button type="submit" disabled={!main}>
-        {member ? '保存岗位' : '生成邀请凭证'}
-      </Button>
+      <DrawerFooter>
+        <Button type="submit" disabled={!main}>
+          {member ? '保存岗位' : '生成邀请凭证'}
+        </Button>
+      </DrawerFooter>
     </FormStack>
   );
 }

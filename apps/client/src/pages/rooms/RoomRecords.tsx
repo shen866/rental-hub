@@ -1,10 +1,8 @@
 import {
   leasesControllerList,
   ledgerControllerRoomPeriod,
-  meterReadingsControllerList,
   type WorkspaceRoomDto,
 } from '@rental-hub/api-client';
-import { Link } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { useState } from 'react';
 import { Notice } from '../../components/business';
@@ -12,7 +10,7 @@ import { TextInput, Info, ListRow, Pager } from '../../components/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../lib/operations';
 
-/** 读数、合同和经营数据按房间查询，历史合同可继续进入详情。 */
+/** 合同和经营数据按房间查询，历史合同可继续进入详情。 */
 export default function RoomRecords({
   room,
   today,
@@ -36,23 +34,13 @@ export default function RoomRecords({
     (r) => leasesControllerList({ roomId, page, pageSize: 20 }, r),
     tab === '租住与办理记录',
   );
-  const meters = useRead(
-    id,
-    ['room-readings', roomId, page],
-    (r) =>
-      meterReadingsControllerList(
-        { roomId, page, pageSize: 20, meterScope: 'ROOM' },
-        r,
-      ),
-    tab === '水电读数',
-  );
   const ledger = useRead(
     id,
     ['room-period', roomId, period],
     (r) => ledgerControllerRoomPeriod(roomId, { period }, r),
     tab === '房间经营分析',
   );
-  const failed = [leases, meters, ledger].find((q) => q.error);
+  const failed = [leases, ledger].find((q) => q.error);
   if (failed)
     return (
       <Notice
@@ -100,27 +88,6 @@ export default function RoomRecords({
           </div>
         )}
       </>
-    );
-  if (tab === '水电读数')
-    return (
-      meters.data && (
-        <div>
-          <Link to={'/meters?view=history&apt=' + id + '&room=' + roomId}>
-            历史与纠正 · {room.roomNo} ›
-          </Link>
-          {meters.data.items.map((m) => (
-            <Info
-              key={m.id}
-              label={
-                m.month + ' · ' + (m.meterType === 'WATER' ? '水表' : '电表')
-              }
-            >
-              {m.value}
-            </Info>
-          ))}
-          <Pager page={page} total={meters.data.total} onPageChange={set} />
-        </div>
-      )
     );
   return (
     leases.data && (

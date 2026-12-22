@@ -16,10 +16,14 @@ export function ReadingFields({
   water,
   power,
   suffix,
+  minWater = 0,
+  minPower = 0,
 }: {
   water: string;
   power: string;
   suffix: string;
+  minWater?: number;
+  minPower?: number;
 }) {
   return (
     <Grid columns={2}>
@@ -38,7 +42,7 @@ export function ReadingFields({
             className="tw:text-text"
             decimal
             required
-            min={0}
+            min={name === water ? minWater : minPower}
             name={name}
           />
         </label>

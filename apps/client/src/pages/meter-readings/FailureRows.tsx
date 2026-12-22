@@ -20,9 +20,10 @@ export function FailureRows({
     rows.map((a) => (
       <Card as="div" key={a.id}>
         <Failure id={id} lease={a.targetId} />
-        {a.throughDate} · {a.error}
+        出账截至日 {a.throughDate} · {a.error}
         {can(id, 'bill:manage') && (
           <OperatingAction
+            inline
             id={id}
             title="重试出账"
             run={(_, r) => billsControllerRetryFailure(a.id, r)}

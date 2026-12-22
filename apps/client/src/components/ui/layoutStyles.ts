@@ -17,10 +17,5 @@ export const drawerBodyPadding =
   'tw:pt-(--panel-gap) tw:px-(--panel-x) tw:pb-[max(var(--lg),env(safe-area-inset-bottom))]';
 export const drawerFooterClasses = clsx(
   styles.footer,
-  'tw:flex-none tw:bg-surface tw:divider-t tw:p-[var(--bar-y)_var(--panel-x)_var(--bar-bottom)]',
-);
-export const formFooterClasses = clsx(
-  drawerFooterClasses,
-  'tw:sticky tw:bottom-0 tw:z-2',
-  'tw:-mx-(--panel-x) tw:-mb-(--panel-gap)',
+  'tw:flex-none tw:grid tw:gap-sm tw:bg-surface tw:divider-t tw:p-[var(--bar-y)_var(--panel-x)_var(--bar-bottom)]',
 );

@@ -1,5 +1,4 @@
 export const operations = [
-  ['/meters', '抄表出账', 'bill:view'],
   ['/preferences', '经营设置', 'settings:manage'],
   ['/fees', '费用类型', 'settings:manage'],
   ['/orders', '维修工单', 'work_order:view'],

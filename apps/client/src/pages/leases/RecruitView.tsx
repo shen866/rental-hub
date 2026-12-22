@@ -5,8 +5,13 @@ import { RentalMatrix } from './RentalMatrix';
 import { ViewingFilter } from './ViewingFilter';
 import { RoomStatusTag } from '../../components/business';
 import { initial, matchesViewing, type Candidate } from './viewing';
-import { Button, Segments, Tag } from '../../components/ui';
-import { RecruitGroup } from './RecruitGroup';
+import {
+  Button,
+  Segments,
+  Tag,
+  StickyGroup,
+  StickyToolbar,
+} from '../../components/ui';
 import { RentalCell } from './RentalCell';
 
 /** 统一可带看房间矩阵、状态统计和多条件筛选。 */
@@ -41,11 +46,12 @@ export function RecruitView({
   const free = units.filter((r) => r.vacant).length;
   return (
     <>
-      <div
+      <StickyToolbar
+        padded={false}
+        layer={5}
         className={clsx(
-          'tw:sticky tw:top-0 tw:z-5 tw:gap-2.5 tw:flex tw:items-center tw:justify-between',
+          'tw:gap-2.5 tw:flex tw:items-center tw:justify-between',
           'tw:-mt-1.5 tw:py-1.5 tw:h-viewbar',
-          'tw:bg-page',
           'tw:[&_button]:whitespace-nowrap',
         )}
       >
@@ -68,7 +74,7 @@ export function RecruitView({
             直接签约
           </Button>
         )}
-      </div>
+      </StickyToolbar>
       {tab !== '可带看' ? (
         schedule
       ) : (
@@ -87,19 +93,22 @@ export function RecruitView({
           {Array.from(
             Map.groupBy(units, (r) => r.apartmentId),
             ([id, rows]) => (
-              <RecruitGroup
+              <StickyGroup
+                headingClassName="tw:[--group-top:var(--viewbar-height)]"
                 key={id}
                 title={rows[0].apartment}
                 count={rows.length + ' 间'}
               >
-                <RentalMatrix
-                  expanded
-                  groups={Array.from(Map.groupBy(rows, (r) => r.floor))}
-                  cell={(r) => (
-                    <RentalCell key={r.id} r={r} open={() => pick(r.id)} />
-                  )}
-                />
-              </RecruitGroup>
+                <div className="tw:mb-card-gap tw:min-w-0">
+                  <RentalMatrix
+                    expanded
+                    groups={Array.from(Map.groupBy(rows, (r) => r.floor))}
+                    cell={(r) => (
+                      <RentalCell key={r.id} r={r} open={() => pick(r.id)} />
+                    )}
+                  />
+                </div>
+              </StickyGroup>
             ),
           )}
           {filtering && (

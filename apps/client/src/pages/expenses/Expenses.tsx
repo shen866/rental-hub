@@ -186,6 +186,7 @@ export default function Expenses() {
               {e.throughDate} · {e.error}
               {can(id, 'expense:manage') && (
                 <OperatingAction
+                  inline
                   id={id}
                   title="重试应付出账"
                   run={(_, r) => expensesControllerRetryFailure(e.id, r)}

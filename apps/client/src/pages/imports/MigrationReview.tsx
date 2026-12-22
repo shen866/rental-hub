@@ -141,6 +141,7 @@ export function MigrationReview({
       {editable && (
         <OperatingAction
           id={id}
+          inline
           title="清除草稿"
           confirm="确定清除本批次及修改？"
           run={(_, r) => api.migrationImportsControllerRemoveBatch(batch, r)}

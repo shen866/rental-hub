@@ -1,33 +1,40 @@
 import { clsx } from 'clsx';
 import { useContext, type CSSProperties } from 'react';
-import { Link } from 'react-router-dom';
+import { MeterPicker } from '../pages/meter-readings/MeterPicker';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Entry } from '../auth/entry';
 import { surfaceClasses } from '../components/ui/styles';
-import { Button, Icon } from '../components/ui';
+import { Button, Icon, StickyGroup } from '../components/ui';
 import { groups } from './directoryItems';
-import styles from './Directory.module.css';
 
 /** 按业务模块分组，只暴露已有真实办理流程的操作。 */
 export default function Directory({ onNavigate }: { onNavigate?: () => void }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const reading =
+    location.pathname === '/all' &&
+    new URLSearchParams(location.search).get('view') === 'read';
+  function closeReading() {
+    if ((location.state as { fromDirectory?: boolean } | null)?.fromDirectory)
+      void navigate(-1);
+    else void navigate('/all', { replace: true });
+  }
   const open = useContext(Entry);
   return (
     <div className="tw:flex tw:flex-col">
+      {reading && <MeterPicker close={closeReading} />}
       {groups.map(([title, tone, items], index) => (
-        <section
+        <StickyGroup
+          sticky={!!onNavigate}
           key={tone}
-          className="tw:contents"
           style={{ '--module-color': 'var(--' + tone + ')' } as CSSProperties}
+          header={<h3 className="tw:m-0 tw:text-body-size">{title}</h3>}
+          headingClassName={clsx(
+            'tw:z-1',
+            index === 0 ? 'tw:mt-0' : 'tw:mt-md',
+            'tw:py-1.5 tw:mr-0 tw:mb-1.25 tw:pl-xs',
+          )}
         >
-          <h3
-            className={clsx(
-              styles.heading,
-              index === 0 ? 'tw:mt-0' : 'tw:mt-md',
-              'tw:py-1.5 tw:mr-0 tw:mb-1.25 tw:pl-xs',
-              'tw:text-body-size',
-            )}
-          >
-            {title}
-          </h3>
           <div
             className={clsx(
               surfaceClasses,
@@ -69,14 +76,19 @@ export default function Directory({ onNavigate }: { onNavigate?: () => void }) {
                   key={name}
                   className={directoryItemClasses}
                   to={target ?? '/'}
-                  onClick={onNavigate}
+                  state={
+                    target === '/all?view=read'
+                      ? { fromDirectory: true }
+                      : undefined
+                  }
+                  onClick={target === '/all?view=read' ? undefined : onNavigate}
                 >
                   {body}
                 </Link>
               );
             })}
           </div>
-        </section>
+        </StickyGroup>
       ))}
     </div>
   );

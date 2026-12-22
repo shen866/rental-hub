@@ -12,6 +12,7 @@ export function SmsSettings() {
   return (
     <FieldStack>
       <Submit
+        footer
         label="保存短信设置"
         save={(f) =>
           api.smsSettingsControllerSave({

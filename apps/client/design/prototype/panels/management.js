@@ -692,7 +692,7 @@ panels["read"] = `<div class="sheetHead between"><span style="width:40px"></span
 <div class="taskPicker">
 <div class="opsBar">
 <button type="button" data-do="batchRead" class="soft textAction"><span>批量抄表</span></button>
-<button type="button" data-do="meterLog" class="soft textAction"><span>历史与纠正</span></button></div>
+</div>
 <div class="signFilters quickRoomFilters"><input id="findUnit" type="search" placeholder="公寓或房号" aria-label="搜索公寓或房号" value=""><select id="chooseBuilding" aria-label="筛选公寓"><option value="">全部公寓</option><option value="0">青禾里</option><option value="1">云庭</option><option value="2">望江居</option></select></div>
 <div class="signBody signFloors">
 <section class="stickyGroup">
@@ -715,14 +715,6 @@ panels["read"] = `<div class="sheetHead between"><span style="width:40px"></span
 <div class="between groupBar"><b>云庭 · 2 层</b><small>1 间</small></div>
 <div class="signRooms numberOnly">
 <button type="button" data-do="meter:1-203" class="" aria-pressed="false"><b>203</b></button></div></section></div></div></div>`
-
-panels["meterLog"] = `<div class="sheetHead between"><span style="width:40px"></span><h2>抄表记录</h2>
-<button type="button" data-do="close" class="round" aria-label="关闭" title="关闭"><template data-icon="i47"></template></button></div>
-<div class="body">
-<div class="opsBar">
-<button type="button" data-do="batchRead" class="soft textAction"><span>批量抄表</span></button></div>
-<div class="emptyState"><template data-icon="i54"></template>暂无记录</div>
-<div class="emptyState"><template data-icon="i54"></template>暂无办理记录</div></div>`
 
 panels["feeTypes"] = `<div class="sheetHead between"><span style="width:40px"></span><h2>费用类型</h2>
 <button type="button" data-do="close" class="round" aria-label="关闭" title="关闭"><template data-icon="i47"></template></button></div>

@@ -1,5 +1,6 @@
 import { clsx } from 'clsx';
-import { type ComponentProps } from 'react';
+import { FieldsDisabled } from './formControl';
+import { useContext, type ComponentProps } from 'react';
 import { stackClasses } from './layoutStyles';
 
 /**
@@ -25,7 +26,10 @@ export function FieldStack({
       : variant === 'stack'
         ? stackClasses
         : '';
+  const disabled = useContext(FieldsDisabled) || !!props.disabled;
   return (
-    <fieldset {...props} className={clsx(layout, className) || undefined} />
+    <FieldsDisabled value={disabled}>
+      <fieldset {...props} className={clsx(layout, className) || undefined} />
+    </FieldsDisabled>
   );
 }

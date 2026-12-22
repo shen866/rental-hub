@@ -22,6 +22,7 @@ import {
   Steps,
   Tag,
   useSuccess,
+  StickyGroup,
 } from '../../components/ui';
 import type { StepDefinition } from '../../components/ui';
 import { allPages } from '../../lib/allPages';
@@ -31,7 +32,6 @@ import { monthlyRents, roomLayout } from '../rooms/useInventory';
 import { useRooms } from '../rooms/useRooms';
 import { LeaseCard } from './LeaseCard';
 import Prospect, { localTime, type ProspectRow } from './Prospect';
-import { RecruitGroup } from './RecruitGroup';
 import { RecruitView } from './RecruitView';
 import { RentalPicker } from './RentalPicker';
 import { ScheduleTools } from './ScheduleTools';
@@ -329,14 +329,17 @@ export default function RecruitPage({
         !current && (
           <Drawer
             title={visit ? '带看安排' : '意向签约'}
+            footer={
+              visit &&
+              manage && (
+                <Button appearance="soft" onClick={() => push(add)}>
+                  安排带看
+                </Button>
+              )
+            }
             onClose={task.close}
             onBack={task.back}
           >
-            {visit && manage && (
-              <Button appearance="soft" onClick={() => push(add)}>
-                安排带看
-              </Button>
-            )}
             {!schedule.length ? (
               <Notice message={visit ? '暂无待跟进带看' : '暂无待签约预订'} />
             ) : (
@@ -383,31 +386,34 @@ export default function RecruitPage({
                 {Array.from(
                   Map.groupBy(schedule, (s) => s.key),
                   ([key, group]) => (
-                    <RecruitGroup
+                    <StickyGroup
+                      headingClassName="tw:[--group-top:var(--viewbar-height)]"
                       key={key}
                       title={key}
                       count={group.length + (visit ? ' 组带看' : ' 间预订')}
                     >
-                      <Grid gap="lg">
-                        {group.map(({ row, u, person, date, time }) => (
-                          <LeaseCard
-                            key={u.id + person.id}
-                            title={u.apartment + ' · ' + u.no}
-                            person={person.contactName}
-                            term={date + ' ' + time}
-                            rent={u.price}
-                            tag={
-                              <Tag compact tone={visit ? 'info' : 'purple'}>
-                                {visit ? '待带看' : '已预订'}
-                              </Tag>
-                            }
-                            onClick={() =>
-                              push(visit ? '带看详情' : '预订详情', row)
-                            }
-                          />
-                        ))}
-                      </Grid>
-                    </RecruitGroup>
+                      <div className="tw:mb-card-gap tw:min-w-0">
+                        <Grid gap="lg">
+                          {group.map(({ row, u, person, date, time }) => (
+                            <LeaseCard
+                              key={u.id + person.id}
+                              title={u.apartment + ' · ' + u.no}
+                              person={person.contactName}
+                              term={date + ' ' + time}
+                              rent={u.price}
+                              tag={
+                                <Tag compact tone={visit ? 'info' : 'purple'}>
+                                  {visit ? '待带看' : '已预订'}
+                                </Tag>
+                              }
+                              onClick={() =>
+                                push(visit ? '带看详情' : '预订详情', row)
+                              }
+                            />
+                          ))}
+                        </Grid>
+                      </div>
+                    </StickyGroup>
                   ),
                 )}
               </>

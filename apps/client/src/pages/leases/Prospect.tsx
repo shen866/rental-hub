@@ -24,8 +24,8 @@ import {
   methods,
   OperationError,
 } from '../../components/business';
-import { formFooterClasses } from '../../components/ui/styles';
 import {
+  DrawerFooter,
   ActionGrid,
   Button,
   Choice,
@@ -409,6 +409,7 @@ export default function Prospect({
   return (
     <>
       <FormStack
+        step
         hidden={!!draft}
         onSubmit={(e) => {
           e.preventDefault();
@@ -470,6 +471,7 @@ export default function Prospect({
             <TextInput
               label={reserve ? '联系人' : '意向租客'}
               name="name"
+              pattern=".*\S.*"
               required
               maxLength={100}
               defaultValue={person?.contactName}
@@ -539,7 +541,7 @@ export default function Prospect({
             )}
           </>
         )}
-        <div data-drawer-footer className={formFooterClasses}>
+        <DrawerFooter>
           <Button type="submit" disabled={save.isPending}>
             {follow
               ? '保存跟进'
@@ -549,10 +551,11 @@ export default function Prospect({
                   : '核对预订'
                 : '保存安排'}
           </Button>
-        </div>
+        </DrawerFooter>
       </FormStack>
       {draft && (
         <FormStack
+          step
           onSubmit={(e) => {
             e.preventDefault();
             draft.set('method', read(new FormData(e.currentTarget), 'method'));
@@ -579,7 +582,7 @@ export default function Prospect({
           {Number(draft.get('amount')) > 0 && (
             <PaymentMethodField label="收款方式" />
           )}
-          <div data-drawer-footer className={formFooterClasses}>
+          <DrawerFooter>
             <Button
               type="button"
               appearance="link"
@@ -593,7 +596,7 @@ export default function Prospect({
                 ? '确认已收定金并预订'
                 : '确认预订'}
             </Button>
-          </div>
+          </DrawerFooter>
         </FormStack>
       )}
       <OperationError error={save.error} />

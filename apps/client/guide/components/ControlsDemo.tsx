@@ -218,25 +218,27 @@ export function ControlsDemo({
         <small role="status">最近进入：{entered}</small>
       </U.Flex>
     ),
-    GroupBar: (
-      <U.Flex direction="column" gap="sm">
-        <U.GroupBar title="青禾里 · 10F" count="4 间" />
-        <U.Flex gap="sm" wrap>
-          {['1001', '1002', '1003', '1004'].map((no) => (
-            <U.Tag key={no} tone="neutral">
-              {no}
-            </U.Tag>
-          ))}
-        </U.Flex>
-        <U.GroupBar title="青禾里 · 9F" count="2 间" />
-        <U.Flex gap="sm" wrap>
-          {['901', '902'].map((no) => (
-            <U.Tag key={no} tone="neutral">
-              {no}
-            </U.Tag>
-          ))}
-        </U.Flex>
-      </U.Flex>
+    StickyGroup: (
+      <div className="tw:h-26 tw:overflow-auto tw:bg-page">
+        <U.StickyGroup title="青禾里 · 10F" count="4 间">
+          <U.Flex gap="sm" wrap>
+            {['1001', '1002', '1003', '1004'].map((no) => (
+              <U.Tag key={no} tone="neutral">
+                {no}
+              </U.Tag>
+            ))}
+          </U.Flex>
+        </U.StickyGroup>
+        <U.StickyGroup title="青禾里 · 9F" count="2 间">
+          <U.Flex gap="sm" wrap>
+            {['901', '902'].map((no) => (
+              <U.Tag key={no} tone="neutral">
+                {no}
+              </U.Tag>
+            ))}
+          </U.Flex>
+        </U.StickyGroup>
+      </div>
     ),
     Pager: (
       <U.Flex direction="column" gap="md">

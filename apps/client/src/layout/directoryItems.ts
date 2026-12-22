@@ -55,9 +55,7 @@ export const groups: readonly [string, string, readonly Item[]][] = [
     'fin',
     [
       ['账单收款', 'Bill', '/bills'],
-      ['出账异常', 'ExclamationCircle', '/meters?view=failures'],
-      ['抄表出账', 'Meter', '/meters'],
-      ['抄表记录', 'Meter', '/meters?view=history'],
+      ['水电抄表', 'Meter', '/all?view=read'],
       ['临时收费', 'Charge', '/bills?view=charge'],
       ['费用类型', 'Tag', '/fees'],
     ],

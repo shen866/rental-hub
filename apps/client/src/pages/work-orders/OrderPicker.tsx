@@ -3,7 +3,7 @@ import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { Notice, Picker, TaskDrawer, toggle } from '../../components/business';
-import { Button } from '../../components/ui';
+import { DrawerFooter, Button } from '../../components/ui';
 import { allPages } from '../../lib/allPages';
 import { NewOrder } from './NewOrder';
 
@@ -94,12 +94,14 @@ export function OrderPicker({
             已选 {chosen.length} 间 · {apt?.apartment}{' '}
             {chosen.map((r) => r.roomNo).join('、')}
           </small>
-          <Button
-            disabled={!chosen.length || chosen.length !== ids.length}
-            onClick={() => proceed(true)}
-          >
-            下一步
-          </Button>
+          <DrawerFooter>
+            <Button
+              disabled={!chosen.length || chosen.length !== ids.length}
+              onClick={() => proceed(true)}
+            >
+              下一步
+            </Button>
+          </DrawerFooter>
         </>
       )}
     </TaskDrawer>

@@ -16,6 +16,7 @@ export function Models({ can }: { can: (permission: string) => boolean }) {
       {edit && (
         <>
           <Submit
+            footer
             label={d.enabled ? '关闭智能导入' : '开启智能导入'}
             save={() =>
               api.importModelControllerToggle({ enabled: !d.enabled })

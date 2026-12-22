@@ -58,7 +58,12 @@ export function NewOrder({
           defaultValue={today()}
         />
       </FormItem>
-      <TextInput label="问题描述" name="description" required />
+      <TextInput
+        label="问题描述"
+        name="description"
+        pattern=".*\S.*"
+        required
+      />
       <TextInput label="验收前限制出租" type="checkbox" name="block" />
     </OperatingAction>
   );

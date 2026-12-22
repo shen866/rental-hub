@@ -328,28 +328,30 @@ export const usageExamples: Record<string, UsageExample> = {
   );
 }`,
   },
-  GroupBar: {
+  StickyGroup: {
     title: '按楼层显示房间数',
     code: `function Example() {
   return (
-    <Flex direction="column" gap="sm">
-      <GroupBar title="青禾里 · 10F" count="4 间" />
-      <Flex gap="sm" wrap>
-        {['1001', '1002', '1003', '1004'].map((no) => (
-          <Tag key={no} tone="neutral">
-            {no}
-          </Tag>
-        ))}
-      </Flex>
-      <GroupBar title="青禾里 · 9F" count="2 间" />
-      <Flex gap="sm" wrap>
-        {['901', '902'].map((no) => (
-          <Tag key={no} tone="neutral">
-            {no}
-          </Tag>
-        ))}
-      </Flex>
-    </Flex>
+    <div className="tw:h-26 tw:overflow-auto tw:bg-page">
+      <StickyGroup title="青禾里 · 10F" count="4 间">
+        <Flex gap="sm" wrap>
+          {['1001', '1002', '1003', '1004'].map((no) => (
+            <Tag key={no} tone="neutral">
+              {no}
+            </Tag>
+          ))}
+        </Flex>
+      </StickyGroup>
+      <StickyGroup title="青禾里 · 9F" count="2 间">
+        <Flex gap="sm" wrap>
+          {['901', '902'].map((no) => (
+            <Tag key={no} tone="neutral">
+              {no}
+            </Tag>
+          ))}
+        </Flex>
+      </StickyGroup>
+    </div>
   );
 }`,
   },

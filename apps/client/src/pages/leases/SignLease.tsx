@@ -203,6 +203,7 @@ export default function SignLease({
     );
   }
   const step = draft ? 3 : fees ? 2 : 1;
+  const [valid, setValid] = useState(false);
   const formId = useId();
   const scroll = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -258,7 +259,7 @@ export default function SignLease({
               className="tw:min-w-26 tw:min-h-submit"
               type="submit"
               form={formId}
-              disabled={!end}
+              disabled={!end || !valid}
             >
               {fees ? '核对合同' : '下一步'}
             </Button>
@@ -273,6 +274,7 @@ export default function SignLease({
         <>
           <FormStack
             id={formId}
+            onValidityChange={setValid}
             hidden={!!draft}
             className="tw:flex tw:flex-col tw:min-h-0 tw:flex-1 tw:when-hidden:hidden"
             onSubmit={review}
@@ -515,7 +517,7 @@ export default function SignLease({
 
 export const signDrawerClasses = clsx(
   pickerLayout,
-  'tw:[--drawer-width:min(var(--signing-width),100%)] tw:[--drawer-max-height:100dvh]',
+  'tw:[--drawer-width:min(var(--signing-width),100%)]',
   'tw:max-w-full tw:h-[min(var(--signing-height),94dvh)]',
   'tw:overflow-hidden',
   'tw:max-drawer:[--drawer-radius:0] tw:max-drawer:h-dvh',

@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
+  Button,
+  FormStack,
   Choice,
   DateField,
   Modal,
   Drawer,
+  DrawerFooter,
+  FieldStack,
   FeedbackProvider,
   useConfirmation,
   useFeedback,
@@ -13,6 +17,7 @@ import {
   TextInput,
 } from '../src/components/ui';
 import { ApiError } from '@rental-hub/api-client';
+import { MeterInput } from '../src/pages/meter-readings/MeterInput';
 import { Action } from '../src/components/business/OperatingAction/Action';
 import { Picker, Notice } from '../src/components/business';
 import { RangeField } from '../src/pages/leases/RangeField';
@@ -35,6 +40,8 @@ function textValue(value: FormDataEntryValue | null) {
 function ModalFixture() {
   const ask = useConfirmation();
   const notify = useFeedback();
+  const [review, setReview] = useState('');
+  const [locked, setLocked] = useState(false);
   const [busy, lock] = useState(false);
   const [open, show] = useState('');
   const [result, setResult] = useState('');
@@ -167,6 +174,33 @@ function ModalFixture() {
       <fieldset disabled>
         <TextInput type="checkbox" label="禁止选择" />
       </fieldset>
+      <FormStack
+        step
+        hidden={!!review}
+        onSubmit={(e) => {
+          e.preventDefault();
+          setReview(textValue(new FormData(e.currentTarget).get('water')));
+        }}
+      >
+        <MeterInput
+          prefix="water"
+          title="水表"
+          previous={10}
+          next={25}
+          allow={false}
+        />
+        <Button onClick={() => setLocked(!locked)}>切换读数锁定</Button>
+        <FieldStack disabled={locked}>
+          <DrawerFooter>
+            <Button type="submit">提交读数</Button>
+          </DrawerFooter>
+        </FieldStack>
+      </FormStack>
+      {review && (
+        <DrawerFooter>
+          <Button onClick={() => setReview('')}>返回修改 {review}</Button>
+        </DrawerFooter>
+      )}
       <RoomOptions
         rooms={[
           { id: '301', roomNo: '301' },

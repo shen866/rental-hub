@@ -6,6 +6,7 @@ import {
   useState,
   type ComponentProps,
 } from 'react';
+import { Stepped } from '../ui/formControl';
 import { drawerBodyPadding } from '../ui/layoutStyles';
 import { Drawer, Steps, type StepDefinition } from '../ui';
 import { pickerLayout } from '../../styles/drawerLayouts';
@@ -60,7 +61,7 @@ export function TaskDrawer({
         className,
         pickerLayout,
         styles.task,
-        'tw:h-[min(var(--progress-height-limit),92dvh)] tw:[--drawer-max-height:92dvh]',
+        'tw:h-[var(--progress-height-limit)]',
       )}
       bodyClassName={clsx(
         bodyClassName ?? drawerBodyPadding,
@@ -78,7 +79,9 @@ export function TaskDrawer({
         />
       }
     >
-      <DrawerStep.Provider value={setReview}>{children}</DrawerStep.Provider>
+      <Stepped value>
+        <DrawerStep.Provider value={setReview}>{children}</DrawerStep.Provider>
+      </Stepped>
     </Drawer>
   );
 }

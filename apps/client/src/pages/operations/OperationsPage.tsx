@@ -6,7 +6,6 @@ import Ledger from '../ledger/Ledger';
 import { Contracts } from '../master-leases/Contracts';
 import { Owners } from '../master-leases/Owners';
 import { Fees } from '../meter-readings/Fees';
-import { Meters } from '../meter-readings/Meters';
 import WorkOrders from '../work-orders/WorkOrders';
 import { ApartmentPage } from './ApartmentPage';
 
@@ -16,7 +15,6 @@ export default function OperationsPage() {
   const apt = new URLSearchParams(search).get('apt');
   if (pathname === '/expenses') return <Expenses key={search} />;
   if (pathname === '/owners') return <Owners key={search} />;
-  if (pathname === '/meters') return <Meters />;
   if (pathname === '/fees') return <Fees id={apt ?? undefined} />;
   if (pathname === '/orders') return <WorkOrders id={apt ?? undefined} />;
   if (pathname === '/ledger') return <Ledger />;

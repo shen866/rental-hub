@@ -67,6 +67,7 @@ export function MigrationUpload({
           <OperatingAction
             invalidate="apartment"
             id={id}
+            inline
             title="新建空白批次"
             run={async (_, r) =>
               open((await api.migrationImportsControllerCreateDraft(r)).data.id)

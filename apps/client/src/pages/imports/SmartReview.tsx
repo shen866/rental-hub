@@ -63,6 +63,7 @@ export default function SmartReview({
                   ))}
                   {region.needsApproval && !region.excluded && (
                     <OperatingAction
+                      inline
                       invalidate="apartment"
                       id={id}
                       title="确认当前解析方案"
@@ -107,6 +108,7 @@ export default function SmartReview({
                                 {f.message && <small>{f.message}</small>}
                                 {needsReview && (
                                   <OperatingAction
+                                    inline
                                     invalidate="apartment"
                                     id={id}
                                     title="确认字段"
@@ -150,6 +152,7 @@ export default function SmartReview({
         <p key={i}>{link}</p>
       ))}
       <OperatingAction
+        inline
         invalidate="apartment"
         id={id}
         title={smart.confirmedLinks ? '撤销关联确认' : '确认以上关联'}

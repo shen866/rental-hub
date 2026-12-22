@@ -57,6 +57,7 @@ export function Fees({ id: apt }: { id?: string }) {
             {can(id, 'settings:manage') && (
               <Disclosure summary="管理费用">
                 <OperatingAction
+                  inline
                   title="保存费用设置"
                   id={id}
                   run={(f, r) => feeTypesControllerRename(t.id, fields(f), r)}

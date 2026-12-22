@@ -6,14 +6,16 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
-import { useDrawerStep, OperationError } from '../../components/business';
+import { OperationError } from '../../components/business';
 import {
   Button,
   Card,
+  DrawerFooter,
   FieldStack,
   FormStack,
   Grid,
   useDrawerBusy,
+  useSuccess,
 } from '../../components/ui';
 import { read } from '../../lib/operations';
 import { Reading } from './Reading';
@@ -32,7 +34,7 @@ function transition(form: FormData, prefix: string) {
 }
 
 type Task = MeterReadingTaskDto;
-/** 从核对前的表单快照读取对应月份水电数据。 */
+/** 从提交时的表单快照读取对应月份水电数据。 */
 function values(form: FormData, { taskId, roomId, leaseId, month }: Task) {
   return {
     roomId,
@@ -44,53 +46,69 @@ function values(form: FormData, { taskId, roomId, leaseId, month }: Task) {
     powerTransition: transition(form, taskId + 'p'),
   };
 }
-/** 用量按换表前后两段计算，缺底数时不估算。 */
-function review(
-  previous: number | null,
-  current: number,
-  change?: MeterTransitionDto,
-) {
-  const delta =
-    previous == null
-      ? null
-      : change
-        ? change.oldFinalValue - previous + current - change.newInitialValue
-        : current - previous;
-  const note = change
-    ? (change.kind === 'RESET' ? '回零' : '换表') +
-      ' ' +
-      change.oldFinalValue +
-      ' → ' +
-      change.newInitialValue +
-      ' · ' +
-      change.reason
-    : '';
-  return [
-    note,
-    delta == null
-      ? '无上期读数'
-      : delta < 0
-        ? '读数倒退，请复核'
-        : '用量 ' + Number(delta.toFixed(4)),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+/**
+ * 同批补录连续月份时，上一期尚未落库，使用本表单中的示数。
+ * 只关联同公寓同租约的上一期，已登记读数优先。
+ */
+function linkReadings(rows: Task[]) {
+  const keys = new Map(
+    rows.map((t) => [[t.apartmentId, t.leaseId, t.month].join('/'), t.taskId]),
+  );
+  const links = new Map<string, string>();
+  for (const t of rows) {
+    for (const [suffix, month, value] of [
+      ['w', t.previousWaterMonth, t.previousWaterValue],
+      ['p', t.previousPowerMonth, t.previousPowerValue],
+    ] as const) {
+      if (!month || value != null) continue;
+      const prior = keys.get([t.apartmentId, t.leaseId, month].join('/'));
+      if (prior) links.set(t.taskId + suffix, prior + suffix);
+    }
+  }
+  return links;
 }
+
 /** 按公寓分组，分批最多 100 条。未知结果需查记录，只有明确失败的行可重新提交。 */
-export function Batch({ rows, back }: { rows: Task[]; back?: () => void }) {
+export function Batch({
+  rows,
+  back,
+  complete,
+  hidden,
+}: {
+  rows: Task[];
+  back?: () => void;
+  complete?: () => void;
+  hidden?: boolean;
+}) {
   const { scope, can, label } = useScope();
+  const success = useSuccess();
   const client = useQueryClient();
 
-  const [tasks] = useState(rows);
-  const [draft, set] = useState<FormData>();
-  useDrawerStep(draft ? 2 : undefined);
+  const [initialRows] = useState(rows);
+  const selected = back ? rows : initialRows;
+  const links = linkReadings(selected);
+  const sources = new Set(links.values());
+  const [inputs, update] = useState<Record<string, number | null>>({});
+  const tasks = selected.map((t) => ({
+    ...t,
+    previousWaterValue:
+      t.previousWaterValue ?? inputs[links.get(t.taskId + 'w') ?? ''] ?? null,
+    previousPowerValue:
+      t.previousPowerValue ?? inputs[links.get(t.taskId + 'p') ?? ''] ?? null,
+  }));
   const [outcome, report] = useState<
-    Record<string, { done: boolean; note: string }>
+    Record<string, { done: boolean; success: boolean; note: string }>
   >({});
   const pending = tasks.filter((t) => !outcome[t.taskId]?.done);
   const batch = useMutation({
     mutationFn: async (form: FormData) => {
-      for (const [id, group] of Map.groupBy(pending, (t) => t.apartmentId)) {
+      let allSucceeded = Object.values(outcome).every(
+        (row) => !row.done || row.success,
+      );
+      for (const [id, group] of Map.groupBy(
+        pending.toSorted((a, b) => a.month.localeCompare(b.month)),
+        (t) => t.apartmentId,
+      )) {
         for (let i = 0; i < group.length; i += 100) {
           const chunk = group.slice(i, i + 100);
           const readings = chunk.map((t) => values(form, t));
@@ -102,7 +120,9 @@ export function Batch({ rows, back }: { rows: Task[]; back?: () => void }) {
             );
             chunk.forEach(({ taskId }, j) => {
               const result = data[j];
+              if (!result?.success) allSucceeded = false;
               next[taskId] = {
+                success: !!result?.success,
                 done: result?.success !== false,
                 note: result?.success
                   ? '已录入'
@@ -111,108 +131,143 @@ export function Batch({ rows, back }: { rows: Task[]; back?: () => void }) {
             });
           } catch (error) {
             for (const t of chunk)
-              next[t.taskId] = { done: true, note: '结果未知，请先核对记录' };
+              next[t.taskId] = {
+                done: true,
+                success: false,
+                note: '结果未知，请先核对记录',
+              };
             report((old) => ({ ...old, ...next }));
             throw error;
           }
           report((old) => ({ ...old, ...next }));
         }
       }
+      return allSucceeded;
+    },
+    onSuccess(allSucceeded) {
+      if (allSucceeded && complete) {
+        success('抄表成功');
+        complete();
+      }
     },
     onSettled: () => client.invalidateQueries({ queryKey: scope.queryKey }),
   });
   useDrawerBusy(batch.isPending);
+  /** 回退后可能新增下一期任务，保留刚才录入的示数作为下限。 */
+  function returnToRooms(form: HTMLFormElement) {
+    const data = new FormData(form);
+    const snapshot: Record<string, number | null> = {};
+    for (const task of selected) {
+      for (const suffix of ['w', 'p']) {
+        const name = task.taskId + suffix;
+        const value = read(data, name);
+        if (value) snapshot[name] = Number(value);
+      }
+    }
+    update(snapshot);
+    back?.();
+  }
+  const canGoBack = back && !Object.keys(outcome).length;
   return (
     <FormStack
+      step
+      hidden={hidden}
+      onInput={(event) => {
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement) || !sources.has(input.name))
+          return;
+        const value = input.valueAsNumber;
+        update((old) => ({
+          ...old,
+          [input.name]: Number.isFinite(value) ? value : null,
+        }));
+      }}
       onSubmit={(e) => {
         e.preventDefault();
-        if (batch.isPending) return;
-        if (!draft) {
-          set(new FormData(e.currentTarget));
-        } else batch.mutate(draft);
+        if (hidden || batch.isPending || !pending.length) return;
+        batch.mutate(new FormData(e.currentTarget));
       }}
     >
-      <h3>
-        {draft ? '核对出账' : '录入读数'} · {tasks.length} 项
-      </h3>
+      <div className="tw:flex tw:items-center tw:justify-between tw:gap-md">
+        <h3 className="tw:m-0 tw:text-heading tw:font-semibold">录入读数</h3>
+        <span className="tw:text-caption tw:text-secondary tw:tabular-nums">
+          共 {tasks.length} 项
+        </span>
+      </div>
       <FieldStack disabled={batch.isPending}>
         <Grid>
           {tasks.map((t) => {
             const key = t.taskId;
-            const row = draft && values(draft, t);
             return (
-              <Card stack key={key}>
-                <strong>
-                  {label(t.apartmentId, t.apartmentName)} · {t.roomNo} ·{' '}
-                  {t.month}
-                </strong>
-                <small>
-                  上次水表 {t.previousWaterValue ?? '—'} · 电表{' '}
-                  {t.previousPowerValue ?? '—'}
-                </small>
+              <Card stack key={key} className="tw:self-start tw:tabular-nums">
+                <div className="tw:flex tw:items-end tw:justify-between tw:gap-md">
+                  <div className="tw:min-w-0 tw:grid tw:gap-xs tw:wrap-anywhere">
+                    <span className="tw:text-caption tw:text-secondary">
+                      {label(t.apartmentId, t.apartmentName)}
+                    </span>
+                    <strong className="tw:text-total tw:leading-tight">
+                      {t.roomNo}
+                    </strong>
+                  </div>
+                  <div className="tw:grid tw:gap-xs tw:text-right tw:shrink-0">
+                    <span className="tw:text-caption tw:text-secondary">
+                      应抄月份
+                    </span>
+                    <span className="tw:text-body-size tw:font-medium">
+                      {t.month}
+                    </span>
+                  </div>
+                </div>
                 {outcome[key] && (
-                  <strong role="status">{outcome[key].note}</strong>
+                  <span
+                    role="status"
+                    className={
+                      outcome[key].success
+                        ? 'tw:text-success-fg tw:text-label'
+                        : 'tw:text-error-fg tw:text-label'
+                    }
+                  >
+                    {outcome[key].note}
+                  </span>
                 )}
-                {row && (
-                  <>
-                    <span>
-                      水表 {row.waterValue} ·{' '}
-                      {review(
-                        t.previousWaterValue,
-                        row.waterValue,
-                        row.waterTransition,
-                      )}
-                    </span>
-                    <span>
-                      电表 {row.powerValue} ·{' '}
-                      {review(
-                        t.previousPowerValue,
-                        row.powerValue,
-                        row.powerTransition,
-                      )}
-                    </span>
-                  </>
-                )}
-                <div hidden={!!draft || outcome[key]?.done}>
+                <FieldStack variant="plain" disabled={outcome[key]?.done}>
                   <Reading
                     task={t}
                     allow={can(t.apartmentId, 'meter:transition_confirm')}
                   />
-                </div>
+                </FieldStack>
               </Card>
             );
           })}
         </Grid>
-        {draft && (
-          <small>按所属公寓和应抄月份提交，实际出账金额以账单为准。</small>
-        )}
         {pending.length > 0 && (
-          <>
-            {draft ? (
-              <Button
-                type="button"
-                appearance="soft"
-                onClick={() => {
-                  set(undefined);
-                }}
-              >
-                返回修改
-              </Button>
-            ) : (
-              back &&
-              !Object.keys(outcome).length && (
-                <Button type="button" appearance="soft" onClick={back}>
-                  重新选房
-                </Button>
-              )
-            )}
-            <Button type="submit">
-              {draft ? '确认提交 ' + pending.length + ' 项' : '核对出账'}
-            </Button>
-          </>
+          <small className="tw:text-caption tw:text-secondary tw:leading-relaxed">
+            提交后将按应抄月份登记读数，实际出账金额以账单为准。
+          </small>
         )}
       </FieldStack>
       <OperationError error={batch.error} />
+      {pending.length > 0 && (
+        <DrawerFooter>
+          <Grid columns={canGoBack ? 2 : 1}>
+            {canGoBack && (
+              <Button
+                disabled={batch.isPending}
+                type="button"
+                appearance="soft"
+                onClick={(event) => returnToRooms(event.currentTarget.form)}
+              >
+                上一步
+              </Button>
+            )}
+            <Button type="submit" disabled={batch.isPending}>
+              {batch.isPending
+                ? '提交中…'
+                : '确认提交 ' + pending.length + ' 项'}
+            </Button>
+          </Grid>
+        </DrawerFooter>
+      )}
     </FormStack>
   );
 }

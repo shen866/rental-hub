@@ -8,8 +8,8 @@ import {
   methods,
   OperationError,
 } from '../../components/business';
-import { formFooterClasses } from '../../components/ui/styles';
 import {
+  DrawerFooter,
   Button,
   FieldStack,
   FormStack,
@@ -69,7 +69,7 @@ export default function Collection({
     });
   }
   return (
-    <FormStack onSubmit={submit}>
+    <FormStack step onSubmit={submit}>
       <InvoiceSummary
         title={
           label(row.apartmentId, row.apartmentName) +
@@ -115,9 +115,9 @@ export default function Collection({
           options={['BANK_TRANSFER', 'WECHAT', 'ALIPAY', 'CASH']}
           defaultValue="BANK_TRANSFER"
         />
-        <div data-drawer-footer className={formFooterClasses}>
+        <DrawerFooter>
           <Button type="submit">确认收款</Button>
-        </div>
+        </DrawerFooter>
       </FieldStack>
       <OperationError error={payment.error} requireRefresh />
     </FormStack>

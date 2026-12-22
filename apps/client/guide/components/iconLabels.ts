@@ -68,5 +68,6 @@ export const iconLabels = {
   Location: '地址',
   Switch: '切换',
   Tiles: '全部功能',
+  Filter: '筛选',
   Grid: '房间速览',
 } as const satisfies Record<IconName, string>;

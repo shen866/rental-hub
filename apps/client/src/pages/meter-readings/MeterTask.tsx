@@ -1,0 +1,72 @@
+import type { MeterReadingTaskDto } from '@rental-hub/api-client';
+import type { ReactNode } from 'react';
+import { Notice, Picker, TaskDrawer } from '../../components/business';
+import { Batch } from './Batch';
+import type { useMeterCandidates } from './useMeterCandidates';
+
+const steps = [
+  { id: 'room', label: '选择房间' },
+  { id: 'readings', label: '录入读数' },
+];
+
+/** 回到选房时保留表单，按任务主键复用仍在选择中的读数。 */
+export function MeterTask({
+  title,
+  close,
+  back,
+  headerAction,
+  candidates,
+  selected,
+  onSelect,
+  rows,
+  editing,
+  previous,
+  footer,
+}: {
+  close: () => void;
+  back?: () => void;
+  headerAction?: ReactNode;
+  title: string;
+  candidates: ReturnType<typeof useMeterCandidates>;
+  selected: string[];
+  onSelect: (id: string) => void;
+  rows: MeterReadingTaskDto[];
+  editing: boolean;
+  previous: () => void;
+  footer?: ReactNode;
+}) {
+  const { items, loading, failed, refresh } = candidates;
+  return (
+    <TaskDrawer
+      title={title}
+      grouped={editing}
+      onClose={close}
+      headerAction={headerAction}
+      onBack={editing ? undefined : back}
+      progress={{ steps, current: editing ? 1 : 0 }}
+      footer={editing ? undefined : footer}
+    >
+      {!editing && (
+        <>
+          {failed && <Notice message="部分公寓未加载" retry={refresh} />}
+          {loading ? (
+            <Notice message="正在读取抄表任务…" />
+          ) : (
+            <Picker
+              searchText={(r) => r.person ?? ''}
+              detail={(r) =>
+                r.hint && <small className="tw:text-micro">{r.hint}</small>
+              }
+              items={items}
+              selected={selected}
+              onSelect={onSelect}
+            />
+          )}
+        </>
+      )}
+      {rows.length > 0 && (
+        <Batch rows={rows} hidden={!editing} back={previous} complete={close} />
+      )}
+    </TaskDrawer>
+  );
+}

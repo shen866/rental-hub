@@ -11,13 +11,13 @@ import {
   Button,
   Choice,
   Grid,
-  GroupBar,
+  StickyGroup,
+  StickyToolbar,
   Segments,
   TextInput,
 } from '../../components/ui';
 import { BuildingLink } from './BuildingLink';
 import { InventoryCard, type InventoryRow } from './InventoryCard';
-import styles from './InventoryView.module.css';
 
 const views = ['速览', '日历', '列表'] as const;
 /** 速览、日历与列表共用公寓选择。房号搜索和房态条件只作用于列表。 */
@@ -48,7 +48,7 @@ export function InventoryView({
   manage?: () => void;
   calendar: ReactNode;
 }) {
-  const highlighted = useRef<HTMLDivElement>(null);
+  const highlighted = useRef<HTMLElement>(null);
   useEffect(() => {
     const target = highlighted.current;
     if (!target) return;
@@ -124,12 +124,13 @@ export function InventoryView({
           onChange={choose}
         />
       </div>
-      <div
+      <StickyToolbar
+        padded={false}
+        layer={6}
         className={clsx(
           'viewbar',
-          'tw:sticky tw:top-0 tw:z-6',
           'tw:flex tw:items-center tw:justify-between tw:gap-1.5',
-          'tw:h-viewbar tw:-mt-1.5 tw:bg-page',
+          'tw:h-viewbar tw:-mt-1.5',
         )}
       >
         <div
@@ -174,36 +175,39 @@ export function InventoryView({
           value={views[mode]}
           onChange={(view) => select(views.indexOf(view))}
         />
-      </div>
+      </StickyToolbar>
       {mode === 0 ? (
         <Grid gap="lg" className="tw:overflow-y-clip">
           {visible.map(({ name, id, units, free }) => (
-            <div
+            <StickyGroup
+              layout="grid"
               key={id}
               id={'apt-' + id}
               ref={id === focus ? highlighted : null}
-              className={clsx(styles.group, 'tw:min-w-0 tw:scroll-mt-viewbar')}
+              className="tw:min-w-0 tw:scroll-mt-viewbar"
+              headingClassName="tw:[--group-top:var(--viewbar-height)]"
+              title={
+                <BuildingLink name={name} open={() => openApartment(id)} />
+              }
+              count={
+                <>
+                  {units.filter((r) => r.occupied).length} 租 · {free} 空
+                </>
+              }
             >
-              <GroupBar
-                className="tw:[--group-top:var(--viewbar-height)]"
-                title={
-                  <BuildingLink name={name} open={() => openApartment(id)} />
-                }
-                count={
-                  <>
-                    {units.filter((r) => r.occupied).length} 租 · {free} 空
-                  </>
-                }
-              />
               <Matrix units={units} onPick={(u) => pick(u.id)} />
-            </div>
+            </StickyGroup>
           ))}
         </Grid>
       ) : mode === 1 ? (
         calendar
       ) : (
         <>
-          <div className="tw:sticky tw:top-14.5 tw:z-4 tw:bg-page tw:flex tw:gap-sm tw:py-1.5">
+          <StickyToolbar
+            padded={false}
+            belowToolbar
+            className="tw:flex tw:gap-sm tw:py-1.5"
+          >
             <TextInput
               aria-label="搜索公寓或房号"
               placeholder="公寓或房号"
@@ -226,7 +230,7 @@ export function InventoryView({
                 房间管理
               </Button>
             )}
-          </div>
+          </StickyToolbar>
           <Grid gap="lg">
             {rows.map((r) => (
               <InventoryCard key={r.id} r={r} open={() => pick(r.id)} />

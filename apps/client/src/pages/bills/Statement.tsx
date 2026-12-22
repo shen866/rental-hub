@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { Notice, SummaryActions } from '../../components/business';
 import {
+  DrawerFooter,
   ActionGrid,
   Tag,
   type Action,
@@ -123,12 +124,12 @@ export function Statement({
           <>
             <Info label="待收">{money(b.collectibleAmount)}</Info>
             {copy.error && <Notice error={copy.error} />}
-            <div className="tw:grid tw:gap-sm">
-              <Note>
-                {copy.isSuccess
-                  ? '已复制，请自行转发给租客'
-                  : '复制账单后请自行转发，复制记录不代表送达。'}
-              </Note>
+            <Note>
+              {copy.isSuccess
+                ? '已复制，请自行转发给租客'
+                : '复制账单后请自行转发，复制记录不代表送达。'}
+            </Note>
+            <DrawerFooter>
               <Button
                 disabled={copy.isPending}
                 onClick={() =>
@@ -159,7 +160,7 @@ export function Statement({
               >
                 复制账单
               </Button>
-            </div>
+            </DrawerFooter>
           </>
         ) : (
           <>

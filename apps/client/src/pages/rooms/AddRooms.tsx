@@ -8,6 +8,7 @@ import { useState, type FormEvent } from 'react';
 import { useScope } from '../../auth/useScope';
 import { Notice, OperationError } from '../../components/business';
 import {
+  DrawerFooter,
   Button,
   Card,
   FieldStack,
@@ -280,14 +281,16 @@ export default function AddRooms({
         {error && <small role="alert">{error}</small>}
         <RoomFields />
         <OperationError error={create.error} />
-        <Button
-          type="submit"
-          disabled={
-            !!error || quota === undefined || (!batch && !single.trim())
-          }
-        >
-          确认新增 {valid ? total : 0} 间
-        </Button>
+        <DrawerFooter>
+          <Button
+            type="submit"
+            disabled={
+              !!error || quota === undefined || (!batch && !single.trim())
+            }
+          >
+            确认新增 {valid ? total : 0} 间
+          </Button>
+        </DrawerFooter>
       </FieldStack>
     </FormStack>
   );

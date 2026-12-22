@@ -2,7 +2,6 @@ import {
   bookingsControllerList,
   leaseChargesControllerDeposit,
   leasesControllerGetById,
-  meterReadingsControllerListTasks,
   roomsControllerGetById,
   visitsControllerList,
   workOrdersControllerList,
@@ -34,7 +33,8 @@ import LeaseDetails from '../leases/LeaseDetails';
 import Prospect from '../leases/Prospect';
 import SignLease from '../leases/SignLease';
 import { useLeasePanels } from '../leases/useLeasePanels';
-import { Batch } from '../meter-readings/Batch';
+import { RoomMeterRecordsDrawer } from './RoomMeterRecordsDrawer';
+import { RoomMeterTask } from './RoomMeterTask';
 import { NewOrder } from '../work-orders/NewOrder';
 import WorkOrders from '../work-orders/WorkOrders';
 import { RoomProfile } from './RoomProfile';
@@ -67,6 +67,7 @@ export default function RoomDetails({
   const [tab, set] = useState(
     initialEdit && can(id, 'room:manage') ? '编辑房间' : '房间信息',
   );
+  const [recordMonth, setRecordMonth] = useState('');
   const [fromVisit, setFromVisit] = useState(false);
   const [contract, select] = useState('');
   const { panel, setPanel, back, labels: steps } = useLeasePanels();
@@ -110,30 +111,13 @@ export default function RoomDetails({
     (r) => visitsControllerList({ roomId }, r),
     view && !leased && !reserved,
   );
-  const tasks = useRead(
-    id,
-    ['room-tasks', roomId],
-    (r) =>
-      meterReadingsControllerListTasks(
-        { keyword: roomNo, upcomingDays: 30, pageSize: 100 },
-        r,
-      ),
-    leased && allow('bill:view') && allow('meter:record'),
-  );
+  const canRecord = allow('bill:view') && allow('meter:record');
   const booking = bookings.data?.items.find(
     (b) => b.roomId === roomId && b.id === bookingId,
   );
   const [visitId, pickVisit] = useState('');
   const activeVisits = visits.data?.items.filter((v) => !v.closedAt) ?? [];
   const visit = activeVisits.find((v) => v.id === visitId) ?? activeVisits[0];
-  const pending =
-    tasks.data?.items.filter(
-      (t) =>
-        t.roomId === roomId &&
-        t.leaseId === leaseId &&
-        t.readingStatus !== 'READ',
-    ) ?? [];
-
   const finish = async (message: string) => {
     success(message);
     close();
@@ -142,6 +126,10 @@ export default function RoomDetails({
   function open(lease: string, name = '租约详情') {
     select(lease);
     setPanel(name);
+  }
+  function openRecords(month = '') {
+    setRecordMonth(month);
+    set('抄表记录');
   }
   function returnToRoom() {
     if (contract) {
@@ -191,7 +179,6 @@ export default function RoomDetails({
       add('临时收费', 'Charge', () => open(leaseId, '临时收费'));
     if (day.plan === 'CHECKOUT' && manage)
       add('退房结算', 'Receipt', () => open(leaseId, '退房结算'));
-    else if (pending.length) add('水电抄表', 'Meter');
     else if (
       manage &&
       lease.data?.canSettle &&
@@ -219,13 +206,14 @@ export default function RoomDetails({
       add('直接签约', 'Sign');
     }
   }
+  if (canRecord) add('水电抄表', 'Meter');
+  if (allow('bill:view')) add('抄表记录', 'MeterLog', () => openRecords());
   if (repair && allow('work_order:view')) add('处理工单', 'Wrench');
   else if (allow('work_order:manage')) add('报修', 'Wrench');
   add('房源日历', 'Calendar', calendar);
   if (view) add('办理记录', 'History', () => set('租住与办理记录'));
   if (allow('ledger:view'))
     add('经营分析', 'Histogram', () => set('房间经营分析'));
-  if (allow('bill:view')) add('水电读数', 'MeterLog');
   const { tone, badge, markers } = roomAppearance(day, !!visit);
   const person = leased
     ? lease.data?.tenant.name
@@ -238,15 +226,18 @@ export default function RoomDetails({
       (lease.data.endDate?.slice(0, 10) ?? '不定期')
     : '—';
   const rent = profile.data?.targetRent;
-  const failed = [
-    repairs,
-    profile,
-    lease,
-    charges,
-    bookings,
-    visits,
-    tasks,
-  ].find((q) => q.error);
+  const failed = [repairs, profile, lease, charges, bookings, visits].find(
+    (q) => q.error,
+  );
+  if (tab === '抄表记录')
+    return (
+      <RoomMeterRecordsDrawer
+        room={room}
+        initialMonth={recordMonth}
+        onClose={close}
+        onBack={initialEdit ? close : returnToRoom}
+      />
+    );
   if (tab === '直接签约' || tab === '办理签约')
     return (
       <SignLease
@@ -274,7 +265,7 @@ export default function RoomDetails({
             }
           : undefined
       }
-      grouped={tab === '房间信息'}
+      grouped={tab === '房间信息' || tab === '水电抄表'}
       onClose={close}
       onBack={
         tab === '房间信息' ? undefined : initialEdit ? close : returnToRoom
@@ -478,8 +469,14 @@ export default function RoomDetails({
         />
       )}
       {tab === '处理工单' && <WorkOrders id={id} roomId={roomId} />}
-      {tab === '水电抄表' && <Batch rows={pending} />}
-      {['租住与办理记录', '房间经营分析', '水电读数'].includes(tab) && (
+      {tab === '水电抄表' && canRecord && (
+        <RoomMeterTask
+          room={room}
+          complete={returnToRoom}
+          records={openRecords}
+        />
+      )}
+      {['租住与办理记录', '房间经营分析'].includes(tab) && (
         <RoomRecords
           room={room}
           today={today}

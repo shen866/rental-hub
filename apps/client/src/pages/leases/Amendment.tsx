@@ -8,8 +8,8 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { Brief, OperationError } from '../../components/business';
-import { formFooterClasses } from '../../components/ui/styles';
 import {
+  DrawerFooter,
   Button,
   DateField,
   FieldStack,
@@ -44,7 +44,9 @@ export function Amendment({
   const { id } = lease;
   const end = lease.endDate?.slice(0, 10);
   const months = { MONTHLY: 1, QUARTERLY: 3, YEARLY: 12 }[lease.rentCycle];
-  const [error, warn] = useState('');
+  const [rentInput, setRent] = useState(String(monthlyRent));
+  const [nextEnd, setEnd] = useState(end ?? '');
+  const changed = Number(rentInput) !== monthlyRent || nextEnd !== (end ?? '');
   const preview = useMutation({
     mutationFn: async (input: LeaseAmendmentDto) => {
       const { data } = await leasesControllerPreviewAmendment(
@@ -71,18 +73,15 @@ export function Amendment({
   function calculate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    const rent = Number(form.get('rent'));
-    const nextEnd = read(form, 'end') || undefined;
-    if (rent === monthlyRent && nextEnd === end)
-      return warn('请修改月租或到期日');
-    warn('');
+    const rent = Number(rentInput);
+    if (!changed) return;
     preview.mutate({
       effectiveDate: read(form, 'date'),
       rentAmount:
         rent === monthlyRent
           ? undefined
           : (Math.round(rent * 100) * months) / 100,
-      endDate: nextEnd === end ? undefined : nextEnd,
+      endDate: nextEnd && nextEnd !== end ? nextEnd : undefined,
       reason: read(form, 'reason'),
       leaseRevision: lease.updatedAt,
       cancelCheckoutDate: lease.checkoutPlan?.terminateDate,
@@ -114,7 +113,7 @@ export function Amendment({
             <Info label="变更后到期日">{draft.endDate ?? end ?? '不定期'}</Info>
             <Info label="变更原因">{draft.reason}</Info>
           </div>
-          <div data-drawer-footer className={formFooterClasses}>
+          <DrawerFooter>
             <strong>
               月租差额{' '}
               {money(
@@ -137,10 +136,10 @@ export function Amendment({
             >
               返回修改
             </Button>
-          </div>
+          </DrawerFooter>
         </>
       )}
-      <FormStack className="" hidden={!!draft} onSubmit={calculate}>
+      <FormStack step className="" hidden={!!draft} onSubmit={calculate}>
         <FieldStack disabled={preview.isPending}>
           <FormItem label="生效日期">
             <DateField
@@ -157,7 +156,8 @@ export function Amendment({
             label="变更后月租"
             name="rent"
             min={0.01}
-            defaultValue={monthlyRent}
+            value={rentInput}
+            onChange={(e) => setRent(e.target.value)}
             required
           />
           <FormItem label="变更后到期日">
@@ -165,19 +165,28 @@ export function Amendment({
               name="end"
 
               label="变更后到期日"
-              defaultValue={end}
+              value={nextEnd}
+              onChange={setEnd}
               min={today}
               required={!!end}
             />
           </FormItem>
-          <TextInput label="变更原因" name="reason" required maxLength={500} />
+          <TextInput
+            label="变更原因"
+            name="reason"
+            pattern=".*\S.*"
+            required
+            maxLength={500}
+          />
           <Note>
             租期确认后立即更新。月租按下一未出账的完整账期生效，试算时显示具体日期。
           </Note>
-          {error && <p role="alert">{error}</p>}
-          <div data-drawer-footer className={formFooterClasses}>
-            <Button type="submit">试算变更</Button>
-          </div>
+          {!changed && <small role="status">请修改月租或到期日</small>}
+          <DrawerFooter>
+            <Button type="submit" disabled={!changed}>
+              试算变更
+            </Button>
+          </DrawerFooter>
         </FieldStack>
       </FormStack>
     </>
