@@ -251,7 +251,7 @@ export class MeterReadingsService {
           meter: { room: { apartment: true }, apartment: true },
           lease: true,
         },
-        order: { month: 'DESC', createdAt: 'DESC' },
+        order: { month: 'DESC', createdAt: 'DESC', id: 'DESC' },
       },
       page,
       pageSize,

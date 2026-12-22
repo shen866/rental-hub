@@ -601,7 +601,11 @@ describe('MeterReadingsService', () => {
       expect(call.where.month).toEqual(
         Between(new Date('2025-01-01'), new Date('2025-02-01')),
       );
-      expect(call.order).toEqual({ month: 'DESC', createdAt: 'DESC' });
+      expect(call.order).toEqual({
+        month: 'DESC',
+        createdAt: 'DESC',
+        id: 'DESC',
+      });
       expect(result.items).toHaveLength(1);
       expect(result.items[0]).toEqual(
         expect.objectContaining({

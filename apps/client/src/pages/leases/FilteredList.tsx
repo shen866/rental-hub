@@ -6,7 +6,7 @@ import { LeaseList } from './LeaseList';
 import { views } from './leaseViews';
 import { useLeaseRows } from './useLeaseRows';
 
-/** 筛选和分页均由当前经营范围内的后端聚合完成。 */
+/** 筛选和分页均由当前公寓组合内的后端聚合完成。 */
 export function FilteredList({
   view,
   change,

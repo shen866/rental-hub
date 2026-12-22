@@ -15,14 +15,14 @@ export type OperatingPermission =
 export class ScopeSelectionDto {
   @ApiProperty({
     enum: scopeTypes,
-    description: '全部公寓、个人组合或单栋公寓',
+    description: '全部公寓、自定义组合或单个公寓',
   })
   @IsIn(scopeTypes)
   type: (typeof scopeTypes)[number];
 
   @ApiPropertyOptional({
     format: 'uuid',
-    description: '组合或公寓 ID，全部范围不传',
+    description: '组合或公寓 ID，选择全部公寓时不传',
   })
   @ValidateIf((_, value) => value !== undefined)
   @IsUUID('4')
@@ -62,7 +62,7 @@ export class OperatingApartmentDto {
 export class OperatingScopeDto {
   accountId: string;
   sessionVersion: number;
-  @ApiPropertyOptional({ description: '仅个人组合返回组合版本' })
+  @ApiPropertyOptional({ description: '仅自定义组合返回组合版本' })
   groupVersion?: number;
   @ApiProperty({ type: [OperatingApartmentDto] })
   apartments: OperatingApartmentDto[];

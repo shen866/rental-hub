@@ -1161,7 +1161,7 @@ export class PaymentsService {
     return (error as { code?: string } | null)?.code === '23505';
   }
 
-  /** 按收款日期、方式和经营范围筛选收款列表。 */
+  /** 按收款日期、方式和公寓组合筛选收款列表。 */
   private paymentFilters({
     apartmentId,
     method,

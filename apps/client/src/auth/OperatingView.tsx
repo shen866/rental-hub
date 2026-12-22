@@ -41,6 +41,6 @@ export default function OperatingView({
     };
   }, [client, session, selection, permission, apartmentFilter]);
   if (error) return <Notice error={error} retry={refresh} />;
-  if (!scope) return <LoadingState>正在加载经营范围…</LoadingState>;
+  if (!scope) return <LoadingState>正在加载公寓组合…</LoadingState>;
   return <Outlet context={{ scope, selection, refresh, rename }} />;
 }

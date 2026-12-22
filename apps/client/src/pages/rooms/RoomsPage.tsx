@@ -100,7 +100,7 @@ export default function RoomsPage() {
   if (error) return <Notice error={error} retry={refresh} />;
   if (!last) return <LoadingState>正在加载房态…</LoadingState>;
   if (!last.scopeCount || (apt !== 'all' && !apartments.has(apt)))
-    return <Notice message="当前范围没有可查看的公寓" />;
+    return <Notice message="当前公寓组合没有可查看的公寓" />;
   return (
     <>
       <InventoryView
@@ -227,7 +227,7 @@ export default function RoomsPage() {
                 ))}
               </Card>
             ) : !id ? (
-              <Notice message="当前范围没有房间管理权限" />
+              <Notice message="当前公寓组合中没有可管理房间的公寓" />
             ) : task === '新增房间' ? (
               <>
                 {view === 'initialize' && (

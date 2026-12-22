@@ -162,7 +162,7 @@ test('切换后丢弃迟到的 401，账号切换禁止旧请求、缓存和下�
   assert.throws(() => b.queryOptions(['bills']), { status: 409 });
 });
 
-test('进入时岗位变化拒绝绑定，切换范围不复用在途凭证', async (t) => {
+test('进入时岗位变化拒绝绑定，切换公寓组合不复用在途凭证', async (t) => {
   const overrides = { enter: { permissions: [] } };
   mockApi(t, () => ok(null), overrides);
   const client = createOperatingSession();
@@ -272,7 +272,7 @@ test('收款在发出前断网时，只允许用同一公寓原请求号和原�
   assert.equal(storage.size, 1);
 });
 
-test('切换范围后延迟到账的收款只能在原公寓匹配流水，不能误认其他租约', async (t) => {
+test('切换公寓组合后延迟到账的收款只能在原公寓匹配流水，不能误认其他租约', async (t) => {
   const late = Promise.withResolvers();
   const input = {
     leaseId: 'lease',

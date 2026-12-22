@@ -29,5 +29,5 @@ export function usePortfolio() {
         : rooms + ' 间' + (cards.length < n ? '（仅可见）' : ''))
     );
   }
-  return { summary, total: summary(), cards: data?.apartments };
+  return { summary, total: summary() };
 }

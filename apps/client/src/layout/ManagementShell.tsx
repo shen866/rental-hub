@@ -5,7 +5,13 @@ import {
 } from '@rental-hub/api-client';
 import { useIsMutating } from '@tanstack/react-query';
 import { useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  NavLink,
+  Outlet,
+  useLocation,
+  useMatch,
+  useNavigate,
+} from 'react-router-dom';
 import AccountAccess from '../auth/AccountAccess';
 import { Entry, type Panel } from '../auth/entry';
 import OperatingView from '../auth/OperatingView';
@@ -19,10 +25,20 @@ import {
 } from '../components/ui/styles';
 import { Button, Drawer, Icon } from '../components/ui';
 import { operations } from '../pages/operations/routes';
+import TeamPicker from '../pages/team/TeamPicker';
 import Directory from './Directory';
+import { viewTitles } from './directoryItems';
 import { PageHeader } from './PageHeader';
 import { PortfolioSwitch } from './PortfolioSwitch';
 import { TabBar } from './TabBar';
+
+const primaryPages = [
+  ['/', '工作台', 'App'],
+  ['/bills', '账单', 'Bill'],
+  ['/recruit', '招租', 'Recruit'],
+  ['/rooms', '房源', 'Home'],
+  ['/leases', '租约', 'File'],
+] as const;
 
 /** 只恢复当前标签页同一账号的选择。成员身份与权限仍由服务端重新解析。 */
 function restore(key: string) {
@@ -41,7 +57,7 @@ function restore(key: string) {
   }
   return all;
 }
-/** 导航共用同一经营范围，切换时卸载旧视图并重置滚动位置。 */
+/** 导航共用同一公寓组合，切换时卸载旧视图并重置滚动位置。 */
 export default function ManagementShell({
   onLogout,
 }: {
@@ -49,15 +65,27 @@ export default function ManagementShell({
 }) {
   const location = useLocation();
   const { pathname, search } = location;
-  const state = location.state as { fromBills?: boolean } | null;
+  const params = new URLSearchParams(search);
+  const view = params.get('view');
+  const viewTitle = view && viewTitles.get(pathname + '?view=' + view);
+  const homeTitle = primaryPages.find(([path]) => path === pathname)?.[1];
+  const primary =
+    !!homeTitle &&
+    !viewTitle &&
+    (!view ||
+      (pathname === '/bills' && ['ALL', 'COLLECTIBLE'].includes(view)) ||
+      (pathname === '/leases' && view === 'OCCUPIED'));
+  const managingGroups = useMatch('/apartment-groups');
+  const managingApartments = useMatch('/apartments');
+  const teamApartmentId = useMatch('/apartments/:apartmentId/team')?.params
+    .apartmentId;
   const personal = pathname === '/profile' || pathname.startsWith('/profile/');
-  const flows =
-    pathname === '/bills' &&
-    new URLSearchParams(search).get('view') === 'flows';
+
   const apartmentFilter =
-    pathname === '/bills' || pathname === '/leases'
-      ? new URLSearchParams(search).get('apt')
-      : null;
+    teamApartmentId ??
+    (pathname === '/bills' || pathname === '/leases'
+      ? params.get('apt')
+      : null);
   const navigate = useNavigate();
   const busy = useIsMutating() > 0;
   const operation = operations.find(([path]) => path === pathname);
@@ -65,9 +93,9 @@ export default function ManagementShell({
     pathname === '/imports'
       ? 'import:manage'
       : (operation?.[2] ??
-        (pathname === '/apartments'
+        (managingApartments
           ? 'apartment:view'
-          : pathname === '/team'
+          : teamApartmentId
             ? 'user:manage'
             : pathname === '/bills'
               ? 'bill:view'
@@ -93,7 +121,7 @@ export default function ManagementShell({
   const selection = useMemo(() => chosen ?? restore(key), [chosen, key]);
   useLayoutEffect(() => {
     content.current?.scrollTo(0, 0);
-  }, [pathname, flows]);
+  }, [pathname, primary]);
   function selectScope(value: Selection) {
     if (value.type === 'ALL') sessionStorage.removeItem(key);
     else sessionStorage.setItem(key, JSON.stringify(value));
@@ -105,151 +133,211 @@ export default function ManagementShell({
     if (personal && pathname === '/profile/' + panel)
       void navigate('/profile', { replace: true });
   };
+  const accountStatus = profile.error ? (
+    <Notice
+      error={profile.error}
+      busy={profile.isFetching}
+      retry={() => void profile.refetch()}
+    />
+  ) : profile.isPending ? (
+    <Notice message="正在验证账号…" />
+  ) : null;
+  const operatingView = (
+    <OperatingView
+      key={
+        version +
+        permission +
+        (apartmentFilter ?? '') +
+        (pathname === '/recruit' ? search : '')
+      }
+      apartmentFilter={apartmentFilter}
+      permission={permission}
+      selection={managingApartments || teamApartmentId ? all : selection}
+      refresh={refresh}
+      rename={(id, name) => {
+        if (selection.type === 'APARTMENT' && selection.id === id) {
+          const next = { ...selection, name };
+          sessionStorage.setItem(key, JSON.stringify(next));
+          setSelection(next);
+        }
+        refresh();
+      }}
+    />
+  );
+  const scopePicker = ((primary && panel === 'scope') ||
+    panel === 'create' ||
+    panel === 'join') && (
+    <ScopePicker
+      initial={panel === 'scope' ? undefined : panel}
+      current={selection}
+      onClose={close}
+      onSelect={(value, initialize) => {
+        close();
+        if (initialize) void navigate('/rooms?view=initialize&apt=' + value.id);
+        else if (
+          pathname === '/bills' ||
+          pathname === '/leases' ||
+          pathname === '/rooms' ||
+          pathname === '/recruit'
+        )
+          void navigate(pathname, { replace: true });
+        selectScope(value);
+      }}
+    />
+  );
+  const title =
+    (teamApartmentId && '成员与岗位') ||
+    (pathname === '/expenses' && params.get('item') === 'new' && '登记支出') ||
+    viewTitle ||
+    homeTitle ||
+    operation?.[1] ||
+    (personal
+      ? '个人与系统'
+      : ({
+          '/apartments': params.get('apt') ? '公寓详情' : '公寓管理',
+          '/apartment-groups': '公寓组合',
+          '/all': '全部功能',
+          '/imports': '数据迁移',
+          '/assistant': '小栖 AI',
+        }[pathname] ?? '全部功能'));
+  function back() {
+    if (teamApartmentId) {
+      const state = location.state as {
+        fromApartmentDetail?: boolean;
+        fromTeamPicker?: boolean;
+      } | null;
+      if (state?.fromTeamPicker) {
+        void navigate(-1);
+        setPanel('team');
+        return;
+      }
+      if (state?.fromApartmentDetail) void navigate(-1);
+      else
+        void navigate(
+          '/apartments?apt=' + encodeURIComponent(teamApartmentId),
+          { replace: true },
+        );
+      return;
+    }
+    if (managingApartments && params.get('apt')) {
+      const state = location.state as { fromApartmentList?: boolean } | null;
+      if (state?.fromApartmentList) void navigate(-1);
+      else void navigate('/apartments', { replace: true });
+      return;
+    }
+    if (location.key !== 'default') void navigate(-1);
+    else void navigate(homeTitle ? pathname : '/', { replace: true });
+  }
   return (
     <div id="app">
-      <TabBar>
-        <b
-          className={clsx(
-            'tw:flex tw:items-center tw:gap-2.5',
-            'tw:text-heading tw:tracking-brand',
-            'tw:pt-0 tw:px-2.5 tw:pb-9',
-            'tw:max-wide:text-section-title',
-            'tw:max-desktop:hidden',
-          )}
-        >
-          {logo}RentalHub
-        </b>
-        {(
-          [
-            ['/', '工作台', 'App'],
-            ['/bills', '账单', 'Bill'],
-            ['/recruit', '招租', 'Recruit'],
-            ['/rooms', '房源', 'Home'],
-            ['/leases', '租约', 'File'],
-          ] as const
-        ).map(([path, label, icon]) => (
-          <NavLink
+      {primary && (
+        <TabBar>
+          <b
             className={clsx(
-              'tw:justify-start tw:gap-3.75',
-              'tw:text-control-size tw:text-secondary tw:font-normal',
-              'tw:py-0 tw:px-lg tw:min-h-12.5 tw:min-w-0',
-              'tw:aria-[current=page]:text-accent tw:aria-[current=page]:bg-selected',
-              'tw:aria-[current=page]:font-semibold',
-              'tw:max-desktop:flex-1 tw:max-desktop:flex-col tw:max-desktop:justify-center',
-              'tw:max-desktop:text-micro tw:max-desktop:gap-0.75 tw:max-desktop:min-h-12.75',
-              'tw:max-desktop:p-0 tw:max-desktop:aria-[current=page]:[background:none]',
-              'tw:hover:opacity-100 tw:hover:[filter:brightness(0.89)] tw:hover:bg-selected',
-              'tw:rounded-button',
+              'tw:flex tw:items-center tw:gap-2.5',
+              'tw:text-heading tw:tracking-brand',
+              'tw:pt-0 tw:px-2.5 tw:pb-9',
+              'tw:max-wide:text-section-title',
+              'tw:max-desktop:hidden',
             )}
-            to={path}
-            key={path}
           >
-            <Icon name={icon} size={23} />
-            {label}
-          </NavLink>
-        ))}
-      </TabBar>
-      <Entry.Provider value={setPanel}>
-        <main data-page-scroll className={mainFrameClasses} ref={content}>
-          <div id="content" className={mainContentClasses}>
-            <PageHeader
-              onBack={
-                personal || pathname === '/imports'
-                  ? () => void navigate('/')
-                  : flows
-                    ? () => {
-                        if (state?.fromBills) void navigate(-1);
-                        else void navigate('/bills', { replace: true });
-                      }
-                    : undefined
-              }
-              title={
-                personal
-                  ? '个人与系统'
-                  : ({
-                      '/imports': '数据迁移',
-                      '/all': '全部功能',
-                      '/apartments': '公寓档案',
-                      '/team': '成员与岗位',
-                      ...Object.fromEntries(
-                        operations.map(([path, title]) => [path, title]),
-                      ),
-                      '/rooms': '房源',
-                      '/bills': flows ? '收支流水' : '账单',
-                      '/recruit': '招租',
-                      '/leases': '租约',
-                    }[pathname] ?? '工作台')
-              }
-            >
-              {!personal && (
-                <PortfolioSwitch
-                  name={selection.name}
-                  disabled={busy || !profile.data}
-                  onClick={() => setPanel('scope')}
-                />
+            {logo}RentalHub
+          </b>
+          {primaryPages.map(([path, label, icon]) => (
+            <NavLink
+              className={clsx(
+                'tw:justify-start tw:gap-3.75',
+                'tw:text-control-size tw:text-secondary tw:font-normal',
+                'tw:py-0 tw:px-lg tw:min-h-12.5 tw:min-w-0',
+                'tw:aria-[current=page]:text-accent tw:aria-[current=page]:bg-selected',
+                'tw:aria-[current=page]:font-semibold',
+                'tw:max-desktop:flex-1 tw:max-desktop:flex-col tw:max-desktop:justify-center',
+                'tw:max-desktop:text-micro tw:max-desktop:gap-0.75 tw:max-desktop:min-h-12.75',
+                'tw:max-desktop:p-0 tw:max-desktop:aria-[current=page]:[background:none]',
+                'tw:hover:opacity-100 tw:hover:[filter:brightness(0.89)] tw:hover:bg-selected',
+                'tw:rounded-button',
               )}
-              <NavLink
-                className={headerIconClasses}
-                aria-label="全部"
-                title="全部功能"
-                aria-haspopup="dialog"
-                to="/all"
-                onClick={(e) => {
-                  if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
-                    e.preventDefault();
-                    setPanel('directory');
-                  }
-                }}
-              >
-                <Icon name="Tiles" />
-              </NavLink>
-              <Button
-                appearance="plain"
-                className={headerIconClasses}
-                aria-label="个人与系统"
-                title="个人与系统"
-                disabled={busy}
-                onClick={() => void navigate('/profile')}
-              >
-                <Icon name="UserCircle" size={26} />
-              </Button>
+              to={path}
+              key={path}
+            >
+              <Icon name={icon} size={23} />
+              {label}
+            </NavLink>
+          ))}
+        </TabBar>
+      )}
+      <Entry.Provider value={setPanel}>
+        <main
+          data-page-scroll
+          className={
+            primary
+              ? mainFrameClasses
+              : 'tw:h-dvh tw:overflow-y-auto tw:overscroll-contain tw:px-lg tw:desktop:px-xl tw:pb-[max(var(--lg),env(safe-area-inset-bottom))] tw:has-[[data-timeline]]:flex tw:has-[[data-timeline]]:flex-col'
+          }
+          ref={content}
+        >
+          <div id="content" className={mainContentClasses}>
+            <PageHeader title={title} onBack={primary ? undefined : back}>
+              {primary && (
+                <>
+                  <PortfolioSwitch
+                    name={selection.name}
+                    disabled={busy || !profile.data}
+                    onClick={() => setPanel('scope')}
+                  />
+                  <NavLink
+                    className={headerIconClasses}
+                    aria-label="全部"
+                    title="全部功能"
+                    aria-haspopup="dialog"
+                    to="/all"
+                    onClick={(e) => {
+                      if (
+                        !e.ctrlKey &&
+                        !e.metaKey &&
+                        !e.shiftKey &&
+                        !e.altKey
+                      ) {
+                        e.preventDefault();
+                        setPanel('directory');
+                      }
+                    }}
+                  >
+                    <Icon name="Tiles" />
+                  </NavLink>
+                  <Button
+                    appearance="plain"
+                    className={headerIconClasses}
+                    aria-label="个人与系统"
+                    title="个人与系统"
+                    disabled={busy}
+                    onClick={() => void navigate('/profile')}
+                  >
+                    <Icon name="UserCircle" size={26} />
+                  </Button>
+                </>
+              )}
             </PageHeader>
 
-            {profile.error ? (
-              <Notice
-                error={profile.error}
-                busy={profile.isFetching}
-                retry={() => void profile.refetch()}
-              />
-            ) : profile.isPending ? (
-              <Notice message="正在验证账号…" />
-            ) : personal ? (
-              <Outlet context={selectScope} />
-            ) : (
-              <OperatingView
-                key={
-                  version +
-                  permission +
-                  (apartmentFilter ?? '') +
-                  (pathname === '/recruit' ? search : '')
-                }
-                apartmentFilter={apartmentFilter}
-                permission={permission}
-                selection={selection}
-                refresh={refresh}
-                rename={(id, name) => {
-                  if (selection.type === 'APARTMENT' && selection.id === id) {
-                    const next = { ...selection, name };
-                    sessionStorage.setItem(key, JSON.stringify(next));
-                    setSelection(next);
-                  }
-                  refresh();
-                }}
-              />
-            )}
+            {accountStatus ??
+              (managingGroups ? (
+                <Outlet context={{ current: selection, selectScope }} />
+              ) : personal ? (
+                <Outlet context={selectScope} />
+              ) : pathname === '/all' ? (
+                <Outlet />
+              ) : (
+                operatingView
+              ))}
           </div>
         </main>
-        {panel === 'directory' && (
+        {panel === 'team' && !teamApartmentId && (
+          <TeamPicker
+            onClose={close}
+            onBack={primary ? () => setPanel('directory') : undefined}
+          />
+        )}
+        {primary && panel === 'directory' && (
           <Drawer
             grouped
             title="全部功能"
@@ -270,35 +358,7 @@ export default function ManagementShell({
           onDone={() => onLogout()}
         />
       )}
-      {(panel === 'scope' ||
-        panel === 'create' ||
-        panel === 'join' ||
-        panel === 'groups') && (
-        <ScopePicker
-          initial={panel === 'scope' ? undefined : panel}
-          current={selection}
-          onTeam={() => {
-            close();
-            void navigate('/team');
-          }}
-          onClose={close}
-          onSelect={(value, initialize) => {
-            close();
-            if (initialize)
-              void navigate('/rooms?view=initialize&apt=' + value.id);
-            else if (
-              pathname === '/imports' ||
-              operation ||
-              pathname === '/bills' ||
-              pathname === '/leases' ||
-              pathname === '/rooms' ||
-              pathname === '/recruit'
-            )
-              void navigate(pathname, { replace: true });
-            selectScope(value);
-          }}
-        />
-      )}
+      {scopePicker}
     </div>
   );
 }

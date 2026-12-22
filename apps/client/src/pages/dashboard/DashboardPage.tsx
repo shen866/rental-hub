@@ -220,7 +220,7 @@ export default function DashboardPage() {
         <div className="tw:min-w-0 tw:desktop:[grid-column:1] tw:desktop:[grid-row:2]">
           <ApartmentHeading
             actions={{
-              manage: () => open('groups'),
+              manage: () => void navigate('/apartment-groups'),
               create: () => open('create'),
             }}
           >

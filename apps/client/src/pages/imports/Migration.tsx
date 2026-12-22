@@ -51,7 +51,7 @@ export default function Migration() {
         <Card>
           <h3>选择公寓</h3>
           {!available.length && (
-            <Notice message="当前范围没有可管理迁移的公寓" />
+            <Notice message="当前公寓组合没有可管理迁移的公寓" />
           )}
           {available.map((a) => (
             <ListRow

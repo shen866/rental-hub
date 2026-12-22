@@ -229,7 +229,7 @@ export default function Assistant() {
         aria-live="polite"
       >
         {!question ? null : question === 'unsupported' ? (
-          '我只能查询当前范围的待收、空房和今日待办，不能办理收付款或修改数据。'
+          '我只能查询当前公寓组合的待收、空房和今日待办，不能办理收付款或修改数据。'
         ) : query.error ? (
           <Notice
             error={query.error}
@@ -239,7 +239,7 @@ export default function Assistant() {
         ) : query.isFetching || !data ? (
           '正在查询…'
         ) : !count ? (
-          '当前范围无可查询数据'
+          '当前公寓组合无可查询数据'
         ) : (
           <>
             <strong>

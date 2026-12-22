@@ -6,7 +6,7 @@ import { OperatingScopeService } from '../src/modules/operating-scope';
 import { businessContext } from '../src/shared/database/business-context';
 import { User } from '../src/modules/identity/entities/user.entity';
 
-describe('经营范围与凭证绑定', () => {
+describe('公寓组合与凭证绑定', () => {
   let pair: Awaited<ReturnType<typeof createApartmentPair>>;
   beforeAll(async () => {
     pair = await createApartmentPair();

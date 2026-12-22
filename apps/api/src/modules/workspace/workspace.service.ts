@@ -266,7 +266,7 @@ export class WorkspaceService {
           error instanceof HttpException &&
           [403, 404].includes(error.getStatus())
         )
-          throw new ConflictException('经营范围已变化，请重新查询');
+          throw new ConflictException('公寓组合已变化，请重新查询');
         throw error;
       });
     const identity = JSON.stringify([

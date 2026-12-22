@@ -37,7 +37,7 @@ export default function WritePatternDemo() {
       throw new ApiError(503, '', null);
     }
     setWrites((count) => count + 1);
-    setMessage('成功：表单已重置，并刷新当前经营范围的查询。');
+    setMessage('成功：表单已重置，并刷新当前公寓组合的查询。');
     return true;
   }
 

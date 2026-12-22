@@ -8,87 +8,76 @@ import {
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
-import {
-  Notice,
-  OperatingAction,
-  OperationError,
-} from '../../components/business';
-import { Button, Card, Drawer, Flex, Grid, Pager } from '../../components/ui';
+import { Notice, OperatingAction } from '../../components/business';
+import { Button, Card, Drawer, Flex } from '../../components/ui';
 import { money } from '../../lib/money';
-import { useRead } from '../../lib/operations';
+import { PortfolioRows } from '../../components/business/PortfolioRows';
+import CashRecovery from '../bills/CashRecovery';
 import { ExpenseDetail } from './ExpenseDetail';
 import { status, title } from './expenseSummary';
 import { Manual } from './Manual';
 import { Paid } from './Paid';
 
+// 与应付接口的分页顺序保持一致。
+const expenseOrder = { UNPAID: 0, PAID: 1, VOID: 2, REFUND_PENDING: 3 };
+
 /** 付款计划和工单跳转保留公寓、合同及当前筛选条件。 */
-export default function Expenses({ id }: { id: string }) {
-  const { can } = useScope();
+export default function Expenses() {
+  const { can, scope, label } = useScope();
   const [params, set] = useSearchParams();
-  const contract = params.get('contract') || undefined;
+  const apt = params.get('apt');
+  const contract = apt ? params.get('contract') || undefined : undefined;
+  const initial = params.get('item');
   const [view, filter] = useState<ExpensesControllerListView>('ALL');
-  const [page, go] = useState(1);
-  const [item, select] = useState(params.get('item'));
   const [tab, choose] = useState('应付计划');
-  const list = useRead(
-    id,
-    ['expenses', page, view, contract],
-    (r) =>
-      expensesControllerList(
-        { page, pageSize: 20, view, masterLeaseId: contract },
-        r,
-      ),
-    tab === '应付计划',
+  const members = scope.apartments.filter((a) => !apt || a.apartmentId === apt);
+  const [detail, select] = useState(
+    apt && initial && members.length ? { id: apt, item: initial } : undefined,
   );
-  const flows = useRead(
-    id,
-    ['outgoing', page],
-    (r) => disbursementsControllerList({ page, pageSize: 20 }, r),
-    tab === '付款流水',
-  );
-  const errors = useRead(
-    id,
-    ['expenseFailures'],
-    expensesControllerFailures,
-    tab === '出账异常',
-  );
+  const canCreate = members.some((a) => can(a.apartmentId, 'expense:manage'));
+  const register = {
+    title: '登记支出',
+    permission: 'expense:manage',
+    open: (id: string) => select({ id, item: 'new' }),
+  };
   function close() {
-    select(null);
-    params.delete('item');
-    set(params, { replace: true });
+    select(undefined);
+    if (apt && initial) {
+      params.delete('item');
+      set(params, { replace: true });
+    }
   }
   return (
     <>
+      {members.map((member) => (
+        <CashRecovery key={member.membershipId} member={member} />
+      ))}
+      {initial === 'new' && !apt && !canCreate && (
+        <Notice message="当前公寓组合中没有可登记支出的公寓。" />
+      )}
       <Flex align="center" justify="space-between" gap="sm" wrap>
         {['应付计划', '付款流水', '出账异常'].map((t) => (
           <Button
             appearance="link"
             key={t}
             aria-pressed={tab === t}
-            onClick={() => {
-              choose(t);
-              go(1);
-            }}
+            onClick={() => choose(t)}
           >
             {t}
           </Button>
         ))}
-        {can(id, 'expense:manage') && (
-          <Button onClick={() => select('new')}>其他支出</Button>
-        )}
       </Flex>
       {contract && (
         <Button
           appearance="link"
           onClick={() => {
-            set({ apt: id });
-            go(1);
+            set(apt ? { apt } : {});
           }}
         >
           取消拿房合同筛选
         </Button>
       )}
-      <OperationError error={list.error ?? flows.error ?? errors.error} />
+
       {tab === '应付计划' ? (
         <>
           <Flex align="center" justify="space-between" gap="sm" wrap>
@@ -104,18 +93,34 @@ export default function Expenses({ id }: { id: string }) {
                 appearance="link"
                 key={v}
                 aria-pressed={view === v}
-                onClick={() => {
-                  filter(v);
-                  go(1);
-                }}
+                onClick={() => filter(v)}
               >
                 {name}
               </Button>
             ))}
           </Flex>
-          <Grid>
-            {list.data?.items.map((e) => (
+          <PortfolioRows
+            apt={apt}
+            paged
+            action={register}
+            queryKey={['expenses', view, contract]}
+            load={async (r, page, pageSize) =>
+              (
+                await expensesControllerList(
+                  { page, pageSize, view, masterLeaseId: contract },
+                  r,
+                )
+              ).data
+            }
+            compare={(a, b) =>
+              expenseOrder[a.status] - expenseOrder[b.status] ||
+              a.dueDate.localeCompare(b.dueDate) ||
+              a.id.localeCompare(b.id)
+            }
+          >
+            {(id, e, apartment) => (
               <Card stack key={e.id}>
+                <small>{apartment}</small>
                 <h3>
                   {title(e)} · {status[e.status]}
                 </h3>
@@ -126,61 +131,97 @@ export default function Expenses({ id }: { id: string }) {
                 <strong>
                   应付 {money(e.totalAmount)} · 已付 {money(e.paidAmount)}
                 </strong>
-                <Button appearance="link" onClick={() => select(e.id)}>
+                <Button
+                  appearance="link"
+                  onClick={() => select({ id, item: e.id })}
+                >
                   应付详情
                 </Button>
               </Card>
-            ))}
-          </Grid>
-          {list.data && (
-            <Pager page={page} onPageChange={go} total={list.data.total} />
-          )}
+            )}
+          </PortfolioRows>
         </>
       ) : tab === '付款流水' ? (
-        <>
-          {flows.data?.items.map((d) => (
+        <PortfolioRows
+          key="payments"
+          apt={apt}
+          paged
+          action={register}
+          queryKey={['outgoing']}
+          load={async (r, page, pageSize) =>
+            (await disbursementsControllerList({ page, pageSize }, r)).data
+          }
+          compare={(a, b) =>
+            b.paidAt.localeCompare(a.paidAt) || b.id.localeCompare(a.id)
+          }
+        >
+          {(id, d, apartment) => (
             <Card key={d.id}>
+              <small>{apartment}</small>
               <Paid id={id} row={d} />
-              <Button appearance="link" onClick={() => select(d.expenseId)}>
+              <Button
+                appearance="link"
+                onClick={() => select({ id, item: d.expenseId })}
+              >
                 查看原应付
               </Button>
             </Card>
-          ))}
-          {flows.data && (
-            <Pager page={page} onPageChange={go} total={flows.data.total} />
           )}
-        </>
-      ) : errors.data?.length ? (
-        errors.data.map((e) => (
-          <Card key={e.id}>
-            {e.throughDate} · {e.error}
-            {can(id, 'expense:manage') && (
-              <OperatingAction
-                id={id}
-                title="重试应付出账"
-                run={(_, r) => expensesControllerRetryFailure(e.id, r)}
-              />
-            )}
-          </Card>
-        ))
+        </PortfolioRows>
       ) : (
-        <Notice message={errors.isPending ? '读取中…' : '暂无异常'} />
+        <PortfolioRows
+          key="failures"
+          apt={apt}
+          action={register}
+          queryKey={['expenseFailures']}
+          load={async (r) => {
+            const { data } = await expensesControllerFailures(r);
+            return { items: data, total: data.length };
+          }}
+          compare={(a, b) => b.throughDate.localeCompare(a.throughDate)}
+        >
+          {(id, e, apartment) => (
+            <Card key={e.id}>
+              <small>{apartment}</small>
+              {e.throughDate} · {e.error}
+              {can(id, 'expense:manage') && (
+                <OperatingAction
+                  id={id}
+                  title="重试应付出账"
+                  run={(_, r) => expensesControllerRetryFailure(e.id, r)}
+                />
+              )}
+            </Card>
+          )}
+        </PortfolioRows>
       )}
-      {item === 'new' && !can(id, 'expense:manage') ? (
-        <Notice message="当前公寓没有登记支出权限，请切换公寓" />
-      ) : (
-        item && (
-          <Drawer
-            title={item === 'new' ? '其他支出' : '应付详情'}
-            onClose={close}
-          >
-            {item === 'new' ? (
-              <Manual id={id} done={select} />
+      {detail && (
+        <Drawer
+          title={
+            label(detail.id) +
+            ' · ' +
+            (detail.item === 'new' ? '登记支出' : '应付详情')
+          }
+          onClose={close}
+        >
+          {detail.item === 'new' ? (
+            can(detail.id, 'expense:manage') ? (
+              <Manual
+                id={detail.id}
+                done={(item) => select({ ...detail, item })}
+              />
             ) : (
-              <ExpenseDetail id={id} key={item} item={item} inspect={select} />
-            )}
-          </Drawer>
-        )
+              <Notice message="当前公寓没有登记支出权限" />
+            )
+          ) : (
+            <ExpenseDetail
+              id={detail.id}
+              key={detail.item}
+              item={detail.item}
+              inspect={(item) => select({ ...detail, item })}
+            />
+          )}
+        </Drawer>
       )}
     </>
   );

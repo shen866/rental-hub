@@ -53,7 +53,7 @@ export function createOperatingSession() {
     async function enter(apartmentId: string) {
       binding.assertCurrent();
       const member = targets.get(apartmentId);
-      if (!member) throw new ApiError(403, '公寓不在当前经营范围', null);
+      if (!member) throw new ApiError(403, '公寓不在当前公寓组合', null);
       let result = pending.get(apartmentId);
       if (result === undefined) {
         result = accountAccessControllerEnter({ apartmentId }, request).then(
@@ -64,7 +64,7 @@ export function createOperatingSession() {
               JSON.stringify(session.permissions.toSorted()) !==
                 JSON.stringify(member.permissions)
             )
-              throw new ApiError(409, '公寓授权已变化，请刷新经营范围', null);
+              throw new ApiError(409, '公寓授权已变化，请刷新公寓组合', null);
             return bindTarget(
               member,
               session.apartmentToken,
@@ -125,7 +125,7 @@ function bindTarget(
   return { apartmentId, request, queryOptions, cash };
 }
 
-/** 只传递当前选择的经营范围，操作权限由各数据接口决定。切换期间的旧响应由绑定请求拦截。 */
+/** 只传递当前选择的公寓组合，操作权限由各数据接口决定。切换期间的旧响应由绑定请求拦截。 */
 function scopedQuery<
   Q extends Pick<ResolveOperatingScopeDto, 'type' | 'id' | 'apartmentIds'>,
   R,

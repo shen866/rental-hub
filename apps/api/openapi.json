@@ -5531,7 +5531,7 @@
             "bearer": []
           }
         ],
-        "summary": "创建个人公寓组合",
+        "summary": "创建自定义公寓组合",
         "tags": ["ApartmentGroups"]
       }
     },
@@ -5569,7 +5569,7 @@
             "bearer": []
           }
         ],
-        "summary": "按当前版本重排全部个人组合",
+        "summary": "按当前版本重排全部自定义组合",
         "tags": ["ApartmentGroups"]
       }
     },
@@ -5603,7 +5603,7 @@
             "bearer": []
           }
         ],
-        "summary": "查看个人组合",
+        "summary": "查看自定义组合",
         "tags": ["ApartmentGroups"]
       },
       "patch": {
@@ -5645,7 +5645,7 @@
             "bearer": []
           }
         ],
-        "summary": "重命名个人组合",
+        "summary": "重命名自定义组合",
         "tags": ["ApartmentGroups"]
       },
       "delete": {
@@ -5685,7 +5685,7 @@
             "bearer": []
           }
         ],
-        "summary": "删除个人组合，保留公寓及其业务记录",
+        "summary": "删除自定义组合，保留公寓及其业务记录",
         "tags": ["ApartmentGroups"]
       }
     },
@@ -5764,7 +5764,7 @@
             "bearer": []
           }
         ],
-        "summary": "按业务权限解析本人可用的经营范围",
+        "summary": "按业务权限查询当前公寓组合中可用的公寓",
         "tags": ["OperatingScope"]
       }
     },
@@ -17496,7 +17496,7 @@
         "type": "object",
         "properties": {
           "groups": {
-            "description": "全部个人组合及各自的当前版本。",
+            "description": "全部自定义组合及各自的当前版本。",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OrderedGroupDto"
@@ -17545,12 +17545,12 @@
           "type": {
             "enum": ["ALL", "GROUP", "APARTMENT"],
             "type": "string",
-            "description": "全部公寓、个人组合或单栋公寓"
+            "description": "全部公寓、自定义组合或单个公寓"
           },
           "id": {
             "type": "string",
             "format": "uuid",
-            "description": "组合或公寓 ID，全部范围不传"
+            "description": "组合或公寓 ID，选择全部公寓时不传"
           },
           "apartmentIds": {
             "uniqueItems": true,
@@ -17650,7 +17650,7 @@
         "properties": {
           "groupVersion": {
             "type": "number",
-            "description": "仅个人组合返回组合版本"
+            "description": "仅自定义组合返回组合版本"
           },
           "apartments": {
             "type": "array",
@@ -17673,12 +17673,12 @@
           "type": {
             "enum": ["ALL", "GROUP", "APARTMENT"],
             "type": "string",
-            "description": "全部公寓、个人组合或单栋公寓"
+            "description": "全部公寓、自定义组合或单个公寓"
           },
           "id": {
             "type": "string",
             "format": "uuid",
-            "description": "组合或公寓 ID，全部范围不传"
+            "description": "组合或公寓 ID，选择全部公寓时不传"
           },
           "apartmentIds": {
             "uniqueItems": true,
@@ -17835,12 +17835,12 @@
           "type": {
             "enum": ["ALL", "GROUP", "APARTMENT"],
             "type": "string",
-            "description": "全部公寓、个人组合或单栋公寓"
+            "description": "全部公寓、自定义组合或单个公寓"
           },
           "id": {
             "type": "string",
             "format": "uuid",
-            "description": "组合或公寓 ID，全部范围不传"
+            "description": "组合或公寓 ID，选择全部公寓时不传"
           },
           "apartmentIds": {
             "uniqueItems": true,
@@ -17966,12 +17966,12 @@
           "type": {
             "enum": ["ALL", "GROUP", "APARTMENT"],
             "type": "string",
-            "description": "全部公寓、个人组合或单栋公寓"
+            "description": "全部公寓、自定义组合或单个公寓"
           },
           "id": {
             "type": "string",
             "format": "uuid",
-            "description": "组合或公寓 ID，全部范围不传"
+            "description": "组合或公寓 ID，选择全部公寓时不传"
           },
           "apartmentIds": {
             "uniqueItems": true,
@@ -18177,12 +18177,12 @@
           "type": {
             "enum": ["ALL", "GROUP", "APARTMENT"],
             "type": "string",
-            "description": "全部公寓、个人组合或单栋公寓"
+            "description": "全部公寓、自定义组合或单个公寓"
           },
           "id": {
             "type": "string",
             "format": "uuid",
-            "description": "组合或公寓 ID，全部范围不传"
+            "description": "组合或公寓 ID，选择全部公寓时不传"
           },
           "apartmentIds": {
             "uniqueItems": true,

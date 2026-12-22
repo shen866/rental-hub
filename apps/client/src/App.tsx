@@ -9,6 +9,7 @@ import Migration from './pages/imports/Migration';
 import LoginPage from './auth/LoginPage';
 import Directory from './layout/Directory';
 import ManagementShell from './layout/ManagementShell';
+import GroupsPage from './pages/groups/GroupsPage';
 import ApartmentsPage from './pages/apartments/ApartmentsPage';
 import BillsPage from './pages/bills/BillsPage';
 import DashboardPage from './pages/dashboard/DashboardPage';
@@ -69,8 +70,21 @@ export default function App() {
         <Route path="recruit" element={<RecruitPage />} />
         <Route path="leases" element={<LeasesPage />} />
         <Route path="all" element={<Directory />} />
-        <Route path="apartments" element={<ApartmentsPage />} />
-        <Route path="team" element={<TeamPage />} />
+        <Route path="apartment-groups" element={<GroupsPage />} />
+        <Route
+          path="apartments"
+          element={<ApartmentsPage key={location.search} />}
+        />
+        <Route path="apartments/:apartmentId/team" element={<TeamPage />} />
+        <Route
+          path="team"
+          element={
+            <Navigate
+              replace
+              to={{ pathname: '/apartments', search: location.search }}
+            />
+          }
+        />
         <Route path="rooms" element={<RoomsPage key={location.key} />} />
       </Route>
       <Route

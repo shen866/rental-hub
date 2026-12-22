@@ -111,7 +111,7 @@ export function useFeedback() {
 export function useSuccess(): (message: string) => void {
   return useFeedback();
 }
-/** 经营范围或路由变化导致发起者卸载时，取消尚未确认的写入。 */
+/** 公寓组合或路由变化导致发起者卸载时，取消尚未确认的写入。 */
 export function useConfirmation() {
   const show = useContext(Context);
   const owner = useId();

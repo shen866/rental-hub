@@ -24,7 +24,7 @@ export type EntryProps = {
   enter: (id: string, name: string) => void;
 };
 
-/** 同一份建寓资料重试时复用请求号，创建成功后只重试加载经营范围。 */
+/** 同一份建寓资料重试时复用请求号，创建成功后只重试加载公寓组合。 */
 export default function Provision({ onClose, enter }: EntryProps) {
   const last = useRef<{ key: string; id: string } | undefined>(undefined);
   const self = useAccountAccessControllerSelf({

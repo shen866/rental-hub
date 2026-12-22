@@ -54,7 +54,7 @@ export class OrderedGroupDto extends GroupVersionDto {
   @IsUUID('4') id: string;
 }
 export class ReorderApartmentGroupsDto {
-  /** 全部个人组合及各自的当前版本。 */
+  /** 全部自定义组合及各自的当前版本。 */
   @ApiProperty({ type: [OrderedGroupDto] })
   @IsArray()
   @IsObject({ each: true })

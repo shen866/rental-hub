@@ -25,7 +25,7 @@ export class OperatingScopeController {
 
   @Post('resolve')
   @HttpCode(200)
-  @ApiOperation({ summary: '按业务权限解析本人可用的经营范围' })
+  @ApiOperation({ summary: '按业务权限查询当前公寓组合中可用的公寓' })
   @ApiOkResponse({ type: OperatingScopeDto })
   resolve(@CurrentUser() user: User, @Body() dto: ResolveOperatingScopeDto) {
     return this.scopes.preview(user, dto);

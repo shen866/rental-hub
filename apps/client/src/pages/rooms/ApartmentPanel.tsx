@@ -164,7 +164,7 @@ export function ApartmentPanel({
       label: '成员与岗位',
       id: 'Team',
       icon: 'Team',
-      onClick: go('/team'),
+      onClick: () => void navigate('/apartments/' + id + '/team'),
     });
   if (can(id, 'import:manage'))
     items.push({

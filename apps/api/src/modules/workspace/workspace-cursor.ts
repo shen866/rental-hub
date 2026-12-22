@@ -25,7 +25,7 @@ export function workspaceCursor(secret: string, scope: string) {
         Buffer.from(signature),
       )
     )
-      throw new ConflictException('经营范围或筛选已变化，请从第一页重新查询');
+      throw new ConflictException('公寓组合或筛选已变化，请从第一页重新查询');
     return Buffer.from(value, 'base64url').toString('utf8');
   }
   return { encode, decode };

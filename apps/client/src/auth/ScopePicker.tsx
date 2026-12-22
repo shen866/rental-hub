@@ -7,11 +7,11 @@ import {
   useApartmentGroupsControllerList,
 } from '@rental-hub/api-client';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+
 import { Notice } from '../components/business';
-import { Button, Drawer, Grid, Flex } from '../components/ui';
+import { Button, Drawer, Flex } from '../components/ui';
 import { usePortfolio } from './usePortfolio';
-import Groups from './Groups';
+import { useNavigate } from 'react-router-dom';
 import Invitations from './Invitations';
 import { PortfolioOption } from './PortfolioOption';
 import Provision from './Provision';
@@ -20,25 +20,21 @@ import type { Selection } from './useScope';
 export type { Selection } from './useScope';
 export const all: Selection = { type: 'ALL', name: '全部公寓' };
 
-/** 从账号可用范围选择，空组合保持可选，不自动扩大到全部。 */
+/** 切换当前账号的公寓组合，空组合保持可选，不自动扩大到全部。 */
 export default function ScopePicker({
   current,
-  onTeam,
   initial,
   onSelect,
   onClose,
 }: {
-  initial?: 'create' | 'join' | 'groups';
+  initial?: 'create' | 'join';
   current: Selection;
-  onTeam: () => void;
   onSelect: (value: Selection, initialize?: boolean) => void;
   onClose: () => void;
 }) {
+  const navigate = useNavigate();
   const client = useQueryClient();
   const portfolio = usePortfolio();
-  const [task, setTask] = useState<'create' | 'join' | 'groups' | 'newGroup'>(
-    initial,
-  );
   const groups = useApartmentGroupsControllerList();
   const choices = useAccountAccessControllerChoices();
   /** 成员关系变化后，下次打开选择器需要重新查询授权和额度。 */
@@ -51,23 +47,15 @@ export default function ScopePicker({
     ])
       void client.invalidateQueries({ queryKey, refetchType: 'none' });
     onSelect(
-      task === 'join' ? current : { type: 'APARTMENT', id, name },
-      task === 'create',
+      initial === 'join' ? current : { type: 'APARTMENT', id, name },
+      initial === 'create',
     );
   }
-  const back = () => (initial ? onClose() : setTask(undefined));
-  if (task === 'groups' || task === 'newGroup')
-    return (
-      <Groups
-        creating={task === 'newGroup'}
-        onClose={back}
-        current={current}
-        onSelect={onSelect}
-      />
-    );
-  if (task === 'create') return <Provision onClose={back} enter={enter} />;
-  if (task === 'join') return <Invitations onClose={back} enter={enter} />;
-  /** 标记当前范围并展示组合规模或公寓地址。 */
+  if (initial === 'create')
+    return <Provision onClose={onClose} enter={enter} />;
+  if (initial === 'join')
+    return <Invitations onClose={onClose} enter={enter} />;
+  /** 标记当前公寓组合并展示组合规模或公寓地址。 */
   function option(value: Selection, description?: string, names?: string[]) {
     const selected = current.type === value.type && current.id === value.id;
     return (
@@ -90,11 +78,14 @@ export default function ScopePicker({
         choices.data?.data.map((a) => a.name),
       )}
       <Flex align="center" justify="space-between" gap="sm" wrap>
-        <h3>公寓组合</h3>
-        <Button appearance="link" onClick={() => setTask('newGroup')}>
-          新建组合
-        </Button>
-        <Button appearance="link" onClick={() => setTask('groups')}>
+        <h3>自定义组合</h3>
+        <Button
+          appearance="link"
+          onClick={() => {
+            onClose();
+            void navigate('/apartment-groups');
+          }}
+        >
           管理组合
         </Button>
       </Flex>
@@ -140,15 +131,6 @@ export default function ScopePicker({
       ) : (
         '暂无公寓'
       )}
-      <Grid columns={2}>
-        <Button onClick={() => setTask('create')}>新建公寓</Button>
-        <Button appearance="option" onClick={() => setTask('join')}>
-          加入公寓
-        </Button>
-      </Grid>
-      <Button appearance="option" onClick={onTeam}>
-        成员与岗位<small>{current.name} ›</small>
-      </Button>
     </Drawer>
   );
 }

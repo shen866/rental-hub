@@ -21,7 +21,7 @@ import { read } from '../../lib/operations';
 import { Submit } from './Submit';
 import Platform from './Platform';
 
-/** 岗位来自真实成员身份，平台管理独立于经营范围。 */
+/** 岗位来自真实成员身份，平台管理独立于公寓组合。 */
 export default function Profile({ logout }: { logout: () => void }) {
   const selectScope = useOutletContext<(value: Selection) => void>();
   const open = useContext(Entry),
@@ -75,7 +75,13 @@ export default function Profile({ logout }: { logout: () => void }) {
             title="公寓管理"
             icon="Home"
             description="拥有与加入的公寓"
-            onClick={() => void nav('/profile/apartments')}
+            onClick={() => void nav('/apartments')}
+          />
+          <ListRow
+            title="公寓组合"
+            icon="Layers"
+            description="管理常用的公寓组合"
+            onClick={() => void nav('/apartment-groups')}
           />
           <ListRow
             title="加入公寓"
@@ -143,7 +149,7 @@ export default function Profile({ logout }: { logout: () => void }) {
         </Drawer>
       ) : section === 'roles' || section === 'apartments' ? (
         <Drawer
-          title={section === 'roles' ? '岗位视角' : '公寓管理'}
+          title={section === 'roles' ? '岗位视角' : '切换公寓'}
           onClose={close}
         >
           {choices.error && <Notice error={choices.error} />}
@@ -162,10 +168,6 @@ export default function Profile({ logout }: { logout: () => void }) {
               }}
             />
           ))}
-          <Button onClick={() => open('scope')}>切换经营范围</Button>
-          <Button appearance="soft" onClick={() => open('create')}>
-            新建公寓
-          </Button>
         </Drawer>
       ) : section &&
         !['bind', 'password', 'join', 'create'].includes(section) ? (

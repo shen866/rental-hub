@@ -34,7 +34,7 @@ export function ContractBoard() {
     .sort((a, b) =>
       (a.lease?.endDate ?? '~').localeCompare(b.lease?.endDate ?? '~'),
     );
-  if (!rows.length) return <Notice message="当前范围没有可查看的拿房合同" />;
+  if (!rows.length) return <Notice message="当前公寓组合没有可查看的拿房合同" />;
   return (
     <Flex direction="column" gap="card-gap">
       <Card>

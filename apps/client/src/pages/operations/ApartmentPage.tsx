@@ -19,7 +19,7 @@ export function ApartmentPage({
   const id = params.get('apt') ?? scope.apartments[0]?.apartmentId;
   const member = scope.apartments.find((a) => a.apartmentId === id);
   if (!scope.apartments.length)
-    return <Notice message="当前范围没有可操作的公寓" />;
+    return <Notice message="当前公寓组合没有可操作的公寓" />;
   return (
     <Flex direction="column" gap="card-gap">
       <FormItem label="办理公寓">
@@ -54,7 +54,7 @@ export function ApartmentPage({
           {children(id)}
         </Flex>
       ) : (
-        <Notice message="原公寓不在当前范围，请重新选择" />
+        <Notice message="原公寓不在当前公寓组合中，请重新选择" />
       )}
     </Flex>
   );

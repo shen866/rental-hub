@@ -27,14 +27,14 @@ export function Welcome({ group }: { group: boolean }) {
       <Card stack>
         <h2>
           {group
-            ? '当前组合暂无可查看的公寓'
+            ? '当前公寓组合暂无可查看的公寓'
             : choices.data.data.length
-              ? '当前范围暂无经营数据'
+              ? '当前公寓组合暂无经营数据'
               : '开始管理公寓'}
         </h2>
         {choices.data.data.length || group ? (
           <Button appearance="option" onClick={() => open('scope')}>
-            切换经营范围
+            切换公寓组合
           </Button>
         ) : (
           <p>先创建自己的公寓，或接受邀请加入已有公寓。</p>

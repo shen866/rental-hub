@@ -5,14 +5,16 @@ import {
 } from '@rental-hub/api-client';
 import { useState, type FormEvent } from 'react';
 import { apartmentHeaderClasses } from '../components/business/styles';
-import { Notice, TaskDrawer } from '../components/business';
+import { Notice } from '../components/business';
 import {
   Button,
   Card,
   Flex,
   FormStack,
   Info,
-  ListRow,
+  Choice,
+  Drawer,
+  FormItem,
   LoadingState,
   Tag,
   TextInput,
@@ -26,7 +28,8 @@ export default function Invitations({ onClose, enter }: EntryProps) {
   const [id, choose] = useState<string>();
   const inbox = useAccountAccessControllerInbox();
   const invitations = inbox.data?.data;
-  const selected = invitations?.find((item) => item.id === id);
+  const selected =
+    invitations?.find((item) => item.id === id) ?? invitations?.[0];
   const accept = useAccountAccessControllerAccept({
     mutation: {
       gcTime: 0,
@@ -47,25 +50,11 @@ export default function Invitations({ onClose, enter }: EntryProps) {
     accept.mutate({ data: { invitationId: selected.id, token } });
   }
   return (
-    <TaskDrawer
+    <Drawer
       title="加入公寓"
       className={adminDrawerClasses}
       grouped
-      progress={{
-        steps: [
-          { id: 'invite', label: '选择邀请' },
-          { id: 'review', label: '核对邀请' },
-        ],
-        current: selected ? 1 : 0,
-      }}
-      onBack={
-        selected
-          ? () => {
-              choose(undefined);
-              accept.reset();
-            }
-          : undefined
-      }
+      busy={accept.isPending}
       onClose={onClose}
     >
       {inbox.error ? (
@@ -76,41 +65,40 @@ export default function Invitations({ onClose, enter }: EntryProps) {
         />
       ) : !invitations ? (
         <LoadingState>正在加载邀请…</LoadingState>
-      ) : !invitations.length ? (
+      ) : !selected ? (
         <Notice
           message="暂无有效邀请，请联系公寓管理员邀请当前账号。"
           busy={inbox.isFetching}
           retry={() => void inbox.refetch()}
         />
-      ) : !selected ? (
-        <>
-          <section className={apartmentHeaderClasses}>
-            <h2>我的邀请</h2>
-            <p>使用受邀账号核对公寓和岗位</p>
-          </section>
-          <Card>
-            <h3>待接受 {invitations.length}</h3>
-            {invitations.map((i) => (
-              <ListRow
-                key={i.id}
-                title={i.name}
-                description={i.inviter + ' 邀请你加入 · ' + i.roles.join('、')}
-                icon="Building"
-                tail="查看"
-                onClick={() => {
-                  accept.reset();
-                  choose(i.id);
-                }}
-              />
-            ))}
-          </Card>
-        </>
       ) : (
         <FormStack
           className="tw:grid tw:gap-(--panel-gap)"
           key={selected.id}
           onSubmit={submit}
         >
+          {invitations.length > 1 && (
+            <FormItem label="选择邀请">
+              <Choice
+                label="选择邀请"
+                value={selected.id}
+                disabled={accept.isPending}
+                options={invitations.map((item) => ({
+                  value: item.id,
+                  label:
+                    item.name +
+                    ' · ' +
+                    item.inviter +
+                    ' · ' +
+                    item.roles.join('、'),
+                }))}
+                onChange={(next) => {
+                  accept.reset();
+                  choose(next);
+                }}
+              />
+            </FormItem>
+          )}
           <section className={apartmentHeaderClasses}>
             <h2>{selected.name}</h2>
             <p>{selected.address}</p>
@@ -138,7 +126,7 @@ export default function Invitations({ onClose, enter }: EntryProps) {
                 : '暂无可用权限'}
             </Flex>
           </Card>
-          <small>加入后保留当前经营范围，可从全部公寓查看。</small>
+          <small>加入后保留当前公寓组合，可从全部公寓查看。</small>
           <TextInput
             label="邀请凭证"
             name="token"
@@ -163,6 +151,6 @@ export default function Invitations({ onClose, enter }: EntryProps) {
           </Button>
         </FormStack>
       )}
-    </TaskDrawer>
+    </Drawer>
   );
 }

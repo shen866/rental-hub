@@ -1,4 +1,4 @@
 import { createContext } from 'react';
 export type Panel =
-  'directory' | 'scope' | 'create' | 'join' | 'groups' | 'password' | 'bind';
+  'team' | 'directory' | 'scope' | 'create' | 'join' | 'password' | 'bind';
 export const Entry = createContext<(panel: Panel) => void>(() => {});

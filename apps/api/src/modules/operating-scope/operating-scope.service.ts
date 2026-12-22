@@ -53,7 +53,7 @@ export class OperatingScopeService {
       !['ALL', 'GROUP', 'APARTMENT'].includes(type) ||
       (type === 'ALL' ? id !== undefined : !id)
     )
-      throw new BadRequestException('经营范围与标识不匹配');
+      throw new BadRequestException('公寓组合类型与标识不匹配');
     return this.db.transaction('REPEATABLE READ', async (manager) => {
       const members = await this.sessions.operatingScopes(manager, user);
       const byId = new Map(
@@ -84,7 +84,7 @@ export class OperatingScopeService {
         ? available.filter((member) => filter.has(member.apartmentId))
         : available;
       if (filter && scopes.length !== filter.size)
-        throw new ForbiddenException('筛选超出可用经营范围');
+        throw new ForbiddenException('所选公寓不在当前公寓组合中或无权访问');
       return { groupVersion: group?.version, scopes };
     });
   }

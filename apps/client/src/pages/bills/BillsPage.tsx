@@ -209,7 +209,7 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
             flows={() => {
               const next = new URLSearchParams(params);
               next.set('view', 'flows');
-              setParams(next, { state: { fromBills: true } });
+              setParams(next);
             }}
           />
           {editing && (
@@ -231,7 +231,7 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
             (permitted ? (
               <ChargeFlow onClose={() => openCharge(false)} />
             ) : (
-              <Notice message="当前范围没有临时收费权限，请切换公寓" />
+              <Notice message="当前公寓组合中没有可临时收费的公寓，请返回账单首页切换公寓组合" />
             ))}
           {scope.apartments.map((member) => (
             <CashRecovery key={member.membershipId} member={member} />

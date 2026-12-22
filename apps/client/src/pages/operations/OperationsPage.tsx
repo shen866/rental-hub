@@ -10,31 +10,18 @@ import { Meters } from '../meter-readings/Meters';
 import WorkOrders from '../work-orders/WorkOrders';
 import { ApartmentPage } from './ApartmentPage';
 
-/** 经营月报覆盖整个选择，其余页面仅在明确的公寓内操作。 */
+/** 组合列表由各页面按公寓授权汇总，合同和经营设置保留单栋上下文。 */
 export default function OperationsPage() {
   const { pathname, search } = useLocation();
-  if (pathname === '/contracts' && !new URLSearchParams(search).has('apt'))
-    return <ContractBoard />;
+  const apt = new URLSearchParams(search).get('apt');
+  if (pathname === '/expenses') return <Expenses key={search} />;
+  if (pathname === '/owners') return <Owners key={search} />;
+  if (pathname === '/meters') return <Meters />;
+  if (pathname === '/fees') return <Fees id={apt ?? undefined} />;
+  if (pathname === '/orders') return <WorkOrders id={apt ?? undefined} />;
   if (pathname === '/ledger') return <Ledger />;
-  if (
-    pathname === '/meters' &&
-    !['history', 'failures'].includes(
-      new URLSearchParams(search).get('view') ?? '',
-    )
-  )
-    return <Meters id="" />;
-  if (pathname === '/orders')
-    return (
-      <WorkOrders id={new URLSearchParams(search).get('apt') ?? undefined} />
-    );
-  const Page = {
-    '/expenses': Expenses,
-    '/owners': Owners,
-    '/contracts': Contracts,
-    '/preferences': Preferences,
-    '/fees': Fees,
-    '/meters': Meters,
-  }[pathname];
+  if (pathname === '/contracts' && !apt) return <ContractBoard />;
+  const Page = pathname === '/contracts' ? Contracts : Preferences;
   return (
     <ApartmentPage key={pathname}>{(id) => <Page id={id} />}</ApartmentPage>
   );

@@ -59,7 +59,7 @@ export function scopeBinding(active: () => boolean) {
   function assertCurrent() {
     session.assertCurrent();
     if (!active() || generation !== accountGeneration)
-      throw new ApiError(409, '经营范围已切换，请刷新', null);
+      throw new ApiError(409, '公寓组合已切换，请刷新', null);
   }
   function request(target?: Target, receipt?: string): RequestInit {
     assertCurrent();
