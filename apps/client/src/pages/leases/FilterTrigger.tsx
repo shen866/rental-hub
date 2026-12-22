@@ -12,6 +12,7 @@ export function FilterTrigger({
 }) {
   return (
     <Button
+      icon="Filter"
       appearance="plain"
       type="button"
       aria-haspopup="dialog"
@@ -26,20 +27,6 @@ export function FilterTrigger({
       )}
       onClick={open}
     >
-      <svg
-        className="tw:max-phone-wide:hidden"
-        width="17"
-        height="17"
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      >
-        <path d="M2 6h4m4 0h8M2 14h8m4 0h4" />
-        <circle cx="8" cy="6" r="2" />
-        <circle cx="12" cy="14" r="2" />
-      </svg>
       筛选{count > 0 && ' ' + count}
     </Button>
   );

@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { softButtonClasses } from '../ui/controlStyles';
+import { Button } from '../ui/Button';
 import { cardClasses } from '../ui/layoutStyles';
 import { errorPresentation } from './errorPresentation';
 
@@ -37,15 +37,15 @@ export default function Notice({
     >
       {message ?? errorPresentation(error)}
       {retry && (
-        <button
-          className={clsx(softButtonClasses, 'tw:min-h-hit tw:ml-1.5')}
-          type="button"
+        <Button
+          appearance="soft"
+          className="tw:min-h-hit tw:ml-1.5"
           disabled={busy}
           aria-busy={busy}
           onClick={retry}
         >
           {busy ? '加载中…' : '重新加载'}
-        </button>
+        </Button>
       )}
     </section>
   );

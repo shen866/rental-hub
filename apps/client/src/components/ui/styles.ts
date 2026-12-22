@@ -9,7 +9,6 @@ export {
   linkClasses,
   optionClasses,
   searchInputClasses,
-  softButtonClasses,
   symbolClasses,
 } from './controlStyles';
 export {

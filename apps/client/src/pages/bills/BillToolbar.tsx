@@ -1,4 +1,3 @@
-import { clsx } from 'clsx';
 import { searchInputClasses } from '../../components/ui/styles';
 import {
   Button,
@@ -9,7 +8,7 @@ import {
 } from '../../components/ui';
 import { type BillRange } from './BillFilter';
 
-/** 未收开关与筛选条件独立，保持同一组入口。 */
+/** 查询条件和账单操作分行展示。 */
 export function BillToolbar({
   query,
   search,
@@ -31,47 +30,45 @@ export function BillToolbar({
 }) {
   return (
     <StickyToolbar className="tw:flow-root tw:[--toolbar-bottom:0]">
-      <Flex className="tw:gap-2.5">
+      <Flex align="center" gap="md" className="tw:max-phone-wide:gap-sm">
         <SearchField
           aria-label="搜索账单"
           value={query}
-          placeholder="搜索租客、公寓或房号"
+          placeholder="搜索账单"
+          aria-description="可搜索租客、公寓或房号"
           onChange={search}
           className={searchInputClasses}
         />
-        {charge && (
-          <Button
-            appearance="soft"
-            icon="Add"
-            className={clsx(
-              'tw:gap-1.25',
-              'tw:px-md tw:min-h-hit',
-              'tw:leading-[1.3] tw:whitespace-nowrap',
-              'tw:[&_svg]:block tw:[&_svg]:flex-none',
-            )}
-            onClick={charge}
-          >
-            临时收费
-          </Button>
-        )}
-      </Flex>
-      <div className="tw:my-xs tw:flex tw:items-center tw:gap-md tw:justify-between">
         <Toggle
-          className="tw:min-w-0 tw:text-label tw:p-0"
+          className="tw:shrink-0 tw:text-label tw:p-0"
           checked={onlyDue}
           onChange={toggle}
           label={onlyDue ? '只看未收' : '全部账单'}
         />
         <Button
-          className="tw:gap-xs tw:p-0 tw:min-w-0"
+          className="tw:gap-xs tw:p-0 tw:shrink-0 tw:min-h-hit"
           appearance="link"
+          icon="Filter"
           onClick={edit}
         >
           {filter ? '已筛选' : '筛选'}
         </Button>
+      </Flex>
+      <div className="tw:mt-sm tw:mb-md tw:grid tw:grid-flow-col tw:auto-cols-fr tw:gap-sm">
+        {charge && (
+          <Button
+            appearance="soft"
+            icon="Add"
+            className="tw:min-h-hit"
+            onClick={charge}
+          >
+            临时收费
+          </Button>
+        )}
         <Button
-          className="tw:gap-xs tw:p-0 tw:min-w-0"
-          appearance="link"
+          appearance="soft"
+          icon="Flow"
+          className="tw:min-h-hit"
           onClick={flows}
         >
           收支流水

@@ -28,7 +28,12 @@ export function FlowTools({
       {' '}
       <div className="tw:flex tw:justify-between tw:items-center tw:my-3.5 tw:flex-wrap tw:gap-md">
         <h3>收支流水</h3>
-        <Button appearance="link" className="tw:min-h-hit" onClick={edit}>
+        <Button
+          icon="Filter"
+          appearance="link"
+          className="tw:min-h-hit"
+          onClick={edit}
+        >
           {filtered ? '已筛选' : '筛选'}
         </Button>
         {add && (

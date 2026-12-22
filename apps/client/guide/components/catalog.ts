@@ -8,7 +8,7 @@ const catalog: [string, [string, string, string, DemoGroup][]][] = [
       [
         'Button',
         '按钮',
-        '点击后执行操作，例如保存表单、返回上一步或关闭弹窗。',
+        '同级工具栏操作和次要操作使用 appearance="soft"，例如临时收费和保存草稿。浅底按钮自带 1px 同色细边框，边框不透明度为 35%。',
         '基础与导航',
       ],
       [

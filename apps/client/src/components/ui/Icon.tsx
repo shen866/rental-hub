@@ -78,6 +78,22 @@ const registry = {
   App: AppOutline,
   Bill: BillOutline,
   File: FileOutline,
+  Filter: (
+    <svg
+      aria-hidden
+      width="17"
+      height="17"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+    >
+      <path d="M2 6h4m4 0h8M2 14h8m4 0h4" />
+      <circle cx="8" cy="6" r="2" />
+      <circle cx="12" cy="14" r="2" />
+    </svg>
+  ),
   UserCircle: UserCircleOutline,
   Team: TeamOutline,
   Mail: MailOutline,

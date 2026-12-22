@@ -6,6 +6,7 @@ export const linkClasses =
   'tw:text-accent tw:text-label tw:font-medium tw:rounded-button';
 export const softButtonClasses = clsx(
   styles.softButton,
+  'tw:border tw:border-current/35',
   'tw:py-0 tw:font-[550] tw:rounded-control tw:bg-selected tw:text-accent',
 );
 export const symbolClasses = clsx(

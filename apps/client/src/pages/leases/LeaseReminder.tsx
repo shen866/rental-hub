@@ -1,8 +1,6 @@
-import { clsx } from 'clsx';
-import { softButtonClasses } from '../../components/ui/styles';
 import { Button, Icon } from '../../components/ui';
 
-/** 在租列表统一展示当前经营范围的到期和待退数量。 */
+/** 在租列表统一展示当前公寓组合的到期和待退数量。 */
 export function LeaseReminder({
   expiring,
   checkouts,
@@ -14,17 +12,18 @@ export function LeaseReminder({
 }) {
   return (
     <Button
-      appearance="plain"
-      className={clsx(
-        softButtonClasses,
-        'tw:mt-2.5 tw:text-label tw:justify-start tw:px-md tw:gap-1.75 tw:max-narrow:text-micro tw:w-full',
-      )}
+      appearance="soft"
+      className="tw:mt-2.5 tw:w-full tw:px-md tw:text-label tw:max-narrow:text-micro tw:[&>span]:w-full"
       onClick={open}
     >
-      <Icon name="Bell" size={18} />7 天内到期 {expiring ?? '—'} 份 · 待退房{' '}
-      {checkouts ?? '—'} 份
-      <span className="tw:ml-auto tw:flex tw:text-secondary tw:flex-none">
-        <Icon name="Right" size={15} />
+      <span className="tw:flex tw:items-center tw:gap-1.75 tw:text-left">
+        <Icon name="Bell" size={18} />7 天内到期 {expiring ?? '—'} 份 · 待退房{' '}
+        {checkouts ?? '—'} 份
+        <Icon
+          name="Right"
+          size={15}
+          className="tw:ml-auto tw:flex-none tw:text-secondary"
+        />
       </span>
     </Button>
   );
