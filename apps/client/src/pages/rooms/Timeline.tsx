@@ -14,13 +14,19 @@ import {
 } from '../../components/ui';
 
 type DayState = Pick<Unit, 'tone' | 'markers'>;
-type Track = { id: string; no: string; states: DayState[] };
+type Track = { id: string; no: string; states: (DayState | undefined)[] };
 /** 预告变化时分段，区间底色只取当天房态。 */
-function spans(states: DayState[]) {
+function spans(states: (DayState | undefined)[]) {
   const result: (DayState & { start: number; end: number })[] = [];
   for (const [i, state] of states.entries()) {
+    if (!state) continue;
     const last = result.at(-1);
-    if (last && last.tone === state.tone && last.markers === state.markers)
+    if (
+      last &&
+      last.end === i - 1 &&
+      last.tone === state.tone &&
+      last.markers === state.markers
+    )
       last.end = i;
     else result.push({ start: i, end: i, ...state });
   }
@@ -32,12 +38,16 @@ export function Timeline({
   today,
   days,
   groups,
+  onRange,
+  loading,
   onPick,
 }: {
   start: string;
   today: string;
   days: number;
   groups: { id: string; name: string; rooms: Track[] }[];
+  onRange: (first: number, last: number) => void;
+  loading: boolean;
   onPick: (id: string, date: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -52,6 +62,25 @@ export function Timeline({
   useLayoutEffect(() => {
     ref.current.scrollLeft = Math.max(0, current - 1) * dayWidth;
   }, [current, start]);
+  /** 滚动和容器尺寸变化时同步可视日期范围。 */
+  useLayoutEffect(() => {
+    const rail = ref.current;
+    function updateRange() {
+      const offset = Math.max(0, rail.scrollLeft);
+      setFirst(Math.round(offset / dayWidth));
+      onRange(
+        Math.floor(offset / dayWidth),
+        Math.ceil((offset + rail.clientWidth) / dayWidth),
+      );
+    }
+    const observer = new ResizeObserver(updateRange);
+    observer.observe(rail);
+    rail.addEventListener('scroll', updateRange);
+    return () => {
+      observer.disconnect();
+      rail.removeEventListener('scroll', updateRange);
+    };
+  }, [onRange]);
   return (
     <div
       data-drawer-surface=""
@@ -72,6 +101,11 @@ export function Timeline({
         <b className="tw:max-small:text-label">
           {dates[first]?.slice(0, 7).replace('-', '年') + '月'}
         </b>
+        {loading && (
+          <span role="status" className="tw:text-caption">
+            加载中…
+          </span>
+        )}
         <div className="tw:flex tw:items-center tw:gap-xs tw:flex-none tw:whitespace-nowrap">
           <Button
             className={navigationClasses}
@@ -117,9 +151,7 @@ export function Timeline({
             '--day-width': dayWidth + 'px',
           } as CSSProperties
         }
-        onScroll={(e) =>
-          setFirst(Math.round(e.currentTarget.scrollLeft / dayWidth))
-        }
+        aria-busy={loading}
       >
         <div className="tw:w-max tw:min-w-full">
           <StickyToolbar

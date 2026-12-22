@@ -1,10 +1,11 @@
 import {
+  ApiError,
   roomsControllerStatesByDay,
   type RoomDayDto,
   type WorkspaceRoomDto,
 } from '@rental-hub/api-client';
 import { useQueries } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { Notice } from '../../components/business';
 import {
@@ -20,6 +21,16 @@ import { Timeline } from './Timeline';
 const windowDays = 60;
 const totalDays = 180;
 const pageSize = 100;
+const historyDays = 80;
+const prefetchDays = 7;
+const calendarFreshMs = 60_000;
+const currentWindow = Math.floor(historyDays / windowDays);
+
+function calendarError(error: unknown, action: string) {
+  if (error instanceof ApiError && error.status === 429)
+    return new ApiError(429, action + '过于频繁，请稍后重新加载', error.body);
+  return error;
+}
 
 /** 每段最多返回 6000 个房间日，按房间和日期拼接，避免分页顺序变化造成错位。 */
 async function loadWindow(start: string, request: RequestInit) {
@@ -46,35 +57,61 @@ export default function Calendar({
 }) {
   const { scope, label } = useScope();
   const [picked, setPicked] = useState<{ key: string; date: string }>();
-  const start = shiftDay(today, -80);
+  const [windows, setWindows] = useState([currentWindow]);
+  const start = shiftDay(today, -historyDays);
   const results = useQueries({
-    queries: buildings.map(([id]) => ({
-      queryKey: [...scope.queryKey, id, 'calendar', start, totalDays],
-      queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        const target = await scope.enter(id);
-        const windows = await Promise.all(
-          Array.from({ length: totalDays / windowDays }, (_, i) =>
-            loadWindow(shiftDay(start, i * windowDays), {
-              ...target.request,
-              signal,
-            }),
-          ),
-        );
-        return windows;
-      },
-    })),
+    queries: buildings.flatMap(([id]) =>
+      windows.map((index) => {
+        const from = shiftDay(start, index * windowDays);
+        return {
+          queryKey: [...scope.queryKey, id, 'calendar', from, windowDays],
+          staleTime: calendarFreshMs,
+          refetchOnWindowFocus: false,
+          queryFn: async ({ signal }: { signal: AbortSignal }) => {
+            const target = await scope.enter(id).catch((error: unknown) => {
+              throw calendarError(error, '公寓授权请求');
+            });
+            signal.throwIfAborted();
+            return loadWindow(from, { ...target.request, signal }).catch(
+              (error: unknown) => {
+                throw calendarError(error, '房态查询');
+              },
+            );
+          },
+        };
+      }),
+    ),
   });
-  const failed = results.find((q) => q.error);
-  if (failed)
+  /** 靠近日期段边界时提前加载一周，已打开的区间保留在时间轴上。 */
+  const showRange = useCallback((first: number, last: number) => {
+    const left = Math.max(0, first - prefetchDays);
+    const right = Math.min(totalDays - 1, last + prefetchDays);
+    setWindows((previous) => {
+      const next = new Set(previous);
+      for (
+        let i = Math.floor(left / windowDays);
+        i <= Math.floor(right / windowDays);
+        i++
+      )
+        next.add(i);
+      return next.size === previous.length ? previous : [...next];
+    });
+  }, []);
+  const failures = results.filter((q) => q.error);
+  function retry() {
+    for (const query of failures) void query.refetch({ cancelRefetch: false });
+  }
+  if (failures.length)
     return (
       <Notice
-        error={failed.error}
-        busy={failed.isFetching}
-        retry={() => void failed.refetch()}
+        error={failures[0].error}
+        busy={failures.some((q) => q.isFetching)}
+        retry={retry}
       />
     );
-  if (results.some((q) => !q.data))
+  if (results.some((q, i) => i % windows.length === 0 && !q.data))
     return <LoadingState>正在加载日历…</LoadingState>;
+  const dates = Array.from({ length: totalDays }, (_, i) => shiftDay(start, i));
   const byId = new Map<string, WorkspaceRoomDto>();
   const calendar = new Map<string, Map<string, RoomDayDto>>();
   const groups = buildings.map(([id, rooms], i) => ({
@@ -84,17 +121,21 @@ export default function Calendar({
       const key = id + ':' + room.roomId;
       byId.set(key, room);
       const days = new Map(
-        results[i].data
-          .flatMap((w) => w.get(room.roomId) ?? [])
+        windows
+          .flatMap(
+            (_, j) =>
+              results[i * windows.length + j].data?.get(room.roomId) ?? [],
+          )
           .map((d) => [d.day, d]),
       );
       calendar.set(key, days);
       return {
         id: key,
         no: room.roomNo,
-        states: Array.from({ length: totalDays }, (_, i) => {
-          const day = days.get(shiftDay(start, i));
-          return roomDisplay(day);
+        states: dates.map((date, offset) => {
+          const j = windows.indexOf(Math.floor(offset / windowDays));
+          if (j < 0 || !results[i * windows.length + j].data) return undefined;
+          return roomDisplay(days.get(date));
         }),
       };
     }),
@@ -109,6 +150,8 @@ export default function Calendar({
         today={today}
         days={totalDays}
         groups={groups}
+        onRange={showRange}
+        loading={results.some((q) => !q.data)}
         onPick={(key, date) => setPicked({ key, date })}
       />
       {room && picked && (

@@ -67,14 +67,15 @@ export default function ManagementShell({
   const { pathname, search } = location;
   const params = new URLSearchParams(search);
   const view = params.get('view');
-  const viewTitle = view && viewTitles.get(pathname + '?view=' + view);
   const homeTitle = primaryPages.find(([path]) => path === pathname)?.[1];
   const primary =
     !!homeTitle &&
-    !viewTitle &&
     (!view ||
+      (pathname === '/rooms' && ['calendar', 'list'].includes(view)) ||
       (pathname === '/bills' && ['ALL', 'COLLECTIBLE'].includes(view)) ||
       (pathname === '/leases' && view === 'OCCUPIED'));
+  const viewTitle =
+    !primary && view && viewTitles.get(pathname + '?view=' + view);
   const managingGroups = useMatch('/apartment-groups');
   const managingApartments = useMatch('/apartments');
   const teamApartmentId = useMatch('/apartments/:apartmentId/team')?.params
@@ -274,7 +275,7 @@ export default function ManagementShell({
           className={
             primary
               ? mainFrameClasses
-              : 'tw:h-dvh tw:overflow-y-auto tw:overscroll-contain tw:px-lg tw:desktop:px-xl tw:pb-[max(var(--lg),env(safe-area-inset-bottom))] tw:has-[[data-timeline]]:flex tw:has-[[data-timeline]]:flex-col'
+              : 'tw:h-dvh tw:overflow-y-auto tw:overscroll-contain tw:px-lg tw:desktop:px-xl tw:pb-[max(var(--lg),env(safe-area-inset-bottom))]'
           }
           ref={content}
         >
