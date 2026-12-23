@@ -31,8 +31,8 @@ export function platformAccess(grants: string[]) {
       key: 'quotas',
       icon: SetOutline,
       label: '配额管理',
-      description: '默认额度与资源使用情况',
-      allowed: can('quota'),
+      description: '用户公寓上限与新建公寓额度',
+      allowed: can('quota') || (can('accounts') && can('userQuota')),
     },
     {
       key: 'apartments',

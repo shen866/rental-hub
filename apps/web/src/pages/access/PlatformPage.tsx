@@ -3,16 +3,8 @@ import usePageState from '../../hooks/usePageState';
 import { useState } from 'react';
 import PlatformOverview from './PlatformOverview';
 import { platformAccess } from './platform-access';
-import { useNavigate } from 'react-router-dom';
-import {
-  Button,
-  Card,
-  Input,
-  Toast,
-  Dialog,
-  SearchBar,
-  List,
-} from 'antd-mobile';
+import UserQuotaList from './UserQuotaList';
+import { Button, Card, Input, Toast, Dialog, SearchBar } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import {
@@ -57,7 +49,6 @@ export default function PlatformPage({
 }: {
   section: 'roles' | 'quotas' | 'accounts' | 'apartments' | 'audit';
 }) {
-  const navigate = useNavigate();
   const cache = useQueryClient();
   const [keyword, setKeyword] = usePageState('keyword', '');
   const [role, setRole] = useState<string | Partial<SystemRoleDto>>();
@@ -95,8 +86,11 @@ export default function PlatformPage({
     query: { enabled: can('overview') && section === 'quotas' },
   });
   const stats = overview.data?.data;
+  const showUserQuotas = section === 'quotas' && !!selected && can('accounts');
   const users = usePlatformControllerUsers({
-    query: { enabled: section === 'accounts' && !!selected },
+    query: {
+      enabled: (section === 'accounts' && !!selected) || showUserQuotas,
+    },
   });
   const apartments = usePlatformControllerApartments({
     query: { enabled: section === 'apartments' && !!selected },
@@ -142,13 +136,18 @@ export default function PlatformPage({
     self,
     ...(selected
       ? [
-          { roles, quotas: defaults, accounts: users, apartments, audit: logs }[
-            section
-          ],
+          {
+            roles,
+            quotas: showUserQuotas ? users : defaults,
+            accounts: users,
+            apartments,
+            audit: logs,
+          }[section],
         ]
       : []),
     ...(section === 'accounts' && can('admin') ? [appeals] : []),
     ...(section === 'accounts' && can('roles') ? [roles] : []),
+    ...(showUserQuotas && can('quota') ? [defaults] : []),
     ...(section === 'quotas' && can('overview') ? [overview] : []),
   ];
   const content = (
@@ -256,15 +255,22 @@ export default function PlatformPage({
           error={queries.find((q) => q.error)?.error}
           onRetry={() => void cache.invalidateQueries()}
         >
-          {stats && can('overview') && section === 'quotas' && (
-            <PlatformOverview stats={stats} />
-          )}
           {!selected && <p>当前账号没有此平台管理权限。</p>}
-          {selected && section === 'quotas' && defaults.data && (
-            <>
+          {showUserQuotas && users.data && self.data && (
+            <UserQuotaList
+              users={users.data.data}
+              selfId={self.data.data.id}
+              can={can}
+              onEdit={(user) => setQuota({ scope: 'user', value: user })}
+            />
+          )}
+          {selected &&
+            section === 'quotas' &&
+            can('quota') &&
+            defaults.data && (
               <Card title="系统默认配额" className="card-frame">
                 <p className="supporting-text mb-2">
-                  按账号核对可拥有的公寓数，按公寓核对成员和房间上限。
+                  仅对跟随默认值的用户生效。已有公寓的成员和房间上限保持不变。
                 </p>
                 <p>拥有公寓 {limit(defaults.data.data.apartments)} 套</p>
                 <p>
@@ -284,25 +290,9 @@ export default function PlatformPage({
                   </Button>
                 )}
               </Card>
-              <List className="card-frame">
-                {can('accounts') && (
-                  <List.Item
-                    arrow
-                    onClick={() => void navigate('/platform/accounts')}
-                  >
-                    用户配额
-                  </List.Item>
-                )}
-                {can('access') && (
-                  <List.Item
-                    arrow
-                    onClick={() => void navigate('/platform/apartments')}
-                  >
-                    公寓配额
-                  </List.Item>
-                )}
-              </List>
-            </>
+            )}
+          {stats && can('overview') && section === 'quotas' && (
+            <PlatformOverview stats={stats} />
           )}
           {selected && section === 'roles' && roles.data && (
             <SystemRoleList

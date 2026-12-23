@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react';
 import { Dialog } from 'antd-mobile';
 
 /** 取消或关闭对话框时返回 false，只有危险操作按钮会确认删除。 */
 export function confirmDeletion(
   title: string,
-  content: string,
+  content: ReactNode,
   confirmText = '永久删除',
 ) {
   const trigger = document.activeElement;

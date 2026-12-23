@@ -47,3 +47,18 @@ export class RoomRentsDto {
   @Type(() => RoomRentDto)
   rooms: RoomRentDto[];
 }
+
+export class RemoveRoomsDto {
+  @ApiProperty({
+    type: [String],
+    minItems: 1,
+    maxItems: 100,
+    uniqueItems: true,
+  })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  roomIds: string[];
+}

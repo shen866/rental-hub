@@ -10,7 +10,7 @@ import {
 import Form from '../../components/Form';
 import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import Selector from '../../components/Selector';
-import { getErrorMessage } from '../../lib/format';
+import { getErrorMessage, maskPhone } from '../../lib/format';
 
 type Target =
   | { scope: 'user'; value: PlatformUserDto }
@@ -66,7 +66,7 @@ export default function QuotaEditor({
     target.scope === 'defaults'
       ? '系统默认配额'
       : target.scope === 'user'
-        ? target.value.username
+        ? target.value.username + ' · ' + maskPhone(target.value.account)
         : target.value.name;
   const id =
     target.scope === 'defaults'

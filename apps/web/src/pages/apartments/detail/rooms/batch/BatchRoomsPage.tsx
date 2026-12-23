@@ -7,12 +7,15 @@ import {
   getRoomsControllerListQueryKey,
   roomsControllerList,
   useApartmentsControllerGetById,
+  useRoomsControllerRemoveBatch,
   type Room,
 } from '@rental-hub/api-client';
 import { useAuth } from '../../../../../auth/AuthContext';
 import DetailPageLayout from '../../../../../components/DetailPageLayout/DetailPageLayout';
 import AsyncContent from '../../../../../components/AsyncContent/AsyncContent';
 import usePageBack from '../../../../../hooks/usePageBack';
+import { confirmDeletion } from '../../../../../lib/confirm-deletion';
+import { getErrorMessage } from '../../../../../lib/format';
 import { hasPermission } from '../../../../../lib/permissions';
 import BatchRoomsEditor from './BatchRoomsEditor';
 import SingleRoomForm from './SingleRoomForm';
@@ -26,7 +29,7 @@ const taskLabels = {
   single: '新增单间',
   pricing: '批量定价',
 };
-const maxPriceRooms = 100;
+const maxSelectedRooms = 100;
 
 /** 矩阵查重与按层选择都要基于完整房间集合，不能只读取第一页。 */
 async function loadRooms(apartmentId: string, signal: AbortSignal) {
@@ -75,6 +78,16 @@ export default function BatchRoomsPage() {
     queryFn: ({ signal }) => loadRooms(id, signal),
     enabled: editable,
   });
+  const remove = useRoomsControllerRemoveBatch({
+    mutation: {
+      onSuccess: async (_, { data }) => {
+        setSelected([]);
+        await cache.invalidateQueries();
+        Toast.show('已删除 ' + data.roomIds.length + ' 间房');
+      },
+      onError: (error) => Toast.show(getErrorMessage(error)),
+    },
+  });
   const back = `/apartments/${id}/rooms`;
   useEffect(() => {
     const warn = () => setUncertain(true);
@@ -92,14 +105,38 @@ export default function BatchRoomsPage() {
     visible.length > 0 && visible.every((room) => selected.includes(room.id));
   const canEdit = editable && !!rooms.data && !uncertain && !rooms.error;
 
-  /** 筛选只改变可见房号，跨楼层选择需要在定价前一起复核。 */
+  const canDelete = hasPermission(user, 'data:purge');
+
+  /** 列出跨筛选选择的全部房号，确认后按同一份清单提交。 */
+  async function deleteSelected() {
+    if (!canEdit || !canDelete || !property || busy || !chosen.length) return;
+    const confirmed = await confirmDeletion(
+      `永久删除 ${chosen.length} 间房？`,
+      <div className="text-left break-all">
+        <p>
+          {property.name} · {property.address}
+        </p>
+        <p className="my-2 max-h-36 overflow-y-auto font-semibold">
+          {chosen.map((room) => room.roomNo).join('、')}
+        </p>
+        <p>
+          所选房间的预订、仪表、抄表、专属工单、租约及续租换房后续合同、账单和资金记录将一起删除，无法恢复。
+        </p>
+      </div>,
+    );
+    if (confirmed)
+      remove.mutate({ data: { roomIds: chosen.map((room) => room.id) } });
+  }
+
+  /** 筛选只改变可见房号，跨楼层选择需要一起复核。 */
   function toggle(group: Room[]) {
+    if (remove.isPending) return;
     const ids = new Set(group.map((room) => room.id));
     const next = group.every((room) => selected.includes(room.id))
       ? selected.filter((id) => !ids.has(id))
       : [...new Set([...selected, ...ids])];
-    if (next.length > maxPriceRooms) {
-      Toast.show(`一次最多定价 ${maxPriceRooms} 间，请分批选择`);
+    if (next.length > maxSelectedRooms) {
+      Toast.show(`一次最多选择 ${maxSelectedRooms} 间，请分批选择`);
       return;
     }
     setSelected(next);
@@ -124,18 +161,38 @@ export default function BatchRoomsPage() {
       back={() => goBack(back)}
       footer={
         canEdit && allRooms.length > 0 ? (
-          <div className="flex items-center gap-2">
-            <span className="mr-auto text-brand-ink font-semibold tabular-nums">
-              已选 {chosen.length} / {allRooms.length} 间
-            </span>
-            {!!chosen.length && (
-              <Button size="small" fill="none" onClick={() => setSelected([])}>
-                清空
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center mr-auto max-sm:basis-full">
+              <span className="mr-auto text-brand-ink font-semibold tabular-nums">
+                已选 {chosen.length} / {allRooms.length} 间
+              </span>
+              {!!chosen.length && (
+                <Button
+                  size="small"
+                  fill="none"
+                  disabled={busy}
+                  onClick={() => setSelected([])}
+                >
+                  清空
+                </Button>
+              )}
+            </div>
+            {canDelete && (
+              <Button
+                className="max-sm:flex-1"
+                color="danger"
+                fill="outline"
+                loading={remove.isPending}
+                disabled={busy || !chosen.length || !property}
+                onClick={() => void deleteSelected()}
+              >
+                批量删除
               </Button>
             )}
             <Button
+              className="max-sm:flex-1"
               color="primary"
-              disabled={!chosen.length || !property}
+              disabled={busy || !chosen.length || !property}
               onClick={() => setTask('pricing')}
             >
               批量定价
@@ -170,10 +227,14 @@ export default function BatchRoomsPage() {
           ) : (
             <>
               <div className="flex gap-2 [&>button]:flex-1 lg:[&>button]:flex-none">
-                <Button color="primary" onClick={() => setTask('batch')}>
+                <Button
+                  color="primary"
+                  disabled={busy}
+                  onClick={() => setTask('batch')}
+                >
                   <AppstoreOutline aria-hidden="true" /> 批量建房
                 </Button>
-                <Button onClick={() => setTask('single')}>
+                <Button disabled={busy} onClick={() => setTask('single')}>
                   <AddOutline aria-hidden="true" /> 新增单间
                 </Button>
               </div>
@@ -199,7 +260,8 @@ export default function BatchRoomsPage() {
                     </Button>
                   </div>
                   <p className="supporting-text">
-                    选择房间后批量定价，也可点「选中本层」整层设置。
+                    选择房间后可批量定价{canDelete && '或删除'}
+                    ，也可点「选中本层」整层选择。
                   </p>
                 </>
               )}
