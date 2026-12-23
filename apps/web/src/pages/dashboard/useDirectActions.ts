@@ -49,7 +49,7 @@ export default function useDirectActions() {
     },
     {
       title: '抄表录入',
-      path: '/meter-readings/new',
+      path: '/meter-readings?action=record',
       icon: HistogramOutline,
       tone: 'text-primary',
       visible:

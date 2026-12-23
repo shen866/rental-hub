@@ -1,6 +1,7 @@
+import OperationsPage from './pages/OperationsPage';
+import { operationGroups } from './pages/operationGroups';
 import MasterLeasesPage from './pages/master-leases/MasterLeasesPage';
 import PeoplePage from './pages/people/PeoplePage';
-import RecordReadingPage from './pages/meter-readings/new/RecordReadingPage';
 import WorkOrderCreatePage from './pages/work-orders/new/WorkOrderCreatePage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import NotFoundPage from './pages/NotFoundPage';
@@ -20,13 +21,10 @@ import ApartmentDetailPage from './pages/apartments/detail/ApartmentDetailPage';
 import LeaseCreatePage from './pages/rooms/detail/lease/new/LeaseCreatePage';
 import RoomDetailPage from './pages/rooms/detail/RoomDetailPage';
 import RoomOverviewPage from './pages/rooms/RoomOverviewPage';
-import BookingsPage from './pages/bookings/BookingsPage';
 import CheckoutWorkflowPage from './pages/checkouts/settlement/CheckoutWorkflowPage';
 import LeaseCollectionRoute from './pages/leases/detail/collect/LeaseCollectionRoute';
 import BusinessCollectionPage from './pages/leases/detail/collect/BusinessCollectionPage';
-import BillsPage from './pages/bills/BillsPage';
 import BillDetailPage from './pages/bills/detail/BillDetailPage';
-import LeasesPage from './pages/leases/LeasesPage';
 import LeaseTransferPage from './pages/leases/transfer/LeaseTransferPage';
 import LeaseDetailPage from './pages/leases/detail/LeaseDetailPage';
 import FeeTypesPage from './pages/settings/fee-types/FeeTypesPage';
@@ -35,24 +33,17 @@ import ImportModelPage from './pages/settings/system/ImportModelPage';
 import ChangePasswordPage from './pages/settings/password/ChangePasswordPage';
 import SetupGate from './auth/SetupGate';
 import SetupPage from './auth/SetupPage';
-import WorkOrdersPage from './pages/work-orders/WorkOrdersPage';
-import FlowsPage from './pages/flows/FlowsPage';
-import ExpensesPage from './pages/expenses/ExpensesPage';
-import MeterReadingsPage from './pages/meter-readings/MeterReadingsPage';
 import MigrationImportPage from './pages/imports/migration/MigrationImportPage';
 import MasterLeasePage from './pages/master-leases/detail/MasterLeasePage';
-import CheckoutsPage from './pages/checkouts/CheckoutsPage';
 import CheckoutPage from './pages/checkouts/detail/CheckoutPage';
-import DepositsPage from './pages/deposits/DepositsPage';
 import MigrationBatchPage from './pages/imports/migration/detail/MigrationBatchPage';
 import BatchRoomsPage from './pages/apartments/detail/rooms/batch/BatchRoomsPage';
 import MasterLeaseCreatePage from './pages/apartments/detail/contracts/new/MasterLeaseCreatePage';
 import ApartmentsAccessPage from './pages/access/ApartmentsAccessPage';
 import PlatformPage from './pages/access/PlatformPage';
 import PhoneBinding from './auth/PhoneBinding';
-import { apartmentPath } from './lib/businessRoutes';
+import { apartmentPath, BusinessRedirect } from './lib/businessRoutes';
 import ApartmentManagementPage from './pages/access/ApartmentManagementPage';
-import CurrentRoomsPage from './pages/apartments/CurrentRoomsPage';
 import InvitationsPage from './pages/access/InvitationsPage';
 import ProvisionPage from './pages/access/ProvisionPage';
 import AccountPage from './pages/access/AccountPage';
@@ -68,10 +59,16 @@ function businessRoutes() {
     <>
       <Route element={<ManagementShell />}>
         <Route path={path('/dashboard')} element={<DashboardPage />} />
-        <Route path={path('/apartments')} element={<CurrentRoomsPage />} />
-        <Route path={path('/leases')} element={<LeasesPage />} />
-        <Route path={path('/bills')} element={<BillsPage />} />
 
+        {operationGroups.flatMap((group) =>
+          group.sections.map(({ path: entry }) => (
+            <Route
+              key={entry}
+              path={path(entry)}
+              element={<OperationsPage entry={entry} />}
+            />
+          )),
+        )}
         <>
           <Route
             path="/a/:scopeId"
@@ -104,19 +101,14 @@ function businessRoutes() {
         />
         <Route
           path={path('/meter-readings/new')}
-          element={<RecordReadingPage />}
+          element={
+            <BusinessRedirect to="/meter-readings?action=record" replace />
+          }
         />
-        <Route path={path('/expenses')} element={<ExpensesPage />} />
-        <Route path={path('/payments')} element={<FlowsPage />} />
-        <Route path={path('/deposits')} element={<DepositsPage />} />
-        <Route path={path('/meter-readings')} element={<MeterReadingsPage />} />
-        <Route path={path('/checkouts')} element={<CheckoutsPage />} />
-        <Route path={path('/bookings')} element={<BookingsPage />} />
         <Route
           path={path('/bookings/collect')}
           element={<BusinessCollectionPage purpose="booking" />}
         />
-        <Route path={path('/work-orders')} element={<WorkOrdersPage />} />
         <Route path={path('/checkouts/:id')} element={<CheckoutPage />} />
         <Route
           path={path('/imports/migration')}

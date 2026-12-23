@@ -43,10 +43,9 @@ export default function RecordReadingForm({
   transition,
 }: {
   task: MeterReadingTaskDto;
-  transition?: PopupTransition;
+  transition: PopupTransition;
   onClose: () => void;
 }) {
-  const standalone = !transition;
   const { user } = useAuth();
   const client = useQueryClient();
   const [waterTransitionKind, setWaterTransitionKind] = useState('NORMAL');
@@ -111,10 +110,8 @@ export default function RecordReadingForm({
 
   const submitButton = (
     <Form.Submit
-      size={standalone ? 'middle' : 'small'}
-      block={standalone}
+      size="small"
       color="primary"
-
       loading={isPending}
       disabled={isPending}
     >
@@ -131,7 +128,6 @@ export default function RecordReadingForm({
         <span className="text-brand-ink">抄表月份 · {task.month}</span>
       </section>
       <Form
-        className={standalone ? 'card-frame bg-surface py-3' : undefined}
         key={task.taskId}
         initialValues={{
           waterValue: '',
@@ -296,9 +292,7 @@ export default function RecordReadingForm({
       </Form>
     </>
   );
-  return standalone ? (
-    fields
-  ) : (
+  return (
     <FullPageTaskLayout
       {...transition}
       label="录入水电读数"

@@ -6,6 +6,7 @@ import useApartmentSwitch from '../../auth/useApartmentSwitch';
 import usePageBack from '../../hooks/usePageBack';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { apartmentPath, BusinessLink } from '../../lib/businessRoutes';
+import { operationGroups } from '../../pages/operationGroups';
 import ApartmentNavigator from '../../pages/settings/ApartmentNavigator';
 import useApartmentMenu from '../../pages/settings/useApartmentMenu';
 import { PageIdentity } from '../PageIdentity';
@@ -29,15 +30,42 @@ export default function ManagementShell() {
   const isDashboard = pathname === resolve(dashboard);
 
   const currentPath = pathname + location.search;
-  const selected = groups
-    .flatMap((group) => group.items.map((item) => item.path))
-    .filter(
-      (path) =>
-        currentPath === resolve(path) ||
-        pathname === resolve(path) ||
-        pathname.startsWith(resolve(path) + '/'),
-    )
-    .sort((a, b) => resolve(b).length - resolve(a).length)[0];
+  const primary = groups[0]?.items ?? [];
+  const currentGroup = operationGroups.find((group) =>
+    group.sections.some((section) => pathname === resolve(section.path)),
+  );
+  const showBottomNav =
+    !desktop && (isDashboard || !!currentGroup) && primary.length > 1;
+  const selected =
+    primary.find((item) => item.label === currentGroup?.title)?.path ??
+    groups
+      .flatMap((group) => group.items.map((item) => item.path))
+      .filter(
+        (path) =>
+          currentPath === resolve(path) ||
+          pathname === resolve(path) ||
+          pathname.startsWith(resolve(path) + '/'),
+      )
+      .sort((a, b) => resolve(b).length - resolve(a).length)[0];
+  /** 主导航和底栏共用当前分组标记，同一地址不重复入栈。 */
+  function renderLink({ path, label, icon: Icon }: (typeof primary)[number]) {
+    return (
+      <BusinessLink
+        key={path}
+        to={path}
+        className={styles.navLink}
+        aria-current={selected === path ? 'location' : undefined}
+        onClick={(event) => {
+          if (currentPath === resolve(path)) event.preventDefault();
+        }}
+      >
+        <span className={styles.navIcon} aria-hidden="true">
+          <Icon />
+        </span>
+        {label}
+      </BusinessLink>
+    );
+  }
   function returnHome() {
     void switchApartment();
   }
@@ -73,6 +101,11 @@ export default function ManagementShell() {
   }
   return (
     <div className={styles.shell}>
+      {showBottomNav && (
+        <nav className={styles.navigation} aria-label="底部导航">
+          {primary.map(renderLink)}
+        </nav>
+      )}
       {desktop && (
         <nav className={styles.navigation} aria-label="主导航">
           <button
@@ -100,29 +133,19 @@ export default function ManagementShell() {
               <h2 className="mx-3 mb-0.5 text-ui-meta text-muted font-medium">
                 {title}
               </h2>
-              {items.map((item) => (
-                <BusinessLink
-                  key={item.path}
-                  to={item.path}
-                  className={styles.navLink}
-                  onClick={(event) => {
-                    if (currentPath === resolve(item.path))
-                      event.preventDefault();
-                  }}
-                  aria-current={selected === item.path ? 'location' : undefined}
-                >
-                  <span className={styles.navIcon} aria-hidden="true">
-                    <item.icon />
-                  </span>
-                  {item.label}
-                </BusinessLink>
-              ))}
+              {items.map(renderLink)}
             </section>
           ))}
         </nav>
       )}
       <main
-        className={[styles.content, styles.contained].filter(Boolean).join(' ')}
+        className={[
+          styles.content,
+          styles.contained,
+          showBottomNav && styles.withBottomNav,
+        ]
+          .filter(Boolean)
+          .join(' ')}
       >
         <PageIdentity.Provider
           value={{
@@ -148,9 +171,9 @@ export default function ManagementShell() {
             key={apartment.membershipId}
             primaryPaths={[
               '/dashboard',
-              '/apartments',
-              '/leases',
-              '/bills',
+              ...operationGroups.flatMap((group) =>
+                group.sections.map((section) => section.path),
+              ),
               '/master-leases',
             ].map(resolve)}
           />

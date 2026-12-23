@@ -1,26 +1,23 @@
 import {
-  AppOutline,
   BillOutline,
   UnorderedListOutline,
-  PayCircleOutline,
   FileOutline,
   TeamOutline,
   SetOutline,
   UploadOutline,
   UserOutline,
-  CalendarOutline,
   HistogramOutline,
-  KeyOutline,
   LocationOutline,
 } from 'antd-mobile-icons';
+import { dashboardEntry, useOperationGroups } from '../operationGroups';
 import { useAuth } from '../../auth/AuthContext';
 import { apartmentPath } from '../../lib/businessRoutes';
 import useDirectActions from '../dashboard/useDirectActions';
 import usePeopleAccess from '../people/usePeopleAccess';
 import { hasPermission } from '../../lib/permissions';
 
-/** 工作台、功能面板和桌面侧栏共用同一组本寓首页入口。 */
-export function useApartmentPages(surface: 'dashboard' | 'navigation') {
+/** 工作台只展示有对应摘要的业务入口。 */
+export function useApartmentPages() {
   const { user, apartment } = useAuth();
 
   const base = '/apartments/' + apartment?.apartmentId;
@@ -49,14 +46,14 @@ export function useApartmentPages(surface: 'dashboard' | 'navigation') {
       title: '公寓档案',
       path: base,
       icon: LocationOutline,
-      visible: surface === 'dashboard' && hasPermission(user, 'apartment:view'),
+      visible: hasPermission(user, 'apartment:view'),
     },
   ].filter((item) => item.visible);
 }
 
-/** 两端共用上下游分组，窄屏在工作台以外补充快捷办理入口。 */
+/** 两端共用业务分组，窄屏在工作台以外补充快捷办理入口。 */
 export default function useApartmentMenu(compact: boolean, pathname: string) {
-  const pages = useApartmentPages('navigation');
+  const groups = useOperationGroups();
   const direct = useDirectActions();
   const { user, apartment } = useAuth();
 
@@ -78,46 +75,23 @@ export default function useApartmentMenu(compact: boolean, pathname: string) {
             apartmentPath(path.split('?')[0], apartment.apartmentId),
         )
       : [];
-  const groups = [
+  const primary = [
+    { ...dashboardEntry, visible: true },
+    ...groups.flatMap(({ title, icon, sections }) => {
+      const first = sections[0];
+      return first
+        ? [{ path: first.path, label: title, icon, visible: true }]
+        : [];
+    }),
+  ];
+  const menu = [
+    { title: '日常经营', items: primary },
     {
-      title: '下游经营',
-      items: [
-        {
-          path: '/dashboard',
-          label: '工作台',
-          icon: AppOutline,
-          visible: true,
-        },
-        ...pages.map((page) => ({ ...page, label: page.title })),
-        {
-          path: '/bookings',
-          label: '预订',
-          icon: CalendarOutline,
-          visible: can('lease:view', 'lease:manage'),
-        },
-        {
-          path: '/checkouts',
-          label: '退房结算',
-          icon: KeyOutline,
-          visible: can('lease:view', 'master_lease:view'),
-        },
-        {
-          path: '/meter-readings',
-          label: '水电抄表',
-          icon: HistogramOutline,
-          visible: can('bill:view'),
-        },
-        {
-          path: '/work-orders',
-          label: '工单',
-          icon: SetOutline,
-          visible: can('work_order:view'),
-        },
-        ...shortcuts.map((action) => ({ ...action, label: action.title })),
-      ],
+      title: '快捷办理',
+      items: shortcuts.map((action) => ({ ...action, label: action.title })),
     },
     {
-      title: '上游管理',
+      title: '公寓管理',
       items: [
         {
           path: base,
@@ -156,24 +130,6 @@ export default function useApartmentMenu(compact: boolean, pathname: string) {
           visible: can('ledger:view'),
         },
         {
-          path: '/payments',
-          label: '收支流水',
-          icon: PayCircleOutline,
-          visible: can('bill:view', 'expense:view'),
-        },
-        {
-          path: '/expenses',
-          label: '支出记录',
-          icon: FileOutline,
-          visible: can('expense:view'),
-        },
-        {
-          path: '/deposits',
-          label: '押金台账',
-          icon: BillOutline,
-          visible: can('deposit:view', 'master_lease:view'),
-        },
-        {
           path: '/settings/team',
           label: compact ? '成员管理' : '成员与角色',
           icon: TeamOutline,
@@ -200,7 +156,7 @@ export default function useApartmentMenu(compact: boolean, pathname: string) {
       ],
     },
   ];
-  return groups
+  return menu
     .map((group) => ({
       ...group,
       items: group.items.filter((item) => item.visible),

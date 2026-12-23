@@ -1,3 +1,4 @@
+import type { OperationProps } from '../operationGroups';
 import usePageState from '../../hooks/usePageState';
 import { Card, InfiniteScroll, Segmented, Tabs } from 'antd-mobile';
 import {
@@ -12,7 +13,7 @@ import {
 import { useAuth } from '../../auth/AuthContext';
 
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
+import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import useCardList from '../../hooks/useCardList';
 import { formatMoney } from '../../lib/format';
 import {
@@ -38,7 +39,7 @@ function balance(
 }
 
 /** 租客和房东押金分别使用其权限、状态词汇与查询。 */
-export default function DepositsPage() {
+export default function DepositsPage({ layout }: OperationProps) {
   const { user } = useAuth();
   const canTenant = hasPermission(user, 'deposit:view');
   const canLandlord = hasPermission(user, 'master_lease:view');
@@ -77,7 +78,7 @@ export default function DepositsPage() {
   const landlordComplete =
     canLandlord && landlords.isSuccess && !landlords.hasNextPage;
   return (
-    <DetailPageLayout inShell title="押金台账" back="/more">
+    <PrimaryPageLayout {...layout}>
       {canTenant || canLandlord ? (
         <>
           <Card className="card-frame">
@@ -210,6 +211,6 @@ export default function DepositsPage() {
       ) : (
         <p>当前账号没有查看押金的权限。</p>
       )}
-    </DetailPageLayout>
+    </PrimaryPageLayout>
   );
 }

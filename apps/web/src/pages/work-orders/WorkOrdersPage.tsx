@@ -1,9 +1,9 @@
+import type { OperationProps } from '../operationGroups';
 import usePageState from '../../hooks/usePageState';
 import { useQueryClient } from '@tanstack/react-query';
 import { AddOutline } from 'antd-mobile-icons';
 import { Card, Button, InfiniteScroll, Tabs, Toast } from 'antd-mobile';
 import { useState, type ComponentProps } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { useBusinessNavigate } from '../../lib/businessRoutes';
 import {
   getWorkOrdersControllerListQueryKey,
@@ -19,7 +19,7 @@ import usePopupTarget from '../../hooks/usePopupTarget';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
+import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import useCardList from '../../hooks/useCardList';
 import { getErrorMessage } from '../../lib/format';
 import { workOrderCreate } from '../../lib/navigation';
@@ -34,8 +34,7 @@ import WorkOrderFilterDrawer, {
 const PAGE_SIZE = 20;
 
 /** 统一登记、流转、执行和验收所有类型的工单。 */
-export default function WorkOrdersPage() {
-  const [params] = useSearchParams();
+export default function WorkOrdersPage({ layout, params }: OperationProps) {
   const { user } = useAuth();
   const navigate = useBusinessNavigate();
   const desktop = useDesktopLayout();
@@ -128,7 +127,7 @@ export default function WorkOrdersPage() {
         : true,
   );
   return (
-    <DetailPageLayout inShell title="工单" back="/dashboard">
+    <PrimaryPageLayout {...layout}>
       {(canView || canCreate) && (
         <div className="flex flex-wrap items-center gap-2">
           {canView && (
@@ -277,6 +276,6 @@ export default function WorkOrdersPage() {
           onClose={() => setExpenseId(null)}
         />
       )}
-    </DetailPageLayout>
+    </PrimaryPageLayout>
   );
 }

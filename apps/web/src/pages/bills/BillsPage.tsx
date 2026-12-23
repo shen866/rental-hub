@@ -1,4 +1,4 @@
-import TaskLinks from '../../components/TaskLinks';
+import type { OperationProps } from '../operationGroups';
 import usePageState from '../../hooks/usePageState';
 import { MoreOutline } from 'antd-mobile-icons';
 import {
@@ -10,7 +10,6 @@ import {
   Tabs,
 } from 'antd-mobile';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import {
   BillsControllerStatementsView,
   useBillsControllerList,
@@ -19,7 +18,6 @@ import {
 } from '@rental-hub/api-client';
 
 import PrimaryPageLayout from '../../components/PrimaryPageLayout';
-import { moduleLabels } from '../../lib/navigation';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -42,10 +40,9 @@ const sortOptions = [
 ];
 
 /** 以应收截止月份浏览账单。 */
-export default function BillsPage() {
+export default function BillsPage({ layout, params }: OperationProps) {
   const { user } = useAuth();
   const canExport = hasPermission(user, 'data:export');
-  const [params] = useSearchParams();
   const [view, setView] = usePageState('statementView', () =>
     Object.values(BillsControllerStatementsView).find(
       (key) => key === params.get('view'),
@@ -151,7 +148,7 @@ export default function BillsPage() {
   }
   return (
     <PrimaryPageLayout
-      title={moduleLabels.billing}
+      {...layout}
       actions={
         canView && (
           <ApartmentStatistics
@@ -190,21 +187,6 @@ export default function BillsPage() {
               selectStatus(value);
             }}
           />
-          {
-            <TaskLinks
-              label="财务相关任务"
-              items={[
-                { label: '收支流水', path: '/payments' },
-                ...(hasPermission(user, 'expense:view')
-                  ? [{ label: '应付支出', path: '/expenses' }]
-                  : []),
-                ...(hasPermission(user, 'deposit:view') ||
-                hasPermission(user, 'master_lease:view')
-                  ? [{ label: '押金台账', path: '/deposits' }]
-                  : []),
-              ]}
-            />
-          }
           <div className="flex flex-wrap items-center gap-2">
             {
               <SearchBar

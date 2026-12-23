@@ -1,10 +1,9 @@
-import TaskLinks from '../../components/TaskLinks';
+import type { OperationProps } from '../operationGroups';
 import usePageState from '../../hooks/usePageState';
 import { AddOutline } from 'antd-mobile-icons';
 import { SearchBar, Card, Button, Tabs, InfiniteScroll } from 'antd-mobile';
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { useBusinessNavigate } from '../../lib/businessRoutes';
+import { BusinessLink, useBusinessNavigate } from '../../lib/businessRoutes';
 import {
   leasesControllerList,
   getLeasesControllerListQueryKey,
@@ -15,7 +14,6 @@ import Selector from '../../components/Selector';
 import FilterPanel from '../../components/FilterPanel';
 import Form from '../../components/Form';
 import PrimaryPageLayout from '../../components/PrimaryPageLayout';
-import { moduleLabels } from '../../lib/navigation';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -51,10 +49,9 @@ type LeaseFilters = {
 };
 
 /** 合同列表支持按履约状态组合筛选。 */
-export default function LeasesPage() {
+export default function LeasesPage({ layout, params }: OperationProps) {
   const { user } = useAuth();
   const navigate = useBusinessNavigate();
-  const [params] = useSearchParams();
 
   const [panelFilters, setPanelFilters] = usePageState<LeaseFilters>(
     'panelFilters',
@@ -186,7 +183,7 @@ export default function LeasesPage() {
 
   return (
     <PrimaryPageLayout
-      title={moduleLabels.rental}
+      {...layout}
       actions={
         canView && (
           <ApartmentStatistics
@@ -205,20 +202,8 @@ export default function LeasesPage() {
           <p className="supporting-text">当前账号没有查看租约的权限。</p>
         </Card>
       )}
-      {(canView || canManage) && (
-        <TaskLinks
-          label="租约相关任务"
-          items={[
-            { path: '/bookings', label: '预订' },
-            ...(canView ? [{ path: '/checkouts', label: '退房结算' }] : []),
-            ...(canViewBills
-              ? [{ path: '/bills?view=COLLECTIBLE', label: '待收款' }]
-              : []),
-          ]}
-        />
-      )}
       {(canView || canCreateLease) && (
-        <div className="list-toolbar">
+        <div className="list-toolbar max-[480px]:flex-wrap">
           {canView && (
             <SearchBar
               className="list-search"
@@ -273,15 +258,27 @@ export default function LeasesPage() {
               )}
             </FilterPanel>
           )}
-          {canCreateLease && (
-            <Button
-              className="touch-action-button"
-              size="small"
-              color="primary"
-              onClick={() => void navigate('/rooms')}
-            >
-              <AddOutline aria-hidden="true" /> 创建租约
-            </Button>
+          {(canViewBills || canCreateLease) && (
+            <div className="flex items-center gap-2 max-[480px]:w-full max-[480px]:justify-end">
+              {canViewBills && (
+                <BusinessLink
+                  className="inline-flex items-center min-h-11 px-2 text-brand-ink no-underline"
+                  to="/bills?view=COLLECTIBLE"
+                >
+                  待收款
+                </BusinessLink>
+              )}
+              {canCreateLease && (
+                <Button
+                  className="touch-action-button"
+                  size="small"
+                  color="primary"
+                  onClick={() => void navigate('/rooms')}
+                >
+                  <AddOutline aria-hidden="true" /> 创建租约
+                </Button>
+              )}
+            </div>
           )}
         </div>
       )}

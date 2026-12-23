@@ -1,0 +1,12 @@
+@reference '../global.css';
+@layer components {
+  .sections {
+    @apply view-switch w-full max-w-xl text-ui-secondary;
+    & label {
+      @apply min-w-0 px-0.5;
+    }
+    & [role='option'] {
+      @apply px-0;
+    }
+  }
+}

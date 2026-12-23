@@ -1,6 +1,6 @@
+import type { OperationProps } from '../operationGroups';
 import usePageState from '../../hooks/usePageState';
 import { InfiniteScroll, Tag } from 'antd-mobile';
-import { useSearchParams } from 'react-router-dom';
 import { useBusinessNavigate } from '../../lib/businessRoutes';
 import {
   checkoutsControllerList,
@@ -12,7 +12,7 @@ import { Tabs } from 'antd-mobile';
 import ActionCard from '../../components/ActionCard';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
+import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import useCardList from '../../hooks/useCardList';
 import { businessToday, formatDate, formatMoney } from '../../lib/format';
 import { checkoutStatusLabels } from '../../lib/labels';
@@ -20,10 +20,9 @@ import { hasPermission } from '../../lib/permissions';
 import { mobileStatusColor } from '../../lib/status-color';
 
 /** 按验收状态查找跨合同的退房记录。 */
-export default function CheckoutsPage() {
+export default function CheckoutsPage({ layout, params }: OperationProps) {
   const navigate = useBusinessNavigate();
   const { user } = useAuth();
-  const [params] = useSearchParams();
   const canViewLeases = hasPermission(user, 'lease:view');
   const [filter, setFilter] = usePageState<string>('filter', () =>
     canViewLeases && params.get('view') === 'CHECKOUT_PENDING'
@@ -52,7 +51,7 @@ export default function CheckoutsPage() {
   );
   const rows = list.data?.data.items ?? [];
   return (
-    <DetailPageLayout inShell title="退房结算" back="/dashboard">
+    <PrimaryPageLayout {...layout}>
       {canView ? (
         <>
           <Tabs
@@ -176,6 +175,6 @@ export default function CheckoutsPage() {
       ) : (
         <p>当前账号没有查看退房记录的权限。</p>
       )}
-    </DetailPageLayout>
+    </PrimaryPageLayout>
   );
 }

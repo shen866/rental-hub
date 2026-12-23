@@ -1,8 +1,8 @@
+import type { OperationProps } from '../operationGroups';
 import usePageState from '../../hooks/usePageState';
 import { RightOutline, UploadOutline } from 'antd-mobile-icons';
 import { Button, Card, Tag, Toast, SearchBar } from 'antd-mobile';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import {
   useMeterReadingsControllerListTasks,
   type MeterReadingTaskDto,
@@ -14,12 +14,13 @@ import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
 import DescriptionList from '../../components/DescriptionList/DescriptionList';
 import RecordDetailOverlay from '../../components/RecordDetailOverlay';
-import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
+import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import { formatDate } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import BatchRoomReadingsPopup from './BatchRoomReadingsPopup';
+import RoomPicker from '../rooms/RoomPicker';
 import RecordReadingForm from './RecordReadingForm';
 import { DEFAULT_READING_TASK_QUERY } from './reading-task-query';
 import ReadingTaskFilter from './ReadingTaskFilter';
@@ -53,12 +54,18 @@ function previousReadings(task: MeterReadingTaskDto) {
 }
 
 /** 房间分表抄表任务及读数录入。 */
-export default function MeterReadingsPage() {
+export default function MeterReadingsPage({
+  layout,
+  params: searchParams,
+}: OperationProps) {
   const desktop = useDesktopLayout();
   const { user } = useAuth();
-  const [searchParams] = useSearchParams();
 
-  const [focusConsumed, setFocusConsumed] = useState(false);
+  const [focusConsumed, setFocusConsumed] = usePageState(
+    'focusConsumed',
+    false,
+  );
+  const quickRecord = searchParams.get('action') === 'record';
   const [taskFilter, setTaskFilter] = usePageState(
     'taskFilter',
     DEFAULT_READING_TASK_QUERY.upcomingDays,
@@ -71,7 +78,8 @@ export default function MeterReadingsPage() {
   const [shownTask, detailTransition] = usePopupTarget(detailTask);
   const [formTask, taskTransition] = usePopupTarget(task);
   const [showImport, importTransition] = usePopupTarget(importVisible);
-  const [focusLeaseId, setFocusLeaseId] = useState(
+  const [focusLeaseId, setFocusLeaseId] = usePageState(
+    'focusLeaseId',
     () => searchParams.get('leaseId') ?? undefined,
   );
   const [focusMonth] = useState(() => searchParams.get('month') ?? undefined);
@@ -94,7 +102,12 @@ export default function MeterReadingsPage() {
   );
 
   useEffect(() => {
-    if (focusConsumed || !rooms.isSuccess || !focusLeaseId) return;
+    if (focusConsumed || !rooms.isSuccess || !canManageRooms) return;
+    if (!focusLeaseId) {
+      if (quickRecord && tasks.length === 1) setTask(tasks[0]);
+      setFocusConsumed(true);
+      return;
+    }
     const target = tasks.find(
       (item) =>
         item.leaseId === focusLeaseId &&
@@ -109,7 +122,16 @@ export default function MeterReadingsPage() {
       });
     }
     setFocusConsumed(true);
-  }, [rooms.isSuccess, focusConsumed, focusLeaseId, focusMonth, tasks]);
+  }, [
+    rooms.isSuccess,
+    canManageRooms,
+    quickRecord,
+    focusConsumed,
+    setFocusConsumed,
+    focusLeaseId,
+    focusMonth,
+    tasks,
+  ]);
 
   const filtered = Boolean(
     roomNo ||
@@ -125,11 +147,11 @@ export default function MeterReadingsPage() {
   const taskName = (item: MeterReadingTaskDto) => item.roomNo;
   if (!canViewRooms) {
     return (
-      <DetailPageLayout inShell title="抄表" back="/dashboard">
+      <PrimaryPageLayout {...layout}>
         <Card className="card-frame">
           <p className="supporting-text">当前账号没有查看抄表任务的权限。</p>
         </Card>
-      </DetailPageLayout>
+      </PrimaryPageLayout>
     );
   }
 
@@ -145,7 +167,7 @@ export default function MeterReadingsPage() {
     </Button>
   );
   return (
-    <DetailPageLayout inShell title="抄表" back="/dashboard">
+    <PrimaryPageLayout {...layout}>
       <div className="flex flex-col gap-3">
         <div
           className={
@@ -173,6 +195,28 @@ export default function MeterReadingsPage() {
             value={roomNo}
             onChange={setRoomNo}
           />
+          {canManageRooms && visibleTasks.length > 0 && (
+            <div className="w-full lg:max-w-xs">
+              <RoomPicker
+                title="房间及月份"
+                placeholder="选房录入读数"
+                rooms={visibleTasks.map((item) => ({
+                  id: item.taskId,
+                  roomNo: item.roomNo,
+                  apartmentId: item.apartmentId,
+                  apartmentName: item.apartmentName,
+                  floor: item.floor,
+                  status: item.roomStatus,
+                  detail: item.month,
+                }))}
+                onChange={([id]) =>
+                  setTask(
+                    visibleTasks.find((item) => item.taskId === id) ?? null,
+                  )
+                }
+              />
+            </div>
+          )}
           {desktop && importButton}
         </div>
         {!desktop && (
@@ -329,6 +373,6 @@ export default function MeterReadingsPage() {
           onClose={handleCloseImport}
         />
       )}
-    </DetailPageLayout>
+    </PrimaryPageLayout>
   );
 }

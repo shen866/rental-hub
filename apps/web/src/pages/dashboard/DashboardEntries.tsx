@@ -19,7 +19,7 @@ export default function DashboardEntries({
   property?: Apartment;
 }) {
   const { user } = useAuth();
-  const pages = useApartmentPages('dashboard');
+  const pages = useApartmentPages();
   const id = useId();
   const summary = useDashboardControllerSummary(
     {},

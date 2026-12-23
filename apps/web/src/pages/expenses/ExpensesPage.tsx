@@ -1,3 +1,4 @@
+import type { OperationProps } from '../operationGroups';
 import usePageState from '../../hooks/usePageState';
 import { CheckOutline, CollectMoneyOutline } from 'antd-mobile-icons';
 import {
@@ -12,7 +13,6 @@ import {
 } from 'antd-mobile';
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
 import {
   useExpensesControllerGetById,
   expensesControllerList,
@@ -31,7 +31,7 @@ import { amountRule } from '../../lib/amount-rule';
 import CompactTaskOverlay from '../../components/CompactTaskOverlay';
 import RecordDetailOverlay from '../../components/RecordDetailOverlay';
 import MonthlyExpenseStats from './MonthlyExpenseStats';
-import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
+import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import useCardList from '../../hooks/useCardList';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
@@ -54,8 +54,10 @@ const views: Array<{
   { key: 'VOID', title: '已作废' },
 ];
 /** 应付台账：查看、登记付款、调整及作废。 */
-export default function ExpensesPage() {
-  const [searchParams] = useSearchParams();
+export default function ExpensesPage({
+  layout,
+  params: searchParams,
+}: OperationProps) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -68,7 +70,8 @@ export default function ExpensesPage() {
     () =>
       views.find(({ key }) => key === searchParams.get('view'))?.key ?? 'ALL',
   );
-  const [deepLinkExpenseId, setDeepLinkExpenseId] = useState(
+  const [deepLinkExpenseId, setDeepLinkExpenseId] = usePageState(
+    'expenseId',
     () => searchParams.get('expenseId') || null,
   );
   const [masterLeaseId, setMasterLeaseId] = usePageState(
@@ -227,16 +230,16 @@ export default function ExpensesPage() {
 
   if (!canView) {
     return (
-      <DetailPageLayout inShell title="应付支出" back="/dashboard">
+      <PrimaryPageLayout {...layout}>
         <Card className="card-frame">
           <p className="supporting-text">当前账号没有查看应付记录的权限。</p>
         </Card>
-      </DetailPageLayout>
+      </PrimaryPageLayout>
     );
   }
 
   return (
-    <DetailPageLayout inShell title="应付支出" back="/dashboard">
+    <PrimaryPageLayout {...layout}>
       {createVisible && (
         <ManualExpensePopup
           {...createTransition}
@@ -503,6 +506,6 @@ export default function ExpensesPage() {
           </AsyncContent>
         </RecordDetailOverlay>
       )}
-    </DetailPageLayout>
+    </PrimaryPageLayout>
   );
 }

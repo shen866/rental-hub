@@ -27,6 +27,217 @@ const statement = {
   ],
 };
 
+/** 详情无删除入口，房间管理按选中数量显示定价和删除操作。所有写入只在测试页拦截。 */
+async function verifyRoomManagement(page) {
+  const root = 'https://ui.test/a/fixture/rooms';
+  const permissions = ['room:view', 'room:manage'];
+  const rooms = ['101', '102'].map((roomNo) => ({
+    id: roomNo,
+    roomNo,
+    floor: 1,
+    status: 'VACANT',
+    apartment: { status: 'OPERATING' },
+  }));
+  const writes = [];
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  await mockApartment(page, [...permissions, 'data:purge']);
+  await page.route('**/staff/rooms**', (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() !== 'GET') {
+      writes.push([request.method(), path, request.postDataJSON()]);
+      return route.fulfill({ json: { data: { success: true } } });
+    }
+    return route.fulfill({
+      json: {
+        data: path.endsWith('/101')
+          ? rooms[0]
+          : { items: rooms, total: rooms.length },
+      },
+    });
+  });
+  await page.goto(root + '/101');
+  await button('编辑房间').waitFor();
+  assert.equal(await page.getByText(/更多房间操作|删除房间/).count(), 0);
+  await page.goto(root + '/batch');
+  await button('批量删除').waitFor();
+  assert(await button('批量删除').isDisabled());
+  assert(await button('批量定价').isDisabled());
+  const first = button(/选择房间 101/);
+  const bounds = await first.boundingBox();
+  assert(
+    bounds && bounds.height >= 44 && bounds.height < 96 && bounds.width < 148,
+  );
+  await first.click();
+  await button('删除房间').click();
+  await page.getByText('永久删除 1 间房？').waitFor();
+  await button('取消').click();
+  await button('永久删除').waitFor({ state: 'hidden' });
+  assert.equal(writes.length, 0);
+  for (const ids of [['101'], ['101', '102']]) {
+    if (ids.length === 2) await button('全选').click();
+    const label = ids.length === 1 ? '房间定价' : '批量定价';
+    await button(label).click();
+    const pricing = page.getByRole('dialog', { name: label, exact: true });
+    await pricing.locator('#targetRent').waitFor();
+    await pricing.getByText(ids.join('、'), { exact: true }).waitFor();
+    await pricing.getByRole('button', { name: '关闭' + label }).click();
+    await pricing.waitFor({ state: 'hidden' });
+    await button(ids.length === 1 ? '删除房间' : '批量删除').click();
+    await page.getByText(ids.join('、'), { exact: true }).last().waitFor();
+    await page.getByText(/账单和资金记录将一起删除，无法恢复/).waitFor();
+    await button('永久删除').click();
+    await page.getByText('已选 0 / 2 间').waitFor();
+    assert.deepEqual(writes.at(-1), [
+      'POST',
+      '/api/v1/staff/rooms/batch-delete',
+      { roomIds: ids },
+    ]);
+  }
+  assert.equal(writes.length, 2);
+  await mockApartment(page, permissions);
+  await page.goto(root + '/batch');
+  await first.click();
+  assert.equal(await page.getByRole('button', { name: /删除/ }).count(), 0);
+  await button('清空').click();
+  await page.route('**/staff/auth/apartments', (route) =>
+    route.fulfill({ json: { data: [] } }),
+  );
+  const endpoint = '**/staff/apartments/fixture/rooms/batch';
+  const created = [];
+  await page.route(endpoint, (route) => {
+    const payload = route.request().postDataJSON();
+    created.push(payload);
+    return route.fulfill({ status: 201, json: { data: payload.rooms } });
+  });
+  const editor = page.getByRole('dialog', { name: '新增房间', exact: true });
+  for (const numbers of [['01'], ['01', '02']]) {
+    const floor = numbers.length + 1;
+    await button('新增房间').click();
+    await editor.getByRole('button', { name: '添加楼层' }).click();
+    const picker = page.getByRole('dialog', { name: '添加楼层', exact: true });
+    await picker.getByText(String(floor), { exact: true }).click();
+    for (const number of numbers)
+      await picker.getByText(number, { exact: true }).click();
+    await button(`添加 ${numbers.length} 间房间`).click();
+    await picker.waitFor({ state: 'hidden' });
+    await button(`保存新增的 ${numbers.length} 间房`).click();
+    await editor.waitFor({ state: 'hidden' });
+    assert.deepEqual(created.at(-1), {
+      rooms: numbers.map((number) => ({ floor, roomNo: floor + number })),
+    });
+  }
+  assert.equal(created.length, 2);
+  await page.unroute(endpoint);
+  await page.unroute('**/staff/auth/apartments');
+  await page.unroute('**/staff/rooms**');
+  await mockApartment(page);
+}
+
+/** 业务切换不跳转。直达参数只影响目标列表，返回恢复原来的列表状态。 */
+async function verifyOperations(page, width) {
+  const root = 'https://ui.test/a/fixture';
+  const nav = page.getByRole('navigation', {
+    name: width < 1024 ? '底部导航' : '主导航',
+  });
+  const link = (name) => nav.getByRole('link', { name, exact: true });
+  const option = (name) => page.getByRole('option', { name, exact: true });
+  const select = async (name) => {
+    const url = page.url();
+    await option(name).click();
+    await page
+      .getByRole('option', { name, exact: true, selected: true })
+      .waitFor();
+    assert.equal(page.url(), url);
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  };
+  await page.goto(root + '/finance/expenses?view=TODO');
+  await page.getByRole('tab', { name: /待处理/, selected: true }).waitFor();
+  assert(
+    await page
+      .getByRole('listbox', { name: '账单业务' })
+      .getByRole('option')
+      .evaluateAll(
+        (nodes) =>
+          nodes.length === 4 &&
+          nodes.every((el) => el.scrollWidth <= el.clientWidth),
+      ),
+  );
+  await select('应收账单');
+  await page.getByPlaceholder('搜索账单号、租客或房间').fill('101');
+  await select('押金台账');
+  await page.getByText('暂无租客押金记录').waitFor();
+  await select('收支流水');
+  await page.getByText('暂无收支流水').waitFor();
+  await select('应收账单');
+  assert.equal(
+    await page.getByPlaceholder('搜索账单号、租客或房间').inputValue(),
+    '101',
+  );
+  await link('房源').click();
+  await select('工单');
+  await page.getByRole('tab', { name: '未完成' }).click();
+  await select('水电抄表');
+  await page.getByText('当前时段暂无抄表任务').waitFor();
+  await select('工单');
+  await link('招租').click();
+  await page.getByText('选房签约').waitFor();
+  await page.goBack();
+  await page.getByRole('tab', { name: '未完成', selected: true }).waitFor();
+  await link('租约').click();
+  await select('退房结算');
+  await page.getByText('暂无退房验收单').waitFor();
+  await select('租约列表');
+  await page.goto(root + '/operations/meter-readings/new');
+  await page.waitForURL('**/operations/meter-readings?action=record');
+  await page.getByText('当前时段暂无抄表任务').waitFor();
+  await page.route('**/staff/meter-readings/tasks?*', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          total: 1,
+          items: [
+            {
+              taskId: 'test',
+              leaseId: 'lease',
+              roomId: 'room',
+              roomNo: '101',
+              apartmentName: '示例公寓',
+              apartmentId: 'fixture',
+              month: '2026-12',
+              billingDate: '2026-12-31',
+              readingStatus: 'PENDING',
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.reload();
+  const reading = page.getByRole('dialog', { name: '录入水电读数' });
+  await reading.waitFor();
+  await reading
+    .getByRole('button', { name: width < 1024 ? '返回' : '关闭录入水电读数' })
+    .click();
+  await reading.waitFor({ state: 'hidden' });
+  await select('房间');
+  await select('水电抄表');
+  await page.getByText('选房录入读数').waitFor();
+  assert.equal(await reading.count(), 0);
+  await mockApartment(page, ['expense:view']);
+  await page.goto(root + '/finance/expenses');
+  await page.getByText('暂无应付支出').waitFor();
+  assert.equal(await option('应收账单').count(), 0);
+  assert.equal(await option('押金台账').count(), 0);
+  assert.equal(await link('房源').count(), 0);
+  await select('收支流水');
+  await mockApartment(page);
+}
+
 /** 标题相对整栏居中，左右按钮保留独立热区。 */
 async function verifyPageHeader(page) {
   const header = page.locator('header').filter({ has: page.locator('h1') });
@@ -93,6 +304,9 @@ async function verifyControls(width, colorScheme) {
         : path.endsWith('/bookings') ||
             path.endsWith('/rooms') ||
             path.endsWith('/work-orders') ||
+            /\/(expenses|deposits|landlord-deposits|checkouts|payments|disbursements|tasks)$/.test(
+              path,
+            ) ||
             path.endsWith('/leases')
           ? { items: [], total: 0 }
           : path.endsWith('/pending-by-lease')
@@ -191,6 +405,8 @@ async function verifyControls(width, colorScheme) {
     assert.equal(page.url(), 'https://ui.test/a/fixture' + url);
     await verifyPageHeader(page);
   }
+  if (width === 320 || width === 1440) await verifyRoomManagement(page);
+  await verifyOperations(page, width);
   await page.goto('https://ui.test/a/fixture/manage/fee-types');
   const fee = page.getByLabel('附加费类型 物业管理费 的操作');
   const rename = fee.getByRole('button', { name: '改名' });

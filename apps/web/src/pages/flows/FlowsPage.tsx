@@ -1,3 +1,4 @@
+import type { OperationProps } from '../operationGroups';
 import { businessToday } from '../../lib/format';
 import useApartmentSwitch from '../../auth/useApartmentSwitch';
 import usePageState from '../../hooks/usePageState';
@@ -14,7 +15,6 @@ import {
   Dialog,
   Toast,
 } from 'antd-mobile';
-import { useSearchParams } from 'react-router-dom';
 import { Fragment, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -25,7 +25,7 @@ import {
   type Payment,
 } from '@rental-hub/api-client';
 
-import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
+import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import {
   getErrorMessage,
@@ -42,12 +42,11 @@ import FlowRecord from './FlowRecord';
 import useFlowList, { type FlowKind } from './useFlowList';
 
 /** 查询收支流水并对允许的流水执行整笔冲正。 */
-export default function FlowsPage() {
+export default function FlowsPage({ layout, params }: OperationProps) {
   const { hasPendingPayment, switchApartment } = useApartmentSwitch();
   const desktop = useDesktopLayout();
   const { user, apartment } = useAuth();
   const queryClient = useQueryClient();
-  const [params] = useSearchParams();
 
   const [tab, setTab] = usePageState('tab', () => params.get('tab') ?? 'all');
   const [filters, setFilters] = usePageState<FlowFilters>(
@@ -142,16 +141,16 @@ export default function FlowsPage() {
   });
   if (!canViewPayments && !canViewDisbursements) {
     return (
-      <DetailPageLayout inShell title="收支流水" back="/more">
+      <PrimaryPageLayout {...layout}>
         <Card className="card-frame">
           <p className="supporting-text">当前账号没有查看资金流水的权限。</p>
         </Card>
-      </DetailPageLayout>
+      </PrimaryPageLayout>
     );
   }
 
   return (
-    <DetailPageLayout inShell title="收支流水" back="/more">
+    <PrimaryPageLayout {...layout}>
       <div className="flex flex-col gap-3">
         {hasPendingPayment && (
           <Card className="card-frame" title="上笔收付款结果待核对">
@@ -341,6 +340,6 @@ export default function FlowsPage() {
           </Form>
         </CompactTaskOverlay>
       )}
-    </DetailPageLayout>
+    </PrimaryPageLayout>
   );
 }

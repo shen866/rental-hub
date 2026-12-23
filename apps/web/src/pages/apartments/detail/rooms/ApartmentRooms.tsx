@@ -156,7 +156,7 @@ export default function ApartmentRooms({
         emptyHint={
           filtered || !editable
             ? undefined
-            : '在「房间管理」中按楼层批量建房，或直接新增一间。'
+            : '进入「房间管理」，点击「新增房间」。'
         }
         onClear={
           filtered
@@ -165,21 +165,6 @@ export default function ApartmentRooms({
                 setStatus('');
               }
             : undefined
-        }
-        emptyAction={
-          !filtered && editable ? (
-            <Button
-              color="primary"
-              size="small"
-              onClick={() =>
-                void navigate(
-                  `/apartments/${apartmentId}/rooms/batch?action=new`,
-                )
-              }
-            >
-              新增房间
-            </Button>
-          ) : undefined
         }
         onRetry={() => void query.refetch()}
       >

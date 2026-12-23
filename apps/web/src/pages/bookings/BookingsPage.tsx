@@ -1,8 +1,9 @@
+import type { OperationProps } from '../operationGroups';
 import usePageState from '../../hooks/usePageState';
 import { useEffect, useState } from 'react';
 import { AddOutline } from 'antd-mobile-icons';
 import { Button, InfiniteScroll, SearchBar, Tabs, Toast } from 'antd-mobile';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { useBusinessNavigate } from '../../lib/businessRoutes';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -14,7 +15,7 @@ import {
 import usePopupTarget from '../../hooks/usePopupTarget';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
+import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import useCardList from '../../hooks/useCardList';
 import { businessToday, getErrorMessage } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
@@ -29,8 +30,7 @@ type BookingFilters = Pick<BookingsControllerListParams, 'status' | 'keyword'>;
 const PAGE_SIZE = 24;
 
 /** 查看和维护独立的预订记录。 */
-export default function BookingsPage() {
-  const [params] = useSearchParams();
+export default function BookingsPage({ layout, params }: OperationProps) {
   const location = useLocation();
   const navigate = useBusinessNavigate();
   const resume = (
@@ -49,10 +49,8 @@ export default function BookingsPage() {
   const [showForm, formTransition] = usePopupTarget(creating);
 
   const canManage = hasPermission(user, 'lease:manage');
-  const canCreate =
-    canManage &&
-    hasPermission(user, 'payment:collect') &&
-    hasPermission(user, 'room:view');
+  const canSign = canManage && hasPermission(user, 'room:view');
+  const canCreate = canSign && hasPermission(user, 'payment:collect');
   const canView = canManage || hasPermission(user, 'lease:view');
 
   const query = useCardList(
@@ -136,7 +134,7 @@ export default function BookingsPage() {
   }, [nextExpiry, query.dataUpdatedAt, queryClient]);
 
   return (
-    <DetailPageLayout inShell title="预订" back="/dashboard">
+    <PrimaryPageLayout {...layout}>
       {canView && (
         <>
           <Tabs
@@ -154,7 +152,7 @@ export default function BookingsPage() {
             <Tabs.Tab className="tab-item" key="ALL" title="全部预订" />
             <Tabs.Tab className="tab-item" key="OPEN" title="待签约" />
           </Tabs>
-          <div className="list-toolbar">
+          <div className="list-toolbar max-[480px]:flex-wrap">
             <SearchBar
               className="list-search"
               aria-label="查找预订"
@@ -162,10 +160,26 @@ export default function BookingsPage() {
               value={filters.keyword ?? ''}
               onChange={(keyword) => setFilters({ ...filters, keyword })}
             />
-            {canCreate && (
-              <Button color="primary" onClick={() => setCreating(true)}>
-                <AddOutline aria-hidden="true" /> 新增预订
-              </Button>
+            {canSign && (
+              <div className="flex gap-2 max-[480px]:w-full max-[480px]:[&>button]:flex-1">
+                <Button
+                  size="small"
+                  className="touch-action-button"
+                  onClick={() => void navigate('/rooms')}
+                >
+                  选房签约
+                </Button>
+                {canCreate && (
+                  <Button
+                    size="small"
+                    className="touch-action-button"
+                    color="primary"
+                    onClick={() => setCreating(true)}
+                  >
+                    <AddOutline aria-hidden="true" /> 新增预订
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         </>
@@ -195,11 +209,7 @@ export default function BookingsPage() {
                 key={booking.id}
                 booking={booking}
                 canManage={canManage && !close.isPending}
-                canSign={
-                  canManage &&
-                  hasPermission(user, 'room:view') &&
-                  !close.isPending
-                }
+                canSign={canSign && !close.isPending}
                 onClose={() => close.mutate({ id: booking.id })}
                 onDelete={
                   canDelete && !remove.isPending
@@ -226,6 +236,6 @@ export default function BookingsPage() {
           onSubmit={(data) => void openCollection(data)}
         />
       )}
-    </DetailPageLayout>
+    </PrimaryPageLayout>
   );
 }

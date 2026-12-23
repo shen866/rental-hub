@@ -251,7 +251,7 @@ async function verifyRoutes({ page }) {
   for (const [label, route] of [
     ['账单', 'finance/bills'],
     ['租约', 'leases'],
-    ['房间', 'rooms'],
+    ['房源', 'rooms'],
   ]) {
     await jump(page, label);
     await page.waitForURL('**' + scope + '/' + route);
@@ -271,7 +271,11 @@ async function verifyRoutes({ page }) {
     for (const [label, route] of targets) {
       await jump(page, label);
       await page.waitForURL('**' + scope + '/' + route);
-      await page.locator('[data-detail-page-frame] h1').first().waitFor();
+      if (label === '招租')
+        await page
+          .getByRole('heading', { name: '招租', exact: true })
+          .waitFor();
+      else await page.locator('[data-detail-page-frame] h1').first().waitFor();
       assert.equal(
         await page.getByText('全部公寓', { exact: true }).count(),
         0,
@@ -286,19 +290,34 @@ async function verifyRoutes({ page }) {
       await page.waitForURL('**' + scope + '/' + source);
     }
   };
+  /** 相邻业务共用当前列表页，切换不应增加返回层级。 */
+  async function switchSections(names) {
+    const url = page.url();
+    for (const name of names) {
+      await page.getByRole('option', { name, exact: true }).click();
+      await page
+        .getByRole('option', { name, exact: true, selected: true })
+        .waitFor();
+      assert.equal(page.url(), url);
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+    }
+  }
+  await switchSections(['水电抄表', '工单', '房间']);
   await verifyReturn('rooms', [
-    ['预订', 'operations/bookings'],
-    ['退房结算', 'operations/checkouts'],
-    ['水电抄表', 'operations/meter-readings'],
-    ['工单', 'operations/work-orders'],
+    ['招租', 'operations/bookings'],
     ['经营明细', 'finance/overview'],
-    ['收支流水', 'finance/payments'],
   ]);
+  await jump(page, '账单');
+  await page.waitForURL('**' + scope + '/finance/bills');
+  await switchSections(['收支流水', '应付支出', '押金台账', '应收账单']);
   await jump(page, '租约');
   await page.waitForURL('**' + scope + '/leases');
+  await switchSections(['退房结算', '租约列表']);
   await verifyReturn('leases', [
-    ['支出记录', 'finance/expenses'],
-    ['押金台账', 'finance/deposits'],
     ['公寓档案', 'property'],
     ['附加费类型', 'manage/fee-types'],
     ['租客与房东', 'manage/people'],
@@ -417,7 +436,7 @@ async function verifyStatistics({ page, see }) {
 
 /** 新增两间并按层调整目标价，核对未选择的单间保持原价。 */
 async function verifyRoomMatrix({ page, click, fill, see }) {
-  await click('批量建房');
+  await click('新增房间');
   await click('添加楼层');
   await click('1');
   await click('01');
@@ -442,14 +461,14 @@ async function verifyRoomMatrix({ page, click, fill, see }) {
   await click('放弃修改');
   await numbers.waitFor({ state: 'hidden' });
   await see('保存新增的 2 间房');
-  await page.getByRole('button', { name: '关闭批量建房' }).click();
+  await page.getByRole('button', { name: '关闭新增房间' }).click();
   await click('继续填写');
   await page.getByRole('button', { name: '交换行列' }).click();
   await fill('targetRent', '2300');
   await click('保存新增的 2 间房');
   await see('已选 0 / 3 间');
   await page
-    .getByRole('dialog', { name: '批量建房' })
+    .getByRole('dialog', { name: '新增房间' })
     .waitFor({ state: 'hidden' });
   const floor = page.getByRole('group', { name: '1 层', exact: true });
   assert.equal(await floor.getByText('¥2,300.00').count(), 2);
@@ -830,23 +849,20 @@ try {
       await mobile.page.waitForURL(originalRooms + '/batch');
     }
     await mobile.page.waitForURL('**/rooms/batch');
-    await mobile.see('批量建房');
+    await mobile.see('新增房间');
     assert.equal(await mobile.page.locator('main form').count(), 0);
-    const single = mobile.page.getByRole('dialog', {
-      name: '新增单间',
+    const editor = mobile.page.getByRole('dialog', {
+      name: '新增房间',
       exact: true,
     });
-    await mobile.click('新增单间');
-    await single.locator('form').waitFor();
-    await verifyOverlayHeading(single, '新增单间');
-    await mobile.fill('roomNo', '301');
-    assert(
-      await mobile.page
-        .locator('#roomNo')
-        .evaluate((el) => el === document.activeElement),
-    );
-    await mobile.click('保存房间');
-    await single.waitFor({ state: 'hidden' });
+    await mobile.click('新增房间');
+    await verifyOverlayHeading(editor, '新增房间');
+    await mobile.click('添加楼层');
+    await mobile.click('3');
+    await mobile.click('01');
+    await mobile.click('添加 1 间房间');
+    await mobile.click('保存新增的 1 间房');
+    await editor.waitFor({ state: 'hidden' });
     await mobile.see('未定价');
     assert.equal(
       await mobile.page
@@ -856,9 +872,9 @@ try {
     );
     if (address === '甲路') {
       await mobile.click('301');
-      await mobile.click('批量定价');
+      await mobile.click('房间定价');
       const pricing = mobile.page.getByRole('dialog', {
-        name: '批量定价',
+        name: '房间定价',
         exact: true,
       });
       await pricing.locator('form').waitFor();
@@ -875,22 +891,26 @@ try {
           await mobile.see('已选 0 / 3 间');
         }
       }
-      await mobile.click('新增单间');
-      await verifyOverlayHeading(single, '新增单间');
-      await mobile.fill('roomNo', '401');
+      await mobile.click('新增房间');
+      await verifyOverlayHeading(editor, '新增房间');
+      await mobile.click('添加楼层');
+      await mobile.click('4');
+      await mobile.click('01');
+      await mobile.click('添加 1 间房间');
+      await editor.getByRole('button', { name: '保存新增的 1 间房' }).waitFor();
       // 外层抽屉入场时会产生亚像素偏移，等右边界贴齐视口再断言尺寸。
       await mobile.page.waitForFunction(
         (dialog) => dialog.getBoundingClientRect().right === innerWidth,
-        await single.elementHandle(),
+        await editor.elementHandle(),
       );
-      const bounds = await single.boundingBox();
+      const bounds = await editor.boundingBox();
       assert(
         bounds && bounds.width <= 720 && bounds.height === 860,
         JSON.stringify(bounds),
       );
       await mobile.page.keyboard.press('Escape');
       await mobile.click('放弃修改');
-      await single.waitFor({ state: 'hidden' });
+      await editor.waitFor({ state: 'hidden' });
       await mobile.see('已选 0 / 3 间');
       await mobile.page.setViewportSize({ width: 390, height: 860 });
     }
@@ -1045,7 +1065,7 @@ try {
   await mobile.page.setViewportSize({ width: 390, height: 860 });
   await verifyDashboard(mobile.page);
   await verifyRoutes(mobile);
-  await jump(mobile.page, '房间');
+  await jump(mobile.page, '房源');
   const roomSearch = mobile.page.getByPlaceholder('搜索房间号');
   await roomSearch.fill('301');
   await mobile.page.getByRole('link', { name: /查看房间 301/ }).click();
@@ -1083,11 +1103,11 @@ try {
     });
     await menu.waitFor();
     assert.deepEqual(await menu.getByRole('heading').allTextContents(), [
-      '下游经营',
-      '上游管理',
+      '日常经营',
+      '公寓管理',
     ]);
     const sections = menu.locator('section');
-    for (const label of ['工作台', '房间', '租约', '账单', '预订', '工单']) {
+    for (const label of ['工作台', '账单', '招租', '房源', '租约']) {
       await sections
         .first()
         .getByRole('link', { name: label, exact: true })
@@ -1135,12 +1155,13 @@ try {
       apartmentBounds.y + apartmentBounds.height <= firstLink.y,
     '当前公寓与主导航重叠',
   );
-  await sidebar.getByRole('link', { name: '工单', exact: true }).click();
-  await mobile.page.waitForURL('**/operations/work-orders');
+  await sidebar.getByRole('link', { name: '房源', exact: true }).click();
+  await mobile.page.waitForURL('**/rooms');
+  await mobile.page.getByText('工单', { exact: true }).click();
   await mobile.click('未完成');
   await mobile.click('维修');
   await mobile.see('没有符合条件的工单');
-  await sidebar.getByRole('link', { name: '预订', exact: true }).click();
+  await sidebar.getByRole('link', { name: '招租', exact: true }).click();
   await mobile.page.waitForURL('**/operations/bookings');
   await mobile.click('待签约');
   await mobile.see('没有符合筛选条件的预订');
@@ -1333,7 +1354,7 @@ try {
   await returnToApartments(other.page);
   await mobile.click('甲路');
   await verifyDashboard(mobile.page);
-  await jump(mobile.page, '房间');
+  await jump(mobile.page, '房源');
   await mobile.page.getByRole('link', { name: /查看房间 301/ }).click();
   await mobile.click('编辑房间');
   await editRoom.locator('#roomNo').fill('甲路未提交');

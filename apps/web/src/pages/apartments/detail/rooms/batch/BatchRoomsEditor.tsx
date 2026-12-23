@@ -34,9 +34,13 @@ export default function BatchRoomsEditor({
   const [matrix, setMatrix] = useState(initial);
   const mutation = useApartmentsControllerBatchCreateRooms({
     mutation: {
-      onSuccess: async () => {
+      onSuccess: async ({ data }) => {
         await onSaved();
-        Toast.show({ icon: 'success', content: '房间已批量建立' });
+        Toast.show({
+          icon: 'success',
+          content:
+            data && data.length ? `已新增 ${data.length} 间房` : '没有新增房间',
+        });
       },
       onError: (error) =>
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),

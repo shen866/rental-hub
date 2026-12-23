@@ -1,5 +1,4 @@
-import { useSearchParams } from 'react-router-dom';
-import TaskLinks from '../../components/TaskLinks';
+import type { OperationProps } from '../operationGroups';
 import {
   RoomsControllerListStatus,
   useApartmentsControllerGetById,
@@ -13,9 +12,8 @@ import ApartmentStatistics from '../dashboard/ApartmentStatistics';
 import ApartmentRooms from './detail/rooms/ApartmentRooms';
 
 /** 公寓已在登录或切换时确定，房间直接按楼层展示，无需再次选择。 */
-export default function CurrentRoomsPage() {
+export default function CurrentRoomsPage({ layout, params }: OperationProps) {
   const { apartment, user } = useAuth();
-  const [params] = useSearchParams();
   const [keyword, setKeyword] = usePageState('roomNumber', '');
   const [status, setStatus] = usePageState<RoomsControllerListStatus | ''>(
     'roomStatus',
@@ -41,7 +39,7 @@ export default function CurrentRoomsPage() {
   const manage = hasPermission(user, 'room:manage') && mode !== 'terminated';
   return (
     <PrimaryPageLayout
-      title="房间"
+      {...layout}
       actions={
         view && (
           <ApartmentStatistics
@@ -54,37 +52,6 @@ export default function CurrentRoomsPage() {
         )
       }
     >
-      <TaskLinks
-        label="房间相关任务"
-        items={[
-          ...(view &&
-          mode === 'operating' &&
-          hasPermission(user, 'lease:manage')
-            ? [
-                {
-                  path: '/rooms',
-                  label: '选房签约',
-                },
-              ]
-            : []),
-          ...(hasPermission(user, 'lease:view')
-            ? [
-                {
-                  path: '/leases',
-                  label: '租约',
-                },
-              ]
-            : []),
-          ...(profile
-            ? [
-                {
-                  path: '/apartments/' + apartmentId,
-                  label: '公寓档案',
-                },
-              ]
-            : []),
-        ]}
-      />
       <AsyncContent
         loading={query.isLoading}
         error={query.error}

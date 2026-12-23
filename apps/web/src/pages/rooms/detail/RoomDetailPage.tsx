@@ -1,9 +1,8 @@
 import usePageState from '../../../hooks/usePageState';
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { AddOutline, UnorderedListOutline } from 'antd-mobile-icons';
-import { Button, Card, InfiniteScroll, Toast } from 'antd-mobile';
+import { Button, Card, InfiniteScroll } from 'antd-mobile';
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useBusinessNavigate } from '../../../lib/businessRoutes';
 import {
@@ -12,9 +11,7 @@ import {
   getLeasesControllerListQueryKey,
   leasesControllerList,
   useRoomsControllerGetById,
-  useRoomsControllerRemove,
 } from '@rental-hub/api-client';
-import { confirmDeletion } from '../../../lib/confirm-deletion';
 import useCardList from '../../../hooks/useCardList';
 import RoomEditPopup from '../RoomEditPopup';
 import RoomStateTags from '../RoomStateTags';
@@ -22,11 +19,7 @@ import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import DescriptionList from '../../../components/DescriptionList/DescriptionList';
 import usePageBack from '../../../hooks/usePageBack';
 import ReadingHistoryPopup from '../../meter-readings/history/ReadingHistoryPopup';
-import {
-  formatMoney,
-  formatPercent,
-  getErrorMessage,
-} from '../../../lib/format';
+import { formatMoney, formatPercent } from '../../../lib/format';
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
 import { isCheckoutSettlementDue } from '../../leases/lease';
@@ -43,8 +36,7 @@ export default function RoomDetailPage() {
   const { id = '' } = useParams();
   const [params] = useSearchParams();
   const navigate = useBusinessNavigate();
-  const { user, apartment } = useAuth();
-  const cache = useQueryClient();
+  const { user } = useAuth();
 
   const [editing, setEditing] = useState(false);
   const [readingsVisible, setReadingsVisible] = useState(false);
@@ -89,26 +81,6 @@ export default function RoomDetailPage() {
     { leaseId: current?.id, pageSize: 1 },
     { query: { enabled: !!current && canCollect && !settlementDue } },
   );
-  const remove = useRoomsControllerRemove({
-    mutation: {
-      onSuccess: async () => {
-        const apartmentId =
-          roomQuery.data?.status === 200
-            ? roomQuery.data.data.apartmentId
-            : undefined;
-        Toast.show({ icon: 'success', content: '房间已删除' });
-        await navigate(
-          apartmentId ? `/apartments/${apartmentId}/rooms` : '/apartments',
-          { replace: true },
-        );
-        await cache.invalidateQueries();
-      },
-      onError: (error) =>
-        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
-    },
-  });
-  const canDelete = hasPermission(user, 'data:purge');
-
   const collectible =
     receivables.data?.data.items[0]?.collectibleRemaining ?? 0;
   const canViewLedger = hasPermission(user, 'ledger:view');
@@ -124,22 +96,6 @@ export default function RoomDetailPage() {
   const tabs = canViewLease ? [roomTab, leasesTab] : [roomTab];
   const title = room ? '房间 ' + room.roomNo : '房间详情';
   const back = () => goBack('/apartments');
-
-  async function handleDelete() {
-    if (!room || remove.isPending) return;
-    if (
-      await confirmDeletion(
-        `永久删除房间「${room.roomNo}」？`,
-        '公寓「' +
-          apartment.name +
-          ' · ' +
-          apartment.address +
-          '」内，' +
-          '房间的预订、仪表、抄表、专属工单、租约及续租换房后续合同、账单和资金记录将一起删除，无法恢复。',
-      )
-    )
-      remove.mutate({ id: room.id });
-  }
 
   if (!canViewRoom) {
     return (
@@ -252,7 +208,6 @@ export default function RoomDetailPage() {
                 >
                   <DescriptionList
                     items={[
-                      ...[],
                       {
                         label: '目标月租金',
                         value:
@@ -316,22 +271,6 @@ export default function RoomDetailPage() {
                     </div>
                   )}
                 </Card>
-                {canDelete && (
-                  <details className="secondary-actions">
-                    <summary>更多房间操作</summary>
-                    <Button
-                      size="middle"
-                      fill="none"
-                      color="danger"
-                      className="self-end touch-action-button"
-                      loading={remove.isPending}
-                      disabled={remove.isPending}
-                      onClick={() => void handleDelete()}
-                    >
-                      删除房间
-                    </Button>
-                  </details>
-                )}
               </>
             ) : (
               <AsyncContent

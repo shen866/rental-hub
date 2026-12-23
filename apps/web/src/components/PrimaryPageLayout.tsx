@@ -16,11 +16,13 @@ const collapseDistancePx = 32;
 export default function PrimaryPageLayout({
   title,
   titleControl,
+  sections,
   actions,
   children,
 }: {
   title: string;
   titleControl?: ReactNode;
+  sections?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
 }) {
@@ -88,6 +90,7 @@ export default function PrimaryPageLayout({
         </div>
       </header>
       <div className="primary-page-inner page-sections pt-(--section-gap)">
+        {sections}
         {children}
       </div>
     </div>
