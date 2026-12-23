@@ -151,9 +151,25 @@ rental_dev_postgres pg_restore --list < "$archive" > /dev/null &&
 
 [全容器模式](../docker-compose.dev.yml) 使用 Compose Watch，容器内通过 `postgres:5432` 连接数据库。使用自定义库名时将 `DB_NAME` 与两条连接的库名保持一致。两种模式默认占用相同端口，切换前停止原服务。
 
+### API 客户端与会话
+
+[契约工作流](../AGENTS.md#api-契约工作流重要)中的 `pnpm codegen` 先构建后端并导出 OpenAPI，再由 [orval 配置](../packages/api-client/orval.config.ts)按标签生成 React Query 客户端，最后由[生成脚本](../packages/api-client/scripts/generate-index.mjs)更新包入口。
+
+[统一请求层](../packages/api-client/src/custom-instance.ts)根据请求范围选择账号或目标公寓的 Bearer 凭据，校验会话绑定，解包成功响应的 `data`，将 HTTP 错误转为 `ApiError`。排查 401 时先核对请求范围和错误码：
+
+- 只有请求对应的账号令牌仍是当前令牌时，才会清理本地登录信息并按应用基础路径跳转到登录页。
+- 当前账号收到 `ACCOUNT_SESSION_INVALID` 时触发上述处理。其他 401 仅对非公寓请求触发，且排除 `/api/v1/staff/auth/` 下除 `/auth/profile` 外的认证操作。
+- 公寓请求单独返回 401 时，若未报告账号会话失效，保留账号登录状态。检查目标公寓、会话绑定和授权上下文。
+
+### 提交前工具
+
+启用 [Git 提交钩子](../.husky/pre-commit)后，`lint-staged` 按[根目录配置](../package.json)处理匹配的暂存文件。TypeScript 文件运行 ESLint 自动修复和 Prettier，Markdown 等文件运行 Prettier。
+
+`pnpm lint:ci` 调用各工作区的同名脚本。当前脚本未设置 `--max-warnings=0`，仅有警告不会使 ESLint 失败。规则级别和下划线前缀豁免范围以 [ESLint 配置](../eslint.config.mjs)为准。
+
 ## 测试环境
 
-- 单测与架构规则测试可按[后端验证示例](../apps/api/README.md#定向验证)单独运行。接口变更遵循[契约工作流](../AGENTS.md#api-契约工作流重要)。
+- 单测与架构规则测试可按[后端验证示例](../apps/api/README.md#定向验证)单独运行。
 - PostgreSQL 集成和 HTTP E2E 使用 [TEST_DATABASE_URL](../apps/api/test/test-database.ts)。仅连接本地或专用测试实例，路径是临时库名前缀，须以字母或下划线开头，只含字母、数字和下划线。测试账号需能连接维护库 `postgres` 并创建数据库，涉及临时角色的测试还需相应建角色权限。不要给 API 运行账号增加这些权限。
 - [Jest 配置](../apps/api/test/jest-postgres.cjs) 默认最多两个 worker、超时 60 秒。测试使用模板库，每个文件有独立临时库，结束时清理。优先按文件选择，整套 `pnpm test:e2e` 还包含负载、规模和季度经营场景。
 - 浏览器测试按需运行 `pnpm --filter @rental-hub/client exec playwright install --only-shell chromium` 安装浏览器。命令和覆盖范围见[客户端开发指南](../apps/client/README.md#定向验证)。

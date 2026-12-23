@@ -1,98 +1,48 @@
-# Agent Instructions
+# 仓库工程规则
 
-> 分层披露：本文档只含 monorepo 全局信息。修改具体端代码前，必须同时阅读该端的 `AGENTS.md`——`apps/api/AGENTS.md`（后端模块边界、运行时架构、命令与安全清单）、`apps/client/AGENTS.md`（响应式客户端规范）。越深层的规则越具体。
+## 规范继承与文档索引
 
-## 项目简介
+- 开发和评审遵循当前分支各级规则。修改某端代码前，必须先读对应的[后端规范](apps/api/AGENTS.md)或[前端规范](apps/client/AGENTS.md)。跨端改动同时读取两端规范，具体实现遵循所属目录的细则。
+- [项目首页](README.md)面向开发者。环境与命令见[开发指南](docs/development.md)、[后端说明](apps/api/README.md)和[客户端说明](apps/client/README.md)。发布、备份、恢复见[运维手册](deploy/README.md)。
+- 业务术语、领域边界和状态转换以[领域模型](docs/domain/model.md)为准，视觉与交互见[前端设计系统](apps/client/DESIGN-SYSTEM.md)。实现变化时同步更新对应文档，直接替换过时表述，每条规则只维护一处。
 
-本仓库采用 pnpm workspace（Node 22 + pnpm 10）：
+## 全局设计原则
 
-- `apps/api`：NestJS 11 + TypeORM + PostgreSQL 16 后端（`@rental-hub/api`）
-- `apps/client`：React 19 + Vite 8 响应式 SPA（`@rental-hub/client`），手机与桌面共用组件、路由和业务页面
-- `packages/api-client`：由后端 OpenAPI 生成的 API 客户端与类型（orval + @tanstack/react-query，`@rental-hub/api-client`）
+- 按变化原因划分职责。函数表达一个明确意图，用例入口可以协调多个相关步骤。业务计算优先用纯函数，副作用放在所属端明确的执行边界。
+- 业务规则与写入口归所属域。跨入口使用同一业务能力时复用其公开契约。通用技术能力与稳定的跨域组件按各端规范共享，不因行数、嵌套或代码形状相似而抽象。
+- 按意图和领域术语命名。名称标明数值单位，阈值使用有意义的常量，复杂条件在使用处命名。优先类型推断，在公开契约、类型收窄或有助理解时显式声明类型，避免用 `any` 绕过检查。
+- 注释说明调用者需要知道的契约、约束和非显而易见的原因。按信息价值使用 JSDoc，尤其是事务边界、并发条件、异常和返回语义。
 
-## 项目文档与进度跟踪
+## 业务与代码维护
 
-开发与评审遵循当前分支各级 `AGENTS.md`。前端统一规范见 [apps/client/AGENTS.md](apps/client/AGENTS.md)，页面视觉与交互见[前端设计系统](apps/client/DESIGN-SYSTEM.md)。
-
-- [领域模型](docs/domain/model.md)随代码维护，定义业务术语、领域边界与状态转换。
-- [README](README.md) 面向开发者，不含产品教程。保留[开发指南](docs/development.md)、[部署与运维手册](deploy/README.md)、各级 Agent 规则和前端规范。
-- Agent 修改某一功能设计文档时应该直接将旧表述替换为新表述，而不是在旧表述上进行补充说明。
-
-## 目录结构
-
-```
-rental-hub/
-├── apps/
-│   ├── api/                    # 后端（NestJS），专项规范见 apps/api/AGENTS.md
-│   └── client/                 # 响应式客户端，专项规范见 apps/client/AGENTS.md
-├── packages/
-│   └── api-client/
-│       ├── src/generated/      # orval 产物（不入库，ESLint 忽略）
-│       └── src/custom-instance.ts  # 自定义 fetch mutator：注入 Bearer Token、解包 { data }
-├── docker-compose.yml          # 生产运行配置，使用发布目录指定的镜像
-├── docker-compose.build.yml    # 生产源码构建覆盖，由安装脚本使用
-├── docker-compose.dev.yml      # 开发数据库；--profile full 为容器化兜底
-├── docs/domain/model.md       # 领域模型
-├── deploy/                     # 安装、备份、迁移、升级、恢复脚本
-├── scripts/dev.mjs             # pnpm dev：数据库 + 迁移 + 宿主 api/client
-├── .github/workflows/          # GitHub CI 校验代码、源码安装与恢复
-├── .workflow/release.yml        # Gitee Go 手动部署到腾讯云
-├── .nvmrc                        # Node 22 工具链锁定；pnpm 版本由 package.json 的 packageManager 经 corepack 提供
-├── .env.example                # 环境变量模板（根目录 .env.local 为本地开发配置）
-└── tsconfig.base.json
-```
-
-## 快速开始（开发模式）
-
-安装 Docker，执行 `nvm install`、`corepack enable`。日常使用 `pnpm dev` 启动数据库、迁移、生成客户端并运行 API 和唯一前端 `apps/client`（默认 5178，单独启动用 `pnpm dev:client`）。`pnpm dev:setup` 只准备依赖、数据库和客户端，适合随后单独启动某一端。全容器开发使用 `pnpm dev:docker` 开启 Compose Watch，`pnpm dev:down` 停止容器。
-
-首次开发按[开发指南](docs/development.md)配置公寓库和受限运行账号。旧单组织数据只允许在独立恢复副本中转换。GitHub CI 校验 PR 和 main。生产发布时推送到 GitHub 的 main，等 Gitee 镜像同步后，在对应的 Gitee Go 流水线运行中核对提交号并手动执行「部署 production」。腾讯云 Agent 从该提交构建并安装。首次配置、备份与恢复步骤见[部署与运维手册](deploy/README.md)。
+- 同一业务操作只维护一条现行流程。业务变更时同步移除被替代的入口、请求字段、状态分支和前端操作。
+- 清理本次产生或直接替代的无用代码、样式、配置及失效注释。无关存量问题单独指出，不扩大修改范围。禁止用注释保留旧实现，禁止为通过检查删除或弱化有效测试和断言。
+- 旧单组织数据只能在[独立恢复副本](docs/development.md#把现有单组织数据迁入独立库)中转换，禁止直接升级原库。
 
 ## API 契约工作流（重要）
 
-前端不手写请求代码，链路为：**后端 NestJS 装饰器 → openapi.json → orval → React Query hooks**。
-
-1. 修改后端接口后运行 `pnpm codegen`（会重建后端、导出 `apps/api/openapi.json`、用 orval 按 tags 拆分生成到 `packages/api-client/src/generated/`）。
-2. `src/generated` 是产物、不入库；手写层是 `custom-instance.ts`（注入 `Authorization: Bearer`，解包统一响应 `{ data: ... }`，401 时清除 token 并跳转 `/login`，错误抛 `ApiError`）。
-3. `apps/api/openapi.json` 与 `packages/api-client/src/index.ts` 需随接口提交；GitHub Actions 运行 `pnpm codegen:check` 核对已提交的契约。
+- 从后端 NestJS 装饰器和 DTO 定义契约。前端使用 `@rental-hub/api-client` 生成的函数、类型和 Hook，禁止手写业务请求或绕过[统一请求层](docs/development.md#api-客户端与会话)。
+- 接口变化后在根目录运行 `pnpm codegen`，核对并随接口提交 `apps/api/openapi.json` 和 `packages/api-client/src/index.ts` 的变更。`packages/api-client/src/generated/` 由工具生成，不手改、不入库。
+- CI 通过 `pnpm check` 执行 `pnpm codegen:check`。[校验脚本](scripts/check-contract.mjs)会重新生成文件并比较前后内容，检查失败时核对生成差异。
 
 ## Agent 本地测试运行规则
 
-**按本次改动的风险选择能验证行为的最小测试范围，验证充分后停止。** 只考虑当前任务涉及的改动，工作区其他变更不触发额外回归。CI 继续执行现有检查，保留全部测试用例和断言。
+按本次改动的风险选择能验证行为的最小范围，验证充分后停止。工作区其他变更不触发额外回归。保留现有 CI 检查、测试用例和断言。
 
-| 改动或任务                               | 本地验证范围                                                                                               |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| 只读分析、文档、注释、纯格式调整         | 检查相关内容和差异即可，默认不启动应用、数据库、构建或测试。                                               |
-| 局部业务逻辑、工具函数、组件             | 优先检查变更文件并运行直接相关的单测。类型或接口变化时检查受影响的包，接口变更仍遵循上方契约工作流。       |
-| 数据库迁移、约束、事务、并发、回滚或重放 | 运行对应的 PostgreSQL 集成测试，核对最终数据状态。                                                         |
-| 鉴权、权限、公寓隔离或跨模块请求流程     | 检查相关守卫和受影响的 HTTP E2E 用例，覆盖允许与拒绝路径。                                                 |
-| 页面布局、交互或跨端流程                 | 只验证受影响的页面、操作和视口。需要真实浏览器或前后端联动才能验证时，选对应场景，不默认跑整套浏览器验收。 |
+| 改动或任务                         | 本地验证范围                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------ |
+| 只读分析、文档、注释、纯格式       | 核对相关内容和差异，默认不启动应用、数据库、构建或测试                         |
+| 局部逻辑、工具函数、组件           | 检查变更文件和直接相关单测。类型变化检查受影响的包，接口变化同时遵循契约工作流 |
+| 迁移、约束、事务、并发、回滚或重放 | 运行对应 PostgreSQL 集成测试，核对最终数据状态                                 |
+| 鉴权、权限、公寓隔离或跨模块请求   | 检查守卫，运行相关 HTTP E2E，覆盖允许和拒绝路径                                |
+| 布局、交互或跨端流程               | 只验证受影响的页面、操作和视口，按需选择真实浏览器或前后端联动场景             |
 
-- **运行时机**：同一批改动完成后集中验证。排错先复现并重跑失败用例，只有影响范围扩大或现有结果不足时才扩大范围。未改动相关代码、配置或环境时，复用已有结果。
-- **全量回归**：仅在用户明确要求、需要复现 CI 故障，或公共基础设施变更影响广泛且定向验证不足时，运行必要的整套检查。提交、推送或任务收尾本身不触发 `pnpm check`、`pnpm test:api`、全量集成、E2E 或浏览器测试。
-- **专项测试**：仅在用户明确要求对应专项或当前任务确需验证相应指标、场景时，运行 `test:load`、`test:scale`、`test:quarter`、`test:operations`。`pnpm test:e2e` 默认也会运行小规模负载、规模数据和三个月经营场景，局部回归必须按文件选择。
-- **资源控制**：启动重型测试前说明验证目标和范围。优先用 Jest 的 `--runTestsByPath` 选文件，必要时用 `-t` 选用例。不要并行启动多套重型测试或与全量构建抢占资源，不提高仓库默认并发。汇报实际验证范围和仍未验证的相关风险。
+- 同批改动集中验证。排错先复现并重跑失败用例，影响扩大或证据不足时再扩展范围。相关代码、配置和环境未变时复用已有结果。
+- 仅在用户明确要求、复现 CI 故障或公共基础设施变更广泛且定向验证不足时运行必要的全量检查。提交、推送或收尾本身不触发 `pnpm check`、`pnpm test:api`、全量集成、E2E 或浏览器测试。
+- 仅在用户明确要求对应专项或任务确需时运行 `test:load`、`test:scale`、`test:quarter`、`test:operations`。`pnpm test:e2e` 包含负载、规模和季度经营场景，局部回归必须按文件选择。
+- 重型测试前说明目标和范围。优先使用 Jest 的 `--runTestsByPath`，必要时用 `-t` 选用例。不得提高默认并发、并行运行多套重型测试或与全量构建争抢资源。
 
-## 代码规范
+## 交付与评审
 
-- **同一业务操作只维护一条现行流程。** 业务变更时同步移除被替代的入口、请求字段、状态分支和前端操作。
-- **及时删除无用代码，禁止提交。** 修改过程中发现或产生的未使用导入、变量、函数、组件、样式、测试、配置，以及永远不会执行的分支和注释掉的功能代码，必须在本次修改中删除，不得留待以后清理或提交。注释只保留解释当前有效行为或必要约束的内容；不要用注释保存旧实现或尚未启用的功能。
-- 单一职责：组件负责一个界面用例，服务负责归属域的业务操作。具体实现按各端规定的顺序组织。
-- 命名沿用设计文档中的术语。数值涉及单位时在名称中写明，阈值使用有含义的常量。
-- 克制抽取：共享代码限于业务无关的通用能力。业务规则保留在其所有者内部，已有领域写入口和生成的 API 契约继续作为唯一入口。
-- 优先类型推断：尽可能依赖 TypeScript 类型推断；除非为了导出、清晰表达或类型收窄，避免显式类型注解或接口。
-- ESLint：`typescript-eslint` 的 recommendedTypeChecked；未使用变量以下划线 `_` 开头豁免；`no-explicit-any` 关闭但测试文件外请保持类型安全。
-- 提交前 lint-staged 会自动修复与格式化，`pnpm lint:ci` 是 CI 同款检查（告警即失败）。
-- 后端模块间的架构边界规则（`boundaries/dependencies`，error 级强制）见 `apps/api/AGENTS.md`。
-
-## 函数设计规则
-
-- **一个函数，一个动作。** 要么获取数据、要么转换数据、要么渲染、要么处理事件。
-- **优先纯函数。** 工具函数中避免副作用。副作用属于事件处理器、生命周期钩子或通用 Hooks。
-- **按意图命名，而非按实现。** `fetchUserList` 比 `getData` 好。`handleSubmit` 比 `clickBtn` 好。
-- **JSDoc 注释。** 超过 10 行的函数必须使用 JSDoc 注释。说明调用者需要知道的结果或约束，例如哪些写入必须一起提交。特殊实现的原因就近说明，例如为何加锁与加载关联要分两次查询。
-
-### 实现内部的组织
-
-- 复杂条件在使用处命名，例如同一组件的按钮与提交处理器共用 `canSubmit`。
-- 流程内可用局部变量、提前返回、组件内处理器或服务私有方法表达步骤。行数、相似的代码形状和嵌套层数均不足以成为建立共享层的依据。
+- 核对本次差异、受影响的调用方、契约与文档，按涉及端的评审清单检查。
+- 汇报实际改动、验证范围和仍未验证的相关风险。
