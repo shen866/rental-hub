@@ -31,7 +31,8 @@ import RoomDetails from '../rooms/RoomDetails';
 import { monthlyRents, roomLayout } from '../rooms/useInventory';
 import { useRooms } from '../rooms/useRooms';
 import { LeaseCard } from './LeaseCard';
-import Prospect, { localTime, type ProspectRow } from './Prospect';
+import { localTime, type ProspectRow } from './prospect/prospectData';
+import { prospectViews } from './prospect/prospectViews';
 import { RecruitView } from './RecruitView';
 import { RentalPicker } from './RentalPicker';
 import { ScheduleTools } from './ScheduleTools';
@@ -39,7 +40,17 @@ import { signingSteps } from './signingTerms';
 import SignLease, { signDrawerClasses, signFooterClasses } from './SignLease';
 import { ViewingPicker } from './ViewingPicker';
 
-const intents: Record<string, string> = {
+type Entry = {
+  tab:
+    | keyof typeof prospectViews
+    | '房间详情'
+    | '编辑房间'
+    | '直接签约'
+    | '办理签约';
+  row?: ProspectRow;
+};
+const recruitViews = new Map(Object.entries(prospectViews));
+const intents: Record<string, Entry['tab']> = {
   sign: '直接签约',
   reserve: '新增预订',
   visit: '安排带看',
@@ -55,7 +66,6 @@ const steps: Record<string, StepDefinition[]> = {
     { id: 'visit', label: '带看信息' },
   ],
 };
-type Entry = { tab: string; row?: ProspectRow };
 
 /** 以公寓和房间共同定位，带看可包含即将到期的在租房，预订与签约只选可出租房。 */
 export default function RecruitPage({
@@ -268,7 +278,7 @@ export default function RecruitPage({
         (byApt ? a.key.localeCompare(b.key, 'zh-CN') : 0) ||
         (a.date + a.time).localeCompare(b.date + b.time),
     );
-  const push = (tab: string, row?: ProspectRow) =>
+  const push = (tab: Entry['tab'], row?: ProspectRow) =>
     set((t) => [...t, { tab, row }]);
   const close = () => {
     set([]);
@@ -294,7 +304,7 @@ export default function RecruitPage({
         ? '预订'
         : '签约';
   /** 打开选房面板时才计算可办理的候选集合。 */
-  function roomSelection(tab: string) {
+  function roomSelection(tab: Entry['tab']) {
     return {
       today,
       selected: [],
@@ -320,6 +330,7 @@ export default function RecruitPage({
             can(u.apartmentId, 'lease:manage'),
         )
       : undefined);
+  const Prospect = recruitViews.get(current?.tab);
   const signing = ['直接签约', '办理签约'].includes(current?.tab);
   const labels =
     row && trail.at(-2)?.tab !== current?.tab ? undefined : steps[current?.tab];
@@ -486,7 +497,6 @@ export default function RecruitPage({
               <Prospect
                 key={current.tab}
                 {...row}
-                tab={current.tab}
                 today={today}
                 go={(name, visit) =>
                   push(name, visit ? { ...row, visit } : row)

@@ -1,3 +1,5 @@
+import { readFlows } from './flows';
+import type { FlowQueryDto } from './dto/flow.dto';
 import { hasPermission, PERMISSIONS } from '../identity/permissions.constants';
 import type { JournalEntryDto } from './dto/ledger-response.dto';
 import { businessContext } from '../../shared/database/business-context';
@@ -148,6 +150,9 @@ export class LedgerService {
     private readonly expenseEngine: ExpenseEngineService,
   ) {}
 
+  flows(query: FlowQueryDto, permissions: string[]) {
+    return readFlows(this.dataSource, query, permissions);
+  }
   /** 毛利按经营费用归期，收付进度按到期单据归期，现金流水按上海发生月归期。 */
   async apartmentPeriod(apartmentId: string, period: string) {
     const apartment = await this.dataSource.getRepository(Apartment).findOne({

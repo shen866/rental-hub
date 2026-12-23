@@ -21,3 +21,9 @@ export {
 export { ListRoomsQueryDto } from './dto/list-rooms-query.dto';
 export { UpdateRoomDto } from './dto/update-room.dto';
 export { presentRoom } from './services/room-presentation';
+export { recordUtilities, utilityHistory } from './utils/utility-readings';
+export {
+  UtilityReadingDto,
+  UtilitySnapshot,
+  UtilityBase,
+} from './dto/utility-reading.dto';

@@ -15,13 +15,13 @@ docker compose version
 
 Corepack 按 [package.json](package.json) 选择 pnpm 10。首次启动前，先确定要连接哪个开发库。
 
-| 当前环境                               | 启动方式                                                                   |
-| -------------------------------------- | -------------------------------------------------------------------------- |
-| 刚拿到代码，使用默认空库               | 直接执行下方命令，自动准备公寓库及受限账号                                 |
-| 本地已有配置，包括已迁移的多租户库     | 直接执行下方命令，复用已有的 `.env.local` 和数据                           |
-| 已有 PostgreSQL 备份，想在本地接着开发 | 先[从备份恢复到独立开发库](docs/development.md#从备份恢复本地开发数据)     |
-| 需要指定独立开发库                     | 先[新建独立开发库并授权](docs/development.md#新建多租户开发库)             |
-| 要将已有单组织数据转为多租户           | 先[备份原库并在副本上转换](docs/development.md#把现有单组织数据迁入独立库) |
+| 当前环境                                 | 启动方式                                                                   |
+| ---------------------------------------- | -------------------------------------------------------------------------- |
+| 刚拿到代码，使用默认空库                 | 直接执行下方命令，自动准备公寓库及受限账号                                 |
+| 已有配置，确认指向空库或已迁移的多租户库 | 直接执行下方命令，复用已有的 `.env.local` 和数据                           |
+| 已有 PostgreSQL 备份，想在本地接着开发   | 先[从备份恢复到独立开发库](docs/development.md#从备份恢复本地开发数据)     |
+| 需要指定独立开发库                       | 先[新建独立开发库并授权](docs/development.md#新建多租户开发库)             |
+| 要将已有单组织数据转为多租户             | 先[备份原库并在副本上转换](docs/development.md#把现有单组织数据迁入独立库) |
 
 ```sh
 pnpm dev
@@ -65,9 +65,9 @@ pnpm dev:setup
 
 在两个终端中分别执行以下命令，两个进程都支持热更新。
 
-| 终端 | 命令           | 默认地址                                       |
-| ---- | -------------- | ---------------------------------------------- |
-| 后端 | `pnpm dev:api` | [API 文档](http://localhost:3006/api/api-docs) |
+| 终端 | 命令              | 默认地址                                       |
+| ---- | ----------------- | ---------------------------------------------- |
+| 后端 | `pnpm dev:api`    | [API 文档](http://localhost:3006/api/api-docs) |
 | 前端 | `pnpm dev:client` | [Web 开发服务器](http://localhost:5178/)       |
 
 ### 4. 验证启动结果
@@ -97,11 +97,11 @@ curl -fsS http://localhost:5178/api/v1/setup/status
 | 路径                                        | 内容                                          |
 | ------------------------------------------- | --------------------------------------------- |
 | [apps/api](apps/api/)                       | NestJS 11、TypeORM、PostgreSQL 迁移及后台任务 |
-| [apps/client](apps/client/)                       | React 19、Vite、Tailwind CSS 响应式页面        |
+| [apps/client](apps/client/)                 | React 19、Vite、Tailwind CSS 响应式页面       |
 | [packages/api-client](packages/api-client/) | OpenAPI 生成的请求、类型与 React Query hooks  |
 | [scripts/dev.mjs](scripts/dev.mjs)          | 本地开发启动入口                              |
 | [deploy](deploy/)                           | 安装后的发布、备份、恢复和检查脚本            |
 
-日常开发先读[仓库约定](AGENTS.md)，再查[后端约定](apps/api/AGENTS.md)、[前端约定](apps/client/AGENTS.md)和[前端设计系统](apps/client/DESIGN-SYSTEM.md)。提交前运行 `pnpm check`，涉及数据库或业务流程时按[开发指南](docs/development.md)补跑对应测试。
+日常开发先读[仓库约定](AGENTS.md)，再查[后端约定](apps/api/AGENTS.md)、[前端约定](apps/client/AGENTS.md)和[前端设计系统](apps/client/DESIGN-SYSTEM.md)。本地按[改动风险](AGENTS.md#agent-本地测试运行规则)选择验证范围，提交本身不触发全量检查。[CI](.github/workflows/ci.yml) 运行 `pnpm check` 等检查。定向验证见[后端说明](apps/api/README.md#定向验证)、[客户端开发指南](apps/client/README.md#定向验证)和[测试环境](docs/development.md#测试环境)。
 
 业务术语、领域边界与状态转换见[领域模型](docs/domain/model.md)。需求和开发进度见 [Notion 项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)。

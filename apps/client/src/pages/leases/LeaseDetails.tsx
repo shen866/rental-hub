@@ -7,12 +7,13 @@ import {
   moveInControllerList,
   type LeaseRowDto,
 } from '@rental-hub/api-client';
-import { Fragment } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import type { RefObject } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useScope } from '../../auth/useScope';
 import { Notice, OperationError } from '../../components/business';
 import {
+  Card,
   DrawerFooter,
   Button,
   FormStack,
@@ -29,6 +30,7 @@ import { Amendment } from './Amendment';
 import Deposits from './Deposits';
 import { depositPanels } from './depositPanels';
 import { LeaseContract } from './detail/LeaseContract';
+import { CheckoutRecord } from './detail/CheckoutRecord';
 import { LeaseHistory } from './detail/LeaseHistory';
 import { MoveIn } from './detail/MoveIn';
 import { TenantProfile } from './detail/TenantProfile';
@@ -45,6 +47,7 @@ export type LeaseSelection = Pick<LeaseRowDto, 'id' | 'apartmentId'>;
 export default function LeaseDetails({
   row,
   panel: tab,
+  checkoutBack,
   back,
   setPanel,
   openRelated,
@@ -52,11 +55,13 @@ export default function LeaseDetails({
 }: {
   row: LeaseSelection;
   panel: string;
+  checkoutBack: RefObject<(() => void) | null>;
   back: () => void;
   setPanel: (name: string) => void;
   openRelated: (id: string) => void;
   today: string;
 }) {
+  const client = useQueryClient();
   const askUser = useConfirmation();
 
   const { scope, can, label } = useScope();
@@ -140,25 +145,36 @@ export default function LeaseDetails({
   };
   const moveIn =
     !moves.length && manage && active && lease.startDate.slice(0, 10) <= today;
-  const voidable = can(apartmentId, 'checkout:void')
-    ? records.filter(
-        ({ settlement: s }) =>
-          s &&
-          !s.voidedAt &&
-          (!s.mergedBills.length || s.settlementNetAmount === 0),
-      )
-    : [];
-  const SettlementActions = voidable.length === 1 ? DrawerFooter : Fragment;
+  const completed =
+    !lease.transferSuccessorId && !active
+      ? records.find((c) => c.settlement && !c.settlement.voidedAt)
+      : undefined;
+  const canVoidCheckout =
+    completed?.settlement?.settlementNetAmount === 0 &&
+    can(apartmentId, 'checkout:void');
 
   /** 取消预约需先向用户核对退房日期。 */
   function go(name: string) {
     write.reset();
 
-    if (name === '办理换房' && lease.checkoutPlan) {
+    const earlyCheckout =
+      name === '退房结算' && lease.checkoutPlan?.terminateDate > today;
+    if ((name === '办理换房' || earlyCheckout) && lease.checkoutPlan) {
       void askUser(
-        '换房前须取消 ' +
+        title +
+          ' · ' +
+          tenant.name +
+          '，' +
+          (earlyCheckout ? '提前交还须先取消 ' : '换房前须取消 ') +
           lease.checkoutPlan.terminateDate +
-          ' 的退房预约。确认取消并选择新房间？',
+          ' 的退房预约。' +
+          (earlyCheckout
+            ? '确认取消并办理退房结算？'
+            : '确认取消并选择新房间？'),
+        {
+          title: '取消退房预约',
+          action: earlyCheckout ? '取消预约并继续' : '取消预约并选房',
+        },
       ).then((ok) => {
         if (ok)
           write.mutate((req) => leasesControllerCancelCheckout(id, req), {
@@ -184,7 +200,8 @@ export default function LeaseDetails({
           summary={amounts.data}
           moveIn={moveIn}
           openRelated={openRelated}
-          canVoidCheckout={voidable.length > 0}
+          settlementNet={completed?.settlement?.settlementNetAmount}
+          canVoidCheckout={canVoidCheckout}
           renew={!!renew}
           transfer={canTransfer}
           go={go}
@@ -230,25 +247,34 @@ export default function LeaseDetails({
           changed={changed}
         />
       )}
-      {['预约退房', '退房结算', '终止租约'].includes(tab) &&
-        active &&
-        manage && (
-          <Checkout
-            mode={tab}
-            collect={() => go('登记收款')}
-            planned={async () => {
-              await changed();
-              setPanel('租约详情');
-            }}
-            lease={{
-              ...info,
-              startDate: lease.startDate.slice(0, 10),
-              endDate: lease.endDate?.slice(0, 10) ?? null,
-              checkoutDate: lease.checkoutPlan?.terminateDate ?? null,
-            }}
-            today={today}
-          />
-        )}
+      {tab === '结算详情' && completed && (
+        <Card stack>
+          <h3>
+            {title} · {tenant.name}
+          </h3>
+          <CheckoutRecord record={completed} />
+        </Card>
+      )}
+      {(tab === '预约退房' || tab === '退房结算') && active && manage && (
+        <Checkout
+          mode={tab}
+          checkoutBack={checkoutBack}
+          back={back}
+          done={async () => {
+            await client.invalidateQueries({ queryKey: scope.queryKey });
+            setPanel('租约详情');
+          }}
+          cancelPlan={() => go('退房结算')}
+          changed={changed}
+          lease={{
+            ...info,
+            startDate: lease.startDate.slice(0, 10),
+            endDate: lease.endDate?.slice(0, 10) ?? null,
+            checkoutDate: lease.checkoutPlan?.terminateDate ?? null,
+          }}
+          today={today}
+        />
+      )}
       <OperationError error={write.error} />
       {tab === '约定费用' && (
         <Recurring lease={lease} apartmentId={apartmentId} today={today} />
@@ -288,46 +314,40 @@ export default function LeaseDetails({
           apartmentId={apartmentId}
         />
       )}
-      {tab === '作废结算' &&
-        voidable.map((c) => (
-          <FormStack
-            key={c.id}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (write.isPending || query.isFetching) return;
-              const value = new FormData(e.currentTarget).get('reason');
-              const reason = typeof value === 'string' ? value.trim() : '';
-              if (!reason) return;
-              void askUser('确认作废这笔结算并恢复原业务状态？').then((ok) => {
-                if (ok)
-                  write.mutate(
-                    (req) => checkoutsControllerVoid(c.id, { reason }, req),
-                    { onSuccess: () => setPanel('租约详情') },
-                  );
-              });
-            }}
-          >
-            <Note>
-              {title} · {tenant.name} · {c.terminateDate?.slice(0, 10)} 退房 ·
-              结算净额 {c.settlement && money(c.settlement.settlementNetAmount)}
-            </Note>
-            <TextInput
-              required
-              name="reason"
-              label="作废原因"
-              pattern=".*\S.*"
-            />
-            <SettlementActions>
-              <Button
-                tone="danger"
-                type="submit"
-                disabled={write.isPending || query.isFetching}
-              >
-                作废结算
-              </Button>
-            </SettlementActions>
-          </FormStack>
-        ))}
+      {tab === '作废结算' && canVoidCheckout && (
+        <FormStack
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (write.isPending || query.isFetching) return;
+            const value = new FormData(e.currentTarget).get('reason');
+            const reason = typeof value === 'string' ? value.trim() : '';
+            if (!reason) return;
+            void askUser('确认作废这笔结算并恢复原业务状态？').then((ok) => {
+              if (ok)
+                write.mutate(
+                  (req) =>
+                    checkoutsControllerVoid(completed.id, { reason }, req),
+                  { onSuccess: () => setPanel('租约详情') },
+                );
+            });
+          }}
+        >
+          <Note>
+            {title} · {tenant.name} · {completed.terminateDate?.slice(0, 10)}{' '}
+            退房 · 结算净额 {money(completed.settlement.settlementNetAmount)}
+          </Note>
+          <TextInput required name="reason" label="作废原因" pattern=".*\S.*" />
+          <DrawerFooter>
+            <Button
+              tone="danger"
+              type="submit"
+              disabled={write.isPending || query.isFetching}
+            >
+              作废结算
+            </Button>
+          </DrawerFooter>
+        </FormStack>
+      )}
       {tab === '办理入住' && (
         <MoveIn
           lease={lease}
@@ -346,7 +366,7 @@ export default function LeaseDetails({
           done={() => setPanel('合同信息')}
         />
       )}
-      {(tab === '办理换房' || tab === '预约换房') && canTransfer && (
+      {(tab === '办理换房' || tab === '换房交接') && canTransfer && (
         <Transfer
           collect={() => go('登记收款')}
           title={title}

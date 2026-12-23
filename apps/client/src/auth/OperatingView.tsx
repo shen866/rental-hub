@@ -12,12 +12,14 @@ export default function OperatingView({
   apartmentFilter,
   permission,
   refresh,
+  removed,
   rename,
 }: {
   selection: Selection;
   apartmentFilter: string | null;
   permission: import('@rental-hub/api-client').ResolveOperatingScopeDto['permission'];
   refresh: () => void;
+  removed: (id: string) => void;
   rename: (id: string, name: string) => void;
 }) {
   const client = useQueryClient();
@@ -42,5 +44,5 @@ export default function OperatingView({
   }, [client, session, selection, permission, apartmentFilter]);
   if (error) return <Notice error={error} retry={refresh} />;
   if (!scope) return <LoadingState>正在加载公寓组合…</LoadingState>;
-  return <Outlet context={{ scope, selection, refresh, rename }} />;
+  return <Outlet context={{ scope, selection, refresh, removed, rename }} />;
 }

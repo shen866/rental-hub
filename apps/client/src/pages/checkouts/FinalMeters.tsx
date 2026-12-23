@@ -1,7 +1,6 @@
 import type {
   CheckoutMeterBalanceDto,
   FinalMeterContextDto,
-  MeterTransitionDto,
   SettleCheckoutDto,
 } from '@rental-hub/api-client';
 import { useState } from 'react';
@@ -9,23 +8,16 @@ import {
   DrawerFooter,
   Button,
   Card,
-  Choice,
   Flex,
-  FormItem,
   FormStack,
-  Grid,
   TextInput,
 } from '../../components/ui';
 import { money } from '../../lib/money';
 import { read } from '../../lib/operations';
 
-type Reading = {
-  value: string;
-  kind: '' | MeterTransitionDto['kind'];
-  old: string;
-  initial: string;
-  reason: string;
-};
+import { MeterFields, type MeterValues } from '../meter-readings/MeterFields';
+
+type Reading = MeterValues & { reason: string };
 const blank: Reading = {
   value: '',
   kind: '',
@@ -71,12 +63,14 @@ function preview(m: FinalMeterContextDto, r: Reading) {
 }
 /** 交接前先补齐周期账单，尾期水电与最终验收在同一事务落账。 */
 export function FinalMeters({
+  back,
   hidden,
   balance,
   allow,
   busy,
   next,
 }: {
+  back: () => void;
   hidden: boolean;
   balance: CheckoutMeterBalanceDto;
   allow: boolean;
@@ -117,78 +111,39 @@ export function FinalMeters({
           <Card key={key} as="section" stack>
             <Flex align="center" justify="space-between">
               <strong>{title}</strong>
-              <b>
-                {money(m.unitPrice)} / {unit}
-              </b>
+              <small>
+                上期 {m.previousValue ?? '—'} {unit} · {money(m.unitPrice)} /{' '}
+                {unit}
+              </small>
             </Flex>
-            <Grid columns={allow ? 2 : 1}>
-              <TextInput
-                label={title + '本次读数'}
-                decimal
-                name={key}
-                required
-                min={r.kind ? Number(r.initial) : (m.previousValue ?? 0)}
-                value={r.value}
-                onChange={(e) => update({ value: e.target.value })}
-              />
-              {allow && (
-                <FormItem label="读数衔接">
-                  <Choice
-                    label={title + '读数衔接'}
-                    value={r.kind}
-                    onChange={(v) =>
-                      update({ kind: v as Reading['kind'], initial: '0' })
-                    }
-                    options={[
-                      { value: '', label: '正常' },
-                      { value: 'REPLACEMENT', label: '换表' },
-                      { value: 'RESET', label: '回零' },
-                    ]}
-                  />
-                </FormItem>
-              )}
-            </Grid>
+            <MeterFields
+              title={title}
+              prefix={key}
+              reading={r}
+              allow={allow}
+              previous={m.previousValue ?? 0}
+              minimum={r.kind ? Number(r.initial) : (m.previousValue ?? 0)}
+              update={(patch) =>
+                update(patch.kind == null ? patch : { ...patch, initial: '0' })
+              }
+            />
             {r.kind && (
-              <>
-                <Grid columns={2}>
-                  <TextInput
-                    decimal
-                    label={r.kind === 'RESET' ? '回零边界' : '旧表终值'}
-                    name={key + 'Old'}
-                    required
-                    min={m.previousValue ?? 0}
-                    value={r.old}
-                    onChange={(e) => update({ old: e.target.value })}
-                  />
-                  <TextInput
-                    decimal
-                    label="新表底数"
-                    required
-                    name={key + 'New'}
-                    min={0}
-                    readOnly={r.kind === 'RESET'}
-                    value={r.initial}
-                    onChange={(e) => update({ initial: e.target.value })}
-                  />
-                </Grid>
-                <TextInput
-                  label="变更原因"
-                  required
-                  pattern=".*\S.*"
-                  name={key + 'Reason'}
-                  maxLength={500}
-                  value={r.reason}
-                  onChange={(e) => update({ reason: e.target.value })}
-                />
-              </>
+              <TextInput
+                label="变更原因"
+                required
+                pattern=".*\S.*"
+                name={key + 'Reason'}
+                maxLength={500}
+                value={r.reason}
+                onChange={(e) => update({ reason: e.target.value })}
+              />
             )}
-            <small>
-              上次 {m.previousValue ?? '—'}
-              {unit} ·{' '}
-              {result
-                ? result.usage + unit + ' × 单价 = ' + money(result.cents / 100)
-                : '待核对用量'}
-            </small>
+            <Flex justify="space-between" wrap gap="sm" aria-live="polite">
+              <small>
+                {result ? '用量 ' + result.usage + ' ' + unit : '待核对用量'}
+              </small>
+              <strong>{result ? money(result.cents / 100) : '—'}</strong>
+            </Flex>
           </Card>
         );
       })}
@@ -206,9 +161,14 @@ export function FinalMeters({
         先补齐周期账单，终读数和尾期费用随交接结算保存。以核对结算单为准。
       </small>
       <DrawerFooter>
-        <Button type="submit" disabled={busy}>
-          {busy ? '正在出账…' : '确认抄表并出账'}
-        </Button>
+        <div className="tw:grid tw:grid-cols-[auto_1fr] tw:gap-sm">
+          <Button appearance="soft" disabled={busy} onClick={back}>
+            返回详情
+          </Button>
+          <Button type="submit" disabled={busy}>
+            {busy ? '正在出账…' : '下一步 · 交接结算'}
+          </Button>
+        </div>
       </DrawerFooter>
     </FormStack>
   );

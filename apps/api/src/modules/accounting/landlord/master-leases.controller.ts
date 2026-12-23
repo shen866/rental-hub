@@ -12,7 +12,7 @@ import { OperatingRecordDeletionService } from '../../rental-properties';
 import { User } from '../../identity/entities/user.entity';
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
-import { ApartmentExitDto } from './apartment-exit.dto';
+import { ApartmentExitDto, ExitImpactDto } from './apartment-exit.dto';
 import { ApartmentManagementService } from '../../master-leases';
 import {
   Body,
@@ -200,6 +200,13 @@ export class MasterLeasesController {
     return this.changes.correct(id, dto, user.id);
   }
 
+  @Get(':id/exit/preview')
+  @RequirePermissions(PERMISSIONS.MASTER_LEASE_EXIT)
+  @ApiOkResponse({ type: ExitImpactDto })
+  previewExit(@Param('id', ParseUUIDPipe) id: string) {
+    return this.apartmentManagement.previewExit(id);
+  }
+
   @Post(':id/exit')
   @RequirePermissions(PERMISSIONS.MASTER_LEASE_EXIT)
   @ApiOperation({ summary: '公寓退出并登记结算收支' })
@@ -210,6 +217,7 @@ export class MasterLeasesController {
       new Date(dto.exitedAt),
       dto.income,
       dto.expense,
+      dto.previewToken,
     );
   }
 

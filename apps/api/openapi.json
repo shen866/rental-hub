@@ -2070,6 +2070,72 @@
         "tags": ["Setup"]
       }
     },
+    "/api/v1/staff/apartments/{id}/removal": {
+      "get": {
+        "operationId": "ApartmentsController_removal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentImpactDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Apartments"]
+      }
+    },
+    "/api/v1/staff/apartments/{id}/remove-mistake": {
+      "post": {
+        "operationId": "ApartmentsController_removeMistake",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApartmentRemovalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Apartments"]
+      }
+    },
     "/api/v1/staff/apartments/{id}": {
       "get": {
         "operationId": "ApartmentsController_getById",
@@ -7987,6 +8053,34 @@
         "tags": ["MasterLeases"]
       }
     },
+    "/api/v1/staff/master-leases/{id}/exit/preview": {
+      "get": {
+        "operationId": "MasterLeasesController_previewExit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExitImpactDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["MasterLeases"]
+      }
+    },
     "/api/v1/staff/master-leases/{id}/exit": {
       "post": {
         "operationId": "MasterLeasesController_exit",
@@ -8102,6 +8196,131 @@
         },
         "summary": "付房东押金台账（服务端分页，含流水，可按状态筛选）",
         "tags": ["LandlordDeposits"]
+      }
+    },
+    "/api/v1/staff/utility-meters/current": {
+      "get": {
+        "operationId": "UtilityMeterController_current",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Expenses"]
+      }
+    },
+    "/api/v1/staff/utility-meters/{id}": {
+      "get": {
+        "operationId": "UtilityMeterController_overview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UtilityMeterDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Expenses"]
+      },
+      "post": {
+        "operationId": "UtilityMeterController_record",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UtilityReadingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Expenses"]
+      }
+    },
+    "/api/v1/staff/utility-meters/{id}/confirm": {
+      "post": {
+        "operationId": "UtilityMeterController_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UtilityBillDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                }
+              }
+            }
+          }
+        },
+        "summary": "与读数更正共用合同锁，拒绝按旧快照制单。",
+        "tags": ["Expenses"]
       }
     },
     "/api/v1/staff/expenses": {
@@ -8813,6 +9032,103 @@
         },
         "summary": "付款流水冲正（整笔红冲负向流水，原流水留痕并重算应付状态）",
         "tags": ["Disbursements"]
+      }
+    },
+    "/api/v1/staff/ledger/flows": {
+      "get": {
+        "operationId": "LedgerController_flows",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-\\d\\d-\\d\\d$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-\\d\\d-\\d\\d$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["收入", "支出"]
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 30,
+              "type": "string"
+            }
+          },
+          {
+            "name": "method",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 30,
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Ledger"]
       }
     },
     "/api/v1/staff/ledger/journal": {
@@ -12289,6 +12605,89 @@
           }
         },
         "required": ["userId"]
+      },
+      "ApartmentImpactDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "rooms": {
+            "type": "number"
+          },
+          "contracts": {
+            "type": "number"
+          },
+          "occupied": {
+            "type": "number"
+          },
+          "leases": {
+            "type": "number"
+          },
+          "bookings": {
+            "type": "number"
+          },
+          "bills": {
+            "type": "number"
+          },
+          "payments": {
+            "type": "number"
+          },
+          "deposits": {
+            "type": "number"
+          },
+          "exits": {
+            "type": "number"
+          },
+          "orders": {
+            "type": "number"
+          },
+          "readings": {
+            "type": "number"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "rooms",
+          "contracts",
+          "occupied",
+          "leases",
+          "bookings",
+          "bills",
+          "payments",
+          "deposits",
+          "exits",
+          "orders",
+          "readings",
+          "token"
+        ]
+      },
+      "ApartmentRemovalDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "acknowledged": {
+            "type": "boolean"
+          },
+          "token": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": ["name", "acknowledged", "token"]
       },
       "Apartment": {
         "type": "object",
@@ -16037,16 +16436,26 @@
       "UtilityReadingDto": {
         "type": "object",
         "properties": {
-          "previousReading": {
-            "type": "number",
-            "minimum": 0
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
-          "currentReading": {
-            "type": "number",
-            "minimum": 0
+          "water": {
+            "$ref": "#/components/schemas/DialDto"
+          },
+          "power": {
+            "$ref": "#/components/schemas/DialDto"
+          },
+          "previousId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
           }
         },
-        "required": ["currentReading"]
+        "required": ["day", "water", "power"]
       },
       "RecordRefundDto": {
         "type": "object",
@@ -16428,6 +16837,9 @@
             "type": "number",
             "nullable": true,
             "description": "有记录的初始表盘读数，未知时为空。"
+          },
+          "initialDate": {
+            "type": "string"
           },
           "id": {
             "type": "string"
@@ -21989,9 +22401,78 @@
         },
         "required": ["token", "periods", "depositDifference"]
       },
+      "ImpactLeaseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "room": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "checkout": {
+            "type": "string"
+          },
+          "transfer": {
+            "type": "string"
+          },
+          "arrears": {
+            "type": "number"
+          },
+          "deposit": {
+            "type": "number"
+          },
+          "prepaid": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "ref",
+          "room",
+          "start",
+          "arrears",
+          "deposit",
+          "prepaid"
+        ]
+      },
+      "ExitImpactDto": {
+        "type": "object",
+        "properties": {
+          "rooms": {
+            "type": "number"
+          },
+          "transfers": {
+            "type": "number"
+          },
+          "leases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImpactLeaseDto"
+            }
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": ["rooms", "transfers", "leases", "token"]
+      },
       "ApartmentExitDto": {
         "type": "object",
         "properties": {
+          "previewToken": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
           "exitedAt": {
             "type": "string"
           },
@@ -22006,7 +22487,7 @@
             "maximum": 9999999999.99
           }
         },
-        "required": ["exitedAt", "income", "expense"]
+        "required": ["previewToken", "exitedAt", "income", "expense"]
       },
       "LandlordDeposit": {
         "type": "object",
@@ -22207,6 +22688,82 @@
         },
         "required": ["items", "total"]
       },
+      "UtilityBase": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "water": {
+            "type": "number"
+          },
+          "power": {
+            "type": "number"
+          }
+        },
+        "required": ["day", "water", "power"]
+      },
+      "DialSnapshot": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "number"
+          },
+          "usage": {
+            "type": "number"
+          },
+          "cost": {
+            "type": "number"
+          },
+          "readingId": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9999999999
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999
+          },
+          "transition": {
+            "$ref": "#/components/schemas/MeterTransitionDto"
+          }
+        },
+        "required": ["start", "usage", "cost", "readingId", "value"]
+      },
+      "UtilitySnapshot": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string"
+          },
+          "water": {
+            "$ref": "#/components/schemas/DialSnapshot"
+          },
+          "power": {
+            "$ref": "#/components/schemas/DialSnapshot"
+          },
+          "estimate": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "operatorId": {
+            "type": "string"
+          },
+          "replaced": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id", "day", "water", "power", "estimate", "operatorId"]
+      },
       "ExpenseItem": {
         "type": "object",
         "properties": {
@@ -22349,6 +22906,12 @@
       "Expense": {
         "type": "object",
         "properties": {
+          "utilityContractId": {
+            "type": "string"
+          },
+          "utilityMonth": {
+            "type": "string"
+          },
           "voucherName": {
             "type": "string",
             "nullable": true
@@ -22521,6 +23084,68 @@
           "createdAt",
           "updatedAt"
         ]
+      },
+      "UtilityMeterDto": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/UtilityBase"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UtilitySnapshot"
+            }
+          },
+          "expenses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Expense"
+            }
+          },
+          "operating": {
+            "type": "boolean"
+          }
+        },
+        "required": ["records", "expenses", "operating"]
+      },
+      "DialDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9999999999
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999
+          },
+          "transition": {
+            "$ref": "#/components/schemas/MeterTransitionDto"
+          }
+        },
+        "required": ["value"]
+      },
+      "UtilityBillDto": {
+        "type": "object",
+        "properties": {
+          "readingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 999999999
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": ["readingId", "amount"]
       },
       "PaginatedExpense": {
         "type": "object",
@@ -23031,6 +23656,72 @@
           }
         },
         "required": ["note"]
+      },
+      "FlowEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "original": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "reference",
+          "at",
+          "amount",
+          "kind",
+          "method",
+          "title"
+        ]
+      },
+      "FlowResultDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlowEntryDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "income": {
+            "type": "number"
+          },
+          "expense": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total", "income", "expense"]
       },
       "BillProgressDto": {
         "type": "object",

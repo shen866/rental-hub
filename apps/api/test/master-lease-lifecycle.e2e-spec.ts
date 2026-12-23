@@ -1,4 +1,5 @@
 import {
+  createMember,
   createTestApp,
   createUser,
   enterFixture,
@@ -96,6 +97,110 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     };
   }
 
+  it('总表更正保留原单、双表快照，退出后拒绝写入', async () => {
+    enterFixture(app, headers);
+    const { id } = await recordContract();
+    const api = request(app.getHttpServer());
+    const path = '/api/v1/staff/utility-meters/' + id;
+    const day = today.format('YYYY-MM-DD');
+    const post = (data: object) =>
+      api
+        .post(path)
+        .set(headers)
+        .send({ day, ...data });
+    await post({ water: { value: 10 }, power: { value: 50 } }).expect(201);
+    const data = {
+      water: { value: 12, price: 3 },
+      power: { value: 60, price: 1 },
+    };
+    const viewer = await createMember(app, headers, ['expense:view']);
+    await api.get(path).set(viewer.headers).expect(200);
+    await api
+      .post(path)
+      .set(viewer.headers)
+      .send({ day, ...data })
+      .expect(403);
+    await post({ ...data, power: { value: 4, price: 1 } }).expect(400);
+    await post(data).expect(201);
+    const read = async () =>
+      (await api.get(path).set(headers).expect(200)).body.data;
+    const row = (await read()).records[0];
+    expect(row.estimate).toBe(16);
+    const bill = () =>
+      api
+        .post(path + '/confirm')
+        .set(headers)
+        .send({ readingId: row.id, amount: 16 });
+    const actual = await bill().expect(201);
+    await api
+      .post('/api/v1/staff/expenses/' + actual.body.data.id + '/pay')
+      .set(headers)
+      .send({ requestId: randomUUID(), amount: 16, method: 'CASH' })
+      .expect(201);
+    await bill().expect(400);
+    await post({
+      ...data,
+      previousId: row.id,
+      water: { value: 13, price: 3 },
+      reason: '校正',
+    }).expect(201);
+    const history = await read();
+    expect(
+      history.records.map((r: { estimate: number }) => r.estimate),
+    ).toEqual([19, 16]);
+    expect(history.expenses[0]).toMatchObject({
+      totalAmount: 16,
+      paidAmount: 16,
+    });
+    const reset = {
+      day,
+      previousId: history.records[0].id,
+      reason: '回零核对',
+      power: data.power,
+      water: {
+        value: 2,
+        price: 3,
+        transition: {
+          kind: 'RESET',
+          oldFinalValue: 20,
+          newInitialValue: 0,
+          reason: '回零',
+        },
+      },
+    };
+    const recorder = await createMember(app, headers, [
+      'expense:view',
+      'meter:record',
+    ]);
+    await api.post(path).set(recorder.headers).send(reset).expect(403);
+    await post(reset).expect(201);
+    const latest = await read();
+    expect(latest.records[0].water.usage).toBe(12);
+    expect(latest.expenses[0]).toMatchObject({
+      totalAmount: 16,
+      paidAmount: 16,
+    });
+    await api
+      .post(path)
+      .set(recorder.headers)
+      .send({
+        ...data,
+        day,
+        previousId: latest.records[0].id,
+        reason: '取消回零',
+      })
+      .expect(403);
+    await app
+      .get(ApartmentManagementService)
+      .exit(
+        id,
+        new Date(),
+        0,
+        0,
+        (await app.get(ApartmentManagementService).previewExit(id)).token,
+      );
+    await post(data).expect(400);
+  });
   it('纯押金更正沿用原归期，预览后支付租金仍可按一次押金计划确认', async () => {
     enterFixture(app, headers);
     const { id, payload } = await recordContract(100);
@@ -1441,6 +1546,19 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     await expect(
       app.get(ApartmentsService).assertApartmentRentable(fixture.apartmentId),
     ).rejects.toThrow('拿房合同尚未生效或已到期');
+    const meters = '/api/v1/staff/utility-meters/';
+    for (const value of [10, 20]) {
+      const dial = { value, price: value === 10 ? undefined : 1 };
+      await request(app.getHttpServer())
+        .post(meters + fixture.id)
+        .set(headers)
+        .send({
+          day: today.subtract(1, 'day').format('YYYY-MM-DD'),
+          water: dial,
+          power: dial,
+        })
+        .expect(201);
+    }
     const successor = await request(app.getHttpServer())
       .post('/api/v1/staff/master-leases')
       .set(headers)
@@ -1449,6 +1567,14 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     expect(successor.body.data).toMatchObject({
       performanceStatus: 'OPERATING',
       exitProgress: 'NONE',
+    });
+    const continued = await request(app.getHttpServer())
+      .get(meters + successor.body.data.id)
+      .set(headers)
+      .expect(200);
+    expect(continued.body.data).toMatchObject({
+      base: { power: 20, water: 20 },
+      records: [],
     });
     expect(successor.body.data.id).not.toBe(fixture.id);
     expect(
@@ -1460,7 +1586,9 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
       performanceStatus: 'ENDED',
     });
     await expect(
-      app.get(ApartmentManagementService).exit(fixture.id, new Date(), 0, 0),
+      app
+        .get(ApartmentManagementService)
+        .exit(fixture.id, new Date(), 0, 0, '0'.repeat(64)),
     ).rejects.toThrow('合同已结束');
     await expect(
       dataSource.transaction((manager) =>
@@ -1490,7 +1618,17 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     await req
       .post(path + '/exit')
       .set(headers)
-      .send({ exitedAt: new Date().toISOString(), income: 125, expense: 30 })
+      .send({
+        previewToken: (
+          await req
+            .get(path + '/exit/preview')
+            .set(headers)
+            .expect(200)
+        ).body.data.token,
+        exitedAt: new Date().toISOString(),
+        income: 125,
+        expense: 30,
+      })
       .expect(204);
     const lease = (await req.get(path).set(headers).expect(200)).body.data;
     const input = {
@@ -1525,7 +1663,14 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     await request(app.getHttpServer())
       .post(`/api/v1/staff/master-leases/${fixture.id}/exit`)
       .set(headers)
-      .send({ exitedAt: new Date().toISOString(), income: 125, expense: 30 })
+      .send({
+        previewToken: (
+          await app.get(ApartmentManagementService).previewExit(fixture.id)
+        ).token,
+        exitedAt: new Date().toISOString(),
+        income: 125,
+        expense: 30,
+      })
       .expect(204);
     expect(
       await dataSource

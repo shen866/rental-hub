@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  />
+  <title>RentalHub · 租约与退房结算原型</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    body {
+      font-variant-numeric: tabular-nums;
+    }
+    #cases {
+      max-width: 980px;
+      margin: auto;
+      padding: 5vh var(--gutter);
+    }
+    #cases header {
+      display: flex;
+      align-items: center;
+      gap: var(--md);
+    }
+    #cases .grid {
+      margin-top: var(--lg);
+    }
+    #cases .card {
+      display: grid;
+      text-align: left;
+      justify-content: stretch;
+      gap: var(--sm);
+    }
+    #cases .flex {
+      flex-wrap: wrap;
+    }
+    #drawer[open] {
+      display: flex;
+      flex-direction: column;
+      max-height: 80dvh;
+      height: auto;
+      overflow: hidden;
+      width: min(520px, 100%);
+      max-width: 100%;
+    }
+    #drawer:has(.signSteps) {
+      height: 80dvh;
+    }
+    #drawer .body {
+      flex: 1 1 auto;
+      overflow: auto;
+      overscroll-behavior: contain;
+      background: var(--bg-grouped);
+    }
+    #drawer .sheetHead,
+    .bottom {
+      flex: none;
+      background: var(--surface);
+    }
+    .bottom {
+      display: flex;
+      gap: var(--sm);
+      padding: var(--bar-y) var(--panel-x) var(--bar-bottom);
+      border-top: 1px solid var(--line);
+    }
+    .bottom .primary {
+      flex: 1;
+      min-height: var(--submit);
+    }
+    #drawer .card {
+      padding: var(--card-pad);
+      display: grid;
+      gap: var(--md);
+    }
+    #drawer .body > * + * {
+      margin-top: var(--md);
+    }
+    #drawer h3 {
+      margin: 0;
+      font-size: var(--body-size);
+    }
+    #drawer .summaryHead h3 {
+      font-size: var(--section-title);
+    }
+    #drawer .aptSummary .between {
+      margin-top: var(--md);
+      font-size: 14px;
+    }
+    #drawer .aptActions {
+      margin-top: var(--sm);
+    }
+    #drawer .aptActions button {
+      aspect-ratio: auto;
+      min-height: 80px;
+    }
+    #title:focus {
+      outline: none;
+    }
+    #drawer .aptActions b {
+      white-space: nowrap;
+      font-weight: 500;
+    }
+    #drawer .aptActions .checkoutAction {
+      background: var(--button-fill);
+      color: var(--button-text);
+    }
+    .checkoutAction .symbol {
+      background: transparent;
+      color: inherit;
+    }
+    #drawer .symbol {
+      height: 34px;
+      width: 34px;
+    }
+    .flags,
+    .hint,
+    .pair {
+      display: flex;
+      align-items: center;
+      gap: var(--sm);
+    }
+    .flags {
+      flex-wrap: wrap;
+      margin-top: var(--md);
+    }
+    .flags b {
+      background: #ffffff25;
+      border-radius: var(--tag-radius);
+      padding: 3px 9px;
+      font-size: 13px;
+      font-weight: 550;
+    }
+    .flags b:last-child:nth-child(3) {
+      background: var(--surface);
+      color: var(--blue);
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .hint svg {
+      flex: none;
+      color: var(--blue);
+    }
+    .line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--sm);
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .line b {
+      font-weight: 550;
+      color: var(--label);
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+    .line.total {
+      padding-top: var(--md);
+      border-top: 1px solid var(--line);
+    }
+    .total b {
+      font-size: var(--section-title);
+      color: var(--blue);
+    }
+    #drawer .pair > * {
+      min-width: 0;
+      flex: 1;
+    }
+    #drawer .fields input {
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+    #drawer .fields label {
+      min-width: 0;
+    }
+    #drawer .fields input[type='date'] {
+      appearance: none;
+    }
+    #drawer .link {
+      min-height: 36px;
+    }
+    #drawer .summaryHead button {
+      color: white;
+      font-size: 14px;
+    }
+    #drawer .note {
+      margin-bottom: 0;
+    }
+    #drawer .amountDue {
+      margin: 6px 0;
+    }
+    #drawer .sheetHead button:first-child svg {
+      transform: rotate(180deg);
+    }
+    #question {
+      padding: var(--lg);
+      width: min(360px, 90%);
+      margin: auto;
+      border-radius: var(--card-radius);
+    }
+    #question p {
+      line-height: 1.6;
+      white-space: pre-line;
+    }
+    body:has(#question[open]) #drawer::backdrop {
+      background: none;
+      backdrop-filter: none;
+    }
+    #drawer .body .card small {
+      line-height: 1.5;
+    }
+    @media (max-width: 520px) {
+      #drawer {
+        margin: auto 0 0;
+        border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+      }
+    }
+    @media (max-width: 360px) {
+      #drawer .aptActions {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .bottom button {
+        padding-inline: 8px;
+      }
+    }
+  </style>
+  <div id="cases"></div>
+  <dialog class="sheet" id="drawer" aria-labelledby="title"></dialog>
+  <dialog class="sheet" id="question" aria-labelledby="askTitle"></dialog>
+  <script src="icons.js"></script>
+  <script>
+    const cases = document.querySelector('#cases'),
+      drawer = document.querySelector('#drawer'),
+      question = document.querySelector('#question');
+    const today = '2026-12-28';
+    const money = (n) =>
+      '¥' + Math.abs(n).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+    const icon = (id) => icons['i' + id];
+    const btn = (key, label, css = 'soft') =>
+      `<button type="button" class="${css}" data-key="${key}">${label}</button>`;
+    const line = (title, value, css = '') =>
+      `<div class="line ${css}"><span>${title}</span><b>${value}</b></div>`;
+    const card = (html) => `<section class="card fields">${html}</section>`;
+    const note = (s) => `<div class="hint">${icon(18)}<span>${s}</span></div>`;
+    const safe = (s) =>
+      String(s)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('"', '&quot;');
+    const rows = [
+      ['301', '林宁', '2026-01-01', '2026-12-31', today, 320],
+      ['302', '许悦', '2027-01-01', '2027-12-31', '2027-01-02', 0],
+      ['303', '陈悦', '2026-01-01', '2026-12-25', '', 1920],
+      ['305', '杨晨', '2026-02-01', '2027-01-31', '', 1720],
+      ['306', '赵川', '2026-05-01', '2027-04-30', '', 0, true],
+    ];
+    let simulation = '正常办结';
+    let leases,
+      l,
+      d,
+      page,
+      previous,
+      accept,
+      locked = false;
+    const owner = () => `青禾里 · ${l.room} 室 · ${l.name}`;
+    const status = (x) =>
+      [
+        x.done && x.end >= today ? '终止' : x.end < today ? '到期' : '生效',
+        x.done ? '履约已结束' : x.start > today ? '待入住' : '在租中',
+        x.plan ? '待退房' : x.move ? '待换房' : '',
+      ].filter(Boolean);
+    const flags = (x) =>
+      status(x)
+        .map((s) => `<b>${s}</b>`)
+        .join('');
+    function reset() {
+      simulation = '正常办结';
+      leases = rows.map(([room, name, start, end, plan, due, move]) => ({
+        room,
+        name,
+        start,
+        end,
+        plan,
+        due,
+        move,
+        events: plan ? ['预约退房 · ' + plan] : [],
+      }));
+      list();
+    }
+    function list() {
+      cases.innerHTML = `<header>${icon(0)}<h1 class="grow">租约</h1>${btn('reset', '重置示例')}</header>
+ <div class="hint">交互原型 · 业务日 2026-12-28 · 仅使用示例数据</div>
+ <label class="line" style="margin-block:var(--md)">下次提交<select style="width:auto" id="scenario">${['正常办结', '金额变化', '提交失败'].map((x) => '<option ' + (simulation === x ? 'selected' : '') + '>' + x + '</option>').join('')}</select></label>
+ <div class="grid">${leases
+   .map((x, i) =>
+     btn(
+       'pick' + i,
+       `<span class="between"><b>青禾里 · ${x.room} 室</b>${icon(19)}</span><span>${x.name}</span><small>${x.start} 至 ${x.end}</small><span class="flex">${status(
+         x,
+       )
+         .map(
+           (s, j) =>
+             `<span class="tag ${['rent', 'visit', 'leaving'][j]}">${s}</span>`,
+         )
+         .join('')}</span>`,
+       'card pad',
+     ),
+   )
+   .join('')}</div>
+ <p class="hint">按示例读数办理退房，301 室应退，303 室应收，305 室零额结清。关闭详情可切换租约。</p>`;
+    }
+    cases.onchange = (e) => {
+      simulation = e.target.value;
+    };
+    function pick(i) {
+      l = leases[i];
+      d = {
+        water: 135,
+        power: 1360,
+        keys: 2,
+        damage: 0,
+        reason: '',
+        method: '微信',
+
+        plan: '2026-12-30',
+        charge: 100,
+        why: '清洁费',
+        mode: '正常',
+        old: 1280,
+        base: 0,
+      };
+      previous = 'home';
+      home();
+    }
+    function ask(title, text, action, fn) {
+      question.innerHTML = `<h2 id="askTitle">${title}</h2><p>${text}</p><div class="pair">${btn('no', '返回')}${btn('yes', action, 'primary')}</div>`;
+      accept = fn;
+      question.showModal();
+    }
+    /** 所有任务复用一个抽屉和固定底栏，切换视图时重置正文位置。 */
+    function show(key, title, body, foot = '', step = 0) {
+      page = key;
+      const steps = step
+        ? `<div class="signSteps">${['水电抄表', '交接结算', '核对结算'].map((s, i) => `<span class="${i < step ? 'done' : ''}" ${step === i + 1 ? 'aria-current="step"' : ''}>${i + 1} ${s}</span>`).join('')}</div>`
+        : '';
+      drawer.innerHTML = `<div class="sheetHead between"><button data-key="back" aria-label="返回">${icon(19)}</button><h2 id="title" tabindex="-1">${title}</h2><button class="round" data-key="close" aria-label="关闭">${icon(47)}</button></div>${steps}
+ <div class="body" data-page-scroll>${key === 'home' ? '' : '<h3>' + owner() + '</h3>'}${body}</div>
+ ${foot ? '<div class="bottom">' + foot + '</div>' : ''}`;
+      if (!drawer.open) drawer.showModal();
+      drawer.querySelector('#title').focus();
+    }
+    const grid = (items) =>
+      '<div class="aptActions">' +
+      items
+        .filter(Boolean)
+        .map(([key, id, label]) =>
+          btn(
+            key,
+            `<span class="symbol">${icon(id)}</span><b>${label}</b>`,
+            key === 'start' ? 'checkoutAction' : '',
+          ),
+        )
+        .join('') +
+      '</div>';
+    /** 合同、占用和计划分别展示；已办结的示例保留结算凭据。 */
+    function home() {
+      const pending = l.start > today;
+      const reminder = l.done
+        ? '退房已办结，原房间已释放。' + l.done.result
+        : l.move
+          ? '12 月 30 日预约换至 502 室，交接前仍占用原房。'
+          : l.plan
+            ? `已预约 ${l.plan} 退房，办结前仍占用本房。`
+            : l.end < today
+              ? '合同已到期，租客仍占用本房。'
+              : '当前租约占用本房。';
+      const hero = `<div class="aptSummary leaseSummary"><div class="summaryHead"><span class="symbol">${icon(82)}</span><div class="grow"><h3>${l.name}</h3><small>青禾里 · ${l.room} 室</small></div>${btn('contract', '合同信息 ' + icon(11), 'link')}</div>
+ <div class="flags">${flags(l)}</div><div class="between"><span>租期</span><b>${l.start} 至 ${l.end}</b></div>
+ <div class="aptNumbers">${[
+   ['月租金', 1800],
+   ['持有押金', l.done ? 0 : 1900],
+   ['待收金额', l.due],
+ ]
+   .map(
+     ([s, n]) => `<div><small>${s}</small><strong>${money(n)}</strong></div>`,
+   )
+   .join('')}</div></div>`;
+      const tasks = l.done
+        ? [
+            ['receipt', 24, '结算详情'],
+            l.done.net === 0 && ['void', 105, '作废结算'],
+          ]
+        : [
+            l.due > 0 && ['pay', 106, '登记收款'],
+            ['extra', 89, '临时收费'],
+            ['deposit', 103, '押金详情'],
+            !l.move && ['start', 24, '退房结算'],
+            !pending && l.end >= today && !l.move && ['renew', 90, '办理续租'],
+            !pending && ['move', 101, l.move ? '换房交接' : '办理换房'],
+            !l.move && [
+              l.plan ? 'cancel' : 'plan',
+              102,
+              l.plan ? '取消预约' : '预约退房',
+            ],
+            pending && ['checkin', 88, '办理入住'],
+          ];
+      show(
+        'home',
+        '租约详情',
+        hero +
+          note(reminder) +
+          '<h3>' +
+          (l.done ? '结算信息' : '业务办理') +
+          '</h3>' +
+          grid(tasks) +
+          '<h3>相关信息</h3>' +
+          grid([
+            ['bills', 15, '账单明细'],
+            ['history', 94, '办理记录'],
+            ['room', 88, '房间信息'],
+            l.done && ['deposit', 103, '押金详情'],
+          ]),
+      );
+    }
+    const field = (
+      key,
+      label,
+      attrs = 'type="number" min="0" step="0.01" inputmode="decimal"',
+    ) =>
+      `<label>${label}<input name="${key}" value="${safe(d[key])}" ${attrs} required></label>`;
+    const select = (key, label, values) =>
+      `<label>${label}<select name="${key}">${values.map((v) => `<option ${v === d[key] ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
+    const method = () =>
+      select('method', '收付方式', ['微信', '支付宝', '银行转账', '现金']);
+    const primary = (key, s) => btn(key, s, 'primary');
+    const round = (n) => Math.round(n * 100) / 100;
+    const water = () => round((d.water - 120) * 4);
+    const power = () =>
+      round(
+        (d.mode === '正常'
+          ? d.power - 1260
+          : d.old - 1260 + (d.power - d.base)) * 1.2,
+      );
+    const charge = () => (l.start > today ? 0 : water() + power());
+    const net = () =>
+      round(l.due + charge() + Number(d.damage) + (2 - d.keys) * 50 - 1900);
+    const outcome = (n) =>
+      n === 0 ? '零额结清' : (n > 0 ? '应收租客 ' : '应退租客 ') + money(n);
+    const pending = () => l.start > today;
+    function readings() {
+      show(
+        'read',
+        '退房结算',
+        card(line('退房日期', today + ' · 今天')) +
+          card(
+            '<div class="between"><h3>水表</h3><small>上期 120 吨 · ¥4 / 吨</small></div>' +
+              field('water', '终表读数（吨）') +
+              '<div id="water"></div>',
+          ) +
+          card(
+            '<div class="between"><h3>电表</h3><small>上期 1,260 度 · ¥1.20 / 度</small></div>' +
+              select('mode', '读数类型', ['正常', '换表', '回零']) +
+              (d.mode === '正常'
+                ? ''
+                : field('old', d.mode === '换表' ? '旧表终值' : '回零边界') +
+                  field('base', '新起始读数')) +
+              field('power', '终表读数（度）') +
+              '<div id="power"></div>',
+          ),
+        btn('home', '返回详情') + primary('next', '下一步 · 交接结算'),
+        1,
+      );
+      update();
+    }
+    function update() {
+      if (page !== 'read') return;
+      const ok =
+        d.mode === '正常'
+          ? d.power >= 1260
+          : d.old >= 1260 && Number(d.power) >= Number(d.base);
+      for (const [name, fee, valid, rate, unit] of [
+        ['water', water(), d.water >= 120, 4, '吨'],
+        ['power', power(), ok, 1.2, '度'],
+      ]) {
+        const input = drawer.querySelector('[name=' + name + ']');
+        input.setCustomValidity(
+          valid ? '' : '请核对起止读数，终值不能小于起值',
+        );
+        drawer.querySelector('#' + name).innerHTML = valid
+          ? line('用量 ' + round(fee / rate) + ' ' + unit, money(fee))
+          : '<small class="danger">请核对起止读数</small>';
+      }
+    }
+    function handover() {
+      show(
+        'hand',
+        '退房结算',
+        (pending()
+          ? note('起租前解约，未交钥匙，无需抄表。')
+          : card(
+              '<h3>房屋交接</h3>' +
+                field(
+                  'keys',
+                  '实还钥匙（应还 2 把）',
+                  'type="number" min="0" max="2" step="1"',
+                ) +
+                '<small>示例每缺 1 把扣 ¥50</small>' +
+                field('damage', '定损赔偿（元）') +
+                (d.damage > 0
+                  ? field('reason', '定损说明', 'type="text" maxlength="60"')
+                  : ''),
+            )) +
+          card(
+            line('水电费用', money(charge())) +
+              line('原待收账单', money(l.due)) +
+              (l.due
+                ? '<div class="between"><small>默认并入本次结算</small>' +
+                  btn('separate', '单独收款', 'link') +
+                  '</div>'
+                : '') +
+              line('房租押金', '¥1,800') +
+              line('钥匙押金', '¥100'),
+          ),
+        btn('back', pending() ? '返回详情' : '上一步') +
+          primary('review', '核对结算单'),
+        pending() ? 0 : 2,
+      );
+    }
+    function summary() {
+      const n = net();
+      return (
+        `<div class="aptSummary invoiceSummary"><small>${n > 0 ? '本次应收租客' : n < 0 ? '本次应退租客' : '本次无需收付'}</small><strong class="amountDue">${money(n)}</strong><small>${today} · ${pending() ? '起租前解约' : l.end < today ? '到期交还' : '提前解约'}</small></div>` +
+        card(
+          '<h3>应收费用</h3>' +
+            line('原待收账单', money(l.due)) +
+            (!pending()
+              ? line('水费 / 电费', money(water()) + ' / ' + money(power())) +
+                line('钥匙赔付', money((2 - d.keys) * 50)) +
+                line('房屋定损', money(d.damage)) +
+                (d.damage > 0 ? line('定损说明', safe(d.reason)) : '')
+              : '') +
+            line('应收合计', money(round(n + 1900)), 'total'),
+        ) +
+        card(
+          '<h3>应退费用</h3>' +
+            line('房租押金', '¥1,800') +
+            line('钥匙押金', '¥100') +
+            line('应退合计', '¥1,900', 'total'),
+        )
+      );
+    }
+    function review() {
+      const n = net();
+      show(
+        'review',
+        '核对退房结算',
+        summary() +
+          (n ? card(method()) : '') +
+          note(
+            '确认后结束履约，释放 ' +
+              l.room +
+              ' 室并生成结算记录。示例租金已结清，无尾期差额。',
+          ),
+        btn('hand', '返回修改') +
+          primary(
+            'finish',
+            n === 0
+              ? '确认结清并退房'
+              : (n > 0 ? '确认已收款 ' : '确认已退款 ') + money(n),
+          ),
+        pending() ? 0 : 3,
+      );
+    }
+  </script>
+  <script>
+    function saved(event) {
+      l.events.unshift(event);
+      list();
+      home();
+    }
+    function finish() {
+      const n = net();
+      const record = summary() + (n ? card(line('收付方式', d.method)) : '');
+      l.done = {
+        net: n,
+        record,
+        result: n ? (n > 0 ? '已收款 ' : '已退款 ') + money(n) : '零额结清',
+        due: l.due,
+      };
+      l.plan = '';
+      l.due = 0;
+      saved('退房办结 · ' + l.done.result);
+    }
+    function back() {
+      if (page === 'home') drawer.close();
+      else if (page === 'review') handover();
+      else if (page === 'hand' && !pending()) readings();
+      else if (page === 'pay' && previous === 'hand') handover();
+      else home();
+    }
+    function pay(from) {
+      previous = from;
+      show(
+        'pay',
+        '登记收款',
+        card(line('原待收账款', money(l.due)) + method()) +
+          note('本次收清待收账款，退房时不再重复计算。'),
+        primary('paid', '确认已收款 ' + money(l.due)),
+      );
+    }
+    function info(key) {
+      const items = {
+        contract: [
+          '合同信息',
+          line('合同编号', 'QHL-' + l.room) +
+            line('合同状态', status(l)[0]) +
+            line('租期', l.start + ' 至 ' + l.end) +
+            line('月租金', '¥1,800'),
+        ],
+        deposit: [
+          '押金详情',
+          line('房租押金', '¥1,800') +
+            line('钥匙押金', '¥100') +
+            line('持有余额', l.done ? '¥0' : '¥1,900', 'total'),
+        ],
+        room: [
+          '房间信息',
+          line('房间', l.room + ' 室') +
+            line('楼层', '3 楼') +
+            line('占用状态', l.done ? '已释放' : '已占用'),
+        ],
+        bills: [
+          '账单明细',
+          line('待收合计', money(l.due)) +
+            line('账款状态', l.due ? '待收款' : '已结清'),
+        ],
+        history: [
+          '办理记录',
+          l.events.map((e) => line(today, safe(e))).join('') +
+            line('签约', '租约建立'),
+        ],
+      };
+      const [title, html] = items[key];
+      show(key, title, card(html));
+    }
+    /** 周边任务只展示进入条件，避免将示例结果当作真实业务操作。 */
+    function preview(key) {
+      const [title, desc] = {
+        renew: ['办理续租', '当前租期至 ' + l.end + '。'],
+        move: [
+          '办理换房',
+          l.move
+            ? '已预约 12 月 30 日换至 502 室。'
+            : l.plan
+              ? '换房前需先取消退房预约。'
+              : '当前房间为 ' + l.room + ' 室。',
+        ],
+        checkin: ['办理入住', '约定起租日为 ' + l.start + '。'],
+      }[key];
+      ask(title, desc + '本原型仅预览该入口。', '知道了', () => {});
+    }
+    /** 所有变更仅存在当前页面内存中，刷新即可恢复初始示例。 */
+    function route(key) {
+      if (key.startsWith('pick')) return pick(Number(key.slice(4)));
+      if (
+        ['next', 'review', 'schedule', 'charge', 'finish', 'paid'].includes(key)
+      ) {
+        for (const el of drawer.querySelectorAll('input,select'))
+          if (!el.reportValidity()) return;
+      }
+      switch (key) {
+        case 'yes':
+          question.close();
+          accept();
+          break;
+        case 'no':
+          question.close();
+          break;
+        case 'reset':
+          reset();
+          break;
+        case 'close':
+          drawer.close();
+          break;
+        case 'back':
+          back();
+          break;
+        case 'home':
+          home();
+          break;
+        case 'start':
+          if (l.plan > today)
+            return ask(
+              '提前办理退房',
+              '已预约 ' +
+                l.plan +
+                ' 退房。提前交还需先取消预约，原房仍由该租约占用。',
+              '取消预约并继续',
+              () => {
+                l.plan = '';
+                l.events.unshift('取消退房预约');
+                list();
+                route('start');
+              },
+            );
+          pending() ? handover() : readings();
+          break;
+        case 'next':
+        case 'hand':
+          handover();
+          break;
+        case 'review':
+          review();
+          break;
+        case 'finish': {
+          if (simulation === '提交失败') {
+            simulation = '正常办结';
+            return ask(
+              '结算未提交',
+              '连接已中断，本次未入账。已保留交接信息，请返回核对后重试。',
+              '返回核对',
+              () => {},
+            );
+          }
+          if (simulation === '金额变化') {
+            simulation = '正常办结';
+            const before = outcome(net());
+            l.due = round(l.due + 50);
+            l.events.unshift('新增应收 · 清洁费 ¥50');
+            list();
+            review();
+            return ask(
+              '账款已变化',
+              '新增清洁费 ¥50，本次尚未结算。\n原金额 · ' +
+                before +
+                '\n新金额 · ' +
+                outcome(net()),
+              '重新核对',
+              () => {},
+            );
+          }
+          locked = true;
+          const b = drawer.querySelector('[data-key=finish]');
+          b.disabled = true;
+          b.textContent = '正在办理…';
+          setTimeout(() => {
+            locked = false;
+            finish();
+          }, 450);
+          break;
+        }
+        case 'receipt':
+          show(key, '退房结算详情', l.done.record);
+          break;
+        case 'void':
+          ask(
+            '作废退房结算',
+            owner() +
+              ' · 本次无现金收付，原房仍可恢复占用。作废后恢复押金和原账款。',
+            '确认作废',
+            () => {
+              l.due = l.done.due;
+              l.done = null;
+              saved('作废退房结算');
+            },
+          );
+          break;
+        case 'cancel':
+          ask(
+            '取消退房预约',
+            owner() + ' · ' + l.plan + '\n取消后继续占用原房，账款不变。',
+            '确认取消预约',
+            () => {
+              l.plan = '';
+              saved('取消退房预约');
+            },
+          );
+          break;
+        case 'plan':
+          show(
+            key,
+            '预约退房',
+            card(
+              field('plan', '计划退房日期', 'type="date" min="' + today + '"'),
+            ) + note('预约不释放房间，到日仍需办理退房结算。'),
+            primary('schedule', '确认预约'),
+          );
+          break;
+        case 'schedule':
+          l.plan = d.plan;
+          saved('预约退房 · ' + l.plan);
+          break;
+        case 'pay':
+          pay('home');
+          break;
+        case 'separate':
+          pay('hand');
+          break;
+        case 'paid':
+          l.events.unshift('登记收款 · ' + money(l.due) + ' · ' + d.method);
+          l.due = 0;
+          list();
+          back();
+          break;
+        case 'extra':
+          show(
+            key,
+            '临时收费',
+            card(
+              field('why', '收费项目', 'type="text" maxlength="30"') +
+                field(
+                  'charge',
+                  '金额（元）',
+                  'type="number" min="0.01" step="0.01"',
+                ),
+            ) + note('确认后计入待收金额。'),
+            primary('charge', '确认新增应收'),
+          );
+          break;
+        case 'charge':
+          l.due = round(l.due + Number(d.charge));
+          saved(d.why + ' · 新增应收 ' + money(d.charge));
+          break;
+        case 'move':
+        case 'renew':
+        case 'checkin':
+          preview(key);
+          break;
+        default:
+          info(key);
+      }
+    }
+    document.addEventListener('click', (e) => {
+      const key = e.target.closest('[data-key]')?.dataset.key;
+      if (key && !locked) route(key);
+    });
+    drawer.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      if (!locked) back();
+    });
+    drawer.addEventListener('input', (e) => {
+      const el = e.target;
+      d[el.name] = el.value;
+      if (el.name === 'mode') return readings();
+      if (el.name === 'damage') {
+        const reason = drawer.querySelector('[name=reason]');
+        if (d.damage > 0 && !reason)
+          el.parentElement.insertAdjacentHTML(
+            'afterend',
+            field('reason', '定损说明', 'type="text" maxlength="60"'),
+          );
+        if (d.damage <= 0 && reason) reason.parentElement.remove();
+      }
+      update();
+    });
+    reset();
+    pick(0);
+  </script>
+</html>

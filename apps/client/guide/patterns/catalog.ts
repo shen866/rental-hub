@@ -144,7 +144,7 @@ export const patterns: Pattern[] = [
     ],
     when: [
       '登记收付款、退款、押金或调整费用时，组合使用 Amount、PaymentMethodField 和 Reason。',
-      '入住交底或退房抄表时使用 ReadingFields，字段名必须与提交 DTO 一致。',
+      '入住和换房使用 ReadingFields 录入成对读数，退房、抄表和公寓总表使用 MeterFields 录入本次读数与衔接方式。',
       '退房或换房结算时使用 SettlementBreakdown；收付款结果不明确时进入 CashRecovery。',
     ],
     rules: [
@@ -157,7 +157,7 @@ export const patterns: Pattern[] = [
       part('SettlementBreakdown', '展示分项，并直接采用服务端给定的净额'),
       part('Amount', '按元录入、两位小数和最低值校验的金额字段'),
       part('PaymentMethodField', '必须明确选择实际收付渠道'),
-      part('ReadingFields', '交底或抄表的水电读数输入，允许为零'),
+      part('ReadingFields', '入住或换房的成对水电读数，允许为零'),
       part('Reason', '变更或撤销的必填原因，禁止只填空白'),
       part('CashRecovery', '沿原请求号核对原交易结果'),
     ],

@@ -1,12 +1,12 @@
 import type { ListOptionsRoomOptionDto } from '@rental-hub/api-client';
 import { type LeaseDetailResponseDto } from '@rental-hub/api-client';
-import { Brief } from '../../components/business';
+import { Brief, ReadingFields } from '../../components/business';
 import {
   DrawerFooter,
   Button,
   DateField,
   FormItem,
-  Grid,
+  Card,
   Info,
   Pager,
   TextInput,
@@ -114,23 +114,16 @@ export function TransferSchedule({
             </Info>
             <Info label="到期日">{end ?? '不定期'}</Info>
           </div>
-
-          <Grid columns={2}>
-            <TextInput
-              label="新房水表底数"
-              name="planWater"
-              type="number"
-              min="0"
-              step=".01"
+          <Card stack>
+            <h3>新房底数（选填）</h3>
+            <ReadingFields
+              water="planWater"
+              power="planPower"
+              required={false}
+              suffix="底数"
             />
-            <TextInput
-              label="新房电表底数"
-              name="planPower"
-              type="number"
-              min="0"
-              step=".01"
-            />
-          </Grid>
+            <small>可在实际交接时补录。</small>
+          </Card>
           <TextInput label="交接说明" name="planNote" />
           <DrawerFooter>
             <Button type="button" appearance="soft" onClick={() => select('')}>

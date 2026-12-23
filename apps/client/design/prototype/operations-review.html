@@ -1,0 +1,1723 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  />
+  <title>RentalHub · 经营管理 · 阶段 2–4</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    body {
+      font-variant-numeric: tabular-nums;
+    }
+    #cases {
+      max-width: 980px;
+      margin: auto;
+      padding: 5vh var(--gutter);
+    }
+    #cases header {
+      display: flex;
+      align-items: center;
+      gap: var(--md);
+    }
+    #cases .grid {
+      margin-top: var(--lg);
+    }
+    #cases .card {
+      display: grid;
+      text-align: left;
+      justify-content: stretch;
+      gap: var(--sm);
+    }
+    #cases .flex {
+      flex-wrap: wrap;
+    }
+    #drawer[open] {
+      display: flex;
+      flex-direction: column;
+      max-height: 80dvh;
+      height: auto;
+      overflow: hidden;
+      width: min(520px, 100%);
+      max-width: 100%;
+    }
+    #drawer:has(.signSteps) {
+      height: 80dvh;
+    }
+    #drawer .body {
+      flex: 1 1 auto;
+      overflow: auto;
+      overscroll-behavior: contain;
+      background: var(--bg-grouped);
+    }
+    #drawer .sheetHead,
+    .bottom {
+      flex: none;
+      background: var(--surface);
+    }
+    .bottom {
+      display: flex;
+      gap: var(--sm);
+      padding: var(--bar-y) var(--panel-x) var(--bar-bottom);
+      border-top: 1px solid var(--line);
+    }
+    .bottom .primary {
+      flex: 1;
+      min-height: var(--submit);
+    }
+    #drawer .card {
+      padding: var(--card-pad);
+      display: grid;
+      gap: var(--md);
+    }
+    #drawer .body > * + * {
+      margin-top: var(--md);
+    }
+    #drawer h3 {
+      margin: 0;
+      font-size: var(--body-size);
+    }
+    #drawer .summaryHead h3 {
+      font-size: var(--section-title);
+    }
+    #drawer .aptSummary .between {
+      margin-top: var(--md);
+      font-size: 14px;
+    }
+    #drawer .aptActions {
+      margin-top: var(--sm);
+    }
+    #drawer .aptActions button {
+      aspect-ratio: auto;
+      min-height: 80px;
+    }
+    #title:focus {
+      outline: none;
+    }
+    #drawer .aptActions b {
+      white-space: nowrap;
+      font-weight: 500;
+    }
+    #drawer .aptActions .featured {
+      background: var(--button-fill);
+      color: var(--button-text);
+    }
+    .featured .symbol {
+      background: transparent;
+      color: inherit;
+    }
+    #drawer .symbol {
+      height: 34px;
+      width: 34px;
+    }
+    .flags,
+    .hint,
+    .pair {
+      display: flex;
+      align-items: center;
+      gap: var(--sm);
+    }
+    .flags {
+      flex-wrap: wrap;
+      margin-top: var(--md);
+    }
+    .flags b {
+      background: #ffffff25;
+      border-radius: var(--tag-radius);
+      padding: 3px 9px;
+      font-size: 13px;
+      font-weight: 550;
+    }
+    .flags b:last-child:nth-child(3) {
+      background: var(--surface);
+      color: var(--blue);
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .hint svg {
+      flex: none;
+      color: var(--blue);
+    }
+    .line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--sm);
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .line b {
+      font-weight: 550;
+      color: var(--label);
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+    .line.total {
+      padding-top: var(--md);
+      border-top: 1px solid var(--line);
+    }
+    .total b {
+      font-size: var(--section-title);
+      color: var(--blue);
+    }
+    #drawer .pair > * {
+      min-width: 0;
+      flex: 1;
+    }
+    #drawer .fields input {
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+    #drawer .fields label {
+      min-width: 0;
+    }
+    #drawer .fields input[type='date'] {
+      appearance: none;
+    }
+    #drawer .link {
+      min-height: 36px;
+    }
+    #drawer .summaryHead button {
+      color: white;
+      font-size: 14px;
+    }
+    #drawer .note {
+      margin-bottom: 0;
+    }
+    #drawer .amountDue {
+      margin: 6px 0;
+    }
+    #drawer .sheetHead button:first-child svg {
+      transform: rotate(180deg);
+    }
+    #question {
+      padding: var(--lg);
+      width: min(360px, 90%);
+      margin: auto;
+      border-radius: var(--card-radius);
+    }
+    #question p {
+      line-height: 1.6;
+      white-space: pre-line;
+    }
+    body:has(#question[open]) #drawer::backdrop {
+      background: none;
+      backdrop-filter: none;
+    }
+    #drawer .body .card small {
+      line-height: 1.5;
+    }
+    @media (max-width: 520px) {
+      #drawer {
+        margin: auto 0 0;
+        border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+      }
+    }
+    @media (max-width: 360px) {
+      #drawer .aptActions {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .bottom button {
+        padding-inline: 8px;
+      }
+    }
+
+    #cases {
+      max-width: 900px;
+      padding-inline: var(--lg);
+    }
+    #cases .seg {
+      margin-block: var(--lg);
+    }
+    #cases .grid {
+      grid-template-columns: repeat(auto-fit, minmax(min(265px, 100%), 1fr));
+    }
+    #cases .grid .card {
+      align-content: start;
+    }
+    #cases .grid .card:hover {
+      box-shadow: inset 0 0 0 1px var(--blue);
+    }
+    #cases .brandMark {
+      display: flex;
+      align-items: center;
+      gap: var(--sm);
+      font-weight: 650;
+      font-size: var(--section-title);
+    }
+    #cases .card.pad {
+      padding: var(--card-pad);
+    }
+    #cases .list {
+      display: flex;
+      align-items: center;
+    }
+    #cases .list small {
+      display: block;
+      margin-top: var(--xs);
+    }
+    #cases .summaryHead {
+      margin-bottom: var(--md);
+    }
+    #cases .aptNumbers strong {
+      font-size: clamp(14px, 3vw, 22px);
+    }
+    #cases .toolbar {
+      display: flex;
+      align-items: center;
+      gap: var(--sm);
+      margin-block: var(--md);
+    }
+    #cases .toolbar input {
+      min-width: 0;
+      flex: 1;
+    }
+    #cases .toolbar button {
+      flex: none;
+    }
+    #drawer .fields :is(input, select) {
+      max-width: 100%;
+      min-width: 0;
+    }
+    #drawer .aptActions b {
+      white-space: normal;
+    }
+    #drawer .aptActions .risk,
+    .risk {
+      color: var(--danger);
+    }
+    #drawer .bottom button:disabled {
+      opacity: 0.45;
+    }
+    #drawer .fields .check {
+      display: flex;
+      gap: var(--sm);
+      align-items: center;
+    }
+    #drawer .check input {
+      flex: none;
+    }
+    #drawer .list {
+      display: flex;
+    }
+    #drawer .list small {
+      display: block;
+    }
+    #drawer .body .rows {
+      gap: 0;
+    }
+    #drawer .hint {
+      align-items: flex-start;
+    }
+    #drawer .amt {
+      font-size: var(--page-title);
+    }
+    #drawer .line b {
+      max-width: 65%;
+    }
+    #drawer .fields select {
+      font-size: var(--body-size);
+    }
+    #cases .seg button {
+      font-size: 14px;
+    }
+    #cases .toolbar .link {
+      min-height: var(--hit);
+    }
+    #cases .toolbar .round {
+      min-width: var(--hit);
+    }
+    #cases .toolbar .prev svg {
+      transform: rotate(180deg);
+    }
+    #cases .toolbar .grow {
+      text-align: center;
+    }
+    #cases .flow {
+      display: grid;
+      gap: var(--md);
+    }
+    #cases .flow .card {
+      padding: 0 var(--card-pad);
+    }
+    #cases .income {
+      color: var(--blue);
+    }
+    #cases .flow b {
+      overflow-wrap: anywhere;
+    }
+    #cases .flow .tail {
+      flex: none;
+    }
+    #cases .flow .list {
+      flex-wrap: wrap;
+    }
+    #cases .flow .list .grow {
+      min-width: 100px;
+    }
+    #cases .flow .list .arrow {
+      display: flex;
+    }
+    #cases .hint {
+      flex-wrap: wrap;
+    }
+    #cases .flow h3 {
+      margin: 0;
+    }
+    @media (max-width: 480px) {
+      #cases {
+        padding: var(--md);
+      }
+      #cases .seg button {
+        font-size: 13px;
+      }
+      #cases .brandMark {
+        font-size: 16px;
+      }
+      #cases .toolbar {
+        gap: var(--xs);
+      }
+      #cases .toolbar .soft {
+        padding-inline: var(--sm);
+      }
+    }
+    #cases .hint {
+      margin-block: var(--md);
+    }
+    #drawer .aptNumbers strong {
+      font-size: clamp(15px, 5vw, 21px);
+      overflow-wrap: anywhere;
+    }
+    #drawer .line {
+      flex-wrap: wrap;
+    }
+    #drawer .card {
+      min-width: 0;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    #drawer .fields label:has(input[type='date']) {
+      width: 100%;
+    }
+    #drawer .pair:has(input[type='date']) {
+      flex-direction: column;
+    }
+    @media (min-width: 460px) {
+      #drawer .pair:has(input[type='date']) {
+        flex-direction: row;
+      }
+    }
+    #drawer .body input[type='datetime-local'] {
+      appearance: none;
+    }
+    #cases .toolbar button[data-key='filter'] {
+      gap: var(--xs);
+    }
+  </style>
+  <div id="cases"></div>
+  <dialog class="sheet" id="drawer" aria-labelledby="title"></dialog>
+  <dialog class="sheet" id="question" aria-labelledby="askTitle"></dialog>
+  <script src="icons.js"></script>
+  <script>
+    const cases = document.querySelector('#cases'),
+      drawer = document.querySelector('#drawer'),
+      question = document.querySelector('#question');
+    const today = '2026-12-28';
+    const money = (n) =>
+      '¥' + Math.abs(n).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+    const icon = (id) => icons['i' + id];
+    const btn = (key, label, css = 'soft') =>
+      `<button type="button" class="${css}" ${key === 'prev' ? 'aria-label="上个月"' : key === 'next' ? 'aria-label="下个月"' : ''} data-key="${key}">${label}</button>`;
+    const line = (title, value, css = '') =>
+      `<div class="line ${css}"><span>${title}</span><b>${value}</b></div>`;
+    const card = (html) => `<section class="card fields">${html}</section>`;
+    const note = (s) => `<div class="hint">${icon(18)}<span>${s}</span></div>`;
+    const safe = (s) =>
+      String(s)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('"', '&quot;');
+
+    const titles = ['公寓总表', '收支流水', '公寓管理'];
+    const routes = ['meters', 'flows', 'management'];
+    const apt = '青禾里',
+      other = '云庭',
+      contract = 'NF-2026-018';
+    const main = (key, title) => btn(key, title, 'primary');
+    const pair = (a, b) => `<div class="pair">${a}${b}</div>`;
+    const input = (
+      key,
+      title,
+      val,
+      attrs = 'type="number" step="0.01" min="0"',
+    ) =>
+      `<label>${title}<input required name="${key}" value="${safe(val)}" ${attrs}></label>`;
+    const choice = (key, title, options, val) =>
+      `<label>${title}<select name="${key}">${options.map((x) => `<option ${x === val ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
+    const actions = (items) =>
+      `<div class="aptActions">${items
+        .filter(Boolean)
+        .map(([key, id, title, cls]) =>
+          btn(
+            key,
+            `<span class="symbol">${icon(id)}</span><b>${title}</b>`,
+            cls || '',
+          ),
+        )
+        .join('')}</div>`;
+    const hero = (title, desc, metrics, kind = '', id = 17) =>
+      `<div class="aptSummary ${kind}"><div class="summaryHead"><span class="symbol">${icon(id)}</span><div class="grow"><h3>${title}</h3><small>${desc}</small></div></div><div class="aptNumbers">${metrics.map(([k, v]) => `<div><small>${k}</small><strong>${v}</strong></div>`).join('')}</div></div>`;
+    const row = (key, title, sub, tail = '') =>
+      btn(
+        key,
+        `<span class="grow"><b>${title}</b><small>${sub}</small></span><span class="tail">${tail}</span><span class="arrow">${icon(19)}</span>`,
+        'list',
+      );
+    const tile = (key, id, title, desc, state) =>
+      btn(
+        key,
+        `<div class="between"><span class="symbol">${icon(id)}</span><span class="tag rent">${state}</span></div><h2>${title}</h2><small>${desc}</small>`,
+        'card pad',
+      );
+    let section,
+      stack = [],
+      accept,
+      meter,
+      base,
+      expense,
+      logs,
+      txns,
+      filter,
+      limit,
+      failed,
+      exitData,
+      removed,
+      viewOnly,
+      change,
+      exitDraft,
+      preview,
+      selected,
+      meterDraft,
+      expenseDraft;
+    const normalFilter = () => ({
+      from: '2026-12-01',
+      to: '2026-12-31',
+      direction: '全部收支',
+      building: '全部公寓',
+      kind: '全部类型',
+      method: '全部方式',
+      q: '',
+    });
+    const payMethods = ['微信', '银行转账', '现金', '支付宝'];
+    const plus = (n) => (n < 0 ? '−' : '+') + money(n);
+    const round = (n) => Math.round(n * 100) / 100;
+    const previous = { water: 1280, power: 8650 };
+    const leaseRows = [
+      ['301', '在租中', 1200, 1800, 0],
+      ['302', '待入住', 0, 1600, 500],
+      ['303', '到期仍占房', 620, 2000, 0],
+      ['305', '待退房', 0, 1800, 300],
+      ['306', '待换房', 380, 2000, 0],
+    ];
+    const sum = (i) => leaseRows.reduce((n, r) => n + r[i], 0);
+    /** 示例记录只保存在当前标签页。 */
+    function reset() {
+      base = { ...previous };
+      meter = null;
+      expense = null;
+      logs = [];
+      exitData = null;
+      removed = false;
+      viewOnly = false;
+      failed = false;
+      change = false;
+      filter = normalFilter();
+      limit = 5;
+      expenseDraft = null;
+      exitDraft = null;
+      preview = null;
+      txns = [
+        ['2026-12-28', '10:32', apt, '301 室', '租客收款', 1800, '微信'],
+        [
+          '2026-12-28',
+          '09:12',
+          other,
+          '更换门锁',
+          '维修支出',
+          -200,
+          '银行转账',
+        ],
+        ['2026-12-27', '16:30', apt, '302 室', '预订定金', 500, '支付宝'],
+        ['2026-12-26', '11:20', apt, '201 室', '原款退款', -100, '微信', 8],
+        ['2026-12-25', '09:00', other, '101 室', '租客收款', 2300, '现金'],
+        ['2026-12-22', '12:32', apt, '306 室', '租客收款', 2000, '银行转账'],
+        ['2026-12-18', '08:00', apt, '拿房合同', '房东租金', -3600, '银行转账'],
+        ['2026-11-30', '14:00', apt, '201 室', '租客收款', 1500, '微信'],
+        ['2026-11-26', '17:30', other, '配件超付', '付款追回', 80, '现金'],
+        ['2026-12-03', '13:00', apt, '303 室', '租客收款', 1600, '微信'],
+        ['2026-12-03', '13:03', apt, '303 室', '收款冲正', -1600, '微信', 10],
+      ].map(
+        ([date, time, building, subject, kind, amount, method, origin], i) => ({
+          id: i + 1,
+          date,
+          time,
+          building,
+          subject,
+          kind,
+          amount,
+          method,
+          origin,
+        }),
+      );
+      render();
+    }
+    function ask(title, message, label, fn) {
+      question.innerHTML = `<h2 id="askTitle">${title}</h2><p>${message}</p>${pair(btn('no', '返回'), main('yes', label))}`;
+      accept = fn;
+      question.showModal();
+    }
+    function close() {
+      stack = [];
+      drawer.close();
+    }
+    function back() {
+      stack.pop();
+      if (!stack.length) {
+        close();
+        return;
+      }
+      paint();
+    }
+    function openPanel(fn) {
+      stack.push({ fn, scroll: 0 });
+      paint();
+    }
+    function paint() {
+      const top = stack.at(-1);
+      top.fn();
+      drawer.querySelector('.body').scrollTop = top.scroll;
+    }
+    /** 每层任务保留独立的标题、滚动位置和底栏。 */
+    function panel(title, body, foot = '', step = 0) {
+      const steps = step
+        ? `<div class="signSteps">${['核对影响', '登记收支', '确认退出'].map((t, i) => `<span class="${i < step ? 'done' : ''}">${i + 1} ${t}</span>`).join('')}</div>`
+        : '';
+      drawer.innerHTML = `<div class="sheetHead between"><button data-key="back" aria-label="返回">${icon(19)}</button><h2 id="title" tabindex="-1">${title}</h2><button class="round" data-key="close" aria-label="关闭">${icon(47)}</button></div>${steps}<div data-page-scroll class="body">${body}</div>${foot ? '<div class="bottom">' + foot + '</div>' : ''}`;
+      if (!drawer.open) drawer.showModal();
+      drawer.querySelector('#title').focus();
+    }
+    const field = (name) => drawer.querySelector('[name="' + name + '"]');
+    const form = () =>
+      Object.fromEntries(
+        Array.from(drawer.querySelectorAll('[name]'), (el) => [
+          el.name,
+          el.type === 'number' ? Number(el.value) : el.value,
+        ]),
+      );
+    const valid = () =>
+      [...drawer.querySelectorAll('[name]')].every((el) => el.reportValidity());
+    function saveAndReturn() {
+      render();
+      back();
+    }
+    function render() {
+      section = Math.max(0, routes.indexOf(location.hash.slice(1)));
+      cases.innerHTML = `<header><div class="grow brandMark">${icon(0)} RentalHub</div>${btn('reset', '重置示例')}</header><div class="seg">${titles.map((t, i) => btn('tab' + i, t, i === section ? 'sel' : '')).join('')}</div><div id="scene"></div><p class="hint">交互原型 · 示例业务日 2026-12-28 · 刷新恢复初始状态</p>`;
+      document.querySelector('#scene').innerHTML = [
+        meterPage,
+        flowPage,
+        adminPage,
+      ][section]();
+      if (section === 1) drawRows();
+    }
+    /** 三个入口共用同一份总表与应付状态。 */
+    function meterPage() {
+      return `<div class="between"><h1>公寓总表</h1>${btn('role', viewOnly ? '仅查看 · 切换' : '可办理 · 切换', 'link')}</div><p class="hint">青禾里 · 2026 年 12 月 · 拿房合同 ${contract}</p>
+ ${hero(apt, exitData ? '已退出 · 保留历史记录' : '公寓水电 · 12 月', [
+   ['水表（吨）', meter?.water ?? base?.water ?? '—'],
+   ['电表（度）', meter?.power ?? base?.power ?? '—'],
+   ['本期应付', expense ? money(expense.amount) : '—'],
+ ])}
+ <div class="grid">${tile('meter', 14, '总表详情', '从公寓档案查看用量、费用与历史记录', meter ? '已抄表' : base ? '待抄表' : '缺起始数')}${tile('contract', 82, '拿房合同', '从当前拿房合同进入所属公寓总表', exitData ? '已结束' : '经营中')}${tile('expense', 24, '水电应付', '按房东账单确认费用，回查对应读数', expense ? (expense.paid ? '已付清' : '待付款') : '待核对')}</div>
+ <div class="toolbar">${!meter && !viewOnly && !exitData ? btn('baseline', base ? '体验缺少起始读数' : '恢复起始读数', 'link') : ''}</div>`;
+    }
+    const canEdit = () => !viewOnly && !exitData;
+    const estimate = (r) => round(round(r.wu * r.wp) + round(r.pu * r.pp));
+    const costs = (r) =>
+      line(
+        '水费 · ' + r.wu + ' 吨 × ' + money(r.wp),
+        money(round(r.wu * r.wp)),
+      ) +
+      line(
+        '电费 · ' + r.pu + ' 度 × ' + money(r.pp),
+        money(round(r.pu * r.pp)),
+      ) +
+      line('估算合计', money(estimate(r)), 'total');
+    /** 按公寓经营状态和查看权限决定可用操作。 */
+    function meterPanel() {
+      panel(
+        '公寓总表',
+        hero(
+          apt,
+          contract + ' · 2026 年 12 月',
+          [
+            ['水表（吨）', meter?.water ?? base?.water ?? '—'],
+            ['电表（度）', meter?.power ?? base?.power ?? '—'],
+            ['抄表状态', meter ? '已抄表' : base ? '待抄表' : '待初始化'],
+          ],
+          '',
+          14,
+        ) +
+          note(
+            viewOnly
+              ? '当前岗位仅可查看本栋读数和应付。'
+              : exitData
+                ? '公寓已退出经营，历史记录只读。'
+                : !base
+                  ? '先登记起始读数，才能计算用量。'
+                  : meter
+                    ? '本期已登记 · ' + meter.date
+                    : '上次抄表 2026-11-30，等待本期读数。',
+          ) +
+          card(
+            '<h3>本期水电费用</h3>' +
+              (meter
+                ? costs(meter)
+                : line('水费', '待读数') + line('电费', '待读数')) +
+              line(
+                '房东账单',
+                expense
+                  ? money(expense.amount) +
+                      (expense.paid ? ' · 已付清' : ' · 待付款')
+                  : '待核对',
+              ),
+          ) +
+          actions([
+            canEdit() && [
+              'editMeter',
+              13,
+              !base ? '起始读数' : meter ? '更正读数' : '登记读数',
+              'featured',
+            ],
+            ['expense', 24, '水电应付'],
+            ['history', 94, '抄表记录'],
+          ]),
+      );
+    }
+    /** 每块表分别选择读数衔接方式。 */
+    function meterForm() {
+      const r = meterDraft;
+      panel(
+        !base ? '登记起始读数' : meter ? '更正总表读数' : '登记总表读数',
+        `<h3>${apt} · ${contract}</h3>` +
+          card(
+            input(
+              'date',
+              '抄表日期',
+              r.date,
+              base
+                ? 'type="date" min="2026-12-01" max="2026-12-28"'
+                : 'type="date" min="2026-11-30" max="2026-11-30"',
+            ),
+          ) +
+          ['water', 'power']
+            .map((k, i) => {
+              const unit = i ? '度' : '吨',
+                type = r[k + 'Type'];
+              return card(
+                `<div class="between"><h3>${i ? '电表' : '水表'} · ${i ? 'E01' : 'W01'}</h3><small>${base ? '上期 ' + base[k] + ' ' + unit : '初始表盘值'}</small></div>` +
+                  (base
+                    ? choice(
+                        k + 'Type',
+                        '读数衔接',
+                        ['正常', '换表', '回零'],
+                        type,
+                      )
+                    : '') +
+                  (base && type !== '正常'
+                    ? pair(
+                        input(
+                          k + 'Old',
+                          type === '换表' ? '旧表终值' : '回零边界',
+                          r[k + 'Old'] ?? base[k],
+                        ),
+                        input(
+                          k + 'New',
+                          '新表底数',
+                          type === '回零' ? 0 : (r[k + 'New'] ?? 0),
+                          type === '回零'
+                            ? 'type="number" readonly'
+                            : 'type="number" min="0" step="0.01"',
+                        ),
+                      )
+                    : '') +
+                  (base
+                    ? pair(
+                        input(k, '本期读数（' + unit + '）', r[k]),
+                        input(
+                          i ? 'pp' : 'wp',
+                          '单价（元 / ' + unit + '）',
+                          i ? r.pp : r.wp,
+                        ),
+                      )
+                    : input(k, '起始读数（' + unit + '）', r[k])),
+              );
+            })
+            .join('') +
+          (base
+            ? card(
+                '<div id="estimate" aria-live="polite"></div>' +
+                  (meter || r.waterType !== '正常' || r.powerType !== '正常'
+                    ? input(
+                        'reason',
+                        '变更原因',
+                        r.reason || '',
+                        'maxlength="100" pattern=".*[^ ].*"',
+                      )
+                    : '') +
+                  '<small>按本期输入的单价估算。登记后仍需按房东账单确认应付。</small>',
+              )
+            : ''),
+        btn('back', '返回') +
+          main('saveMeter', meter ? '核对更正' : '确认登记'),
+      );
+      if (base) calculate();
+    }
+    /** 换表前后分别核对区间，起止值异常时不展示估算。 */
+    function calculate() {
+      const r = form();
+      for (const k of ['water', 'power']) {
+        const normal = r[k + 'Type'] === '正常';
+        const old = normal ? base[k] : r[k + 'Old'],
+          start = normal ? base[k] : r[k + 'New'];
+        field(k).min = start;
+        if (!normal) field(k + 'Old').min = base[k];
+        r[k === 'water' ? 'wu' : 'pu'] = round(old - base[k] + r[k] - start);
+      }
+      const ok = [...drawer.querySelectorAll('input[type=number]')].every(
+        (el) => el.validity.valid,
+      );
+      document.querySelector('#estimate').innerHTML = ok
+        ? costs(r)
+        : '<p class="danger">请检查起止读数与单价，终值不能小于起值。</p>';
+      return r;
+    }
+    /** 并列展示估算与实际应付，更正读数不会覆盖已付金额。 */
+    function expensePanel() {
+      panel(
+        '水电应付',
+        hero(
+          apt,
+          contract + ' · 2026 年 12 月',
+          [
+            ['估算金额', meter ? money(estimate(meter)) : '—'],
+            ['账单金额', expense ? money(expense.amount) : '—'],
+            ['状态', expense ? (expense.paid ? '已付清' : '待付款') : '待确认'],
+          ],
+          'invoiceSummary',
+          24,
+        ) +
+          (meter
+            ? card(
+                costs(meter) +
+                  (expense
+                    ? line(
+                        '账单与估算差额',
+                        plus(round(expense.amount - estimate(meter))),
+                      ) + line('账单说明', safe(expense.note || '—'))
+                    : ''),
+              )
+            : note('本月尚未抄表，请先核对总表读数。')) +
+          (expense?.paid
+            ? note('已登记付款。读数更正保留原付款，差额另行核对。')
+            : '') +
+          actions([
+            ['meter', 14, '总表详情'],
+            meter &&
+              canEdit() &&
+              !expense?.paid && [
+                'bill',
+                13,
+                expense ? '调整应付' : '确认应付',
+                'featured',
+              ],
+            expense && !expense.paid && canEdit() && ['pay', 106, '登记付款'],
+          ]),
+      );
+    }
+    /** 房东账单金额偏离读数估算时需要填写说明。 */
+    function billPanel() {
+      const r = expenseDraft;
+      panel(
+        '核对房东账单',
+        card(
+          '<h3>青禾里 · 12 月水电费</h3>' +
+            costs(meter) +
+            input(
+              'amount',
+              '实际应付（元）',
+              r.amount,
+              'type="number" min="0.01" step="0.01"',
+            ) +
+            input(
+              'note',
+              '账单说明（差额必填）',
+              r.note || '',
+              'maxlength="100"',
+            ),
+        ) + note('确认后保存一张待付单，不会登记实际付款。'),
+        main('saveBill', '确认应付'),
+      );
+      field('note').required =
+        Number(field('amount').value) !== estimate(meter);
+    }
+    /** 按登记顺序回查当时的表盘值与费用。 */
+    function historyPanel() {
+      panel(
+        '抄表记录',
+        card(
+          '<h3>青禾里 · ' +
+            contract +
+            '</h3>' +
+            logs
+              .map((r, i) =>
+                row(
+                  'log' + i,
+                  r.action + ' · ' + r.date,
+                  '水 ' + r.water + ' 吨 · 电 ' + r.power + ' 度',
+                  r.wu != null ? money(estimate(r)) : '',
+                ),
+              )
+              .join('') +
+            (base
+              ? line(
+                  '2026-11-30 · 期初',
+                  base.water + ' 吨 / ' + base.power + ' 度',
+                )
+              : '<small>暂无抄表记录</small>'),
+        ),
+      );
+    }
+
+    /** 月份、筛选和收支方向保持到返回列表后。 */
+    function flowPage() {
+      const monthLabel =
+        filter.from.endsWith('-01') &&
+        filter.from.slice(0, 7) === filter.to.slice(0, 7) &&
+        filter.to === endOfMonth(filter.from)
+          ? filter.from.slice(0, 7).replace('-', ' 年 ') + ' 月'
+          : filter.from + ' 至 ' + filter.to;
+      return `<div class="between"><h1>收支流水</h1>${btn('manual', '登记支出')}</div><div class="toolbar">${btn('prev', icon(19), 'round prev')}<b class="grow">${monthLabel}</b>${btn('next', icon(19), 'round')}</div>
+ <div id="totals"></div><div class="toolbar"><input id="query" type="search" placeholder="公寓、房间或交易摘要" aria-label="搜索收支流水" value="${safe(filter.q)}">${btn('filter', icon(31) + (filter.building !== '全部公寓' || filter.kind !== '全部类型' || filter.method !== '全部方式' ? '已筛选' : '筛选'))}</div>
+ <div class="seg">${['全部收支', '收入', '支出'].map((t) => btn(t, t, filter.direction === t ? 'sel' : '')).join('')}</div>
+ <div id="rows" class="flow"></div><div class="toolbar">${btn('fail', failed ? '恢复全部公寓' : '体验单栋读取失败', 'link')}${btn('clear', '清空筛选', 'link')}</div>`;
+    }
+    function endOfMonth(date) {
+      const [y, m] = date.split('-').map(Number);
+      return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    }
+    function shift(by) {
+      const [y, m] = filter.from.split('-').map(Number);
+      filter.from = new Date(Date.UTC(y, m - 1 + by, 1))
+        .toISOString()
+        .slice(0, 10);
+      filter.to = endOfMonth(filter.from);
+      limit = 5;
+      render();
+    }
+    /** 所有筛选共用一个结果集，汇总不受加载行数影响。 */
+    function drawRows() {
+      const partial = failed && filter.building !== apt;
+      const data = txns
+        .filter(
+          (r) =>
+            r.date >= filter.from &&
+            r.date <= filter.to &&
+            (!failed || r.building !== other) &&
+            (filter.direction === '全部收支' ||
+              (r.amount > 0 ? '收入' : '支出') === filter.direction) &&
+            (filter.kind === '全部类型' || r.kind === filter.kind) &&
+            (filter.method === '全部方式' || r.method === filter.method) &&
+            (filter.building === '全部公寓' ||
+              r.building === filter.building) &&
+            (r.building + r.subject + r.kind + r.method).includes(
+              filter.q.trim(),
+            ),
+        )
+        .sort(
+          (a, b) =>
+            (b.date + b.time).localeCompare(a.date + a.time) || b.id - a.id,
+        );
+      const incoming = data.reduce((s, r) => s + Math.max(r.amount, 0), 0),
+        outgoing = data.reduce((s, r) => s - Math.min(r.amount, 0), 0);
+      document.querySelector('#totals').innerHTML = partial
+        ? card(
+            note('云庭读取失败，当前结果不完整，已暂停显示合计。') +
+              btn('retry', '重新读取'),
+          )
+        : hero(
+            filter.building,
+            filter.kind + ' · ' + filter.method + ' · ' + data.length + ' 笔',
+            [
+              ['收入', money(incoming)],
+              ['支出', money(outgoing)],
+              ['净收支', plus(round(incoming - outgoing))],
+            ],
+            'invoiceSummary',
+            12,
+          );
+      const days = new Map();
+      for (const r of data.slice(0, limit)) {
+        if (!days.has(r.date)) days.set(r.date, []);
+        days
+          .get(r.date)
+          .push(
+            btn(
+              'txn' + r.id,
+              `<span class="grow"><b>${safe(r.subject)} · ${r.kind}</b><small>${r.building} · ${r.method} · ${r.time}</small></span><b class="tail ${r.amount > 0 ? 'income' : ''}">${plus(r.amount)}</b><span class="arrow">${icon(19)}</span>`,
+              'list',
+            ),
+          );
+      }
+      document.querySelector('#rows').innerHTML =
+        [...days]
+          .map(
+            ([day, items]) =>
+              `<h3>${day}</h3><div class="card">${items.join('')}</div>`,
+          )
+          .join('') +
+        (data.length > limit
+          ? btn('more', '加载更多 · 已显示 ' + limit + ' / ' + data.length)
+          : data.length
+            ? '<small>已显示全部匹配记录</small>'
+            : card('暂无匹配流水' + btn('clear', '重置筛选')));
+    }
+    /** 一次应用日期、公寓、交易类型和收付方式。 */
+    function filters() {
+      panel(
+        '筛选收支流水',
+        card(
+          pair(
+            input('from', '开始日期', filter.from, 'type="date"'),
+            input('to', '结束日期', filter.to, 'type="date"'),
+          ) +
+            choice(
+              'building',
+              '所属公寓',
+              ['全部公寓', apt, other],
+              filter.building,
+            ) +
+            choice(
+              'kind',
+              '交易类型',
+              ['全部类型', ...new Set(txns.map((r) => r.kind))],
+              filter.kind,
+            ) +
+            choice(
+              'method',
+              '支付方式',
+              [
+                '全部方式',
+                ...new Set([...payMethods, ...txns.map((r) => r.method)]),
+              ],
+              filter.method,
+            ),
+        ) + note('按资金实际发生日期筛选。跨月退款列在退款发生月。'),
+        btn('clear', '重置') + main('apply', '应用筛选'),
+      );
+    }
+    const links = (r) => txns.filter((x) => x.origin === r.id);
+    const available = (r) =>
+      round(r.amount + links(r).reduce((n, x) => n + x.amount, 0));
+    /** 从反向流水可回到原单，纠错操作仅从原收款发起。 */
+    function transaction(r) {
+      const children = links(r),
+        sale = r.kind === '租客收款',
+        remaining = available(r);
+      const reversed = children.some((x) => x.kind === '收款冲正');
+      panel(
+        '流水详情',
+        `<div class="aptSummary invoiceSummary"><small>${r.kind} · ${reversed ? '已冲正' : sale && children.length ? (remaining ? '部分退款' : '已退清') : '已登记'}</small><strong class="amountDue">${plus(r.amount)}</strong><small>${r.date} · ${r.time} · ${r.building}</small></div>` +
+          card(
+            line('交易对象', safe(r.subject)) +
+              line('流水编号', 'LS-' + r.id.toString().padStart(6, '0')) +
+              line('收付方式', r.method) +
+              line('经办人', '经营主管') +
+              (r.reason ? line('办理说明', safe(r.reason)) : ''),
+          ) +
+          (sale
+            ? card(
+                '<h3>原款分配</h3>' +
+                  line('房租', money(r.id === 1 ? 1500 : r.amount)) +
+                  (r.id === 1
+                    ? line('水电费用', '¥200') + line('预付款', '¥100')
+                    : '') +
+                  line(
+                    reversed ? '已冲正' : '累计退款',
+                    money(round(r.amount - remaining)),
+                  ) +
+                  line('可退余额', money(remaining), 'total'),
+              )
+            : '') +
+          (r.kind === '水电支出'
+            ? card(row('expense', '查看关联应付', contract + ' · 12 月水电'))
+            : '') +
+          (r.origin
+            ? card(
+                row(
+                  'txn' + r.origin,
+                  '查看原收款',
+                  txns.find((t) => t.id === r.origin).date,
+                  'LS-' + String(r.origin).padStart(6, '0'),
+                ),
+              )
+            : '') +
+          (children.length
+            ? card(
+                '<h3>关联流水</h3>' +
+                  children
+                    .map((x) =>
+                      row('txn' + x.id, x.kind, x.date, plus(x.amount)),
+                    )
+                    .join(''),
+              )
+            : '') +
+          (sale && remaining > 0
+            ? actions([
+                ['refund' + r.id, 12, '原款退款'],
+                !children.length && ['reverse' + r.id, 105, '收款冲正', 'risk'],
+              ])
+            : ''),
+      );
+    }
+    /** 区分实际退还与误记冲正。 */
+    function correction(reverse) {
+      const r = selected;
+      panel(
+        reverse ? '收款冲正' : '办理原款退款',
+        card(
+          '<h3>' +
+            r.building +
+            ' · ' +
+            r.subject +
+            '</h3>' +
+            line('原收款', money(r.amount)) +
+            line('可退余额', money(available(r))) +
+            (reverse
+              ? ''
+              : input(
+                  'amount',
+                  '实际退款（元）',
+                  available(r),
+                  'type="number" min="0.01" step="0.01" max="' +
+                    available(r) +
+                    '"',
+                ) + choice('method', '退款方式', payMethods, r.method)) +
+            input(
+              'reason',
+              reverse ? '冲正原因' : '退款说明',
+              '',
+              'maxlength="80" pattern=".*[^ ].*"',
+            ),
+        ) +
+          note(
+            reverse
+              ? '仅用于误记收款。整笔生成相反金额的流水，原交易保留。'
+              : '按实际退款金额登记，先退预付款，再逆序退回分摊。',
+          ),
+        main(
+          reverse ? 'reverseOK' : 'refundOK',
+          reverse ? '核对冲正' : '核对退款',
+        ),
+      );
+    }
+    /** 本示例仅登记当天已付的经营支出。 */
+    function manual() {
+      panel(
+        '登记支出',
+        card(
+          choice('building', '公寓', [apt, other], apt) +
+            input(
+              'subject',
+              '支出事项',
+              '',
+              'maxlength="40" pattern=".*[^ ].*"',
+            ) +
+            input(
+              'amount',
+              '实付金额（元）',
+              '',
+              'type="number" step="0.01" min="0.01"',
+            ) +
+            choice('method', '付款方式', payMethods, '银行转账'),
+        ) + note('示例仅演示当日已付款支出。'),
+        main('manualOK', '核对付款'),
+      );
+    }
+    function adminPage() {
+      return `<h1>公寓管理</h1><p class="hint">查看经营状态，选择要办理的公寓。</p>
+ <div class="grid">${tile('contract', 82, apt, '12 间房 · ' + contract, exitData ? '已退出' : '经营中')}${removed ? '' : tile('data', 17, '云庭 · 误录副本', '6 间房 · YT-002', '待经营')}</div>
+ <div class="toolbar">${!exitData ? btn('change', change ? '已开启影响变化模拟' : '体验退出前数据变化', 'link') : ''}${removed ? '<small>误录副本已删除 · 正常经营的云庭仍保留</small>' : ''}</div>
+ ${card('<h3>办理说明</h3>' + line('退出经营', '结束在履租约，保留历史账款') + line('误录删除', '永久清除指定公寓及其经营数据'))}`;
+    }
+    /** 退出经营后只保留回查入口。 */
+    function contractPanel() {
+      panel(
+        '拿房合同',
+        hero(
+          apt,
+          contract + ' · 2025-01-01 至 2027-12-31',
+          [
+            ['经营状态', exitData ? '已退出' : '经营中'],
+            ['房间', '12 间'],
+            ['占用', exitData ? '0 间' : '5 间'],
+          ],
+          'leaseSummary',
+          82,
+        ) +
+          (exitData
+            ? card(
+                line('实际退出', exitData.date.replace('T', ' ')) +
+                  line('结算收入', money(exitData.income)) +
+                  line('结算支出', money(exitData.expense)),
+              ) + note('已停止经营。原账款、押金及预付款继续保留。')
+            : note('当前合同已接管，退出将影响整栋房间及在履租约。')) +
+          actions([
+            ['meter', 14, '公寓总表'],
+            ['expense', 24, '水电应付'],
+            section === 2 && !exitData && ['exit', 105, '退出经营', 'risk'],
+          ]),
+      );
+    }
+    const impact = () =>
+      card(
+        '<h3>青禾里 · ' +
+          contract +
+          '</h3>' +
+          line('将结束租约', '5 份') +
+          line('将释放占用', '5 间') +
+          line('将取消计划', '退房 1 份 · 换房 1 份') +
+          line('未收账款', money(sum(2) + preview)) +
+          line('押金余额', money(sum(3))) +
+          line('预付款余额', money(sum(4))),
+      );
+    /** 核对即将释放的占用、待办计划及保留余额。 */
+    function exitStart() {
+      panel(
+        '退出经营',
+        impact() +
+          note(
+            '包括已到期仍占房和待入住租约。退出后整栋 12 间房停止经营，不自动结清租客账款。',
+          ) +
+          actions([
+            ['leases', 82, '在履租约'],
+            ['balances', 24, '未结账款'],
+          ]) +
+          (preview
+            ? '<p class="danger">核对期间新增 ¥80 应收，已更新影响范围，请重新核对。</p>'
+            : ''),
+        btn('back', '返回') + main('exitNext', '下一步 · 登记收支'),
+        1,
+      );
+    }
+    /** 退出收入和支出分别填写。 */
+    function exitAmount() {
+      const d = exitDraft;
+      panel(
+        '退出经营',
+        card(
+          '<h3>青禾里 · ' +
+            contract +
+            '</h3>' +
+            input(
+              'date',
+              '实际退出时间（北京时间）',
+              d.date,
+              'type="datetime-local" max="2026-12-28T18:00" min="2025-01-01T00:00"',
+            ) +
+            input('income', '退出结算收入（元）', d.income) +
+            input('expense', '退出结算支出（元）', d.expense),
+        ) + note('按实际收支分别登记，租客押金和欠款不参与抵扣。'),
+        btn('back', '上一步') + main('exitReview', '核对退出经营'),
+        2,
+      );
+    }
+    /** 展示最后核对的金额及影响范围。 */
+    function exitReview() {
+      const d = exitDraft;
+      panel(
+        '核对退出经营',
+        card(
+          line('退出时间', d.date.replace('T', ' ')) +
+            line('实际收入', money(d.income)) +
+            line('实际支出', money(d.expense)) +
+            line('结算净收支', plus(round(d.income - d.expense)), 'total'),
+        ) +
+          impact() +
+          note(
+            '确认后终止当前拿房合同，结束所有在履租约并释放占用。历史合同和资金余额将保留。',
+          ),
+        btn('back', '返回修改') + main('exitOK', '确认整栋退出'),
+        3,
+      );
+    }
+    const duplicate = '云庭 · 误录副本';
+    function dataPanel() {
+      panel(
+        '公寓数据管理',
+        hero(duplicate, 'YT-002 · 待经营', [
+          ['房间', '6 间'],
+          ['在履租约', '0 份'],
+          ['拿房合同', '1 份'],
+        ]) +
+          note('当前选择为误录副本。正常经营的云庭属于另一栋独立公寓。') +
+          actions([['remove', 105, '误录删除', 'risk']]),
+      );
+    }
+    /** 仅在名称和影响范围均确认后启用最终确认。 */
+    function removePanel() {
+      panel(
+        '删除误录公寓',
+        card(
+          '<h3 class="danger">永久删除 · ' +
+            duplicate +
+            '</h3>' +
+            line('公寓编号', 'YT-002') +
+            line('房间 / 拿房合同', '6 间 / 1 份') +
+            line('租约 / 预订', '2 份 / 1 笔') +
+            line('账单 / 收付款', '12 笔 / 8 笔') +
+            line('押金 / 退出记录', '2 笔 / 0 条') +
+            line('工单 / 抄表', '1 条 / 10 条'),
+        ) +
+          note(
+            '以上经营数据会被永久清除，无法撤销。保留房东、租客和账号资料，其他公寓不受影响。',
+          ) +
+          card(
+            input('name', '输入完整公寓名称确认', '', 'autocomplete="off"') +
+              '<label class="check"><input name="agree" type="checkbox" required>我已核对公寓编号和永久删除范围</label>',
+          ),
+        btn('back', '取消') +
+          '<button class="primary" style="background:var(--danger);color:white" data-key="delete" disabled>永久删除公寓</button>',
+      );
+    }
+
+    function go(fn) {
+      const index = stack.findIndex((x) => x.fn === fn);
+      if (index >= 0) {
+        stack.splice(index + 1);
+        paint();
+      } else openPanel(fn);
+    }
+    function newTxn(r) {
+      txns.push({
+        ...r,
+        id: txns.length + 1,
+        date: r.date ?? today,
+        time: r.time ?? '17:' + String(txns.length).padStart(2, '0'),
+      });
+    }
+    /** 更正保留原读数，要求填写本次变更原因。 */
+    function startMeter() {
+      meterDraft = meter
+        ? { ...meter, reason: '' }
+        : !base
+          ? { ...previous, date: '2026-11-30' }
+          : {
+              date: today,
+              water: 1380,
+              power: 9450,
+              wp: 4,
+              pp: 0.8,
+              waterType: '正常',
+              powerType: '正常',
+            };
+      openPanel(meterForm);
+    }
+    /** 核对成功后更新总表，不自动创建应付。 */
+    function saveMeter() {
+      const r = base ? calculate() : form();
+      if (!valid()) return;
+      ask(
+        base ? '核对本期读数' : '核对起始读数',
+        apt +
+          ' · ' +
+          contract +
+          '\n水表 ' +
+          r.water +
+          ' 吨 · 电表 ' +
+          r.power +
+          ' 度' +
+          (base ? '\n预计费用 ' + money(estimate(r)) : '') +
+          (expense ? '\n原应付及已付金额保留，请另行核对差额。' : ''),
+        '确认保存',
+        () => {
+          if (!base) base = r;
+          else {
+            logs.unshift({ ...r, action: meter ? '更正' : '登记' });
+            meter = r;
+          }
+          saveAndReturn();
+        },
+      );
+    }
+    /** 同一账期的调整保留单一应付。 */
+    function saveBill() {
+      const r = form();
+      if (!valid()) return;
+      ask(
+        '确认水电应付',
+        apt +
+          ' · 2026 年 12 月\n估算 ' +
+          money(estimate(meter)) +
+          ' · 实际应付 ' +
+          money(r.amount),
+        '确认保存',
+        () => {
+          expense = r;
+          saveAndReturn();
+        },
+      );
+    }
+    /** 追加关联的反向交易，原收款不变。 */
+    function correctTxn(reverse) {
+      if (!valid()) return;
+      const r = selected,
+        f = form();
+      const amount = reverse ? r.amount : f.amount;
+      ask(
+        reverse ? '确认整笔冲正' : '确认已退款',
+        r.building +
+          ' · ' +
+          r.subject +
+          '\n' +
+          money(amount) +
+          ' · ' +
+          (reverse ? r.method : f.method),
+        '确认登记',
+        () => {
+          newTxn({
+            building: r.building,
+            subject: r.subject,
+            amount: -amount,
+            kind: reverse ? '收款冲正' : '原款退款',
+            origin: r.id,
+            method: reverse ? r.method : f.method,
+            reason: f.reason,
+          });
+          saveAndReturn();
+        },
+      );
+    }
+    /** 模拟影响范围发生变化时退回核对页，保留收支输入。 */
+    function postExit() {
+      if (change) {
+        change = false;
+        preview = 80;
+        stack.splice(-2);
+        paint();
+        render();
+        return;
+      }
+      ask(
+        '退出青禾里',
+        '将结束 5 份租约并释放 5 间房，未结款项继续保留。\n收入 ' +
+          money(exitDraft.income) +
+          ' · 支出 ' +
+          money(exitDraft.expense),
+        '确认退出',
+        () => {
+          exitData = { ...exitDraft };
+          for (const [kind, amount] of [
+            ['退出收入', exitData.income],
+            ['退出支出', -exitData.expense],
+          ]) {
+            if (amount)
+              newTxn({
+                kind,
+                amount,
+                building: apt,
+                subject: contract,
+                date: exitData.date.slice(0, 10),
+                time: exitData.date.slice(11),
+                method: '未指定',
+              });
+          }
+          stack.splice(1);
+          paint();
+          render();
+        },
+      );
+    }
+    const screens = {
+      meter: meterPanel,
+      contract: contractPanel,
+      expense: expensePanel,
+      history: historyPanel,
+      filter: filters,
+      manual,
+      data: dataPanel,
+      remove: removePanel,
+    };
+    const commands = {
+      back,
+      close,
+      yes: () => {
+        question.close();
+        accept();
+      },
+      no: () => question.close(),
+      reset,
+      role: () => {
+        viewOnly = !viewOnly;
+        render();
+      },
+      baseline: () => {
+        base = base ? null : { ...previous };
+        render();
+      },
+      editMeter: startMeter,
+      saveMeter,
+      bill: () => {
+        expenseDraft = expense ?? { amount: estimate(meter) };
+        openPanel(billPanel);
+      },
+      saveBill,
+      pay: () =>
+        openPanel(() =>
+          panel(
+            '登记水电付款',
+            card(
+              line('应付对象', '青禾里 · 12 月水电') +
+                line('实际付款', money(expense.amount)) +
+                choice('method', '付款方式', payMethods, '银行转账'),
+            ),
+            main('paid', '确认已付款'),
+          ),
+        ),
+      paid: () => {
+        const method = form().method;
+        ask(
+          '核对实际付款',
+          '青禾里 · ' + method + ' · ' + money(expense.amount),
+          '确认付款',
+          () => {
+            expense.paid = true;
+            newTxn({
+              building: apt,
+              subject: '总表水电',
+              method,
+              kind: '水电支出',
+              amount: -expense.amount,
+            });
+            saveAndReturn();
+          },
+        );
+      },
+      prev: () => shift(-1),
+      next: () => shift(1),
+      clear: () => {
+        close();
+        filter = normalFilter();
+        limit = 5;
+        render();
+      },
+      fail: () => {
+        failed = !failed;
+        render();
+      },
+      retry: () => {
+        failed = false;
+        render();
+      },
+      more: () => {
+        limit += 5;
+        drawRows();
+      },
+      apply: () => {
+        field('to').min = field('from').value;
+        if (!valid()) return;
+        Object.assign(filter, form());
+        limit = 5;
+        close();
+        render();
+      },
+      reverseOK: () => correctTxn(true),
+      refundOK: () => correctTxn(false),
+      manualOK: () => {
+        if (!valid()) return;
+        const r = form();
+        ask(
+          '确认实际付款',
+          r.building +
+            ' · ' +
+            safe(r.subject) +
+            '\n' +
+            money(r.amount) +
+            ' · ' +
+            r.method,
+          '确认登记',
+          () => {
+            newTxn({ ...r, kind: '经营支出', amount: -r.amount });
+            close();
+            filter = normalFilter();
+            limit = 5;
+            render();
+          },
+        );
+      },
+      change: () => {
+        change = !change;
+        render();
+      },
+      exit: () => {
+        exitDraft = { date: '2026-12-28T17:30', income: 3000, expense: 650 };
+        openPanel(exitStart);
+      },
+      leases: () =>
+        openPanel(() =>
+          panel(
+            '受影响租约',
+            card(
+              leaseRows
+                .map(([no, state]) => line(apt + ' · ' + no + ' 室', state))
+                .join(''),
+            ),
+          ),
+        ),
+      balances: () =>
+        openPanel(() =>
+          panel(
+            '未结账款',
+            leaseRows
+              .map(([no, state, due, bond, credit]) =>
+                card(
+                  '<h3>' +
+                    no +
+                    ' 室 · ' +
+                    state +
+                    '</h3>' +
+                    line(
+                      '未收账款',
+                      money(due + (no === '301' ? preview : 0)),
+                    ) +
+                    line('押金余额', money(bond)) +
+                    line('预付款余额', money(credit)),
+                ),
+              )
+              .join(''),
+          ),
+        ),
+      exitNext: () => openPanel(exitAmount),
+      exitReview: () => {
+        if (valid()) openPanel(exitReview);
+      },
+      exitOK: postExit,
+      delete: () => {
+        if (!valid() || field('name').value !== duplicate) return;
+        ask(
+          '永久删除误录公寓',
+          duplicate + ' · YT-002\n仅删除示例副本，确认后此副本将从列表移除。',
+          '确认永久删除',
+          () => {
+            removed = true;
+            close();
+            render();
+          },
+        );
+      },
+    };
+    /** 详情、记录和办理使用同一返回栈。 */
+    function dispatch(key) {
+      if (stack.length && !question.open)
+        stack.at(-1).scroll = drawer.querySelector('.body').scrollTop;
+      if (screens[key]) return go(screens[key]);
+      if (commands[key]) return commands[key]();
+      if (key.startsWith('tab')) {
+        location.hash = routes[Number(key.slice(3))];
+        return;
+      }
+      if (['全部收支', '收入', '支出'].includes(key)) {
+        filter.direction = key;
+        limit = 5;
+        render();
+        return;
+      }
+      if (key.startsWith('log')) {
+        const r = logs[Number(key.slice(3))];
+        openPanel(() =>
+          panel(
+            '总表读数详情',
+            card(
+              line('抄表日期', r.date) +
+                line('水表 · ' + r.waterType, r.water + ' 吨') +
+                line('电表 · ' + r.powerType, r.power + ' 度') +
+                costs(r) +
+                (r.reason ? line('变更原因', safe(r.reason)) : ''),
+            ),
+          ),
+        );
+        return;
+      }
+      const match = key.match(/^(txn|refund|reverse)([0-9]+)$/);
+      if (match) {
+        const r = txns.find((x) => x.id === Number(match[2]));
+        if (match[1] === 'txn') {
+          const existing = stack.findIndex((x) => x.transactionId === r.id);
+          if (existing >= 0) {
+            stack.splice(existing + 1);
+            paint();
+          } else {
+            openPanel(() => transaction(r));
+            stack.at(-1).transactionId = r.id;
+          }
+        } else {
+          selected = r;
+          openPanel(() => correction(match[1] === 'reverse'));
+        }
+      }
+    }
+    document.addEventListener('click', (e) => {
+      const k = e.target.closest('[data-key]')?.dataset.key;
+      if (k) dispatch(k);
+    });
+    cases.addEventListener('input', (e) => {
+      if (e.target.id === 'query') {
+        filter.q = e.target.value;
+        limit = 5;
+        drawRows();
+      }
+    });
+    drawer.addEventListener('input', (e) => {
+      const fn = stack.at(-1)?.fn,
+        k = e.target.name;
+      if (fn === meterForm && base) {
+        if (k.endsWith('Type')) {
+          meterDraft = { ...meterDraft, ...form() };
+          stack.at(-1).scroll = drawer.querySelector('.body').scrollTop;
+          paint();
+        } else calculate();
+      }
+      if (fn === billPanel)
+        field('note').required =
+          Number(field('amount').value) !== estimate(meter);
+      if (fn === exitAmount) exitDraft = form();
+      if (fn === removePanel)
+        drawer.querySelector('[data-key=delete]').disabled =
+          field('name').value !== duplicate || !field('agree').checked;
+    });
+    drawer.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      back();
+    });
+    window.addEventListener('hashchange', () => {
+      question.close();
+      close();
+      render();
+    });
+    reset();
+  </script>
+</html>

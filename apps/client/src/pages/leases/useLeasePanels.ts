@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { StepDefinition } from '../../components/ui';
 const checkoutSteps = [
   { id: 'readings', label: '水电抄表' },
@@ -7,7 +7,6 @@ const checkoutSteps = [
 ];
 const flows: Record<string, StepDefinition[]> = {
   退房结算: checkoutSteps,
-  终止租约: checkoutSteps,
   办理换房: [
     { id: 'room', label: '选择换入房间' },
     { id: 'handover', label: '换房交接' },
@@ -20,6 +19,7 @@ const flows: Record<string, StepDefinition[]> = {
 
 /** 两个入口使用同一套合同和结算返回层级。 */
 export function useLeasePanels(initial: string[] = []) {
+  const checkoutBack = useRef<(() => void) | null>(null);
   const [trail, setTrail] = useState<string[]>(initial);
   const panel = trail.at(-1) ?? '租约详情';
   function setPanel(name: string) {
@@ -38,7 +38,8 @@ export function useLeasePanels(initial: string[] = []) {
   }
   const labels = flows[panel];
   function back() {
+    if (checkoutBack.current) return checkoutBack.current();
     setTrail((current) => current.slice(0, -1));
   }
-  return { panel, trail, labels, back, setPanel, setTrail };
+  return { panel, trail, labels, back, checkoutBack, setPanel, setTrail };
 }

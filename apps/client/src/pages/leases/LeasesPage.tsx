@@ -50,9 +50,8 @@ export default function LeasesPage() {
   const [detail, setDetail] = useState<LeaseSelection | undefined>(() =>
     from?.id && can(from.apartmentId, 'lease:view') ? from : undefined,
   );
-  const { panel, trail, labels, back, setPanel, setTrail } = useLeasePanels(
-    detail && from?.history ? ['办理记录'] : [],
-  );
+  const { panel, trail, labels, back, checkoutBack, setPanel, setTrail } =
+    useLeasePanels(detail && from?.history ? ['办理记录'] : []);
   const [status, setStatus] = useState('OCCUPIED');
   const [selectedApartment, setApartment] = useState('');
   const [keyword, search] = useState('');
@@ -155,13 +154,18 @@ export default function LeasesPage() {
       />
       {detail && page ? (
         <TaskDrawer
-          grouped={['租约详情', '押金详情', '押金记录', '临时收费'].includes(
-            panel,
-          )}
+          grouped={[
+            '租约详情',
+            '押金详情',
+            '押金记录',
+            '临时收费',
+            '退房结算',
+            '结算详情',
+          ].includes(panel)}
           progress={labels ? { steps: labels, current: 0 } : undefined}
           title={panel}
           onBack={
-            (directory || ledger) && trail.length === 1
+            (directory || ledger) && trail.length === 1 && panel !== '退房结算'
               ? close
               : panel !== '租约详情'
                 ? back
@@ -178,6 +182,7 @@ export default function LeasesPage() {
             key={detail.apartmentId + detail.id}
             row={detail}
             panel={panel}
+            checkoutBack={checkoutBack}
             back={back}
             setPanel={setPanel}
             openRelated={(id) =>
@@ -191,18 +196,6 @@ export default function LeasesPage() {
           <TaskDrawer
             grouped
             bodyClassName={ledger && !directory ? 'tw:p-0' : undefined}
-            progress={
-              directory === 'CHECKOUT'
-                ? {
-                    steps: [
-                      { id: 'lease', label: '选择租约' },
-                      { id: 'settlement', label: '交接结算' },
-                      { id: 'review', label: '核对结算' },
-                    ],
-                    current: 0,
-                  }
-                : undefined
-            }
             title={
               directory
                 ? directories[directory]

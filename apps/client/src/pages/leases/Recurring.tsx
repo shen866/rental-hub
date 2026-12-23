@@ -20,7 +20,6 @@ import {
   Choice,
   FormItem,
   Note,
-  TextInput,
   useConfirmation,
   useDrawerBusy,
   useSuccess,
@@ -28,6 +27,7 @@ import {
 import { money } from '../../lib/money';
 import { read, useRead } from '../../lib/operations';
 
+import { MonthlyFees } from './MonthlyFees';
 type Task = Pick<Action, 'icon' | 'label'> & {
   render: (close: () => void) => ReactNode;
 };
@@ -47,6 +47,8 @@ export default function Recurring({
   const { id } = lease;
   const manage = lease.canSettle && can(apartmentId, 'bill:manage');
   const [openTask, setOpenTask] = useState<string>();
+  const startDate =
+    today < lease.startDate.slice(0, 10) ? lease.startDate.slice(0, 10) : today;
   const query = useRead(
     apartmentId,
     ['lease-fees', id],
@@ -70,10 +72,7 @@ export default function Recurring({
           {
             name: read(input, 'name'),
             monthlyAmount: Number(input.get('amount')),
-            startDate:
-              today < lease.startDate.slice(0, 10)
-                ? lease.startDate.slice(0, 10)
-                : today,
+            startDate,
           },
           request,
         );
@@ -99,20 +98,25 @@ export default function Recurring({
             onSubmit={(e) => {
               e.preventDefault();
               const form = e.currentTarget;
-              if (!save.isPending)
-                save.mutate(new FormData(form), {
-                  onSuccess: close,
-                });
+              if (save.isPending) return;
+              const data = new FormData(form);
+              void ask(
+                read(data, 'name') +
+                  ' · 每月 ' +
+                  money(Number(data.get('amount'))) +
+                  '，确认增加约定费用？',
+                { title: '核对费用', action: '确认增加' },
+              ).then((ok) => {
+                if (ok && form.isConnected)
+                  save.mutate(data, { onSuccess: close });
+              });
             }}
           >
-            <TextInput label="费用名称" name="name" required maxLength={50} />
-            <TextInput
-              label="每月金额"
-              name="amount"
-              required
-              type="number"
-              step=".01"
-              min=".01"
+            <MonthlyFees
+              rows={[
+                { key: 'charge', nameField: 'name', amountField: 'amount' },
+              ]}
+              hint={'可自定义费用名称，' + startDate + ' 起生效。'}
             />
             <DrawerFooter>
               <Button type="submit" disabled={save.isPending}>
@@ -215,6 +219,7 @@ export default function Recurring({
       {current &&
         createPortal(
           <Drawer
+            grouped
             title={current.label}
             onBack={close}
             onClose={close}

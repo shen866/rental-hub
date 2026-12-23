@@ -1,11 +1,14 @@
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
 import { tenantsControllerUpdate } from '@rental-hub/api-client';
 import { useState, type ReactNode } from 'react';
+import { ContactFields } from '../../../components/business/ContactFields';
 import { createPortal } from 'react-dom';
 import { useScope } from '../../../auth/useScope';
 import { OperationError } from '../../../components/business';
 import {
   DrawerFooter,
+  Disclosure,
+  Grid,
   ActionGrid,
   type Action,
   Card,
@@ -84,15 +87,26 @@ export function TenantProfile({
                   );
                 }}
               >
-                {fields.map(([key, label]) => (
-                  <TextInput
-                    key={key}
-                    label={label}
-                    name={key}
-                    defaultValue={tenant[key] ?? ''}
-                    required={key === 'name' || key === 'phone'}
+                <Card stack>
+                  <h3>租客信息</h3>
+                  <ContactFields
+                    label="租客姓名"
+                    name={tenant.name}
+                    phone={tenant.phone}
                   />
-                ))}
+                </Card>
+                <Disclosure card open summary="补充信息（选填）">
+                  <Grid columns={1}>
+                    {fields.slice(2).map(([key, label]) => (
+                      <TextInput
+                        key={key}
+                        label={label}
+                        name={key}
+                        defaultValue={tenant[key] ?? ''}
+                      />
+                    ))}
+                  </Grid>
+                </Disclosure>
                 <DrawerFooter>
                   <Button type="submit" disabled={busy}>
                     保存租客档案
@@ -129,6 +143,7 @@ export function TenantProfile({
           {current &&
             createPortal(
               <Drawer
+                grouped
                 title={current.label}
                 onBack={close}
                 onClose={close}

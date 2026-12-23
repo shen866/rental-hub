@@ -62,7 +62,7 @@ export async function deleteOperatingRecords(
        GROUP BY "workOrderId" HAVING bool_and("roomId"=$1)`
         : empty;
   const expenses = `SELECT id FROM expenses WHERE "masterLeaseId" IN (${masterLeases})
-    OR "sourceWorkOrderId" IN (${workOrders})`;
+    OR "utilityContractId" IN (${masterLeases}) OR "sourceWorkOrderId" IN (${workOrders})`;
   const bookings =
     target === 'booking'
       ? 'SELECT $1::uuid AS id'

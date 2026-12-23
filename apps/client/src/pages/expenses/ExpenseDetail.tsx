@@ -1,8 +1,8 @@
+import { ExpensePayment } from './ExpensePayment';
+import { UtilityMeter } from './UtilityMeter';
 import {
   expensesControllerGetById,
   expensesControllerHistory,
-  expensesControllerPay,
-  expensesControllerRecover,
   expensesControllerVoid,
   getExpensesControllerVoucherUrl,
   readAuthenticatedFile,
@@ -13,8 +13,6 @@ import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useScope } from '../../auth/useScope';
 import {
-  Amount,
-  PaymentMethodField,
   Notice,
   OperatingAction,
   OperationError,
@@ -25,11 +23,10 @@ import {
   Button,
   Drawer,
   Flex,
-  TextInput,
   useDrawerBusy,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { read, receipt, useRead } from '../../lib/operations';
+import { useRead } from '../../lib/operations';
 import { status, title } from './expenseSummary';
 import { Manual } from './Manual';
 import { Paid } from './Paid';
@@ -99,29 +96,13 @@ export function ExpenseDetail({
     tasks.push({
       label: recover ? '登记追回' : '登记付款',
       icon: 'Outgo',
-      render: (close) => (
-        <OperatingAction
-          done={close}
-          key={item + open}
-          id={id}
-          posting={[recover ? '追回' : '付款', item]}
-          title={recover ? '确认已追回' : '确认已付款'}
-          run={(f, r, key) =>
-            (recover ? expensesControllerRecover : expensesControllerPay)(
-              item,
-              { ...receipt(f, key), note: read(f, 'note') || undefined },
-              r,
-            )
-          }
-        >
-          <Amount defaultValue={Math.abs(open)} max={Math.abs(open)} />
-          <PaymentMethodField />
-          <TextInput label="付款备注" name="note" />
-          <small>仅登记实际收付，不发起转账。</small>
-        </OperatingAction>
-      ),
+      render: (close) => <ExpensePayment id={id} expense={e} close={close} />,
     });
-  if (adjust && e.source === 'MANUAL')
+  if (
+    adjust &&
+    e.source === 'MANUAL' &&
+    (!e.utilityContractId || !e.paidAmount)
+  )
     tasks.push({
       label: '调整支出',
       icon: 'EditS',
@@ -168,6 +149,19 @@ export function ExpenseDetail({
       ),
     },
   );
+  const totalMeterContract =
+    e.utilityContractId ??
+    (e.billKind === 'UTILITY' ? e.masterLeaseId : undefined);
+  if (totalMeterContract && openTask === '公寓总表')
+    return (
+      <UtilityMeter
+        id={id}
+        contract={totalMeterContract}
+        inspect={inspect}
+        month={e.utilityMonth ?? e.periodStart?.slice(0, 7)}
+        close={() => setOpenTask(undefined)}
+      />
+    );
   const current = tasks.find((task) => task.label === openTask);
   const close = () => setOpenTask(undefined);
   const subject = (
@@ -218,6 +212,11 @@ export function ExpenseDetail({
         <strong>
           {recover ? '待追回' : '剩余应付'} {money(Math.abs(open))}
         </strong>
+      )}
+      {totalMeterContract && (
+        <Button appearance="link" onClick={() => setOpenTask('公寓总表')}>
+          回查公寓总表 · {e.utilityMonth}
+        </Button>
       )}
       <ActionGrid
         items={tasks.map(({ icon, label }) => ({

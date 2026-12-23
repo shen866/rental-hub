@@ -40,12 +40,32 @@ await scenario(async (client) => {
   await staff.text('没有该平台权限').waitFor();
   await staff.go('/profile');
   await staff.click('公寓管理');
-  await staff.press('新建公寓');
-  await staff.fill({ name: '跨端测试公寓', address: '验收路 1 号' });
+  await staff.click('新建公寓');
+  await staff.fill({
+    name: '跨端测试公寓',
+    address: '验收路 1 号',
+    water: '4.5',
+    power: '1.2',
+  });
   await staff.press('下一步 · 初始化房间');
   await staff.idle();
-  await staff.go('/profile/apartments');
-  await staff.press('跨端测试公寓');
+  await staff.page.waitForURL(
+    (url) =>
+      url.pathname === '/rooms' &&
+      url.searchParams.get('view') === 'initialize',
+  );
+  await staff.go('/apartments');
+  await staff.click('跨端测试公寓');
+  await staff.click('编辑档案');
+  assert.equal(await staff.field('water').inputValue(), '4.5');
+  assert.equal(await staff.field('power').inputValue(), '1.2');
+  await staff.fill({ water: '4.8' });
+  await staff.press('保存档案');
+  await staff.idle();
+  await staff.page.reload();
+  await staff.text('4.8').waitFor();
+  await staff.text('1.2').waitFor();
+  await staff.go('/');
   await staff.page.waitForURL((url) => url.pathname === '/');
   const selected = staff.page.getByRole('button', {
     name: '跨端测试公寓',

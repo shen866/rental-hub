@@ -1,3 +1,9 @@
+import { TransactionalSuccessAudit } from '../audit';
+import {
+  ApartmentImpactDto,
+  ApartmentRemovalDto,
+} from './dto/apartment-removal.dto';
+import { OperatingRecordDeletionService } from './operating-record-deletion.service';
 import { SessionScope } from '../../common/decorators/session-scope.decorator';
 import { RentalPropertiesService } from './rental-properties.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -41,11 +47,32 @@ import { RoomsService } from './rooms.service';
 @Controller('staff/apartments')
 export class ApartmentsController {
   constructor(
+    private readonly deletion: OperatingRecordDeletionService,
     private readonly rental: RentalPropertiesService,
     private readonly apartmentsService: ApartmentsService,
     private readonly apartmentRooms: ApartmentRoomsService,
     private readonly roomsService: RoomsService,
   ) {}
+
+  @Get(':id/removal')
+  @RequirePermissions(PERMISSIONS.APARTMENT_MANAGE)
+  @ApiOkResponse({ type: ApartmentImpactDto })
+  removal(@Param('id', ParseUUIDPipe) id: string) {
+    return this.deletion.previewApartment(id);
+  }
+
+  @TransactionalSuccessAudit(true)
+  @Post(':id/remove-mistake')
+  @RequirePermissions(PERMISSIONS.APARTMENT_MANAGE)
+  @ApiCreatedResponse({ type: SuccessResponseDto })
+  async removeMistake(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: ApartmentRemovalDto,
+    @CurrentUser() user: User,
+  ) {
+    await this.deletion.purgeApartment(id, input, user.id);
+    return { success: true };
+  }
 
   @Get(':id')
   @RequirePermissions(PERMISSIONS.APARTMENT_VIEW)

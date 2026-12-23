@@ -4,7 +4,7 @@ import { scenario } from './session.mjs';
 /** 通过日期控件对应的原生字段提交本地业务日。 */
 async function date(page, name, value) {
   await page
-    .locator('input[type=date][name="' + name + '"]')
+    .locator('input:is([type=date],[type=datetime-local])[name="' + name + '"]')
     .evaluate((el, v) => {
       Object.getOwnPropertyDescriptor(
         HTMLInputElement.prototype,
@@ -13,20 +13,42 @@ async function date(page, name, value) {
       el.dispatchEvent(new Event('input', { bubbles: true }));
     }, value);
 }
+async function sameRow(client, left, right) {
+  const a = await client.field(left).boundingBox();
+  const b = await client.field(right).boundingBox();
+  assert(
+    Math.abs(a.y - b.y) < 1 &&
+      a.x + a.width <= b.x &&
+      Math.abs(a.width - b.width) < 1,
+    left + ' 和 ' + right + ' 必须等宽并排',
+  );
+}
+
 /** 桌面完成拿房、新增房间和签约。 */
 async function prepare(d) {
   const { page, go, press, fill, click, idle, dialog } = d;
   await go('/apartments');
   await click('青松验收公寓');
   await click('签拿房合同并接管');
+  await fill({ rent: '5000' });
   await press('新增房东');
+  await fill({ name: '验收房东', phone: '123' });
+  await press('保存房东');
+  assert(await d.field('phone').evaluate((el) => !el.validity.valid));
+  await press('补充信息（选填）');
+  await fill({ note: '验收备注' });
   await fill({ name: '验收房东', phone: '13900004001' });
   await press('保存房东');
   await idle();
   const year = new Date().getFullYear();
   await date(page, 'start', year - 1 + '-01-01');
   await date(page, 'end', year + 5 + '-12-31');
-  await fill({ rent: '5000' });
+  assert.equal(await d.field('rent').inputValue(), '5000');
+  await dialog
+    .getByText('验收房东 · 4001', { exact: true })
+    .filter({ visible: true })
+    .first()
+    .waitFor();
   await press('签约并确认接管');
   await press('确认执行');
   await page.getByText('签约并确认接管').waitFor({ state: 'hidden' });
@@ -52,6 +74,8 @@ async function prepare(d) {
     waterPrice: '4',
     powerPrice: '1',
   });
+  await sameRow(d, 'waterPrice', 'powerPrice');
+  await sameRow(d, 'water', 'power');
   await press('核对合同');
   await dialog.getByText(/3,600/).first().waitFor();
   await press('确认签约');
@@ -63,6 +87,18 @@ async function prepare(d) {
 }
 /** 移动收款后桌面核账，手机办理合并结算。 */
 async function checkout(d, m) {
+  await d.go('/leases');
+  await d.click('青松验收公寓 · 101');
+  for (const label of ['生效', '在租中', '登记收款', '临时收费', '相关信息'])
+    await d.text(label, d.dialog).waitFor();
+  assert.equal(await d.dialog.getByText('终止租约').count(), 0);
+  await d.press('预约退房');
+  await d.press('确认预约');
+  for (const label of ['生效', '在租中', '待退房', '取消预约'])
+    await d.text(label, d.dialog).waitFor();
+  await d.press('办理记录');
+  await d.dialog.getByRole('button', { name: '返回' }).click();
+  await d.text('业务办理', d.dialog).waitFor();
   await m.go('/bills');
   await m.page.getByText(/3,600/).first().waitFor();
   const collect = m.page.getByRole('button', { name: '登记收款' });
@@ -84,22 +120,38 @@ async function checkout(d, m) {
   await m.go('/leases');
   await m.click('青松验收公寓 · 101');
   await m.press('退房结算');
+  await m.press('取消预约并继续');
+  await m.field('water').waitFor();
   await m.fill({ water: '15', power: '75' });
-  await m.press('确认抄表并出账');
+  await m.press('下一步 · 交接结算');
   await m.idle();
   await m.press('请选择');
   await m.press('协商一致');
+  await sameRow(m, 'keys', 'keyRefund');
+  assert.equal(Number(await m.field('keyRefund').inputValue()), 0);
   await m.fill({ damage: '100' });
   await m.press('核对结算单');
   await m.dialog.getByText(/1,655/).first().waitFor();
+  await m.press('返回修改');
+  assert.equal(Number(await m.field('damage').inputValue()), 100);
+  await m.dialog.getByRole('button', { name: '返回' }).click();
+  assert.equal(Number(await m.field('water').inputValue()), 15);
+  await m.press('下一步 · 交接结算');
+  await m.idle();
+  assert.equal(Number(await m.field('damage').inputValue()), 100);
+  await m.press('核对结算单');
   await m.press('请选择实际方式');
   await m.press('现金');
-  await m.press('确认已退款并结算');
+  await m.press('确认已退款 ¥1,655.00');
   await m.page
     .getByText(/退房结算完成/)
     .first()
     .waitFor();
   await m.idle();
+  await m.text('履约已结束', m.dialog).waitFor();
+  assert.equal(await m.dialog.getByText('作废结算').count(), 0);
+  await m.press('结算详情');
+  await m.dialog.getByText(/1,655/).first().waitFor();
   await d.go('/leases?view=handoverLog');
   await d.dialog.getByText(/1,655/).first().waitFor();
   await d.go('/bills?view=flows');
@@ -108,6 +160,104 @@ async function checkout(d, m) {
   await m.check();
   await d.check();
 }
+/** 桌面录入总表，在手机核对实际应付与删除门槛，不提交删除。 */
+async function verifyUtilities(d, m) {
+  await d.go('/apartments');
+  await d.click('青松验收公寓');
+  await d.click('公寓总表');
+  await d.press('登记起始读数');
+  const values = d.dialog.locator('input[type=number]');
+  await values.nth(0).fill('10');
+  await values.nth(1).fill('20');
+  await d.press('保存起始读数');
+  await d.click('确认保存');
+  await d.press('登记总表读数');
+  for (const [i, v] of ['15', '4', '45', '1'].entries())
+    await values.nth(i).fill(v);
+  await d.press('保存总表读数');
+  await d.click('确认保存');
+  await d.press('水电应付');
+  await d.press('确认应付');
+  assert.equal(await values.first().inputValue(), '45');
+  await d.press('确认水电应付');
+  await d.click('确认保存');
+  await d.press('登记付款');
+  assert.equal(Number(await d.field('amount').inputValue()), 45);
+  await d.dialog.getByRole('button', { name: '返回' }).click();
+  await d.press('查看应付单');
+  await d.dialog.getByText(/回查公寓总表/).click();
+  await d.press('抄表记录');
+  await d.dialog
+    .getByText(/起始读数/)
+    .first()
+    .waitFor();
+  await d.check();
+  await m.go('/expenses');
+  await m.click('公寓总表');
+  await m.press('水电应付');
+  await m.dialog.getByText(/45.00/).first().waitFor();
+  await m.check();
+  await m.go('/apartments');
+  await m.click('青松验收公寓');
+  await m.click('公寓数据管理');
+  await m.press('误录删除');
+  const button = m.dialog.getByRole('button', { name: '永久删除公寓' });
+  assert(await button.isDisabled());
+  await m.dialog.getByRole('textbox').fill('青松验收公寓');
+  assert(await button.isDisabled());
+  await m.dialog.getByRole('checkbox').check();
+  assert(await button.isEnabled());
+  await m.check();
+}
+/** 在履租约退出预览可返回，收支复核不改变经营状态。 */
+async function verifyExit(m) {
+  await m.go('/contracts');
+  await m.click('青松验收公寓');
+  await m.press('退出经营');
+  await m.press('在履租约');
+  await m.dialog.getByText(/101/).first().waitFor();
+  await m.dialog.getByRole('button', { name: '返回' }).click();
+  await m.press('下一步 · 登记收支');
+  await date(m.page, 'exitedAt', '2026-01-01T09:00');
+  await m.dialog.locator('input[type=number]').first().fill('120');
+  await m.press('核对退出经营');
+  await m.press('返回修改');
+  assert.equal(
+    await m.dialog.locator('input[type=number]').first().inputValue(),
+    '120',
+  );
+  await m.check();
+}
+/** 已付支出回到流水，未付款从支出管理进入应付详情。 */
+async function manualExpenses(d, m) {
+  await d.go('/expenses');
+  await d.click('登记支出');
+  await d.text('所属公寓', d.dialog).waitFor();
+  await d.fill({ category: '走廊灯维修', amount: '88.50' });
+  await d.press('保存支出');
+  await d.press('取消');
+  assert.equal(await d.field('amount').inputValue(), '88.50');
+  await d.press('保存支出');
+  await d.press('确认保存');
+  await d.text('走廊灯维修 · 待付', d.dialog).waitFor();
+  await d.go('/expenses');
+  await d.text('走廊灯维修 · 待付').waitFor();
+  await m.go('/bills?view=flows');
+  await m.click('登记支出');
+  await m.fill({ category: '公区保洁', amount: '68.50' });
+  await m.dialog.getByLabel('已实际付款').check();
+  await m.press('请选择实际方式');
+  await m.press('现金');
+  await m.press('保存支出');
+  await m.press('确认保存');
+  await m.dialog.waitFor({ state: 'hidden' });
+  await m.page.reload();
+  await m.page
+    .getByText(/68[.]50/)
+    .first()
+    .waitFor();
+  await m.check();
+}
 await scenario(async (client) => {
   const desktop = await client(1366),
     mobile = await client(375);
@@ -115,7 +265,21 @@ await scenario(async (client) => {
   await desktop.login(process.env.TEST_ACCOUNT, password);
   await prepare(desktop);
   await mobile.login(process.env.TEST_ACCOUNT, password);
+  await verifyUtilities(desktop, mobile);
+  await verifyExit(mobile);
   await checkout(desktop, mobile);
+  await desktop.page.getByText(/3,600/).last().click();
+  await desktop.text('流水详情', desktop.dialog).waitFor();
+  await desktop.check();
+  await mobile.go('/bills?view=flows');
+  await mobile.click('上一月');
+  await mobile.text('重置筛选').waitFor();
+  await mobile.click('下一月');
+  await mobile.page.getByText(/3,600/).first().waitFor();
+  await mobile.click('筛选');
+  await mobile.press('应用筛选');
+  await mobile.check();
+  await manualExpenses(desktop, mobile);
   const member = await client(375);
   await member.login(process.env.TEST_MEMBER, password);
   await member.go('/profile/users');

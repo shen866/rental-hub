@@ -14,6 +14,8 @@ import { from, lastValueFrom, Observable } from 'rxjs';
 import { OperationAuditOutcome } from './entities/operation-audit.entity';
 import { AuditService, OperationAuditEntry } from './audit.service';
 
+// 结束当前会话的操作必须在业务事务内提交成功审计，提交后已不能重新授权。
+export const TransactionalSuccessAudit = Reflector.createDecorator<boolean>();
 const WRITE_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
 @Injectable()
@@ -46,7 +48,13 @@ export class OperationAuditInterceptor implements NestInterceptor {
       targetType: context.getClass().name.replace('Controller', ''),
       targetId: request.params?.id ?? request.params?.leaseId,
     };
-    return from(this.auditAfterRequest(next, entry));
+    return from(
+      this.auditAfterRequest(
+        next,
+        entry,
+        this.reflector.get(TransactionalSuccessAudit, context.getHandler()),
+      ),
+    );
   }
 
   /** 管理请求没有经营事务，从已验证的会话取得身份，不能信任请求体中的公寓编号。 */
@@ -67,10 +75,11 @@ export class OperationAuditInterceptor implements NestInterceptor {
   private async auditAfterRequest(
     next: CallHandler,
     entry: OperationAuditEntry,
+    transactional = false,
   ): Promise<unknown> {
     try {
       const result: unknown = await lastValueFrom(next.handle());
-      await this.audit.record(entry);
+      if (!transactional) await this.audit.record(entry);
       return result;
     } catch (error) {
       await this.audit.record({

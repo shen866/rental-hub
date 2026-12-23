@@ -70,7 +70,7 @@ export async function prepareApartmentRuntime(
  GRANT UPDATE (name,address,code,"defaultWaterUnitPrice","defaultPowerUnitPrice","updatedAt") ON apartment_overview TO ${user};
  GRANT USAGE ON SEQUENCE bill_statement_numbers TO ${user};
  GRANT SELECT,INSERT,UPDATE ON apartment_jobs TO ${user};
- GRANT SELECT,INSERT,UPDATE ("requestId") ON apartment_request_records TO ${user};
+ GRANT SELECT,INSERT,DELETE,UPDATE ("requestId") ON apartment_request_records TO ${user};
  GRANT SELECT,INSERT,UPDATE,DELETE ON apartment_dispatch_claims TO ${user};
  REVOKE UPDATE ("apartmentMode","organizationName") ON system_state FROM ${user};
  REVOKE UPDATE ON system_state FROM ${user};

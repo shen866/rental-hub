@@ -1,4 +1,7 @@
+import { UtilityMeter } from './UtilityMeter';
+import { useRead } from '../../lib/operations';
 import {
+  utilityMeterControllerCurrent,
   disbursementsControllerList,
   expensesControllerFailures,
   expensesControllerList,
@@ -9,7 +12,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { Notice, OperatingAction } from '../../components/business';
-import { Button, Card, Drawer, Flex } from '../../components/ui';
+import { Button, Card, Drawer, Flex, ListRow } from '../../components/ui';
 import { money } from '../../lib/money';
 import { PortfolioRows } from '../../components/business/PortfolioRows';
 import CashRecovery from '../bills/CashRecovery';
@@ -34,6 +37,14 @@ export default function Expenses() {
   const [detail, select] = useState(
     apt && initial && members.length ? { id: apt, item: initial } : undefined,
   );
+  const [meter, setMeter] = useState('');
+  const current = useRead(
+    meter,
+    ['utilityContract'],
+    (r) => utilityMeterControllerCurrent(r),
+    !!meter && meter !== 'pick' && !contract,
+  );
+  const selectedContract = contract ?? current.data?.[0];
   const canCreate = members.some((a) => can(a.apartmentId, 'expense:manage'));
   const register = {
     title: '登记支出',
@@ -67,6 +78,54 @@ export default function Expenses() {
           </Button>
         ))}
       </Flex>
+      {tab === '应付计划' && members.length > 0 && (
+        <Button
+          appearance="link"
+          icon="Meter"
+          onClick={() =>
+            setMeter(members.length === 1 ? members[0].apartmentId : 'pick')
+          }
+        >
+          公寓总表
+        </Button>
+      )}
+      {meter === 'pick' ? (
+        <Drawer title="选择公寓" onClose={() => setMeter('')}>
+          {members.map((a) => (
+            <ListRow
+              key={a.apartmentId}
+              title={label(a.apartmentId)}
+              icon="Building"
+              onClick={() => setMeter(a.apartmentId)}
+            />
+          ))}
+        </Drawer>
+      ) : (
+        meter &&
+        members.some((a) => a.apartmentId === meter) &&
+        (selectedContract ? (
+          <UtilityMeter
+            id={meter}
+            contract={selectedContract}
+            inspect={(item) => select({ id: meter, item })}
+            close={() => setMeter('')}
+          />
+        ) : (
+          <Drawer title="公寓总表" onClose={() => setMeter('')}>
+            <Notice
+              error={current.error}
+              message={
+                current.error
+                  ? undefined
+                  : current.isPending
+                    ? '正在加载…'
+                    : '暂无拿房合同'
+              }
+              retry={() => void current.refetch()}
+            />
+          </Drawer>
+        ))
+      )}
       {contract && (
         <Button
           appearance="link"
@@ -198,10 +257,11 @@ export default function Expenses() {
       )}
       {detail && (
         <Drawer
+          grouped={detail.item === 'new'}
           title={
-            label(detail.id) +
-            ' · ' +
-            (detail.item === 'new' ? '登记支出' : '应付详情')
+            detail.item === 'new'
+              ? '登记支出'
+              : label(detail.id) + ' · 应付详情'
           }
           onClose={close}
         >

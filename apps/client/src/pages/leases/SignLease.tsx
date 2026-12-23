@@ -16,6 +16,8 @@ import {
   useState,
   type FormEvent,
 } from 'react';
+import { UtilityRates } from '../../components/business/UtilityRates';
+import { ContactFields } from '../../components/business/ContactFields';
 import { pickerLayout } from '../../styles/drawerLayouts';
 import { useScope } from '../../auth/useScope';
 import { OperationError, ReadingFields } from '../../components/business';
@@ -34,7 +36,7 @@ import {
 } from '../../components/ui';
 import { money } from '../../lib/money';
 import { roomSpec } from '../rooms/useInventory';
-import { FieldActions } from './FieldActions';
+import { MonthlyFees } from './MonthlyFees';
 import { SignBody } from './SignBody';
 import { signingSteps, termEnd } from './signingTerms';
 import { SignRoom } from './SignRoom';
@@ -70,7 +72,7 @@ export default function SignLease({
   const [start, setStart] = useState(booking?.checkInDate ?? today);
   const [term, setTerm] = useState('12');
   const end = termEnd(start, Number(term));
-  const [defaults, chooseFee] = useState<Record<string, string>>({});
+
   const [extras, changeExtras] = useState<string[]>([]);
   const [rent, setRent] = useState<string>();
   const detail = useQuery({
@@ -172,16 +174,6 @@ export default function SignLease({
       'deposit',
       '房租押金（元）',
       monthly ? (Math.round(monthly * 100) * 2) / 100 : '',
-    ],
-    [
-      'waterPrice',
-      '水费（元 / 吨）',
-      detail.data?.apartment?.defaultWaterUnitPrice ?? '',
-    ],
-    [
-      'powerPrice',
-      '电费（元 / 度）',
-      detail.data?.apartment?.defaultPowerUnitPrice ?? '',
     ],
   ] as const;
   function priceField([name, title, amount]: (typeof prices)[number]) {
@@ -292,23 +284,11 @@ export default function SignLease({
               <FieldStack hidden={fees}>
                 <Card as="section" stack>
                   <h3>租客信息</h3>
-                  <TextInput
+                  <ContactFields
                     label="租客姓名"
-                    name="name"
+                    name={contact?.contactName}
+                    phone={contact?.phone}
                     maxLength={32}
-                    autoComplete="off"
-                    defaultValue={contact?.contactName ?? ''}
-                    required
-                    pattern=".*\S.*"
-                  />
-                  <TextInput
-                    label="手机号"
-                    name="phone"
-                    maxLength={11}
-                    placeholder="11 位手机号"
-                    defaultValue={contact?.phone ?? ''}
-                    type="tel"
-                    required
                     pattern="1[3-9][0-9]{9}"
                   />
                 </Card>
@@ -363,7 +343,7 @@ export default function SignLease({
                     租金与附加费按月填写，每期按 {months}{' '}
                     个月计算，首期以试算为准。
                   </small>
-                  <Grid columns={2}>{prices.slice(0, 2).map(priceField)}</Grid>
+                  <Grid columns={2}>{prices.map(priceField)}</Grid>
                   <TextInput
                     label="每期付款日"
                     key={start}
@@ -381,60 +361,34 @@ export default function SignLease({
                     </small>
                   )}
                 </Card>
+                <UtilityRates
+                  waterName="waterPrice"
+                  powerName="powerPrice"
+                  required
+                  water={detail.data?.apartment?.defaultWaterUnitPrice}
+                  power={detail.data?.apartment?.defaultPowerUnitPrice}
+                />
                 <Card as="section" stack>
-                  <h3>水电单价与入住底数</h3>
-                  <Grid columns={2}>{prices.slice(2).map(priceField)}</Grid>
+                  <h3>入住底数</h3>
                   <ReadingFields water="water" power="power" suffix="底数" />
+                  <small>读数可为 0，作为入住后的计费起点。</small>
                 </Card>
-                <Card as="section" stack>
-                  <h3>合同内附加费</h3>
+                <MonthlyFees
+                  rows={extras.map((key) => ({
+                    key,
+                    nameField: 'fee-' + key,
+                    amountField: 'amount-' + key,
+                  }))}
+                  options={types.data ?? []}
+                  remove={(key) =>
+                    changeExtras(extras.filter((v) => v !== key))
+                  }
+                  hint="合同内附加费按月填写，选择月度费用后带入默认单价，可修改金额。"
+                >
                   <OperationError error={types.error} />
-                  {extras.map((key) => (
-                    <FieldActions key={key}>
-                      <FormItem label="费用名称">
-                        <Choice
-                          name={'fee-' + key}
-                          onChange={(value) =>
-                            chooseFee((old) => ({ ...old, [key]: value }))
-                          }
-                          label="费用名称"
-                          required
-                          defaultValue=""
-                          options={[
-                            { value: '', label: '请选择', disabled: true },
-                            ...(types.data?.map((t) => ({
-                              value: t.name,
-                              label: t.name,
-                            })) ?? []),
-                          ]}
-                        />
-                      </FormItem>
-                      <TextInput
-                        decimal
-                        label="每月金额"
-                        name={'amount-' + key}
-                        key={defaults[key] ?? ''}
-                        defaultValue={
-                          types.data?.find(
-                            (t) =>
-                              t.name === defaults[key] && t.cycle === 'MONTHLY',
-                          )?.defaultPrice ?? ''
-                        }
-                        min=".01"
-                        required
-                      />
-                      <Button
-                        icon="Trash"
-                        label="删除附加费"
-                        appearance="outlinedIcon"
-                        onClick={() =>
-                          changeExtras(extras.filter((v) => v !== key))
-                        }
-                      />
-                    </FieldActions>
-                  ))}
                   <Button
                     appearance="soft"
+                    icon="Add"
                     disabled={
                       !types.data?.length ||
                       extras.length >= Math.min(20, types.data.length)
@@ -443,9 +397,9 @@ export default function SignLease({
                       changeExtras([...extras, crypto.randomUUID()])
                     }
                   >
-                    添加附加费
+                    添加费用
                   </Button>
-                </Card>
+                </MonthlyFees>
                 <Card as="section" stack>
                   <h3>备注</h3>
                   <TextInput

@@ -259,6 +259,15 @@ export class ManualExpensesService {
         expense.status === ExpenseStatus.VOID
       )
         throw new BadRequestException('仅未作废的手工支出可调整');
+      if (
+        expense.utilityContractId &&
+        (expense.paidAmount > 0 ||
+          input.expenseType !== ManualExpenseType.UTILITY ||
+          input.occurredDate.slice(0, 7) !== expense.utilityMonth)
+      )
+        throw new BadRequestException(
+          '总表应付仅可在未付款时按原账期调整水电费用',
+        );
       if (expense.revision !== input.revision)
         throw new ConflictException('支出已变化，请刷新后重新填写');
       if (!input.reason.trim()) throw new BadRequestException('请填写调整原因');

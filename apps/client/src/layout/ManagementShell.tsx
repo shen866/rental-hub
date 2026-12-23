@@ -164,6 +164,11 @@ export default function ManagementShell({
           : selection
       }
       refresh={refresh}
+      removed={(id) => {
+        if (selection.type === 'APARTMENT' && selection.id === id)
+          selectScope(all);
+        else refresh();
+      }}
       rename={(id, name) => {
         if (selection.type === 'APARTMENT' && selection.id === id) {
           const next = { ...selection, name };

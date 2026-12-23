@@ -1,276 +1,275 @@
 import {
-  bookingsControllerList,
-  disbursementsControllerList,
-  paymentsControllerList,
-  type Booking,
-  type Disbursement,
-  type Payment,
-  type PaymentRefund,
+  ledgerControllerFlows,
+  type PaymentMethod,
 } from '@rental-hub/api-client';
-import { useQueries } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { Fragment, useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { methods, Notice } from '../../components/business';
-import { Choice, Drawer, Empty, Info } from '../../components/ui';
-import { allPages } from '../../lib/allPages';
+import { Button, Card, Drawer, Empty, Flex, Grid } from '../../components/ui';
 import { money } from '../../lib/money';
 import { Manual } from '../expenses/Manual';
-import { Paid } from '../expenses/Paid';
 import { BillFilter, type BillRange } from './BillFilter';
 import { FlowList } from './FlowList';
 import { FlowRow } from './FlowRow';
 import { FlowTools } from './FlowTools';
-import { PaymentActions } from './PaymentActions';
+import { FlowDetail } from './FlowDetail';
 
-type Flow = {
-  id: string;
-  name: string;
-  title: string;
-  amount: number;
-  date: string;
-  paidAt: string;
-  method: string;
-  lease?: string;
-  row: PaymentRefund | Payment | Disbursement | Booking;
-};
-
-const flowKey = (f: Flow) => f.id + f.row.id + Math.sign(f.amount);
-const cashDay = (at: string) =>
-  new Date(Date.parse(at) + 8 * 3600000).toISOString().slice(0, 10);
-
-/** 按真实交易合并收款与付款，退款和冲正按资金方向归类。 */
+function monthRange(day: string, offset = 0) {
+  const d = new Date(day.slice(0, 7) + '-01T00:00:00Z');
+  d.setUTCMonth(d.getUTCMonth() + offset);
+  const from = d.toISOString().slice(0, 10);
+  d.setUTCMonth(d.getUTCMonth() + 1, 0);
+  return { from, to: d.toISOString().slice(0, 10), kind: '全部' };
+}
+const size = 30;
+/** 各栋仅翻取尚未读完的一页。合并后每次最多展示已确定顺序的前 N 行。 */
 export default function Receipts({ today }: { today: string }) {
   const { scope, can, label } = useScope();
   const [query, search] = useState('');
   const [kind, choose] = useState('全部收支');
-  const [range, filter] = useState<BillRange>();
+  const [range, filter] = useState<BillRange>(monthRange(today));
   const [editing, edit] = useState(false);
   const [selected, select] = useState<string>();
   const managers = scope.apartments.filter((a) =>
     can(a.apartmentId, 'expense:manage'),
   );
   const [expense, add] = useState('');
-  const reads = useQueries({
-    queries: scope.apartments.map(({ apartmentId: id, name }) => ({
-      queryKey: [...scope.queryKey, id, 'cashFlows'],
-      queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        const request = { ...(await scope.enter(id)).request, signal };
-        const payments = await allPages((page) =>
-          paymentsControllerList({ page, pageSize: 100 }, request),
-        );
-        const expenses: Disbursement[] = can(id, 'expense:view')
-          ? await allPages((page) =>
-              disbursementsControllerList({ page, pageSize: 100 }, request),
-            )
-          : [];
-        const bookings =
-          can(id, 'lease:view') || can(id, 'lease:manage')
-            ? await allPages((page) =>
-                bookingsControllerList({ page, pageSize: 100 }, request),
-              )
-            : [];
-        const flows: Flow[] = [...payments, ...expenses].map((row) => {
-          const incoming = 'leaseId' in row;
-          const amount = incoming ? row.amount : -row.amount;
-          const title = incoming
-            ? [row.lease?.room?.roomNo, amount >= 0 ? '收款' : '退款']
-                .filter(Boolean)
-                .join(' ')
-            : row.expense?.expenseType || row.expense?.payee || '支出';
-          return {
-            row,
-            paidAt: row.paidAt,
-            method: methods[row.method],
-            id,
-            name: label(id, name),
-            amount,
-            title: title + ' · ' + methods[row.method],
-            date: cashDay(row.paidAt),
-          };
-        });
-        for (const payment of payments) {
-          for (const row of payment.refunds) {
-            const method = methods[row.method];
-            flows.push({
-              row,
-              id,
-              name: label(id, name),
-              lease: payment.leaseId,
-              paidAt: row.refundedAt,
-              method,
-              date: cashDay(row.refundedAt),
-              amount: -row.amount,
-              title: [
-                payment.lease?.room?.roomNo,
-                payment.lease?.tenant?.name,
-                '退款',
-                method,
-              ]
-                .filter(Boolean)
-                .join(' · '),
-            });
+  const apartments = scope.apartments.filter(
+    (a) => !range.building || range.building === a.apartmentId,
+  );
+  const ids = apartments.map((a) => a.apartmentId);
+  const read = useInfiniteQuery({
+    queryKey: [...scope.queryKey, 'cashFlows', ids, range, kind, query.trim()],
+    initialPageParam: { page: 1, ids },
+    queryFn: async ({ signal, pageParam }) =>
+      Promise.all(
+        pageParam.ids.map(async (id) => {
+          const name = label(id);
+          try {
+            const request = { ...(await scope.enter(id)).request, signal };
+            const { data } = await ledgerControllerFlows(
+              {
+                from: range.from,
+                to: range.to,
+                page: pageParam.page,
+                pageSize: size,
+                keyword: name.includes(query.trim()) ? '' : query.trim(),
+                direction:
+                  kind === '收入' || kind === '支出' ? kind : undefined,
+                kind: range.transaction || undefined,
+                method:
+                  range.kind === '全部'
+                    ? undefined
+                    : (Object.keys(methods).find(
+                        (k) => methods[k as PaymentMethod] === range.kind,
+                      ) ?? 'NONE'),
+              },
+              request,
+            );
+            return { id, name, data };
+          } catch {
+            return { id, name, data: null };
           }
-        }
-        for (const row of bookings) {
-          if (!row.depositAmount || row.paymentId || !row.depositPaidAt)
-            continue;
-          const method = methods[row.depositMethod];
-          for (const refund of [false, true]) {
-            const paidAt = refund ? row.refundedAt : row.depositPaidAt;
-            if (!paidAt) continue;
-            flows.push({
-              row,
-              id,
-              name: label(id, name),
-              paidAt,
-              method,
-              date: cashDay(paidAt),
-              amount: refund ? -row.depositAmount : row.depositAmount,
-              title: [
-                row.roomLabel,
-                row.contactName,
-                refund ? '退还预订定金' : '预订定金',
-                method,
-              ]
-                .filter(Boolean)
-                .join(' · '),
-            });
-          }
-        }
-        return flows;
-      },
-    })),
+        }),
+      ),
+    getNextPageParam: (last, pages) => {
+      const next = last
+        .filter((r) => r.data && r.data.total > size * pages.length)
+        .map((r) => r.id);
+      return next.length ? { page: pages.length + 1, ids: next } : undefined;
+    },
   });
-  const rows = reads
-    .flatMap((r) => r.data ?? [])
-    .filter(
-      (f) =>
-        (f.title + f.name).includes(query.trim()) &&
-        (kind === '全部收支' ||
-          (kind === '收入' ? f.amount > 0 : f.amount < 0)) &&
-        (!range ||
-          (f.date >= range.from &&
-            f.date <= range.to &&
-            (range.kind === '全部' || range.kind === f.method))),
+  const pages = read.data?.pages ?? [];
+  const first = pages[0] ?? [];
+  const failed = pages.flat().filter((r) => !r.data);
+  const sum = (k: 'income' | 'expense' | 'total') =>
+    first.reduce((n, r) => n + (r.data?.[k] ?? 0), 0);
+  const income = sum('income'),
+    out = sum('expense'),
+    total = sum('total');
+  const all = pages
+    .flat()
+    .flatMap(
+      ({ id, name, data }) =>
+        data?.items.map((row) => ({
+          id,
+          name,
+          row: {
+            ...row,
+            method: methods[row.method as PaymentMethod] ?? '未指定',
+          },
+          key: [id, row.id, row.kind].join('/'),
+          date: new Date(Date.parse(row.at) + 28800000)
+            .toISOString()
+            .slice(0, 10),
+        })) ?? [],
     )
-    .sort((a, b) => Date.parse(b.paidAt) - Date.parse(a.paidAt));
-  const detail = selected
-    ? rows.find((f) => flowKey(f) === selected)
-    : undefined;
-  const failed = reads.find((r) => r.error);
+    .sort(
+      (a, b) =>
+        Date.parse(b.row.at) - Date.parse(a.row.at) ||
+        b.row.id.localeCompare(a.row.id),
+    );
+  const [visible, limit] = useState(size);
+  const rows = all.slice(0, visible);
+  const detail = rows.find((r) => r.key === selected);
+  function reset() {
+    filter(monthRange(today));
+    search('');
+    choose('全部收支');
+    limit(size);
+  }
+  function shift(offset: number) {
+    filter({ ...range, ...monthRange(range.from, offset), kind: range.kind });
+    limit(size);
+  }
   return (
     <>
       <FlowTools
         query={query}
-        search={search}
+        search={(v) => {
+          search(v);
+          limit(size);
+        }}
         kind={kind}
-        choose={choose}
+        choose={(v) => {
+          choose(v);
+          limit(size);
+        }}
         edit={() => edit(true)}
-        filtered={!!range}
+        filtered={
+          !!(
+            range.building ||
+            range.transaction ||
+            range.kind !== '全部' ||
+            range.from !== monthRange(today).from ||
+            range.to !== monthRange(today).to
+          )
+        }
         add={managers.length ? () => add(managers[0].apartmentId) : undefined}
       />
-      {failed && (
-        <Notice
-          error={failed.error}
-          busy={failed.isFetching}
-          retry={() => void failed.refetch()}
-        />
+      <Flex align="center" justify="space-between">
+        <Button appearance="link" onClick={() => shift(-1)}>
+          上一月
+        </Button>
+        <b>
+          {range.from} 至 {range.to}
+        </b>
+        <Button appearance="link" onClick={() => shift(1)}>
+          下一月
+        </Button>
+      </Flex>
+      {failed.length ? (
+        <Card stack>
+          <strong role="alert">流水不完整 · 暂不显示合计</strong>
+          {failed.map((f) => (
+            <Notice
+              key={f.id}
+              message={f.name + ' 加载失败'}
+              busy={read.isFetching}
+              retry={() => void read.refetch()}
+            />
+          ))}
+        </Card>
+      ) : read.isPending ? (
+        <Notice message="正在读取流水…" />
+      ) : read.error ? (
+        <Notice error={read.error} retry={() => void read.refetch()} />
+      ) : (
+        <Card stack>
+          <Grid columns={3}>
+            <div>
+              收入
+              <strong className="tw:block tw:text-income-fg tw:wrap-anywhere">
+                {money(income)}
+              </strong>
+            </div>
+            <div>
+              支出
+              <strong className="tw:block tw:text-error-fg tw:wrap-anywhere">
+                {money(out)}
+              </strong>
+            </div>
+            <div>
+              净额
+              <strong className="tw:block tw:wrap-anywhere">
+                {money(income - out)}
+              </strong>
+            </div>
+          </Grid>
+          <small>共 {total} 笔 · 含押金 · 按实际收付日</small>
+        </Card>
       )}
       <FlowList>
-        {rows.map((f) => (
-          <FlowRow
-            key={flowKey(f)}
-            title={f.title}
-            apartment={f.name}
-            date={f.date}
-            income={f.amount >= 0}
-            amount={money(f.amount)}
-            open={() => select(flowKey(f))}
-          />
+        {rows.map(({ key, name, date, row }, i) => (
+          <Fragment key={key}>
+            {rows[i - 1]?.date !== date && (
+              <h3 className="tw:p-card-pad">{date}</h3>
+            )}
+            <FlowRow
+              title={[row.title, row.kind, row.method]
+                .filter(Boolean)
+                .join(' · ')}
+              apartment={name}
+              date={new Date(row.at).toLocaleTimeString('zh-CN', {
+                timeZone: 'Asia/Shanghai',
+              })}
+              income={row.amount > 0}
+              amount={money(row.amount)}
+              open={() => select(key)}
+            />
+          </Fragment>
         ))}
-        {!rows.length && (
+        {!rows.length && !read.isPending && !failed.length && (
           <Empty>
-            {reads.some((r) => r.isPending) ? '正在加载…' : '暂无记录'}
+            暂无匹配流水
+            <Button appearance="link" onClick={reset}>
+              重置筛选
+            </Button>
           </Empty>
         )}
       </FlowList>
+      {!failed.length && visible < total && (
+        <Button
+          disabled={read.isFetching}
+          onClick={() => {
+            if (read.hasNextPage && visible >= pages.length * size)
+              void read.fetchNextPage().then(() => limit(visible + size));
+            else limit(visible + size);
+          }}
+        >
+          加载更多
+        </Button>
+      )}
       {editing && (
         <BillFilter
           today={today}
-          flow
+          flow={scope.apartments.map((a) => ({
+            value: a.apartmentId,
+            label: label(a.apartmentId),
+          }))}
           fees={[]}
           range={range}
           close={() => edit(false)}
           apply={(v) => {
-            filter(v);
+            if (v) filter(v);
+            else reset();
+            limit(size);
             edit(false);
           }}
         />
       )}
       {detail && (
-        <Drawer title="流水详情" onClose={() => select(undefined)}>
-          <section className="tw:bg-fin tw:text-inverse tw:rounded-card tw:p-card-pad">
-            {detail.name} · {detail.date}
-            <strong className="tw:block tw:text-page-title">
-              {detail.amount > 0 ? '+' : ''}
-              {money(detail.amount)}
-            </strong>
-            {detail.method}
-          </section>
-          <div>
-            <Info label="摘要">{detail.title}</Info>
-            {'expenseId' in detail.row ? (
-              <Link
-                to={
-                  '/expenses?apt=' + detail.id + '&item=' + detail.row.expenseId
-                }
-              >
-                关联办理记录 · 原应付 ›
-              </Link>
-            ) : 'depositAmount' in detail.row ? (
-              <Link to="/recruit?view=bookings">关联办理记录 · 预订 ›</Link>
-            ) : (
-              can(detail.id, 'lease:view') && (
-                <Link
-                  to="/leases"
-                  state={{
-                    id:
-                      'leaseId' in detail.row
-                        ? detail.row.leaseId
-                        : detail.lease,
-                    apartmentId: detail.id,
-                    history: true,
-                  }}
-                >
-                  关联办理记录 ›
-                </Link>
-              )
-            )}
-          </div>
-          {'depositAmount' in detail.row ? (
-            <Info label="收付方式">{detail.method}</Info>
-          ) : 'refundedAt' in detail.row ? (
-            <Info label="原收款">{detail.row.paymentId}</Info>
-          ) : 'leaseId' in detail.row ? (
-            <PaymentActions id={detail.id} row={detail.row} />
-          ) : (
-            <Paid detail id={detail.id} row={detail.row} />
-          )}
-        </Drawer>
+        <FlowDetail
+          key={detail.key}
+          id={detail.id}
+          row={detail.row}
+          close={() => select(undefined)}
+        />
       )}
-      {expense && (
-        <Drawer title="登记支出" onClose={() => add('')}>
-          <Choice
-            label="选择公寓"
-            value={expense}
-            options={managers.map((a) => ({
-              value: a.apartmentId,
-              label: label(a.apartmentId, a.name),
-            }))}
-            onChange={add}
-          />
-          <Manual key={expense} id={expense} done={() => add('')} />
+      {expense && can(expense, 'expense:manage') && (
+        <Drawer grouped title="登记支出" onClose={() => add('')}>
+          <Manual choose={add} id={expense} done={() => add('')} />
         </Drawer>
       )}
     </>

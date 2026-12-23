@@ -9,14 +9,23 @@ import {
   type SettleCheckoutDto,
 } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type RefObject,
+} from 'react';
+import { KeyHandover } from '../../components/business/KeyHandover';
 import { useScope } from '../../auth/useScope';
 import {
   PaymentMethodField,
   OperationError,
-  SettlementBreakdown,
+  useDrawerStep,
 } from '../../components/business';
 import {
+  Drawer,
   DrawerFooter,
   Button,
   Card,
@@ -25,7 +34,6 @@ import {
   FieldStack,
   FormItem,
   FormStack,
-  Grid,
   Info,
   ListRow,
   Note,
@@ -35,20 +43,27 @@ import {
 } from '../../components/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../lib/operations';
-import { useDrawerStep } from '../../components/business';
+import { LeaseCollection } from '../leases/LeaseCollection';
+import { CheckoutSummary } from './CheckoutSummary';
 import { FinalMeters, type FinalReadings } from './FinalMeters';
 
 /** 试算不落账。单独收款可先补账，合并结算时只确认最终的净收付。 */
 export default function Checkout({
   lease,
-  planned,
+  done,
+  back,
+  checkoutBack,
+  cancelPlan,
+  changed,
   mode,
-  collect,
   today,
 }: {
-  planned: () => Promise<void>;
-  mode: string;
-  collect: () => void;
+  done: () => Promise<void>;
+  changed: () => Promise<void>;
+  back: () => void;
+  checkoutBack: RefObject<(() => void) | null>;
+  cancelPlan: () => void;
+  mode: '退房结算' | '预约退房';
   lease: Pick<
     LeaseRowDto,
     | 'id'
@@ -62,14 +77,19 @@ export default function Checkout({
   >;
   today: string;
 }) {
-  const { scope, refresh, can, label } = useScope();
+  const { scope, can, label } = useScope();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [previousNet, setPreviousNet] = useState<number>();
+  const [collecting, setCollecting] = useState(false);
+  const [editingMeters, editMeters] = useState(true);
   const [daily, setDaily] = useState(false);
   const { id, apartmentId, checkoutDate, roomNo, tenantName } = lease;
   const scheduling = mode === '预约退房';
   const title = label(apartmentId, lease.apartmentName) + ' · ' + roomNo;
   const day = checkoutDate ?? today;
+  const earliestDay = lease.startDate > today ? lease.startDate : today;
   const [plannedDay, setPlannedDay] = useState(
-    lease.endDate ?? (lease.startDate > today ? lease.startDate : today),
+    lease.endDate && lease.endDate > earliestDay ? lease.endDate : earliestDay,
   );
   const early =
     !!lease.endDate && (scheduling ? plannedDay : day) < lease.endDate;
@@ -78,7 +98,7 @@ export default function Checkout({
     apartmentId,
     ['checkout-balance', id, day],
     (r) => leasesControllerCheckoutBalance(id, r),
-    !scheduling && day <= today,
+    !scheduling && day <= today && lease.startDate <= today,
   );
   const current = balance.data;
   const prepare = useMutation({
@@ -91,6 +111,7 @@ export default function Checkout({
       if (updated.error) throw updated.error;
       return input;
     },
+    onSuccess: () => editMeters(false),
   });
   const readings = prepare.data;
   const plan = useMutation({
@@ -98,7 +119,7 @@ export default function Checkout({
       const { request } = await scope.enter(apartmentId);
       await leasesControllerScheduleCheckout(id, input, request);
     },
-    onSuccess: planned,
+    onSuccess: done,
   });
   const quote = useMutation({
     mutationFn: async (input: SettleCheckoutDto) => {
@@ -108,22 +129,16 @@ export default function Checkout({
         input,
         request,
       );
-      // 报价分项可能同名，接口没有分项 ID，每次拿到新报价时为其分配展示标识。
-      return {
-        quote: {
-          ...data,
-          items: data.items.map((item) => ({
-            ...item,
-            id: crypto.randomUUID(),
-          })),
-        },
-        input,
-      };
+      return { quote: data, input };
     },
   });
   const review = quote.data?.quote;
 
-  useDrawerStep(review ? 2 : readings ? 1 : 0);
+  const step = review ? 2 : editingMeters ? 0 : 1;
+  useDrawerStep(step);
+  useLayoutEffect(() => {
+    heading.current?.scrollIntoView({ block: 'start' });
+  }, [step]);
   const net = review?.netAmount;
   const allowed =
     net === 0 ||
@@ -150,12 +165,30 @@ export default function Checkout({
           ? '已结清'
           : (amount < 0 ? '已退款 ' : '已补收 ') + money(Math.abs(amount));
       success('退房结算完成 · ' + result);
-      refresh();
+      return done();
     },
   });
   useDrawerBusy(
     prepare.isPending || plan.isPending || quote.isPending || settle.isPending,
   );
+  /** 标题栏返回与底部返回保持一致，重新试算前放弃原来的确认金额。 */
+  function previousStep() {
+    if (review) {
+      if (settle.isError) setPreviousNet(net);
+      void balance.refetch();
+      quote.reset();
+      settle.reset();
+    } else {
+      editMeters(true);
+      quote.reset();
+    }
+  }
+  useLayoutEffect(() => {
+    checkoutBack.current = step > 0 ? previousStep : null;
+    return () => {
+      checkoutBack.current = null;
+    };
+  });
   /** 提交预约日与提前解约责任归属。 */
   function schedule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -171,7 +204,17 @@ export default function Checkout({
   /** 试算和确认复用同一份验收输入，金额变化时作废旧试算。 */
   function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (quote.isPending || !readings || !current || plan.isPending) return;
+    if (
+      quote.isPending ||
+      !readings ||
+      !current ||
+      plan.isPending ||
+      balance.isFetching ||
+      balance.error ||
+      editingMeters ||
+      review
+    )
+      return;
     const fields = new FormData(event.currentTarget);
     const extra = Number(fields.get('extra'));
     const note = fields.get('inspection');
@@ -208,19 +251,36 @@ export default function Checkout({
   }
   return (
     <>
-      <Note>
+      <h3 ref={heading} className="tw:mb-md tw:scroll-mt-lg">
         {title} · {tenantName}
-      </Note>
+      </h3>
+      {collecting &&
+        createPortal(
+          <Drawer
+            title="登记收款"
+            onClose={() => setCollecting(false)}
+            onBack={() => setCollecting(false)}
+          >
+            <LeaseCollection
+              {...lease}
+              done={() => {
+                setCollecting(false);
+                void balance.refetch();
+                void changed();
+              }}
+            />
+          </Drawer>,
+          document.body,
+        )}
       <OperationError error={plan.error} />
       {scheduling ? (
         <FormStack step onSubmit={schedule}>
+          <Note>预约后继续占用本房，办理退房结算后释放。</Note>
           <FormItem label="计划退房日期">
             <DateField
               label="计划退房日期"
               name="day"
-
-              min={lease.startDate > today ? lease.startDate : today}
-              max={lease.endDate ?? undefined}
+              min={earliestDay}
               required
               value={plannedDay}
               onChange={setPlannedDay}
@@ -250,8 +310,13 @@ export default function Checkout({
         </FormStack>
       ) : (
         <>
-          {day > today ? (
-            <small>已预约 {day} 退房。提前交还请先取消该预约。</small>
+          {lease.startDate > today ? (
+            <Note>起租日 {lease.startDate} 起可办理退房结算。</Note>
+          ) : day > today ? (
+            <>
+              <Note>已预约 {day} 退房。提前交还请先取消该预约。</Note>
+              <Button onClick={cancelPlan}>取消预约并办理退房</Button>
+            </>
           ) : !current ? (
             balance.error ? (
               <>
@@ -263,9 +328,16 @@ export default function Checkout({
             )
           ) : (
             <>
-              <div hidden={!!readings}>
+              <div hidden={!editingMeters}>
+                <Card className="tw:mb-md">
+                  <Info label="退房日期">
+                    {day}
+                    {day === today ? ' · 今天' : ''}
+                  </Info>
+                </Card>
                 <FinalMeters
-                  hidden={!!readings}
+                  back={back}
+                  hidden={!editingMeters}
                   balance={current}
                   allow={
                     can(apartmentId, 'meter:record') &&
@@ -276,44 +348,18 @@ export default function Checkout({
                 />
                 <OperationError error={prepare.error} />
               </div>
-              {readings && (
-                <FormStack
-                  step
-                  className=""
-                  onSubmit={calculate}
-                  hidden={Boolean(review)}
+              <FormStack
+                step
+                onSubmit={calculate}
+                hidden={editingMeters || Boolean(review)}
+              >
+                <FieldStack
+                  disabled={
+                    quote.isPending || plan.isPending || balance.isFetching
+                  }
                 >
-                  <FieldStack disabled={quote.isPending || plan.isPending}>
-                    <div>
-                      <Info label="待收账款">
-                        {money(current.unpaidAmount)}
-                      </Info>
-                      <Info label="持有押金">
-                        {money(current.roomDepositBalance)}
-                      </Info>
-                      <Info label="交接日期">{day}</Info>
-                      <Info label="钥匙押金">
-                        {money(current.keyDepositBalance)} ·{' '}
-                        {current.keyHolding ?? '待核对'} 把
-                      </Info>
-                    </div>
-                    <Info label="终读数">
-                      水 {readings.finalWaterReading} 吨 · 电{' '}
-                      {readings.finalPowerReading} 度
-                    </Info>
-
-                    {current.unpaidAmount > 0 &&
-                      can(apartmentId, 'bill:view') &&
-                      can(apartmentId, 'payment:collect') && (
-                        <ListRow
-                          icon="Charge"
-                          title="单独收款"
-                          description="也可在下方合并结算"
-                          tail={money(current.unpaidAmount)}
-                          onClick={collect}
-                        />
-                      )}
-
+                  <Card as="section" stack>
+                    <h3>房屋交接</h3>
                     {!checkoutDate && early && (
                       <FormItem label="解约方式">
                         <Choice
@@ -330,7 +376,6 @@ export default function Checkout({
                         />
                       </FormItem>
                     )}
-                    <h3>交接验收</h3>
                     <FormItem label="验房结果">
                       <Choice
                         label="验房结果"
@@ -343,35 +388,16 @@ export default function Checkout({
                         ]}
                       />
                     </FormItem>
-                    <Grid columns={2}>
-                      <TextInput
-                        label="交还钥匙（把）"
-                        type="number"
-                        name="keys"
-                        required
-                        min={0}
-                        max={current.keyHolding ?? undefined}
-                        step={1}
-                        defaultValue={current.keyHolding ?? ''}
-                      />
-                      <TextInput
-                        decimal
-                        label="退还钥匙押金（元）"
-                        name="keyRefund"
-                        required
-                        min={0}
-                        max={current.keyDepositBalance}
-                        defaultValue={current.keyDepositBalance}
-                      />
-                    </Grid>
-                    {current.keyDepositBalance > 0 && (
-                      <small>未退部分将扣除，请按实际交接填写。</small>
-                    )}
-
-                    <TextInput label="交接说明" name="inspection" />
+                  </Card>
+                  <KeyHandover
+                    holding={current.keyHolding}
+                    balance={current.keyDepositBalance}
+                  />
+                  <Card as="section" stack>
+                    <h3>其他费用</h3>
                     <TextInput
                       decimal
-                      label="赔偿（元）"
+                      label="定损赔偿（元）"
                       name="damage"
                       required
                       min="0"
@@ -385,6 +411,39 @@ export default function Checkout({
                       defaultValue="0"
                       required
                     />
+                  </Card>
+                  <Card as="section">
+                    <h3>账款与押金</h3>
+                    <Info label="原待收账款">
+                      {money(current.unpaidAmount)}
+                    </Info>
+                    <Info label="房租押金">
+                      {money(current.roomDepositBalance)}
+                    </Info>
+                    <Info label="交接日期">{day}</Info>
+                    <Info label="钥匙押金">
+                      {money(current.keyDepositBalance)} ·{' '}
+                      {current.keyHolding ?? '待核对'} 把
+                    </Info>
+
+                    <Info label="终读数">
+                      水 {readings?.finalWaterReading} 吨 · 电{' '}
+                      {readings?.finalPowerReading} 度
+                    </Info>
+
+                    {current.unpaidAmount > 0 &&
+                      can(apartmentId, 'bill:view') &&
+                      can(apartmentId, 'payment:collect') && (
+                        <ListRow
+                          icon="Charge"
+                          title="单独收款"
+                          description="未单独收取的账款并入本次结算"
+                          tail={money(current.unpaidAmount)}
+                          onClick={() => setCollecting(true)}
+                        />
+                      )}
+                  </Card>
+                  <Card stack as="section">
                     <FormItem label="租金结算">
                       <Choice
                         label="租金结算"
@@ -405,32 +464,60 @@ export default function Checkout({
                         required
                       />
                     )}
-                    <OperationError error={quote.error} />
-                    <DrawerFooter>
+                  </Card>
+                  {balance.error && (
+                    <Button
+                      appearance="soft"
+                      onClick={() => void balance.refetch()}
+                    >
+                      重新读取账款
+                    </Button>
+                  )}
+                  <OperationError error={balance.error} />
+                  <OperationError error={quote.error} />
+                  <DrawerFooter>
+                    <div className="tw:grid tw:grid-cols-[auto_1fr] tw:gap-sm">
                       <Button
-                        appearance="link"
+                        appearance="soft"
                         type="button"
-                        onClick={() => {
-                          prepare.reset();
-                          quote.reset();
-                        }}
+                        onClick={previousStep}
                       >
-                        返回抄表
+                        上一步
                       </Button>
 
-                      <Button type="submit">
+                      <Button
+                        type="submit"
+                        disabled={!!balance.error || !readings}
+                      >
                         {quote.isPending ? '正在试算…' : '核对结算单'}
                       </Button>
-                    </DrawerFooter>
-                  </FieldStack>
-                </FormStack>
-              )}
+                    </div>
+                  </DrawerFooter>
+                </FieldStack>
+              </FormStack>
               {review && (
                 <FormStack step onSubmit={confirm}>
-                  <SettlementBreakdown
-                    title="合并结算明细"
-                    items={review.items}
-                    net={net}
+                  {previousNet != null && previousNet !== net && (
+                    <Note>
+                      金额已变化，上次
+                      {previousNet === 0
+                        ? '无需收付'
+                        : (previousNet < 0 ? '应退 ' : '应收 ') +
+                          money(Math.abs(previousNet))}
+                      ，请重新核对。
+                    </Note>
+                  )}
+                  <CheckoutSummary
+                    quote={review}
+                    description={
+                      day +
+                      ' · ' +
+                      (early
+                        ? '提前解约'
+                        : lease.endDate
+                          ? '到期交还'
+                          : '不定期退房')
+                    }
                   />
                   <Card as="section" stack>
                     <span>
@@ -447,29 +534,34 @@ export default function Checkout({
                     {net === 0 && <strong>无现金收付</strong>}
                   </Card>
                   {net !== 0 && <PaymentMethodField label="结算方式" />}
+                  <Note>
+                    确认后结束履约，释放 {roomNo} 房间并生成结算记录。
+                  </Note>
                   {!allowed && <span role="alert">没有本次收退款权限</span>}
                   <OperationError error={settle.error} />
                   <DrawerFooter>
-                    <Button
-                      appearance="link"
-                      type="button"
-                      disabled={settle.isPending}
-                      onClick={() => {
-                        void balance.refetch();
-                        quote.reset();
-                        settle.reset();
-                      }}
-                    >
-                      返回重新试算
-                    </Button>
+                    <div className="tw:grid tw:grid-cols-[auto_minmax(0,1fr)] tw:gap-sm">
+                      <Button
+                        appearance="soft"
+                        type="button"
+                        disabled={settle.isPending}
+                        onClick={previousStep}
+                      >
+                        {settle.isError ? '重新试算' : '返回修改'}
+                      </Button>
 
-                    <Button type="submit" disabled={!allowed || !settle.isIdle}>
-                      {net < 0
-                        ? '确认已退款并结算'
-                        : net > 0
-                          ? '确认已补收并结算'
-                          : '确认结算'}
-                    </Button>
+                      <Button
+                        type="submit"
+                        disabled={!allowed || !settle.isIdle}
+                      >
+                        {settle.isPending
+                          ? '正在结算…'
+                          : net === 0
+                            ? '确认结清并退房'
+                            : (net < 0 ? '确认已退款 ' : '确认已收款 ') +
+                              money(Math.abs(net))}
+                      </Button>
+                    </div>
                   </DrawerFooter>
                 </FormStack>
               )}

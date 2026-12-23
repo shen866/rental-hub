@@ -452,7 +452,17 @@ describe('20 间公寓连续三个账期经营验收', () => {
     await http
       .post(base + 'master-leases/' + masterLeaseId + '/exit')
       .set(headers)
-      .send({ exitedAt: new Date().toISOString(), income: 250, expense: 80 })
+      .send({
+        previewToken: (
+          await http
+            .get(base + 'master-leases/' + masterLeaseId + '/exit/preview')
+            .set(headers)
+            .expect(200)
+        ).body.data.token,
+        exitedAt: new Date().toISOString(),
+        income: 250,
+        expense: 80,
+      })
       .expect(204);
     expect(
       await db.getRepository(Lease).countBy({ status: LeaseStatus.ACTIVE }),

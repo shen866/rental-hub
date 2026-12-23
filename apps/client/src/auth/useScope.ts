@@ -17,6 +17,7 @@ export function useScope() {
     scope: Scope;
     selection: Selection;
     refresh: () => void;
+    removed: (id: string) => void;
     rename: (id: string, name: string) => void;
   }>();
   function can(id: string, permission: string) {

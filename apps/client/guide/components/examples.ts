@@ -379,7 +379,7 @@ export const usageExamples: Record<string, UsageExample> = {
   const success = useSuccess();
   const items = [
     { id: 'Home', icon: 'Home', label: '房源', onClick: () => success('已选择入口') },
-    { id: 'Bill', icon: 'Bill', label: '账单', count: 3, onClick: () => success('已选择入口') },
+    { id: 'Bill', icon: 'Bill', label: '账单', primary: true, count: 3, onClick: () => success('已选择入口') },
     { id: 'File', icon: 'File', label: '租约', onClick: () => success('已选择入口') },
   ];
 

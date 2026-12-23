@@ -1,31 +1,26 @@
+import { ApartmentExit } from './ApartmentExit';
+import { UtilityMeter } from '../expenses/UtilityMeter';
 import {
-  masterLeasesControllerExit,
   masterLeasesControllerGetById,
   masterLeasesControllerGetDeposit,
-  masterLeasesControllerTakeOver,
 } from '@rental-hub/api-client';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { apartmentHeaderClasses } from '../../components/business/styles';
-import {
-  Amount,
-  OperatingAction,
-  OperationError,
-} from '../../components/business';
+import { OperationError } from '../../components/business';
 import {
   ActionGrid,
   Drawer,
   type Action,
   Card,
-  DateField,
-  FormItem,
   Info,
   LoadingState,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { read, useRead } from '../../lib/operations';
+import { useRead } from '../../lib/operations';
+import { ConfirmTakeover } from './ConfirmTakeover';
 import { ContractTerms, type TermsTask } from './ContractTerms';
 
 type Task = Pick<Action, 'icon' | 'label'> & {
@@ -70,18 +65,11 @@ export function ContractDetail({ id, item }: { id: string; item: string }) {
   }
   if (manage && !ended && can(id, 'expense:manage')) terms('编辑合同', 'EditS');
   if (manage && m.performanceStatus === 'AWAITING_TAKEOVER')
-    tasks.push({
+    links.push({
+      id: 'takeover',
       label: '确认接管',
       icon: 'Handover',
-      render: (close) => (
-        <OperatingAction
-          id={id}
-          title="确认已接管"
-          confirm={'确认已实际接管 ' + m.apartment.name + '？'}
-          run={(_, r) => masterLeasesControllerTakeOver(item, r)}
-          done={close}
-        />
-      ),
+      onClick: () => setOpenTask('takeover'),
     });
   tasks.push(
     {
@@ -140,49 +128,30 @@ export function ContractDetail({ id, item }: { id: string; item: string }) {
       ),
     },
   );
-  if (!ended && can(id, 'master_lease:exit'))
-    tasks.push({
+  if (!ended && can(id, 'master_lease:exit')) {
+    if (openTask === '退出经营')
+      return createPortal(
+        <ApartmentExit
+          id={id}
+          contract={item}
+          close={() => setOpenTask(undefined)}
+        />,
+        document.body,
+      );
+    links.push({
+      id: 'exit',
       label: '退出经营',
       icon: 'End',
-      render: (close) => (
-        <OperatingAction
-          done={close}
-          id={id}
-          title="确认整栋退出"
-          confirm={
-            '确定退出 ' +
-            m.apartment?.name +
-            '？将终止所有在履租约，释放占用并停止经营。原欠款、押金及预收余额仍保留。'
-          }
-          run={(f, r) =>
-            masterLeasesControllerExit(
-              item,
-              {
-                exitedAt: new Date(
-                  read(f, 'exitedAt') + ':00+08:00',
-                ).toISOString(),
-                income: Number(read(f, 'income')),
-                expense: Number(read(f, 'expense')),
-              },
-              r,
-            )
-          }
-        >
-          <FormItem label="实际退出时间（北京时间）">
-            <DateField
-              label="实际退出时间（北京时间）"
-              name="exitedAt"
-              withTime
-              presets={['09:00', '10:30', '14:00', '16:30']}
-              required
-            />
-          </FormItem>
-          <Amount name="income" label="退出结算收入" min={0} />
-          <Amount name="expense" label="退出结算支出" min={0} />
-        </OperatingAction>
-      ),
+      onClick: () => setOpenTask('退出经营'),
     });
+  }
   if (can(id, 'expense:view')) {
+    links.push({
+      id: 'meter',
+      label: '公寓总表',
+      icon: 'Meter',
+      onClick: () => setOpenTask('公寓总表'),
+    });
     const path = '/expenses?apt=' + id + '&contract=' + item;
     links.push({
       id: 'plan',
@@ -198,6 +167,14 @@ export function ContractDetail({ id, item }: { id: string; item: string }) {
         onClick: () => void navigate(path + '&item=new'),
       });
   }
+  if (can(id, 'expense:view') && openTask === '公寓总表')
+    return (
+      <UtilityMeter
+        id={id}
+        contract={item}
+        close={() => setOpenTask(undefined)}
+      />
+    );
   const current = tasks.find((task) => task.label === openTask);
   const close = () => setOpenTask(undefined);
   const subject = (
@@ -255,6 +232,12 @@ export function ContractDetail({ id, item }: { id: string; item: string }) {
           ...links,
         ]}
       />
+      {manage &&
+        openTask === 'takeover' &&
+        createPortal(
+          <ConfirmTakeover id={id} item={item} close={close} />,
+          document.body,
+        )}
       {current &&
         createPortal(
           <Drawer title={current.label} onBack={close} onClose={close}>

@@ -5,6 +5,7 @@ import { type IconName, Icon } from './Icon';
 export type Action = {
   id: string;
   disabled?: boolean;
+  primary?: boolean;
   icon: IconName;
   label: string;
   count?: number;
@@ -23,14 +24,17 @@ export function ActionGrid({ items }: { items: Action[] }) {
   if (!items.length) return null;
   return (
     <div data-drawer-surface="" className={aptActionsStyle}>
-      {items.map(({ id, disabled, icon, label, count, onClick }) => (
+      {items.map(({ id, disabled, primary, icon, label, count, onClick }) => (
         <button
           className={clsx(
             'tw:w-full tw:min-w-0 tw:p-[var(--action-pad)]',
             'tw:aspect-[10/9] tw:flex-col tw:gap-xs',
-            'tw:font-normal tw:text-caption tw:text-text tw:wrap-anywhere',
+            'tw:font-normal tw:text-caption tw:wrap-anywhere',
             'tw:focus-visible:outline-accent',
-            'tw:bg-surface tw:rounded-card tw:shadow-card',
+            'tw:rounded-card tw:shadow-card',
+            primary
+              ? 'tw:bg-brand tw:text-inverse'
+              : 'tw:bg-surface tw:text-text',
             'tw:max-phone:text-micro',
           )}
           key={id}
@@ -38,7 +42,12 @@ export function ActionGrid({ items }: { items: Action[] }) {
           type="button"
           onClick={onClick}
         >
-          <span className="tw:relative tw:grid tw:place-items-center tw:text-accent">
+          <span
+            className={clsx(
+              'tw:relative tw:grid tw:place-items-center',
+              !primary && 'tw:text-accent',
+            )}
+          >
             <Icon name={icon} size={21} />
             <Badge label={count + ' 项待办'} count={count} />
           </span>

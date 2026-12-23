@@ -1,3 +1,5 @@
+import { ApartmentData } from '../apartments/ApartmentData';
+import { UtilityMeter } from '../expenses/UtilityMeter';
 import type {
   WorkspaceCardDto,
   WorkspaceRoomDto,
@@ -10,13 +12,7 @@ import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { Notice, SummaryActions } from '../../components/business';
-import {
-  ActionGrid,
-  Card,
-  Drawer,
-  Flex,
-  type Action,
-} from '../../components/ui';
+import { ActionGrid, Drawer, Flex, type Action } from '../../components/ui';
 import { allPages } from '../../lib/allPages';
 import { useRead } from '../../lib/operations';
 import { adminDrawerClasses } from '../../styles/drawerLayouts';
@@ -65,11 +61,24 @@ export function ApartmentPanel({
   );
   const current = contracts.data?.find((m) => m.performanceStatus !== 'ENDED');
 
+  const [data, showData] = useState(false);
+  const [meter, showMeter] = useState(false);
   const [contract, inspect] = useState('');
   const [editing, setEditing] = useState(false);
   const [configuring, configure] = useState(false);
   const utilities = can(id, 'apartment:manage') && can(id, 'apartment:view');
   const fees = can(id, 'settings:manage');
+  const meterContract = profile.data?.currentMasterLeaseId ?? current?.id;
+  if (data && utilities)
+    return <ApartmentData key={id} id={id} close={() => showData(false)} />;
+  if (meter && meterContract)
+    return (
+      <UtilityMeter
+        id={id}
+        contract={meterContract}
+        close={() => showMeter(false)}
+      />
+    );
   if (contract && can(id, 'master_lease:view'))
     return (
       <Drawer
@@ -85,7 +94,12 @@ export function ApartmentPanel({
   const canEdit = utilities && profile.data && profile.data.status !== 'CLOSED';
   if (editing && canEdit)
     return (
-      <Drawer title="编辑档案" onBack={() => setEditing(false)} onClose={close}>
+      <Drawer
+        grouped
+        title="编辑档案"
+        onBack={() => setEditing(false)}
+        onClose={close}
+      >
         <ApartmentEditor id={id} apartment={profile.data} />
       </Drawer>
     );
@@ -99,29 +113,20 @@ export function ApartmentPanel({
       >
         <Flex direction="column" gap="card-gap">
           <h2>{name}</h2>
-          {utilities && (
-            <Card stack>
-              <h3>水电单价</h3>
-              <small>仅用于新签租约，清空后由经办人填写。</small>
-              {profile.error ? (
-                <Notice
-                  error={profile.error}
-                  busy={profile.isFetching}
-                  retry={() => void profile.refetch()}
-                />
-              ) : !profile.data ? (
-                <Notice message="正在读取档案…" />
-              ) : profile.data.status === 'CLOSED' ? (
-                <Notice message="该公寓已关闭" />
-              ) : (
-                <ApartmentEditor
-                  id={id}
-                  apartment={profile.data}
-                  utilitiesOnly
-                />
-              )}
-            </Card>
-          )}
+          {utilities &&
+            (profile.error ? (
+              <Notice
+                error={profile.error}
+                busy={profile.isFetching}
+                retry={() => void profile.refetch()}
+              />
+            ) : !profile.data ? (
+              <Notice message="正在读取档案…" />
+            ) : profile.data.status === 'CLOSED' ? (
+              <Notice message="该公寓已关闭" />
+            ) : (
+              <ApartmentEditor id={id} apartment={profile.data} utilitiesOnly />
+            ))}
           {fees && (
             <>
               <h3>附加费</h3>
@@ -158,6 +163,20 @@ export function ApartmentPanel({
       id: 'Landlord',
       icon: 'Landlord',
       onClick: current ? () => inspect(current.id) : go('/contracts'),
+    });
+  if (utilities)
+    items.push({
+      id: 'data',
+      icon: 'Manage',
+      label: '数据管理',
+      onClick: () => showData(true),
+    });
+  if (meterContract && can(id, 'expense:view'))
+    items.push({
+      id: 'meter',
+      label: '公寓总表',
+      icon: 'Meter',
+      onClick: () => showMeter(true),
     });
   if (can(id, 'user:manage'))
     items.push({

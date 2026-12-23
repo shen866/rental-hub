@@ -1,3 +1,4 @@
+import { FlowResultDto, FlowQueryDto } from './dto/flow.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../identity/entities/user.entity';
 import { MonthlyJournalDto } from './dto/ledger-response.dto';
@@ -21,12 +22,18 @@ import {
 } from './dto/ledger-response.dto';
 import { LedgerService } from './ledger.service';
 
-/** 经营概览接口（只读，需 ledger:view） */
+/** 经营概览和收支流水按各自权限读取 */
 @ApiTags('Ledger')
 @SessionScope('business')
 @Controller('staff/ledger')
 export class LedgerController {
   constructor(private readonly ledgerService: LedgerService) {}
+  @Get('flows')
+  @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOkResponse({ type: FlowResultDto })
+  flows(@Query() query: FlowQueryDto, @CurrentUser() user: User) {
+    return this.ledgerService.flows(query, user.role?.permissions ?? []);
+  }
 
   @Get('journal')
   @RequirePermissions(PERMISSIONS.LEDGER_VIEW)

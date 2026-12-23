@@ -1,3 +1,4 @@
+import { exitImpact } from './exit-impact';
 import { LeaseLifecycleService } from '../../leases';
 import { MasterLeaseLifecycleService } from './master-lease-lifecycle.service';
 import { lockMasterLease } from './lock-master-lease';
@@ -66,8 +67,20 @@ export class ApartmentManagementService {
     });
   }
 
+  async previewExit(id: string) {
+    return this.db.transaction(async (manager) => {
+      const m = await this.lockCurrent(manager, id);
+      return exitImpact(manager, m.apartmentId, id);
+    });
+  }
   /** 锁住当前合同，在同一事务内结束经营、解约并登记退出收支。 */
-  async exit(id: string, exitedAt: Date, income: number, expense: number) {
+  async exit(
+    id: string,
+    exitedAt: Date,
+    income: number,
+    expense: number,
+    previewToken: string,
+  ) {
     await this.db.transaction(async (manager) => {
       const contract = await lockMasterLease(manager, id);
       if (
@@ -81,6 +94,15 @@ export class ApartmentManagementService {
         throw new ConflictException('合同已结束');
       if (exitedAt.getTime() > Date.now())
         throw new BadRequestException('退出时间不能晚于当前时间');
+      await manager.query(
+        'SELECT 1 FROM apartment_access WHERE "apartmentId"=$1 FOR UPDATE',
+        [contract.apartmentId],
+      );
+      if (
+        (await exitImpact(manager, contract.apartmentId, id)).token !==
+        previewToken
+      )
+        throw new ConflictException('退出影响已变化，请重新核对');
       await this.leases.terminateForApartmentExit(
         manager,
         contract.apartmentId,

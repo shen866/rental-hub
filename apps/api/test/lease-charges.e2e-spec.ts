@@ -2421,6 +2421,17 @@ describe('合同外收费 (e2e)', () => {
       .getRepository(Room)
       .findOneByOrFail({ id: lease.roomId });
     const bills = db.getRepository(Bill);
+    const previous = (
+      await f.req
+        .get(
+          '/api/v1/staff/master-leases/' +
+            lease.masterLeaseId +
+            '/exit/preview',
+        )
+        .set(headers)
+        .expect(200)
+    ).body.data;
+    await createUnpaidFee(app, f.id, '新增未收费用', 80);
     const count = await bills.countBy({ leaseId: f.id });
     expect(count).toBeGreaterThan(0);
     const url = `/api/v1/staff/master-leases/${lease.masterLeaseId}/exit`;
@@ -2430,12 +2441,27 @@ describe('合同外收费 (e2e)', () => {
         .query({ period: date.slice(0, 7) })
         .set(headers)
         .expect(200);
+    const preview = (
+      await f.req
+        .get(url + '/preview')
+        .set(headers)
+        .expect(200)
+    ).body.data;
+    expect(preview.leases).toContainEqual(
+      expect.objectContaining({ id: f.id }),
+    );
     const before = (await periodLedger()).body.data;
     const input = {
       exitedAt: new Date().toISOString(),
+      previewToken: preview.token,
       income: 250,
       expense: 80,
     };
+    await f.req
+      .post(url)
+      .set(headers)
+      .send({ ...input, previewToken: previous.token })
+      .expect(409);
     await f.req.post(url).set(headers).send(input).expect(204);
     await f.req.post(url).set(headers).send(input).expect(204);
     expect(

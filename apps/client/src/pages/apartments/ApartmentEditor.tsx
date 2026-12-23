@@ -7,10 +7,12 @@ import {
 } from '@rental-hub/api-client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
+import { UtilityRates } from '../../components/business/UtilityRates';
 import { useScope } from '../../auth/useScope';
 import { OperationError } from '../../components/business';
 import {
   DrawerFooter,
+  Card,
   Button,
   FieldStack,
   FormStack,
@@ -68,7 +70,8 @@ export function ApartmentEditor({
     <FormStack className="" onSubmit={submit}>
       <FieldStack disabled={update.isPending}>
         {!utilitiesOnly && (
-          <>
+          <Card stack>
+            <h3>基本信息</h3>
             <TextInput
               label="公寓名称"
               name="name"
@@ -85,23 +88,11 @@ export function ApartmentEditor({
               maxLength={200}
               pattern=".*\S.*"
             />
-          </>
+          </Card>
         )}
-        <TextInput
-          decimal
-          label="水费（元/吨）"
-          name="water"
-          min="0.01"
-          max="99999999.99"
-          defaultValue={a.defaultWaterUnitPrice ?? ''}
-        />
-        <TextInput
-          decimal
-          label="电费（元/度）"
-          name="power"
-          min="0.01"
-          max="99999999.99"
-          defaultValue={a.defaultPowerUnitPrice ?? ''}
+        <UtilityRates
+          water={a.defaultWaterUnitPrice}
+          power={a.defaultPowerUnitPrice}
         />
         <OperationError error={update.error} />
         <DrawerFooter>

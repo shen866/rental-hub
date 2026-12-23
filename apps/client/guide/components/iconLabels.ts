@@ -24,7 +24,7 @@ export const iconLabels = {
   Loop: '续租',
   PlanExit: '预约退房',
   Receipt: '退房结算',
-  End: '终止租约',
+  End: '退出经营',
   Terms: '合同条款',
   Picture: '合同影像',
   History: '办理记录',

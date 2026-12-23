@@ -8,6 +8,7 @@ import {
 } from '@rental-hub/api-client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
+import { UtilityRates } from '../components/business/UtilityRates';
 import { Notice, TaskDrawer } from '../components/business';
 import {
   DrawerFooter,
@@ -15,7 +16,6 @@ import {
   Card,
   FieldStack,
   FormStack,
-  Grid,
   TextInput,
 } from '../components/ui';
 import { adminDrawerClasses } from '../styles/drawerLayouts';
@@ -158,26 +158,7 @@ export default function Provision({ onClose, enter }: EntryProps) {
                         maxLength={200}
                       />
                     </Card>
-                    <Card stack>
-                      <h3>默认水电单价（选填）</h3>
-                      <Grid columns={2}>
-                        {[
-                          ['water', '水费（元/吨）'],
-                          ['power', '电费（元/度）'],
-                        ].map(([name, title]) => (
-                          <TextInput
-                            decimal
-                            key={name}
-                            label={title}
-                            name={name}
-                            min="0.01"
-                            max="99999999.99"
-                            inputMode="decimal"
-                          />
-                        ))}
-                      </Grid>
-                      <small>新签租约自动带入，可单独调整。</small>
-                    </Card>
+                    <UtilityRates />
                     <Card stack>
                       <h3>加入组合（可多选）</h3>
                       {groups.error && (

@@ -1,3 +1,5 @@
+import { ApartmentData } from './ApartmentData';
+import { UtilityMeter } from '../expenses/UtilityMeter';
 import {
   apartmentsControllerGetById,
   useAccountAccessControllerChoices,
@@ -19,7 +21,7 @@ export default function ApartmentsPage() {
   const { scope, can } = useScope();
   const open = useContext(Entry);
   const [params, setParams] = useSearchParams();
-  const [task, setTask] = useState<'edit' | 'takeover'>();
+  const [task, setTask] = useState<'edit' | 'takeover' | 'data' | 'meter'>();
   const choices = useAccountAccessControllerChoices();
   const items = choices.data?.data;
   const id = params.get('apt') ?? '';
@@ -131,6 +133,29 @@ export default function ApartmentsPage() {
             编辑档案
           </Button>
         )}
+        {a.currentMasterLeaseId && can(id, 'expense:view') && (
+          <Button appearance="option" onClick={() => setTask('meter')}>
+            公寓总表
+          </Button>
+        )}
+        {can(id, 'apartment:manage') && (
+          <Button appearance="option" onClick={() => setTask('data')}>
+            公寓数据管理
+          </Button>
+        )}
+        {task === 'data' && can(id, 'apartment:manage') && (
+          <ApartmentData key={id} id={id} close={() => setTask(undefined)} />
+        )}
+        {task === 'meter' &&
+          a.currentMasterLeaseId &&
+          can(id, 'expense:view') && (
+            <UtilityMeter
+              key={id}
+              id={id}
+              contract={a.currentMasterLeaseId}
+              close={() => setTask(undefined)}
+            />
+          )}
         {can(id, 'settings:manage') && (
           <OptionLink to={'/preferences?apt=' + id}>经营设置 ›</OptionLink>
         )}
@@ -164,7 +189,7 @@ export default function ApartmentsPage() {
         <Takeover apartment={a} onClose={() => setTask(undefined)} />
       )}
       {task === 'edit' && (
-        <Drawer title="编辑档案" onClose={() => setTask(undefined)}>
+        <Drawer grouped title="编辑档案" onClose={() => setTask(undefined)}>
           <ApartmentEditor id={id} apartment={a} />
         </Drawer>
       )}
