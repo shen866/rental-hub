@@ -339,8 +339,6 @@ async function verifyControls(width, colorScheme) {
   const before = await create.boundingBox();
   await button('筛选').click();
   const activity = page.getByRole('option', { name: '不限' });
-  // 等待抽屉进入视口并停止移动，避免提前聚焦让浏览器滚动底页。
-  await activity.hover();
   await activity.focus();
   await page.keyboard.press('Tab');
   assert.equal(
@@ -356,13 +354,18 @@ async function verifyControls(width, colorScheme) {
   await page.locator('button[aria-label="筛选"]:focus').waitFor();
   assert.deepEqual(await create.boundingBox(), before);
 
+  // 上一轮抽屉退场后再打开，避免键盘事件落到退场中的面板。
+  await activity.waitFor({ state: 'detached' });
   await button('筛选').click();
-  await activity.hover();
-  await activity.focus();
-  await page.keyboard.press('End');
+  await activity.press('End');
+  assert.equal(
+    await page.evaluate(() => document.activeElement.innerText),
+    '待换房',
+  );
   await page.keyboard.press('Enter');
   await button('应用筛选').click();
   await button('筛选，已应用 1 项').waitFor();
+  await activity.waitFor({ state: 'detached' });
   assert.deepEqual(await create.boundingBox(), before);
   await button('清除筛选条件').click();
   await page.getByText('尚无租约记录').waitFor();

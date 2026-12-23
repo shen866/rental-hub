@@ -69,6 +69,11 @@ async function verifyRoleRefresh(root, teamRequest) {
   await root.click('本公寓经营明细');
   await root.see('本月暂无经营流水');
   assert.equal((await overview).status(), 200);
+  // 手机转场期间工作台仍挂载，等旧页面卸载后再修改岗位。
+  await root.page
+    .locator('a')
+    .filter({ hasText: '本公寓经营明细' })
+    .waitFor({ state: 'detached' });
   const headers = {
     authorization: await teamRequest.headerValue('authorization'),
   };
@@ -139,9 +144,11 @@ async function verifyCardRecovery({ page, see }) {
 /** 用键盘将公寓设为本人负责运营。 */
 async function markManaged({ page }, address) {
   const card = page.getByRole('article').filter({ hasText: address });
-  await card
-    .getByRole('button', { name: '设为负责运营', exact: true })
-    .press('Enter');
+  const pin = card.getByRole('button', { name: '设为负责运营', exact: true });
+  await pin.focus();
+  // 聚焦时侧滑按钮从屏幕外展开，等它稳定后再按键。
+  await pin.click({ trial: true });
+  await pin.press('Enter');
   await card
     .getByRole('button', { name: '取消负责运营' })
     .waitFor({ state: 'attached' });
@@ -921,7 +928,7 @@ try {
       await mobile.see('运营面板');
       await mobile.page.getByRole('radio', { name: /全部公寓/ }).click();
       await markManaged(mobile, '乙路');
-      await mobile.click('乙路');
+      await mobile.page.getByRole('button', { name: /进入.*乙路/ }).click();
       await verifyDashboard(mobile.page);
     } else {
       await mobile.page.waitForURL('**/rooms');

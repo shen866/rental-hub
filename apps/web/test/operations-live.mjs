@@ -86,17 +86,21 @@ async function sign({ page, text, click, fill, see, press, login }) {
   await click('确定');
   await click('录入合同');
   await see('合同生效');
-  await click('房间');
+  await click('房源');
   await press(page.getByRole('button', { name: '房间管理', exact: true }));
   await click('新增房间');
-  await page.getByLabel('房号前缀（选填）', { exact: true }).fill('A-');
+  await page
+    .getByRole('textbox', { name: '房号前缀（选填）', exact: true })
+    .fill('A-');
   await click('添加楼层');
   for (const value of ['3', '01', '添加 1 间房间', '保存新增的 1 间房'])
     await click(value);
   await see('A-301');
   await see('已选 0 / 1 间');
   await click('新增房间');
-  await page.getByLabel('房号前缀（选填）', { exact: true }).fill('');
+  await page
+    .getByRole('textbox', { name: '房号前缀（选填）', exact: true })
+    .fill('');
   await click('添加楼层');
   for (const value of ['1', '01', '02', '添加 2 间房间', '保存新增的 2 间房'])
     await click(value);
