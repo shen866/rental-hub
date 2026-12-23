@@ -339,6 +339,8 @@ async function verifyControls(width, colorScheme) {
   const before = await create.boundingBox();
   await button('筛选').click();
   const activity = page.getByRole('option', { name: '不限' });
+  // 等待抽屉进入视口并停止移动，避免提前聚焦让浏览器滚动底页。
+  await activity.hover();
   await activity.focus();
   await page.keyboard.press('Tab');
   assert.equal(
@@ -355,6 +357,7 @@ async function verifyControls(width, colorScheme) {
   assert.deepEqual(await create.boundingBox(), before);
 
   await button('筛选').click();
+  await activity.hover();
   await activity.focus();
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
