@@ -29,13 +29,13 @@ export default function RoomDetails({
   const [task, setTask] = useState<RoomTask>(() =>
     roomTask(
       initialEdit && can(room.apartmentId, 'room:manage')
-        ? '编辑房间'
-        : '房间详情',
+        ? 'editRoom'
+        : 'roomDetails',
     ),
   );
   const data = useRoomDetails(room, visitId);
   const { Screen } = task;
-  const back = task.onBack ?? (initialEdit ? close : () => go('房间详情'));
+  const back = task.onBack ?? (initialEdit ? close : () => go('roomDetails'));
   function go(name: RoomView, visit?: VisitDto) {
     if (visit) selectVisit(visit.id);
     setTask(roomTask(name, visit));

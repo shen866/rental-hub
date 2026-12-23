@@ -6,9 +6,10 @@ import {
   type WorkspaceRoomDto,
 } from '@rental-hub/api-client';
 import { useScope } from '../../../auth/useScope';
-import { type Action } from '../../../components/ui';
+import type { Action } from '../../../components/ui';
 import { money } from '../../../lib/money';
-import { roomLayout } from '../../rooms/useInventory';
+import { roomLayout } from '../../rooms/roomFacts';
+
 export const localTime = (v: string) =>
   new Date(Date.parse(v) + 8 * 3600000).toISOString().slice(0, 16);
 export type ProspectRow = {
@@ -20,29 +21,32 @@ export type ProspectRow = {
 };
 
 export type ProspectTarget =
-  | '安排带看'
-  | '新增预订'
-  | '直接签约'
-  | '房间详情'
-  | '编辑房间'
-  | '带看详情'
-  | '带看跟进'
-  | '办理签约'
-  | '办理记录'
-  | '修改带看'
-  | '修改预订';
+  | 'viewingRoom'
+  | 'visitDetails'
+  | 'newVisit'
+  | 'editVisit'
+  | 'followUp'
+  | 'bookingDetails'
+  | 'newBooking'
+  | 'editBooking'
+  | 'bookingHistory'
+  | 'roomDetails'
+  | 'editRoom'
+  | 'directSign'
+  | 'bookingSign';
 export type ProspectProps = ProspectRow & {
   today: string;
-  go: (name: ProspectTarget, visit?: VisitDto) => void;
+  go: (name: Exclude<ProspectTarget, 'viewingRoom'>, visit?: VisitDto) => void;
   finish: (message: string) => void;
 };
 
 export function prospectAction(
+  id: ProspectTarget | 'cancel' | 'expire' | 'endVisit',
   label: string,
   icon: Action['icon'],
   onClick: () => void,
 ): Action {
-  return { id: icon + ':' + label, label, icon, onClick };
+  return { id, label, icon, onClick };
 }
 
 /** 招租入口共用同一房间标识、户型和挂牌价格。 */

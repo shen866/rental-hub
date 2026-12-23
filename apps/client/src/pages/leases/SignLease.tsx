@@ -35,7 +35,7 @@ import {
   TextInput,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { roomSpec } from '../rooms/useInventory';
+import { roomSpec } from '../rooms/roomFacts';
 import { MonthlyFees } from './MonthlyFees';
 import { SignBody } from './SignBody';
 import { signingSteps, termEnd } from './signingTerms';

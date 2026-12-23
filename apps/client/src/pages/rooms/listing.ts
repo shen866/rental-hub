@@ -1,6 +1,6 @@
-import { type Room, type WorkspaceRoomDto } from '@rental-hub/api-client';
+import type { Room, WorkspaceRoomDto } from '@rental-hub/api-client';
 import { roomDisplay } from './status';
-import { roomLayout } from './useInventory';
+import { roomLayout } from './roomFacts';
 
 /** 从结构化户型生成旧房间的初始展示值，原始房间编号和设施不参与挂牌修改。 */
 export function listing(room: WorkspaceRoomDto, profile: Room) {

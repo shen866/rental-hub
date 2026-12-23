@@ -1,4 +1,3 @@
-import { allPages } from '../../lib/allPages';
 import { useQueries } from '@tanstack/react-query';
 import {
   roomsControllerList,
@@ -9,46 +8,11 @@ import {
   type Room,
   type WorkspaceRoomDto,
 } from '@rental-hub/api-client';
+import { allPages } from '../../lib/allPages';
 import { useScope } from '../../auth/useScope';
 import { money } from '../../lib/money';
 import { roomAppearance } from './status';
-
-/** 显式户型优先，兼容历史分项录入的房间。 */
-export function roomLayout(room?: Room) {
-  if (!room) return '';
-  return (
-    room.layout ||
-    [
-      room.bedroomCount != null && room.bedroomCount + '室',
-      room.livingRoomCount != null && room.livingRoomCount + '厅',
-      room.bathroomCount != null && room.bathroomCount + '卫',
-    ]
-      .filter(Boolean)
-      .join('')
-  );
-}
-
-export function roomSpec(room?: Room) {
-  if (!room) return '';
-  return [
-    roomLayout(room),
-    room.area != null && room.area + '㎡',
-    room.direction && '朝' + room.direction,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
-
-export const monthlyRents = (leases: LeaseListItemResponseDto[]) =>
-  new Map(
-    leases.map(
-      (l) =>
-        [
-          l.id,
-          l.rentAmount / { MONTHLY: 1, QUARTERLY: 3, YEARLY: 12 }[l.rentCycle],
-        ] as const,
-    ),
-  );
+import { roomSpec, monthlyRents } from './roomFacts';
 
 /** 只有房间列表需要加载挂牌价、在租月租和待带看状态。 */
 export function useInventory(

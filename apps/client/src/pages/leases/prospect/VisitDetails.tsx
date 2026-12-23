@@ -55,17 +55,27 @@ export function VisitDetails({
   const items: Action[] = [];
   if (manage) {
     items.push(
-      prospectAction('带看跟进', 'History', () => go('带看跟进', visit)),
+      prospectAction('followUp', '带看跟进', 'History', () =>
+        go('followUp', visit),
+      ),
     );
     if (room.days[0].signing === 'DIRECT')
       items.push(
-        prospectAction('转为预订', 'Book', () => go('新增预订', visit)),
-        prospectAction('直接签约', 'Sign', () => go('直接签约', visit)),
+        prospectAction('newBooking', '转为预订', 'Book', () =>
+          go('newBooking', visit),
+        ),
+        prospectAction('directSign', '直接签约', 'Sign', () =>
+          go('directSign', visit),
+        ),
       );
   }
-  items.push(prospectAction('房间详情', 'Door', () => go('房间详情')));
+  items.push(
+    prospectAction('roomDetails', '房间详情', 'Door', () => go('roomDetails')),
+  );
   if (manage)
-    items.push(prospectAction('结束带看', 'Check', () => setConfirm(true)));
+    items.push(
+      prospectAction('endVisit', '结束带看', 'Check', () => setConfirm(true)),
+    );
   const details = [
     ['手机号', visit.phone],
     ['带看时间', localTime(visit.startsAt).replace('T', ' ')],
@@ -79,7 +89,7 @@ export function VisitDetails({
         name="带看"
         icon="Visit"
         tag={<Tag tone="info">待带看</Tag>}
-        edit={manage ? () => go('修改带看', visit) : undefined}
+        edit={manage ? () => go('editVisit', visit) : undefined}
         title={title}
         contactName={visit.contactName}
         details={details}

@@ -25,11 +25,13 @@ export function ViewingRoom({ room, profile, visits = [], go }: ProspectProps) {
   const free = day.signing === 'DIRECT';
   const items: Action[] = [];
   if (manage)
-    items.push(prospectAction('安排带看', 'Visit', () => go('安排带看')));
+    items.push(
+      prospectAction('newVisit', '安排带看', 'Visit', () => go('newVisit')),
+    );
   if (free && manage)
     items.push(
-      prospectAction('新增预订', 'Book', () => go('新增预订')),
-      prospectAction('直接签约', 'Sign', () => go('直接签约')),
+      prospectAction('newBooking', '新增预订', 'Book', () => go('newBooking')),
+      prospectAction('directSign', '直接签约', 'Sign', () => go('directSign')),
     );
 
   return (
@@ -38,10 +40,10 @@ export function ViewingRoom({ room, profile, visits = [], go }: ProspectProps) {
         actions={
           <SummaryActions
             name="房间"
-            view={can(id, 'room:view') ? () => go('房间详情') : null}
+            view={can(id, 'room:view') ? () => go('roomDetails') : null}
             edit={
               can(id, 'room:view') && can(id, 'room:manage')
-                ? () => go('编辑房间')
+                ? () => go('editRoom')
                 : undefined
             }
           />
@@ -72,7 +74,7 @@ export function ViewingRoom({ room, profile, visits = [], go }: ProspectProps) {
             ' · ' +
             localTime(v.startsAt).slice(5).replace('T', ' ')
           }
-          onClick={() => go('带看详情', v)}
+          onClick={() => go('visitDetails', v)}
         />
       ))}
     </>

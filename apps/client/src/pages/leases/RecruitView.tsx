@@ -1,10 +1,6 @@
 import { clsx } from 'clsx';
 import { useState, type ReactNode } from 'react';
-import { FilterTrigger } from './FilterTrigger';
-import { RentalMatrix } from './RentalMatrix';
-import { ViewingFilter } from './ViewingFilter';
 import { RoomStatusTag } from '../../components/business';
-import { initial, matchesViewing, type Candidate } from './viewing';
 import {
   Button,
   Segments,
@@ -12,8 +8,18 @@ import {
   StickyGroup,
   StickyToolbar,
 } from '../../components/ui';
+import { FilterTrigger } from './FilterTrigger';
+import { RentalMatrix } from './RentalMatrix';
+import { ViewingFilter } from './ViewingFilter';
+import { initial, matchesViewing, type Candidate } from './viewing';
 import { RentalCell } from './RentalCell';
 
+export type RecruitTab = 'available' | 'visits' | 'bookings';
+const tabs: { value: RecruitTab; label: string }[] = [
+  { value: 'available', label: '可带看' },
+  { value: 'visits', label: '预约带看' },
+  { value: 'bookings', label: '预订' },
+];
 /** 统一可带看房间矩阵、状态统计和多条件筛选。 */
 export function RecruitView({
   pool,
@@ -26,8 +32,8 @@ export function RecruitView({
 }: {
   pool: (Candidate & { vacant: boolean; price: string })[];
   today: string;
-  tab: string;
-  select: (tab: string) => void;
+  tab: RecruitTab;
+  select: (tab: RecruitTab) => void;
   sign?: () => void;
   pick: (id: string) => void;
   schedule: ReactNode;
@@ -58,10 +64,7 @@ export function RecruitView({
         <Segments
           className="tw:flex-1 tw:max-w-90 tw:m-0"
           label="招租"
-          items={(['可带看', '预约带看', '预订'] as const).map((value) => ({
-            value,
-            label: value,
-          }))}
+          items={tabs}
           value={tab}
           onChange={select}
         />
@@ -75,7 +78,7 @@ export function RecruitView({
           </Button>
         )}
       </StickyToolbar>
-      {tab !== '可带看' ? (
+      {tab !== 'available' ? (
         schedule
       ) : (
         <>

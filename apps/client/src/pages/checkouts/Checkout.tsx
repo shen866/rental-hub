@@ -45,7 +45,8 @@ import { money } from '../../lib/money';
 import { useRead } from '../../lib/operations';
 import { LeaseCollection } from '../leases/LeaseCollection';
 import { CheckoutSummary } from './CheckoutSummary';
-import { FinalMeters, type FinalReadings } from './FinalMeters';
+import type { FinalReadings } from './finalReadings';
+import { FinalMeters } from './FinalMeters';
 
 /** 试算不落账。单独收款可先补账，合并结算时只确认最终的净收付。 */
 export default function Checkout({

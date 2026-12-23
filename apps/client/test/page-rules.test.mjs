@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { preview, blank } from '../src/pages/checkouts/finalReadings.ts';
+import {
+  draft,
+  dial,
+  estimateDials,
+} from '../src/pages/expenses/utilityReadings.ts';
+import { agrees, matches, sum } from '../src/pages/ledger/journalMetrics.ts';
+import { usage } from '../src/pages/meter-readings/meterUsage.ts';
+import { monthlyRents, roomSpec } from '../src/pages/rooms/roomFacts.ts';
+
+test('房间摘要优先使用挂牌户型，兼容历史分项数据', () => {
+  assert.equal(
+    roomSpec({ layout: '开间', bedroomCount: 2, area: 30 }),
+    '开间 · 30㎡',
+  );
+  assert.equal(
+    roomSpec({ bedroomCount: 2, livingRoomCount: 1, direction: '南' }),
+    '2室1厅 · 朝南',
+  );
+  assert.equal(
+    monthlyRents([{ id: 'A', rentCycle: 'QUARTERLY', rentAmount: 6000 }]).get(
+      'A',
+    ),
+    2000,
+  );
+});
+test('抄表保留上下期约束和换表前后两段用量', () => {
+  assert.equal(usage(10, '12', 11), null);
+  assert.equal(usage(10, '9', null), null);
+  assert.equal(usage(10, '5', null, { old: '12', initial: '1' }), 6);
+  assert.equal(usage(null, '5', null), null);
+});
+test('退房终表缺少读数时不给出试算，正常按分计价', () => {
+  const meter = { billingStartValue: 10, unitPrice: 2.5 };
+  assert.equal(preview(meter, blank), undefined);
+  assert.deepEqual(preview(meter, { ...blank, value: '13.5' }), {
+    usage: 3.5,
+    cents: 875,
+  });
+});
+test('总表起始数不携带单价，水电两项合计按各自用量计算', () => {
+  const water = { ...draft(), value: '12', price: '3' };
+  const power = { ...draft(), value: '24', price: '0.5' };
+  assert.equal(dial(water, '', true).price, undefined);
+  const result = estimateDials(
+    { water, power },
+    { water: 10, power: 20 },
+    undefined,
+    false,
+    '',
+  );
+  assert.equal(result.ready, true);
+  assert.equal(result.estimate, 8);
+});
+test('经营月报对账拒绝未知分类和金额不一致', () => {
+  const totals = {
+    billProgress: { receivable: 0, payable: 0 },
+    received: 0.3,
+    paid: 0,
+    tenantDepositNet: 0,
+    landlordDepositNet: 0,
+  };
+  const entries = [0.1, 0.2].map((amount) => ({
+    category: '经营实收',
+    amount,
+  }));
+  assert.equal(agrees({ totals, entries }), true);
+  assert.equal(agrees({ totals, entries: entries.slice(1) }), false);
+  assert.equal(
+    agrees({ totals, entries: [...entries, { category: '未知', amount: 0 }] }),
+    false,
+  );
+  assert.equal(
+    sum(entries, (r) => r.amount),
+    0.3,
+  );
+  assert.equal(matches('现金流水', '租客押金'), false);
+});

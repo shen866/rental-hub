@@ -7,16 +7,17 @@ type Navigation = Pick<
   'go' | 'openLease' | 'calendar' | 'openRecords'
 >;
 
-function action<T extends string>(
-  label: T,
+function action(
+  id: string,
+  label: string,
   icon: Action['icon'],
-  navigate: (name: T) => void,
+  onClick: () => void,
 ): Action {
   return {
-    id: icon + ':' + label,
+    id,
     label,
     icon,
-    onClick: () => navigate(label),
+    onClick,
   };
 }
 
@@ -32,11 +33,13 @@ function leaseActions(
     lease: { data: lease },
   } = data;
   const open = (name: string) => openLease(day.leaseId, name);
-  const items = [action('租约详情', 'File', open)];
+  const items = [
+    action('leaseDetails', '租约详情', 'File', () => open('租约详情')),
+  ];
   if (charges?.totalDueAmount && data.collectPayment)
-    items.push(action('登记收款', 'Charge', open));
+    items.push(action('collect', '登记收款', 'Charge', () => open('登记收款')));
   else if (charges && data.manageBills)
-    items.push(action('临时收费', 'Charge', open));
+    items.push(action('charge', '临时收费', 'Charge', () => open('临时收费')));
 
   if (!manageLease) return items;
   const canCheckout =
@@ -47,8 +50,12 @@ function leaseActions(
     !lease.hasExpired &&
     lease.endDate &&
     !lease.plannedTransferRoomId;
-  if (canCheckout) items.push(action('退房结算', 'Receipt', open));
-  else if (canRenew) items.push(action('办理续租', 'File', open));
+  if (canCheckout)
+    items.push(
+      action('checkout', '退房结算', 'Receipt', () => open('退房结算')),
+    );
+  else if (canRenew)
+    items.push(action('renew', '办理续租', 'File', () => open('办理续租')));
   return items;
 }
 
@@ -59,20 +66,29 @@ function rentalActions(data: RoomDetailData, { go, openLease }: Navigation) {
     return leaseActions(data, openLease);
   if (reserved) {
     if (!data.booking) return [];
-    const items = [action('预订详情', 'Book', go)];
+    const items = [
+      action('bookingDetails', '预订详情', 'Book', () => go('bookingDetails')),
+    ];
     if (manageLease && !repair && day.signing === 'BOOKING_ONLY')
-      items.push(action('办理签约', 'Sign', go));
+      items.push(
+        action('bookingSign', '办理签约', 'Sign', () => go('bookingSign')),
+      );
     return items;
   }
   if (leased || repair || !manageLease || day.operation !== 'OPERATING')
     return [];
   const items = [
     data.visit
-      ? action('带看安排', 'Visit', () => go('带看详情', data.visit))
-      : action('安排带看', 'Visit', go),
+      ? action('visitDetails', '带看安排', 'Visit', () =>
+          go('visitDetails', data.visit),
+        )
+      : action('newVisit', '安排带看', 'Visit', () => go('newVisit')),
   ];
   if (day.signing === 'DIRECT') {
-    items.push(action('新增预订', 'Book', go), action('直接签约', 'Sign', go));
+    items.push(
+      action('newBooking', '新增预订', 'Book', () => go('newBooking')),
+      action('directSign', '直接签约', 'Sign', () => go('directSign')),
+    );
   }
   return items;
 }
@@ -81,15 +97,24 @@ function rentalActions(data: RoomDetailData, { go, openLease }: Navigation) {
 export function roomActions(data: RoomDetailData, navigation: Navigation) {
   const { go, openRecords, calendar } = navigation;
   const items = rentalActions(data, navigation);
-  if (data.canRecord) items.push(action('水电抄表', 'Meter', go));
+  if (data.canRecord)
+    items.push(
+      action('meterReading', '水电抄表', 'Meter', () => go('meterReading')),
+    );
   if (data.viewBills)
-    items.push(action('抄表记录', 'MeterLog', () => openRecords()));
-  if (data.viewRepairs) items.push(action('处理工单', 'Wrench', go));
-  else if (data.manageOrders) items.push(action('报修', 'Wrench', go));
-  items.push(action('房源日历', 'Calendar', () => calendar()));
+    items.push(
+      action('meterHistory', '抄表记录', 'MeterLog', () => openRecords()),
+    );
+  if (data.viewRepairs)
+    items.push(action('orders', '处理工单', 'Wrench', () => go('orders')));
+  else if (data.manageOrders)
+    items.push(action('repair', '报修', 'Wrench', () => go('repair')));
+  items.push(action('calendar', '房源日历', 'Calendar', () => calendar()));
   if (data.viewLease)
-    items.push(action('办理记录', 'History', () => go('租住与办理记录')));
+    items.push(action('records', '办理记录', 'History', () => go('records')));
   if (data.viewLedger)
-    items.push(action('经营分析', 'Histogram', () => go('房间经营分析')));
+    items.push(
+      action('analysis', '经营分析', 'Histogram', () => go('analysis')),
+    );
   return items;
 }

@@ -14,8 +14,9 @@ import {
   MasterLease,
   MasterLeaseStatus,
 } from '../master-leases/entities/master-lease.entity';
-import { LedgerService } from './ledger.service';
 import { ExpenseEngineService } from '../expenses';
+import { expectedLeaseAmounts } from './lease-projection';
+import { LedgerService } from './ledger.service';
 
 const utc = (value: string) => new Date(`${value}T00:00:00Z`);
 
@@ -297,10 +298,6 @@ describe('LedgerService historical snapshots', () => {
 
 /** 所有附加费使用同一计划与账期补齐规则。 */
 describe('LedgerService 附加费计划', () => {
-  const service = new LedgerService(
-    {} as DataSource,
-    {} as ExpenseEngineService,
-  );
   const lease = Object.assign(new Lease(), {
     id: 'fee-lease',
     startDate: utc('2026-01-01'),
@@ -317,12 +314,7 @@ describe('LedgerService 附加费计划', () => {
   });
   it('未出账计划包含管理费、网费及其他附加费', () => {
     expect(
-      service['expectedLeaseAmounts'](
-        [lease],
-        [],
-        utc('2026-05-01'),
-        utc('2026-06-01'),
-      ),
+      expectedLeaseAmounts([lease], [], utc('2026-05-01'), utc('2026-06-01')),
     ).toEqual({ rent: 1000, feeIncome: 100 });
   });
   it('季度交租日为 31 日、逢短月时，当期预计只计入二月', () => {
@@ -331,7 +323,7 @@ describe('LedgerService 附加费计划', () => {
       rentCycle: RentCycle.QUARTERLY,
     });
     expect(
-      service['expectedLeaseAmounts'](
+      expectedLeaseAmounts(
         [quarterly],
         [],
         utc('2026-02-01'),
@@ -339,7 +331,7 @@ describe('LedgerService 附加费计划', () => {
       ),
     ).toEqual({ rent: 1000, feeIncome: 100 });
     expect(
-      service['expectedLeaseAmounts'](
+      expectedLeaseAmounts(
         [quarterly],
         [],
         utc('2026-03-01'),
@@ -357,7 +349,7 @@ describe('LedgerService 附加费计划', () => {
       periodStart: utc('2026-05-01'),
     });
     expect(
-      service['expectedLeaseAmounts'](
+      expectedLeaseAmounts(
         [lease],
         [bill],
         utc('2026-05-01'),

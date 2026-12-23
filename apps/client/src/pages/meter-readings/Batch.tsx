@@ -1,10 +1,9 @@
 import {
   meterReadingsControllerRecordBatch,
   type MeterReadingTaskDto,
-  type MeterTransitionDto,
 } from '@rental-hub/api-client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useScope } from '../../auth/useScope';
 import { OperationError } from '../../components/business';
 import {
@@ -19,54 +18,7 @@ import {
 } from '../../components/ui';
 import { read } from '../../lib/operations';
 import { Reading } from './Reading';
-
-/** 换表和回零必须同时保留前表终值与后表底数。 */
-function transition(form: FormData, prefix: string) {
-  const kind = read(form, prefix + 'kind') as MeterTransitionDto['kind'];
-  return kind
-    ? {
-        kind,
-        oldFinalValue: Number(read(form, prefix + 'old')),
-        newInitialValue: Number(read(form, prefix + 'new')),
-        reason: read(form, prefix + 'reason'),
-      }
-    : undefined;
-}
-
-type Task = MeterReadingTaskDto;
-/** 从提交时的表单快照读取对应月份水电数据。 */
-function values(form: FormData, { taskId, roomId, leaseId, month }: Task) {
-  return {
-    roomId,
-    leaseId,
-    month,
-    waterValue: Number(read(form, taskId + 'w')),
-    powerValue: Number(read(form, taskId + 'p')),
-    waterTransition: transition(form, taskId + 'w'),
-    powerTransition: transition(form, taskId + 'p'),
-  };
-}
-/**
- * 同批补录连续月份时，上一期尚未落库，使用本表单中的示数。
- * 只关联同公寓同租约的上一期，已登记读数优先。
- */
-function linkReadings(rows: Task[]) {
-  const keys = new Map(
-    rows.map((t) => [[t.apartmentId, t.leaseId, t.month].join('/'), t.taskId]),
-  );
-  const links = new Map<string, string>();
-  for (const t of rows) {
-    for (const [suffix, month, value] of [
-      ['w', t.previousWaterMonth, t.previousWaterValue],
-      ['p', t.previousPowerMonth, t.previousPowerValue],
-    ] as const) {
-      if (!month || value != null) continue;
-      const prior = keys.get([t.apartmentId, t.leaseId, month].join('/'));
-      if (prior) links.set(t.taskId + suffix, prior + suffix);
-    }
-  }
-  return links;
-}
+import { toBatchReading, linkReadings } from './batchReadings';
 
 /** 按公寓分组，分批最多 100 条。未知结果需查记录，只有明确失败的行可重新提交。 */
 export function Batch({
@@ -77,7 +29,7 @@ export function Batch({
   hidden,
 }: {
   single?: boolean;
-  rows: Task[];
+  rows: MeterReadingTaskDto[];
   back?: () => void;
   complete?: () => void;
   hidden?: boolean;
@@ -113,7 +65,7 @@ export function Batch({
       )) {
         for (let i = 0; i < group.length; i += 100) {
           const chunk = group.slice(i, i + 100);
-          const readings = chunk.map((t) => values(form, t));
+          const readings = chunk.map((t) => toBatchReading(form, t));
           const next: typeof outcome = {};
           try {
             const { data } = await meterReadingsControllerRecordBatch(
@@ -170,25 +122,27 @@ export function Batch({
     back?.();
   }
   const canGoBack = back && !Object.keys(outcome).length;
+  function updateLinkedReading(event: FormEvent<HTMLFormElement>) {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || !sources.has(input.name))
+      return;
+    const value = input.valueAsNumber;
+    update((old) => ({
+      ...old,
+      [input.name]: Number.isFinite(value) ? value : null,
+    }));
+  }
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (hidden || batch.isPending || !pending.length) return;
+    batch.mutate(new FormData(e.currentTarget));
+  }
   return (
     <FormStack
       step
       hidden={hidden}
-      onInput={(event) => {
-        const input = event.target;
-        if (!(input instanceof HTMLInputElement) || !sources.has(input.name))
-          return;
-        const value = input.valueAsNumber;
-        update((old) => ({
-          ...old,
-          [input.name]: Number.isFinite(value) ? value : null,
-        }));
-      }}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (hidden || batch.isPending || !pending.length) return;
-        batch.mutate(new FormData(e.currentTarget));
-      }}
+      onInput={updateLinkedReading}
+      onSubmit={submit}
     >
       {!single && (
         <div className="tw:flex tw:items-center tw:justify-between tw:gap-md">

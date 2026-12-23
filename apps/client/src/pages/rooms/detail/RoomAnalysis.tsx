@@ -55,10 +55,7 @@ export function RoomAnalysis({ room, today, go }: RoomPageProps) {
           <Info label="应付">{money(ledger.data.payable)}</Info>
           <Info label="经营毛利">{money(ledger.data.grossProfit)}</Info>
           {can(id, 'lease:view') && (
-            <ListRow
-              title="查看房间记录"
-              onClick={() => go('租住与办理记录')}
-            />
+            <ListRow title="查看房间记录" onClick={() => go('records')} />
           )}
           <Info label="空置天数">{ledger.data.vacancyDays ?? '—'}</Info>
         </div>

@@ -26,7 +26,7 @@ import {
 } from '../../../components/ui';
 import { money } from '../../../lib/money';
 import { read } from '../../../lib/operations';
-import { roomSpec } from '../../rooms/useInventory';
+import { roomSpec } from '../../rooms/roomFacts';
 import { InfoPanel } from '../InfoPanel';
 import { RoomBrief } from '../RoomBrief';
 import { type ProspectProps, useProspectRoom } from './prospectData';

@@ -1,9 +1,5 @@
-import type {
-  CheckoutMeterBalanceDto,
-  FinalMeterContextDto,
-  SettleCheckoutDto,
-} from '@rental-hub/api-client';
-import { useState } from 'react';
+import type { CheckoutMeterBalanceDto } from '@rental-hub/api-client';
+import { useState, type FormEvent } from 'react';
 import {
   DrawerFooter,
   Button,
@@ -14,53 +10,15 @@ import {
 } from '../../components/ui';
 import { money } from '../../lib/money';
 import { read } from '../../lib/operations';
+import { MeterFields } from '../meter-readings/MeterFields';
+import {
+  blank,
+  preview,
+  transition,
+  type Reading,
+  type FinalReadings,
+} from './finalReadings';
 
-import { MeterFields, type MeterValues } from '../meter-readings/MeterFields';
-
-type Reading = MeterValues & { reason: string };
-const blank: Reading = {
-  value: '',
-  kind: '',
-  old: '',
-  initial: '0',
-  reason: '',
-};
-export type FinalReadings = Pick<
-  SettleCheckoutDto,
-  | 'finalWaterReading'
-  | 'finalPowerReading'
-  | 'waterTransition'
-  | 'powerTransition'
-  | 'meterNote'
->;
-function transition(r: Reading) {
-  return r.kind
-    ? {
-        kind: r.kind,
-        oldFinalValue: Number(r.old),
-        newInitialValue: Number(r.initial),
-        reason: r.reason.trim(),
-      }
-    : undefined;
-}
-/** 计费起点已含历史衔接量，本次只叠加新旧表的差值。 */
-function preview(m: FinalMeterContextDto, r: Reading) {
-  if (
-    !r.value ||
-    m.billingStartValue == null ||
-    (r.kind && (!r.old || !r.initial))
-  )
-    return;
-  const usage =
-    Math.round(
-      (Number(r.value) -
-        m.billingStartValue +
-        (r.kind ? Number(r.old) - Number(r.initial) : 0)) *
-        100,
-    ) / 100;
-  if (usage < 0) return;
-  return { usage, cents: Math.round(usage * m.unitPrice * 100) };
-}
 /** 交接前先补齐周期账单，尾期水电与最终验收在同一事务落账。 */
 export function FinalMeters({
   back,
@@ -81,23 +39,20 @@ export function FinalMeters({
   const [power, setPower] = useState(blank);
   const w = preview(balance.water, water);
   const p = preview(balance.power, power);
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!busy)
+      next({
+        finalWaterReading: Number(water.value),
+        finalPowerReading: Number(power.value),
+        waterTransition: transition(water),
+        powerTransition: transition(power),
+        meterNote:
+          read(new FormData(e.currentTarget), 'meterNote') || undefined,
+      });
+  }
   return (
-    <FormStack
-      hidden={hidden}
-      step
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!busy)
-          next({
-            finalWaterReading: Number(water.value),
-            finalPowerReading: Number(power.value),
-            waterTransition: transition(water),
-            powerTransition: transition(power),
-            meterNote:
-              read(new FormData(e.currentTarget), 'meterNote') || undefined,
-          });
-      }}
-    >
+    <FormStack hidden={hidden} step onSubmit={submit}>
       {(['water', 'power'] as const).map((key) => {
         const isWater = key === 'water';
         const m = balance[key];

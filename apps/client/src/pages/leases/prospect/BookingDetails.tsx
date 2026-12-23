@@ -15,7 +15,7 @@ import {
   type Action,
 } from '../../../components/ui';
 import { money } from '../../../lib/money';
-import { roomSpec } from '../../rooms/useInventory';
+import { roomSpec } from '../../rooms/roomFacts';
 import {
   type ProspectProps,
   useProspectRoom,
@@ -36,8 +36,8 @@ export function BookingDetails({
   const id = room.apartmentId;
   const manage = can(id, 'lease:manage');
 
-  const [confirm, setConfirm] = useState<'取消预订' | '到期处理'>();
-  const lapse = confirm === '到期处理';
+  const [confirm, setConfirm] = useState<'cancel' | 'expire'>();
+  const lapse = confirm === 'expire';
   const save = useMutation({
     mutationFn: async () => {
       const { request: r } = await scope.enter(id);
@@ -61,16 +61,28 @@ export function BookingDetails({
   if (!booking) return <Note>记录已变化，请重新选择。</Note>;
   const items: Action[] = [];
   if (manage && room.days[0].signing === 'BOOKING_ONLY')
-    items.push(prospectAction('办理签约', 'Sign', () => go('办理签约')));
-  items.push(prospectAction('房间详情', 'Door', () => go('房间详情')));
+    items.push(
+      prospectAction('bookingSign', '办理签约', 'Sign', () =>
+        go('bookingSign'),
+      ),
+    );
+  items.push(
+    prospectAction('roomDetails', '房间详情', 'Door', () => go('roomDetails')),
+  );
   if (manage) {
     if (!booking.depositAmount || can(id, 'payment:refund'))
       items.push(
-        prospectAction('取消预订', 'Cancel', () => setConfirm('取消预订')),
+        prospectAction('cancel', '取消预订', 'Cancel', () =>
+          setConfirm('cancel'),
+        ),
       );
     items.push(
-      prospectAction('到期处理', 'ClockCircle', () => setConfirm('到期处理')),
-      prospectAction('办理记录', 'History', () => go('办理记录')),
+      prospectAction('expire', '到期处理', 'ClockCircle', () =>
+        setConfirm('expire'),
+      ),
+      prospectAction('bookingHistory', '办理记录', 'History', () =>
+        go('bookingHistory'),
+      ),
     );
   }
   const details = [
@@ -86,7 +98,7 @@ export function BookingDetails({
         name="预订"
         icon="Book"
         tag={<Tag tone="purple">已预订</Tag>}
-        edit={manage ? () => go('修改预订') : undefined}
+        edit={manage ? () => go('editBooking') : undefined}
         title={title}
         contactName={booking.contactName}
         details={details}
@@ -96,7 +108,7 @@ export function BookingDetails({
       <OperationError error={save.error} />
       {confirm && (
         <ConfirmationDialog
-          label={lapse ? '到期未签约' : confirm}
+          label={lapse ? '到期未签约' : '取消预订'}
           subject={
             title +
             ' · ' +
@@ -115,7 +127,7 @@ export function BookingDetails({
                     money(booking.depositAmount)
                   : ''))
           }
-          action={lapse ? '我知道了' : '确认' + confirm}
+          action={lapse ? '我知道了' : '确认取消预订'}
           onClose={() => setConfirm(undefined)}
           onConfirm={release}
           busy={save.isPending}
