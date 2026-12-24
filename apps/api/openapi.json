@@ -2627,6 +2627,39 @@
         "tags": ["Rooms"]
       }
     },
+    "/api/v1/staff/rooms/batch-delete": {
+      "post": {
+        "operationId": "RoomsController_removeBatch",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveRoomsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "房间不存在"
+          }
+        },
+        "summary": "永久删除选中房间及其下游记录，任一房间不存在时全部回滚",
+        "tags": ["Rooms"]
+      }
+    },
     "/api/v1/staff/rooms/{id}": {
       "get": {
         "operationId": "RoomsController_getById",
@@ -13307,6 +13340,22 @@
           }
         },
         "required": ["businessDay", "total", "items"]
+      },
+      "RemoveRoomsDto": {
+        "type": "object",
+        "properties": {
+          "roomIds": {
+            "minItems": 1,
+            "uniqueItems": true,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": ["roomIds"]
       },
       "UpdateRoomDto": {
         "type": "object",

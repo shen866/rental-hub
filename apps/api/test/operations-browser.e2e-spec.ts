@@ -1,3 +1,4 @@
+import { createPaidLease } from './paid-lease.fixture';
 import {
   createMember,
   createTestApp,
@@ -73,4 +74,44 @@ browserTest(
     }
   },
   browserTimeoutMs + 20_000,
+);
+
+browserTest(
+  '误录删除：权限、取消与清理后刷新',
+  async () => {
+    const app = await createTestApp();
+    try {
+      const owner = await createUser(app, 'owner');
+      const member = await createMember(app, owner.headers, 'administrator');
+      enterFixture(app, owner.headers);
+      const { apartmentId, id } = await createPaidLease(app, owner.headers, {
+        currentApartment: true,
+      });
+      const db = app.get(DataSource).manager;
+      await db.query("UPDATE apartments SET name='删除验收公寓' WHERE id=$1", [
+        apartmentId,
+      ]);
+      await promisify(execFile)(
+        process.execPath,
+        ['../client/test/deletion-live.mjs'],
+        {
+          timeout: browserTimeoutMs,
+          env: {
+            TEST_ACCOUNT: owner.account,
+            TEST_MEMBER: member.account,
+            PATH: process.env.PATH,
+            HOME: process.env.HOME,
+            CHROMIUM_PATH: process.env.CHROMIUM_PATH,
+            TEST_APP_ORIGIN: await app.getUrl(),
+          },
+        },
+      );
+      expect(await db.countBy(Room, { apartmentId })).toBe(0);
+      expect(await db.countBy(Lease, { id })).toBe(0);
+      expect(await db.countBy(Payment, { leaseId: id })).toBe(0);
+    } finally {
+      await app.close();
+    }
+  },
+  browserTimeoutMs,
 );

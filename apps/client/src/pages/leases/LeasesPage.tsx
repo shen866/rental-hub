@@ -179,6 +179,7 @@ export default function LeasesPage() {
           }}
         >
           <LeaseDetails
+            removed={close}
             key={detail.apartmentId + detail.id}
             row={detail}
             panel={panel}

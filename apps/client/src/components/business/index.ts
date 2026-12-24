@@ -28,3 +28,4 @@ export {
 } from './Picker/usePickerSearch';
 export { SummaryActions } from './SummaryActions';
 export { RoomMarkers } from './Matrix/RoomMarkers';
+export { DeleteRecord } from './DeleteRecord';

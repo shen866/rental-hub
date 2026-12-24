@@ -41,6 +41,7 @@ export function RoomLease({
       onBack={returnFromLease}
     >
       <LeaseDetails
+        removed={close}
         key={contract}
         row={{ id: contract, apartmentId: room.apartmentId }}
         panel={panel}

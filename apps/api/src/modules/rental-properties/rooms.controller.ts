@@ -10,6 +10,8 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  Post,
+  HttpCode,
   Query,
 } from '@nestjs/common';
 import {
@@ -34,6 +36,7 @@ import {
 import { Room } from '../apartments/entities/room.entity';
 import { RoomStateService } from './room-state.service';
 import { RoomStatePageDto, RoomStateQueryDto } from './dto/room-state.dto';
+import { RemoveRoomsDto } from './dto/apartment-room.dto';
 import { RoomsService } from './rooms.service';
 
 /** 房间管理接口 */
@@ -73,6 +76,19 @@ export class RoomsController {
     return this.states.list(query, user.role?.permissions ?? []);
   }
 
+  @Post('batch-delete')
+  @HttpCode(200)
+  @RequirePermissions(PERMISSIONS.DATA_PURGE)
+  @ApiOperation({
+    summary: '永久删除选中房间及其下游记录，任一房间不存在时全部回滚',
+  })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  @ApiNotFoundResponse({ description: '房间不存在' })
+  async removeBatch(@Body() dto: RemoveRoomsDto, @CurrentUser() user: User) {
+    await this.deletion.removeRooms(dto.roomIds, user.id);
+    return { success: true };
+  }
+
   @Get(':id')
   @RequirePermissions(PERMISSIONS.ROOM_VIEW)
   @ApiOperation({ summary: '房间详情' })
@@ -107,7 +123,7 @@ export class RoomsController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: User,
   ) {
-    await this.deletion.remove('room', id, user.id);
+    await this.deletion.removeRooms([id], user.id);
     return { success: true };
   }
 }

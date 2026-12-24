@@ -7,14 +7,15 @@ const empty = 'SELECT NULL::uuid AS id WHERE false';
 /** 固定 SQL 只使用绑定的根记录 ID，关联范围在清理前锁定。 */
 export async function deleteOperatingRecords(
   manager: EntityManager,
-  target: OperatingRecord,
-  id: string,
+  ...[target, id]:
+    ['room', string[]] | [Exclude<OperatingRecord, 'room'>, string]
 ) {
-  const rooms = target === 'room' ? 'SELECT $1::uuid AS id' : empty;
+  const rooms = target === 'room' ? 'SELECT unnest($1::uuid[]) AS id' : empty;
+  const rootType = target === 'room' ? 'uuid[]' : 'uuid';
   const masterLeases =
     target === 'masterLease' ? 'SELECT $1::uuid AS id' : empty;
   const affectedManagement = await manager.query<{ apartmentId: string }[]>(
-    `WITH deletion_args AS (SELECT $1::uuid)
+    `WITH deletion_args AS (SELECT $1::${rootType})
      SELECT "apartmentId" FROM apartment_management
      WHERE "currentMasterLeaseId" IN (${masterLeases})
        OR ("currentMasterLeaseId" IS NULL AND "lastEndedMasterLeaseId" IN (${masterLeases}))`,
@@ -50,7 +51,7 @@ export async function deleteOperatingRecords(
   const roomIds = [...new Set(leases.map((lease) => lease.roomId))];
   const managementApartments = affectedManagement.map((row) => row.apartmentId);
   await manager.query(
-    `WITH deletion_args AS (SELECT $1::uuid)
+    `WITH deletion_args AS (SELECT $1::${rootType})
      SELECT id FROM rooms WHERE id IN (${rooms}) OR id=ANY($2::uuid[]) OR "apartmentId"=ANY($3::uuid[]) ORDER BY id FOR UPDATE`,
     [id, roomIds, managementApartments],
   );
@@ -59,7 +60,7 @@ export async function deleteOperatingRecords(
       ? 'SELECT $1::uuid AS id'
       : target === 'room'
         ? `SELECT "workOrderId" FROM work_order_rooms
-       GROUP BY "workOrderId" HAVING bool_and("roomId"=$1)`
+       GROUP BY "workOrderId" HAVING bool_and("roomId"=ANY($1::uuid[]))`
         : empty;
   const expenses = `SELECT id FROM expenses WHERE "masterLeaseId" IN (${masterLeases})
     OR "utilityContractId" IN (${masterLeases}) OR "sourceWorkOrderId" IN (${workOrders})`;
@@ -69,6 +70,7 @@ export async function deleteOperatingRecords(
       : `SELECT id FROM bookings WHERE "roomId" IN (${rooms})`;
   await deleteDependents(manager, {
     id,
+    rootType,
     target,
     rooms,
     masterLeases,
@@ -81,7 +83,8 @@ export async function deleteOperatingRecords(
 }
 
 type DeletionScope = {
-  id: string;
+  id: string | string[];
+  rootType: 'uuid' | 'uuid[]';
   target: OperatingRecord;
   rooms: string;
   masterLeases: string;
@@ -95,6 +98,7 @@ type DeletionScope = {
 async function deleteDependents(manager: EntityManager, scope: DeletionScope) {
   const {
     id,
+    rootType,
     target,
     rooms,
     masterLeases,
@@ -114,8 +118,7 @@ async function deleteDependents(manager: EntityManager, scope: DeletionScope) {
   const readings = `SELECT id FROM meter_readings WHERE "meterId" IN (${meters}) OR "leaseId" IN (${leases})
     OR "masterLeaseId" IN (SELECT id::text FROM (${masterLeases}) AS contracts)`;
   const targets = [
-    'SELECT $1::uuid AS id',
-    rooms,
+    target === 'room' ? rooms : 'SELECT $1::uuid AS id',
     masterLeases,
     leases,
     bills,
@@ -183,7 +186,7 @@ async function deleteDependents(manager: EntityManager, scope: DeletionScope) {
   for (const query of queries) {
     // 始终绑定两个参数，避免作用域切换时出现无类型或缺失的参数。
     await manager.query(
-      `WITH deletion_args AS (SELECT $1::uuid, $2::uuid[]) ${query}`,
+      `WITH deletion_args AS (SELECT $1::${rootType}, $2::uuid[]) ${query}`,
       [id, leaseIds],
     );
   }

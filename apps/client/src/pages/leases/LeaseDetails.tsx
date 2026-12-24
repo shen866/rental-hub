@@ -45,6 +45,7 @@ export type LeaseSelection = Pick<LeaseRowDto, 'id' | 'apartmentId'>;
 
 /** 租客、合同与交接记录始终来自同一个公寓和租约。每次写入后重新取详情。 */
 export default function LeaseDetails({
+  removed,
   row,
   panel: tab,
   checkoutBack,
@@ -53,6 +54,7 @@ export default function LeaseDetails({
   openRelated,
   today,
 }: {
+  removed: () => void;
   row: LeaseSelection;
   panel: string;
   checkoutBack: RefObject<(() => void) | null>;
@@ -193,6 +195,7 @@ export default function LeaseDetails({
     <>
       {tab === '租约详情' && (
         <LeaseHome
+          removed={removed}
           lease={lease}
           apartmentId={apartmentId}
           title={title}
@@ -297,6 +300,7 @@ export default function LeaseDetails({
       )}
       {tab === '租客' && (
         <TenantProfile
+          removed={removed}
           lease={lease}
           manage={manage}
           apartmentId={apartmentId}

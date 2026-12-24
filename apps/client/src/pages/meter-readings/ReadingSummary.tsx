@@ -1,14 +1,22 @@
 import {
+  meterReadingsControllerRemove,
   meterReadingsControllerCorrect,
   type MeterReadingResponseDto,
 } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
-import { OperatingAction, Reason } from '../../components/business';
+import {
+  DeleteRecord,
+  OperatingAction,
+  Reason,
+} from '../../components/business';
 import { Button, Drawer, Flex, TextInput } from '../../components/ui';
 import { read } from '../../lib/operations';
 
-type Reading = MeterReadingResponseDto & { usage: number | null };
+type Reading = MeterReadingResponseDto & {
+  usage: number | null;
+  latest: boolean;
+};
 
 /** 单条表计展示和更正共用同一条原始记录。 */
 export function ReadingSummary({
@@ -79,6 +87,22 @@ export function ReadingSummary({
       {m.note && <p>{m.note}</p>}
       {m.correctionNote && <p>更正原因 {m.correctionNote}</p>}
 
+      {m.latest && (
+        <DeleteRecord
+          apartmentId={id}
+          title={'删除' + name + '读数'}
+          subject={[
+            m.roomNo,
+            m.month.slice(0, 7),
+            name,
+            m.meterCode,
+            m.value + unit,
+          ].join(' · ')}
+          target={m.id}
+          impact="仅可删除最新且未用于出账、结算或导入交接的读数。"
+          remove={(r) => meterReadingsControllerRemove(m.id, r)}
+        />
+      )}
       {allowed && editing && (
         <Drawer
           title="更正读数"

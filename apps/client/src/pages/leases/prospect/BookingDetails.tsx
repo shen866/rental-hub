@@ -1,3 +1,5 @@
+import { bookingsControllerRemove } from '@rental-hub/api-client';
+import { DeleteRecord } from '../../../components/business';
 import {
   bookingsControllerClose,
   bookingsControllerRefund,
@@ -30,6 +32,7 @@ export function BookingDetails({
   booking,
   go,
   finish,
+  close,
 }: ProspectProps) {
   const { can, scope } = useScope();
   const { title, rent } = useProspectRoom(room, profile);
@@ -133,6 +136,22 @@ export function BookingDetails({
           busy={save.isPending}
         />
       )}
+      <DeleteRecord
+        apartmentId={id}
+        title="删除预订"
+        subject={
+          room.roomNo +
+          ' · ' +
+          booking.contactName +
+          ' · ' +
+          booking.checkInDate
+        }
+        target={booking.id}
+        disabled={save.isPending}
+        impact="将清除预订记录，不会实际退还定金。需要退款时请办理取消预订。"
+        remove={(r) => bookingsControllerRemove(booking.id, r)}
+        done={close}
+      />
     </div>
   );
 }

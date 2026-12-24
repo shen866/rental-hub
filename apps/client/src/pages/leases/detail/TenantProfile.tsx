@@ -1,3 +1,5 @@
+import { tenantsControllerRemove } from '@rental-hub/api-client';
+import { DeleteRecord } from '../../../components/business';
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
 import { tenantsControllerUpdate } from '@rental-hub/api-client';
 import { useState, type ReactNode } from 'react';
@@ -26,12 +28,14 @@ type Task = Pick<Action, 'icon' | 'label'> & {
 
 /** 租客页签使用当前租约的详情快照。 */
 export function TenantProfile({
+  removed,
   lease,
   manage,
   apartmentId,
   changed,
   loading,
 }: {
+  removed: () => void;
   lease: LeaseDetailResponseDto;
   manage: boolean;
   apartmentId: string;
@@ -160,6 +164,16 @@ export function TenantProfile({
             )}
         </>
       )}
+      <DeleteRecord
+        apartmentId={apartmentId}
+        title="删除租客"
+        disabled={busy}
+        subject={tenant.name + ' · ' + (tenant.phone || lease.room.roomNo)}
+        target={tenant.id}
+        impact="将清除该租客在本公寓的全部租约，包括其他房间、续租及换房合同，以及关联预订、抄表、账单、收付款、押金和结算记录。"
+        remove={(r) => tenantsControllerRemove(tenant.id, r)}
+        done={removed}
+      />
     </>
   );
 }

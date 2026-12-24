@@ -1,3 +1,5 @@
+import { workOrdersControllerRemove } from '@rental-hub/api-client';
+import { DeleteRecord } from '../../components/business';
 import {
   usersControllerListOptions,
   workOrdersControllerAccept,
@@ -190,6 +192,24 @@ export function Orders({
                   <Link to={'/expenses?apt=' + id + '&item=' + o.expenseId}>
                     查看维修支出
                   </Link>
+                )}
+                {scope !== 'LOG' && (
+                  <DeleteRecord
+                    apartmentId={id}
+                    title="删除工单"
+                    subject={
+                      o.rooms.map((r) => r.roomNo).join('、') +
+                      ' · ' +
+                      o.description
+                    }
+                    target={o.id}
+                    impact="将清除整张工单及其维修支出、付款记录，解除该工单对所有关联房间的出租限制。"
+                    remove={(r) => workOrdersControllerRemove(o.id, r)}
+                    done={() => {
+                      if (page > 1 && orders.data.items.length === 1)
+                        go(page - 1);
+                    }}
+                  />
                 )}
               </WorkOrderCard>
               <ActionGrid

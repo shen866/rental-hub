@@ -1,3 +1,5 @@
+import { DeleteRooms } from './DeleteRooms';
+import { useScope } from '../../auth/useScope';
 import { clsx } from 'clsx';
 import { useState } from 'react';
 import { Matrix, roomStatusLabels } from '../../components/business';
@@ -14,6 +16,7 @@ import { type Listing } from './ListingEditor';
 import { RoomLegend } from './RoomLegend';
 import styles from './ManageSelection.module.css';
 
+const maxRoomsPerDeletion = 100;
 const filters = [
   '全部房态',
   ...Object.values(roomStatusLabels),
@@ -27,18 +30,21 @@ function matches(r: Listing, filter: string) {
 }
 /** 切换筛选只改变可操作范围，已选集合跨楼层和筛选保留。 */
 export function ManageSelection({
+  apartmentId,
   units,
   add,
   name,
   pick,
   apply,
 }: {
+  apartmentId: string;
   units: Listing[];
   add: () => void;
   name: string;
   pick: (id: string) => void;
   apply: (ids: string[]) => void;
 }) {
+  const { can } = useScope();
   const [ids, select] = useState<string[]>([]);
   const [query, search] = useState('');
   const [filter, filterBy] = useState(filters[0]);
@@ -131,6 +137,19 @@ export function ManageSelection({
         )}
       </div>
       <DrawerFooter>
+        {ids.length > 0 &&
+          can(apartmentId, 'data:purge') &&
+          (hidden ? (
+            <small>取消筛选或移除筛选外的选择后可删除</small>
+          ) : ids.length > maxRoomsPerDeletion ? (
+            <small>一次最多删除 {maxRoomsPerDeletion} 间房</small>
+          ) : (
+            <DeleteRooms
+              apartmentId={apartmentId}
+              rooms={units.filter((r) => ids.includes(r.id))}
+              done={() => select([])}
+            />
+          ))}
         <div className="tw:flex tw:items-center tw:gap-1.5">
           <div className="tw:grid tw:min-w-0 tw:grow tw:wrap-anywhere">
             <b>已选 {ids.length} 间</b>

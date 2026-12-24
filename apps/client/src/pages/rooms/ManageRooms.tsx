@@ -81,6 +81,7 @@ export default function ManageRooms({
   if (!ids)
     return (
       <ManageSelection
+        apartmentId={id}
         units={units}
         name={name}
         apply={apply}

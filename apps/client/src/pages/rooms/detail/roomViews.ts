@@ -58,7 +58,6 @@ export type RoomPageProps = Omit<ProspectProps, 'go' | 'finish'> & {
   openRecords: (month?: string) => void;
   calendar: () => void;
   finish: (message: string) => Promise<void>;
-  close: () => void;
   back: () => void;
 };
 export type RoomTask = {

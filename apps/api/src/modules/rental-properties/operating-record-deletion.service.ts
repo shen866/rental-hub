@@ -44,7 +44,11 @@ export class OperatingRecordDeletionService {
   }
 
   /** 永久删除与房态修复、分摊重算及审计必须一起提交。 */
-  async remove(target: OperatingRecord, id: string, actorId: string) {
+  async remove(
+    target: Exclude<OperatingRecord, 'room'>,
+    id: string,
+    actorId: string,
+  ) {
     await this.inDeletionTransaction(async (manager) => {
       const [table, label] = roots[target];
       const [root] = await manager.query<{ id: string }[]>(
@@ -52,12 +56,29 @@ export class OperatingRecordDeletionService {
         [id],
       );
       if (!root) throw new NotFoundException(`${label}不存在`);
-      const room =
-        target === 'room' ? await this.rooms.lockRoom(manager, id) : undefined;
       await deleteOperatingRecords(manager, target, id);
-      if (room)
-        await this.rooms.recalculateCostShares(manager, room.apartmentId);
       await this.recordDeletion(manager, target, id, actorId);
+    });
+  }
+
+  /** 先锁定并核对整批房间，再统一清理关联数据、重算分摊并逐间审计。 */
+  async removeRooms(ids: string[], actorId: string) {
+    await this.inDeletionTransaction(async (manager) => {
+      const rooms = await manager.query<{ id: string; apartmentId: string }[]>(
+        'SELECT id, "apartmentId" FROM rooms WHERE id=ANY($1::uuid[]) AND "deletedAt" IS NULL ORDER BY id FOR UPDATE',
+        [ids],
+      );
+      const apartmentId = rooms[0]?.apartmentId;
+      if (
+        !apartmentId ||
+        rooms.length !== ids.length ||
+        rooms.some((room) => room.apartmentId !== apartmentId)
+      )
+        throw new NotFoundException('部分房间不存在，请刷新后重新选择');
+      await deleteOperatingRecords(manager, 'room', ids);
+      await this.rooms.recalculateCostShares(manager, apartmentId);
+      for (const room of rooms)
+        await this.recordDeletion(manager, 'room', room.id, actorId);
     });
   }
 

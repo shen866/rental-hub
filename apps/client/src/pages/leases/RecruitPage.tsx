@@ -292,6 +292,7 @@ export default function RecruitPage({
                 go={(name, visit) =>
                   push(name, visit ? { ...row, visit } : row)
                 }
+                close={close}
                 finish={finish}
               />
             )}

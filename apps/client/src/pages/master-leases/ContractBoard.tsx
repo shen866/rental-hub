@@ -34,7 +34,8 @@ export function ContractBoard() {
     .sort((a, b) =>
       (a.lease?.endDate ?? '~').localeCompare(b.lease?.endDate ?? '~'),
     );
-  if (!rows.length) return <Notice message="当前公寓组合没有可查看的拿房合同" />;
+  if (!rows.length)
+    return <Notice message="当前公寓组合没有可查看的拿房合同" />;
   return (
     <Flex direction="column" gap="card-gap">
       <Card>
@@ -88,7 +89,11 @@ export function ContractBoard() {
           onClose={() => select(undefined)}
         >
           {target.item ? (
-            <ContractDetail id={target.id} item={target.item} />
+            <ContractDetail
+              removed={() => select(undefined)}
+              id={target.id}
+              item={target.item}
+            />
           ) : (
             <Contracts id={target.id} />
           )}

@@ -37,6 +37,7 @@ export type ProspectTarget =
 export type ProspectProps = ProspectRow & {
   today: string;
   go: (name: Exclude<ProspectTarget, 'viewingRoom'>, visit?: VisitDto) => void;
+  close: () => void;
   finish: (message: string) => void;
 };
 

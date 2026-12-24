@@ -31,6 +31,11 @@ function monthlyUsage(
 
 /** 先合并当前房间的读数，再按月分页，保留跨页计算用量需要的上月记录。 */
 function groupByMonth(readings: MeterReadingResponseDto[]) {
+  const latest = new Map<string, string>();
+  for (const row of readings) {
+    const key = row.meterType + ':' + row.meterCode;
+    if (row.month > (latest.get(key) ?? '')) latest.set(key, row.month);
+  }
   const groups = Map.groupBy(readings, (m) => m.month.slice(0, 7));
   return Array.from(groups, ([month, items]) => {
     const prior = groups.get(previousMonth(month));
@@ -42,6 +47,7 @@ function groupByMonth(readings: MeterReadingResponseDto[]) {
           .filter((m) => m.meterType === type)
           .map((m) => ({
             ...m,
+            latest: latest.get(m.meterType + ':' + m.meterCode) === m.month,
             usage: monthlyUsage(m, prior),
           })),
       })),

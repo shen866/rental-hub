@@ -1,3 +1,5 @@
+import { masterLeasesControllerRemove } from '@rental-hub/api-client';
+import { DeleteRecord } from '../../components/business';
 import { ApartmentExit } from './ApartmentExit';
 import { UtilityMeter } from '../expenses/UtilityMeter';
 import {
@@ -28,7 +30,15 @@ type Task = Pick<Action, 'icon' | 'label'> & {
 };
 
 /** 从合同回看房东押金流水和退出结算。退出涉及整栋及所有在履租约。 */
-export function ContractDetail({ id, item }: { id: string; item: string }) {
+export function ContractDetail({
+  id,
+  item,
+  removed,
+}: {
+  id: string;
+  item: string;
+  removed?: () => void;
+}) {
   const navigate = useNavigate();
   const { can } = useScope();
   const [openTask, setOpenTask] = useState<string>();
@@ -238,6 +248,22 @@ export function ContractDetail({ id, item }: { id: string; item: string }) {
           <ConfirmTakeover id={id} item={item} close={close} />,
           document.body,
         )}
+      {removed && (
+        <DeleteRecord
+          apartmentId={id}
+          title="删除拿房合同"
+          subject={
+            (m.landlord?.name ?? '房东') +
+            ' · ' +
+            m.startDate.slice(0, 10) +
+            ' 起'
+          }
+          target={item}
+          impact="将清除合同、接管记录、房东押金、应付及付款、关联租约和后续续租换房合同及账务，可能改变整栋经营状态。房东档案保留。"
+          remove={(r) => masterLeasesControllerRemove(item, r)}
+          done={removed}
+        />
+      )}
       {current &&
         createPortal(
           <Drawer title={current.label} onBack={close} onClose={close}>

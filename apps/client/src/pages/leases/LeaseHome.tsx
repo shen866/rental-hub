@@ -1,3 +1,5 @@
+import { leasesControllerRemove } from '@rental-hub/api-client';
+import { DeleteRecord } from '../../components/business';
 import {
   type LeaseDetailResponseDto,
   type RoomDepositSummaryDto,
@@ -14,6 +16,7 @@ import { money } from '../../lib/money';
 
 /** 仅展示本公寓可用的办理入口。预约换房和预约退房相互排斥。 */
 export default function LeaseHome({
+  removed,
   lease,
   apartmentId,
   title,
@@ -27,6 +30,7 @@ export default function LeaseHome({
   transfer,
   go,
 }: {
+  removed: () => void;
   lease: LeaseDetailResponseDto;
   apartmentId: string;
   title: string;
@@ -210,6 +214,24 @@ export default function LeaseHome({
       )}
       <h3 className="tw:mt-md">相关信息</h3>
       <ActionGrid items={related} />
+      {!lease.transferFromLeaseId && !lease.transferSuccessorId && (
+        <DeleteRecord
+          apartmentId={apartmentId}
+          title="删除租约"
+          subject={
+            lease.room.roomNo +
+            ' · ' +
+            lease.tenant.name +
+            ' · ' +
+            lease.startDate.slice(0, 10) +
+            ' 起'
+          }
+          target={lease.id}
+          impact="将清除本租约、后续续租及换房合同、关联预订、抄表、账单、收付款、押金和结算记录，释放相关占用。"
+          remove={(r) => leasesControllerRemove(lease.id, r)}
+          done={removed}
+        />
+      )}
     </div>
   );
 }

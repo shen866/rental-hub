@@ -80,7 +80,7 @@ export function Contracts({ id }: { id: string }) {
           )
         : item && (
             <Drawer title="拿房合同" onClose={() => choose('')}>
-              <ContractDetail id={id} item={item} />
+              <ContractDetail removed={() => choose('')} id={id} item={item} />
             </Drawer>
           )}
     </>

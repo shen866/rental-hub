@@ -1,3 +1,4 @@
+import { DeleteRooms } from './DeleteRooms';
 import { useScope } from '../../auth/useScope';
 import {
   DetailSummary,
@@ -22,6 +23,7 @@ export function RoomOverview({
   go,
   openLease,
   calendar,
+  close,
   openRecords,
 }: RoomPageProps) {
   const { can, label } = useScope();
@@ -128,6 +130,11 @@ export function RoomOverview({
       {repair && (
         <Notice message="维修工单尚未验收，暂不能安排带看、预订或签约。" />
       )}
+      <DeleteRooms
+        apartmentId={room.apartmentId}
+        rooms={[{ id: room.roomId, no: room.roomNo }]}
+        done={close}
+      />
     </div>
   );
 }

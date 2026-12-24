@@ -88,7 +88,7 @@ export function ApartmentPanel({
         onBack={() => inspect('')}
         onClose={close}
       >
-        <ContractDetail id={id} item={contract} />
+        <ContractDetail removed={() => inspect('')} id={id} item={contract} />
       </Drawer>
     );
   const canEdit = utilities && profile.data && profile.data.status !== 'CLOSED';

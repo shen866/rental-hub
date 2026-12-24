@@ -82,6 +82,36 @@ describe('经营记录永久删除 (e2e)', () => {
     ).toContainEqual({ action: 'lease.delete' });
   });
 
+  it('批量删除核对权限和完整范围，清理关联账务并逐间审计', async () => {
+    enterFixture(app, headers);
+    const { req, id, apartmentId } = await createPaidLease(app, headers);
+    const rooms = db.getRepository(Room);
+    const ids = (await rooms.findBy({ apartmentId })).map((room) => room.id);
+    expect(ids).toHaveLength(2);
+    const staff = await createMember(app, headers, 'administrator');
+    const remove = (roomIds: string[], auth = headers) =>
+      req.post('/api/v1/staff/rooms/batch-delete').set(auth).send({ roomIds });
+    await remove(ids, staff.headers).expect(403);
+    await remove([]).expect(400);
+    await remove([ids[0], ids[0]]).expect(400);
+    await remove([...ids, randomUUID()]).expect(404);
+    expect(await rooms.countBy({ apartmentId })).toBe(2);
+    expect(await db.getRepository(Payment).existsBy({ leaseId: id })).toBe(
+      true,
+    );
+    await remove(ids).expect(200);
+    expect(await rooms.countBy({ apartmentId })).toBe(0);
+    expect(await db.getRepository(Payment).existsBy({ leaseId: id })).toBe(
+      false,
+    );
+    expect(
+      await db.query(
+        `SELECT "targetId" FROM operation_audits WHERE action='room.delete' AND "targetId"::text=ANY($1::text[])`,
+        [ids],
+      ),
+    ).toHaveLength(2);
+  });
+
   it('删除已占用房间级联租约、预订和仪表，原房号可重新使用', async () => {
     enterFixture(app, headers);
     const { req, id, apartmentId } = await createPaidLease(app, headers);
