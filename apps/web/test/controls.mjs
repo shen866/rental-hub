@@ -354,8 +354,9 @@ async function verifyControls(width, colorScheme) {
   await page.locator('button[aria-label="筛选"]:focus').waitFor();
   assert.deepEqual(await create.boundingBox(), before);
 
-  // 上一轮抽屉退场后再打开，避免键盘事件落到退场中的面板。
-  await activity.waitFor({ state: 'detached' });
+  // 表单早于遮罩卸载。等弹层退场，避免点击被遮罩拦截后自动滚动底页。
+  const filterOverlay = page.locator('.adm-popup, .adm-modal');
+  await filterOverlay.waitFor({ state: 'detached' });
   await button('筛选').click();
   await activity.press('End');
   assert.equal(
@@ -365,7 +366,7 @@ async function verifyControls(width, colorScheme) {
   await page.keyboard.press('Enter');
   await button('应用筛选').click();
   await button('筛选，已应用 1 项').waitFor();
-  await activity.waitFor({ state: 'detached' });
+  await filterOverlay.waitFor({ state: 'detached' });
   assert.deepEqual(await create.boundingBox(), before);
   await button('清除筛选条件').click();
   await page.getByText('尚无租约记录').waitFor();
