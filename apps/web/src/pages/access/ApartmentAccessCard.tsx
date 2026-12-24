@@ -76,6 +76,7 @@ export default function ApartmentAccessCard({
       }
     >
       <SwipeAction
+        key={choice.pinned ? 'pinned' : 'unpinned'}
         rightActions={
           busy || saving
             ? []
