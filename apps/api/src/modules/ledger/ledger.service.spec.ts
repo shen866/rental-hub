@@ -312,6 +312,37 @@ describe('LedgerService 附加费计划', () => {
       { name: '其他费用', amount: 20 },
     ],
   });
+  it('复用同一出账日时，各约的已出账租金、单价和费用仍独立，到期合同不补算', () => {
+    const other = Object.assign(new Lease(), lease, {
+      id: 'other',
+      rentAmount: 1750,
+      fees: [{ name: '网费', amount: 45 }],
+    });
+    const ended = Object.assign(new Lease(), lease, {
+      id: 'ended',
+      endDate: utc('2026-04-30'),
+    });
+    const issued = Object.assign(new Bill(), {
+      leaseId: lease.id,
+      name: '房租',
+      category: BillCategory.RENT,
+      periodStart: utc('2026-05-01'),
+      status: BillStatus.PAID,
+    });
+    for (const contracts of [
+      [lease, other, ended],
+      [ended, other, lease],
+    ]) {
+      expect(
+        expectedLeaseAmounts(
+          contracts,
+          [issued],
+          utc('2026-05-01'),
+          utc('2026-06-01'),
+        ),
+      ).toEqual({ rent: 1750, feeIncome: 145 });
+    }
+  });
   it('未出账计划包含管理费、网费及其他附加费', () => {
     expect(
       expectedLeaseAmounts([lease], [], utc('2026-05-01'), utc('2026-06-01')),

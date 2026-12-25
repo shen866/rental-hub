@@ -74,7 +74,31 @@ it('同房带看并发、跟进版本、公寓隔离、实收重试和多周期�
         .patch(base + 'visits/' + row.id)
         .set(a.headers)
         .send({ ...visit, version: 1, note: '有意向', closed: false });
-    await update().expect(200);
+    const race = await Promise.all([update(), update()]);
+    expect(race.map((r) => r.status).sort()).toEqual([200, 409]);
+    const later = {
+      ...visit,
+      startsAt: startOfDay(today).add(3, 'day').toISOString(),
+    };
+    const second = await post('visits', later).expect(201);
+    expect(second.body.data.success).toBe(true);
+    const visits = await get('visits');
+    expect(new Set(visits.items.map((v: { id: string }) => v.id)).size).toBe(2);
+    expect(visits.total).toBe(2);
+    expect(visits.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: row.id,
+          note: '有意向',
+          startsAt: visit.startsAt,
+        }),
+        expect.objectContaining({
+          id: expect.any(String),
+          note: contact.note,
+          startsAt: later.startsAt,
+        }),
+      ]),
+    );
     await update().expect(409);
     const booking = {
       visitId: row.id,
@@ -86,7 +110,11 @@ it('同房带看并发、跟进版本、公寓隔离、实收重试和多周期�
     };
     const id = (await post('bookings', booking).expect(201)).body.data.id;
     expect((await post('bookings', booking).expect(201)).body.data.id).toBe(id);
-    expect((await get('visits')).items[0].closedAt).toBeTruthy();
+    expect(
+      (await get('visits')).items.find(
+        (item: { id: string }) => item.id === row.id,
+      ).closedAt,
+    ).toBeTruthy();
     const lookup = 'bookings?requestId=' + booking.requestId;
     expect((await get(lookup)).items).toMatchObject([{ id }]);
     expect((await get(lookup, b.headers)).total).toBe(0);

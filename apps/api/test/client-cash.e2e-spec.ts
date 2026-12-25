@@ -74,3 +74,79 @@ it('收款重放只记一笔，撤权后旧公寓令牌不能继续收款', asyn
     await app.close();
   }
 });
+
+it('收款岗位撤权后，旧表单和重新登录的公寓会话均无法收款，账单与分摊不变', async () => {
+  const { app, a, db } = await createApartmentPair();
+  try {
+    const { req, id } = await a.run(() =>
+      createPaidLease(app, a.headers, {
+        currentApartment: true,
+        paymentAmount: 125,
+      }),
+    );
+    const member = await createMember(app, a.headers, [
+      'bill:view',
+      'payment:collect',
+    ]);
+    const auth = base + 'auth/';
+    const admin = base + 'apartment-admin/';
+    const current = await req
+      .get(admin + 'authorization')
+      .set(member.headers)
+      .expect(200);
+    expect(current.body.data.permissions).toContain('payment:collect');
+    const payload = { requestId: randomUUID(), amount: 20, method: 'CASH' };
+    const submit = (headers: Record<string, string>) =>
+      req
+        .post(base + 'leases/' + id + '/payments')
+        .set(headers)
+        .send(payload);
+    const ledger = () =>
+      a.run(async () => ({
+        bills: await db.query(
+          'SELECT * FROM bills WHERE "leaseId"=$1 ORDER BY id',
+          [id],
+        ),
+        allocations: await db.query(
+          'SELECT * FROM payment_allocations ORDER BY id',
+        ),
+        payments: await db.getRepository(Payment).findBy({ leaseId: id }),
+        requests: await db.query(
+          'SELECT * FROM cash_request_ids ORDER BY "requestId"',
+        ),
+      }));
+    const before = await ledger();
+    expect(before.payments).toMatchObject([{ amount: 125 }]);
+    expect(before.allocations.length).toBeGreaterThan(0);
+    await req
+      .put(admin + 'roles/' + current.body.data.roleId)
+      .set(a.headers)
+      .send({ name: '账单只读', permissions: ['bill:view'] })
+      .expect(200);
+    await submit(member.headers).expect(403);
+    const login = await req
+      .post(auth + 'login')
+      .send({ account: member.account, password: 'e2e-pass-123456' })
+      .expect(201);
+    const session = await req
+      .post(auth + 'apartment-session')
+      .auth(login.body.data.accessToken, { type: 'bearer' })
+      .send({ apartmentId: a.id })
+      .expect(201);
+    const fresh = {
+      Authorization: 'Bearer ' + session.body.data.apartmentToken,
+    };
+    const after = await req
+      .get(admin + 'authorization')
+      .set(fresh)
+      .expect(200);
+    expect(after.body.data.permissions).toContain('bill:view');
+    expect(after.body.data.permissions).not.toContain('payment:collect');
+    await submit(fresh).expect(403);
+    expect(await ledger()).toEqual(before);
+    await submit(a.headers).expect(201);
+    expect((await ledger()).payments).toHaveLength(2);
+  } finally {
+    await app.close();
+  }
+});

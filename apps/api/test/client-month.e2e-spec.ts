@@ -187,6 +187,22 @@ it('费用默认值与启停按公寓隔离，支出凭证和实付一起重放'
     ).expect(409);
     const path = base + 'expenses/' + expense.id;
     const detail = (await api.get(path).set(a.headers).expect(200)).body.data;
+
+    const updated = { ...fields, defaultPrice: 39, enabled: true };
+    await api
+      .patch(catalog + '/' + saved.body.data.id)
+      .set(a.headers)
+      .send(updated)
+      .expect(200);
+    expect(
+      (await api.get(catalog).set(a.headers).expect(200)).body.data,
+    ).toContainEqual(expect.objectContaining(updated));
+    expect(
+      (await api.get(catalog).set(b.headers).expect(200)).body.data,
+    ).not.toContainEqual(expect.objectContaining({ name: fields.name }));
+    expect((await api.get(path).set(a.headers).expect(200)).body.data).toEqual(
+      detail,
+    );
     expect(detail.disbursements).toHaveLength(1);
     expect(detail.disbursements[0]).toMatchObject({
       amount: 88.66,
@@ -213,3 +229,84 @@ it('费用默认值与启停按公寓隔离，支出凭证和实付一起重放'
     await app.close();
   }
 }, 120000);
+
+it('组合 AB 仅 A 授权账务，查看组合外 C 档案不改变原查询与导出权限', async () => {
+  const { app, a: c, b, db } = await createApartmentPair();
+  try {
+    const api = request(app.getHttpServer());
+    const owner = await createUser(app, 'creator');
+    const a = await createApartment(app, owner.headers, '同名', '丙路');
+    for (const site of [a, b])
+      await site.run(() =>
+        createPaidLease(app, site.headers, {
+          currentApartment: true,
+          startDate: today,
+          paymentAmount: site === a ? 125 : 250,
+        }),
+      );
+    const member = { ...owner, headers: a.headers };
+    for (const site of [b, c])
+      await db.query(
+        `WITH m AS (INSERT INTO apartment_members ("apartmentId","userId") VALUES ($1,$2) RETURNING id),
+ r AS (INSERT INTO apartment_roles ("apartmentId",code,name,permissions,system) VALUES ($1,$3,$3,ARRAY['room:view','apartment:view']::text[],false) RETURNING id)
+ INSERT INTO apartment_member_roles SELECT $1,m.id,r.id,true FROM m,r`,
+        [site.id, member.userId, randomUUID()],
+      );
+    const account = { Authorization: 'Bearer ' + member.token };
+    const group = await api
+      .post(base + 'auth/apartment-groups')
+      .set(account)
+      .send({ name: '只看甲乙', apartmentIds: [a.id, b.id] })
+      .expect(201);
+    const input = { type: 'GROUP', id: group.body.data.id, keyword: '101' };
+    const read = async (kind: string) =>
+      (
+        await api
+          .post(base + 'auth/workspace/' + kind)
+          .set(account)
+          .send(input)
+          .expect(200)
+      ).body.data;
+    const session = async (apartmentId: string) => ({
+      Authorization:
+        'Bearer ' +
+        (
+          await api
+            .post(base + 'auth/apartment-session')
+            .set(account)
+            .send({ apartmentId })
+            .expect(201)
+        ).body.data.apartmentToken,
+    });
+    const journal = (headers: Record<string, string>, suffix = '') =>
+      api
+        .get(base + 'ledger/journal' + suffix)
+        .set(headers)
+        .query({ period: today.slice(0, 7) });
+    const before = await read('summary');
+    expect(before).toMatchObject({ billScopeCount: 1, roomScopeCount: 2 });
+    const bills = await read('statements');
+    expect(bills.total).toBeGreaterThan(0);
+    expect(
+      new Set(bills.items.map((r: { apartmentId: string }) => r.apartmentId)),
+    ).toEqual(new Set([a.id]));
+    const exported = (await journal(member.headers, '/export').expect(200)).body
+      .data;
+    expect(exported.totals.received).toBe(125);
+    const denied = await session(b.id);
+    await journal(denied).expect(403);
+    await journal(denied, '/export').expect(403);
+    const profile = await api
+      .get(base + 'apartments/' + c.id)
+      .set(await session(c.id))
+      .expect(200);
+    expect(profile.body.data).toMatchObject({ id: c.id, address: '甲路' });
+    expect(await read('summary')).toEqual(before);
+    expect(await read('statements')).toEqual(bills);
+    expect(
+      (await journal(member.headers, '/export').expect(200)).body.data,
+    ).toEqual(exported);
+  } finally {
+    await app.close();
+  }
+});

@@ -36,6 +36,7 @@ NestJS 11、TypeORM、PostgreSQL 16。先按[本地开发指南](../../docs/deve
 - [环境校验](src/config/env.validation.ts) 使用 Zod。`API_PORT` 默认 3006，`JWT_EXPIRES_IN` 默认 `30d`，`BCRYPT_SALT_ROUNDS` 默认 10。`TRUST_PROXY` 默认 0，生产允许 0 至 10 跳。
 - 生产必须配置 `JWT_SECRET`、`SETUP_TOKEN` 和 `postgresql://` 格式的 `DATABASE_URL`。两项密钥、连接密码及另行提供的 `DB_PASSWORD` 均须至少 32 个字符，含至少 8 种不同字符，不能使用开发默认密钥。Compose 连接还须与迁移和备份目标库一致。
 - 所有环境的 `DB_SYNCHRONIZE` 只接受未设置或 `false`。用户密码由 bcryptjs 散列，[新密码规则](src/common/decorators/strong-password.decorator.ts)要求 8–72 位且包含字母和数字。
+- 停机时[业务拦截器](src/common/interceptors/business.interceptor.ts)拒绝新进入处理链的请求，等待已进入的控制器和同步审计完成，再由 TypeORM 关闭连接池。客户端断开不代表服务端事务已完成，运维强制终止进程会中断这段等待。
 - 本地启动脚本会为 API 进程切换到受限连接。生产由一次性 `bootstrap` 容器完成迁移和公寓授权，常驻 `serve` 使用受限连接。部署和离线恢复见[运维手册](../../deploy/README.md)。
 
 ## 迁移和接口契约

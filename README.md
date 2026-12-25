@@ -92,6 +92,10 @@ curl -fsS http://localhost:5178/api/v1/setup/status
 
 [开发指南](docs/development.md) 包含多租户建库、数据迁入、测试配置和常见故障处理。[部署与运维手册](deploy/README.md) 包含服务器安装、版本升级、备份、恢复和回滚。
 
+## 上线验收
+
+发布前按[系统测试与上线验收方案](docs/acceptance/README.md)准备候选版本和隔离环境，依据[业务测试用例矩阵](docs/acceptance/cases.md)填写[执行记录](docs/acceptance/runs.csv)，在[上线评估报告](docs/acceptance/report.md)分别记录试点和正式切换结论。
+
 ## 代码与协作
 
 | 路径                                        | 内容                                          |

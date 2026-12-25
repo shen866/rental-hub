@@ -23,6 +23,10 @@ export async function createPaidLease(
     billingHorizon?: Date;
     currentApartment?: boolean;
     landlordDeposit?: number;
+    waterUnitPrice?: number;
+    initialWaterReading?: number;
+    initialPowerReading?: number;
+    roomDepositAmount?: number;
     fees?: { name: string; amount: number }[];
     autoRenew?: boolean;
     rentCycle?: 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
@@ -68,11 +72,11 @@ export async function createPaidLease(
     rentAmount: 1000,
     rentCycle: RentCycle[options.rentCycle ?? 'MONTHLY'],
     fees,
-    waterUnitPrice: 4,
+    waterUnitPrice: options.waterUnitPrice ?? 4,
     powerUnitPrice: 0.8,
-    roomDepositAmount: 1000,
-    initialWaterReading: 0,
-    initialPowerReading: 0,
+    roomDepositAmount: options.roomDepositAmount ?? 1000,
+    initialWaterReading: options.initialWaterReading ?? 0,
+    initialPowerReading: options.initialPowerReading ?? 0,
   };
   const expectedInitialRent =
     contract.rentCycle === RentCycle.MONTHLY

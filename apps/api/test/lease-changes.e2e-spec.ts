@@ -96,11 +96,32 @@ describe('未履约编辑和合同变更', () => {
       .expect(201);
     const paid = await get();
     expect(paid.canEdit).toBe(false);
+    const snapshot = async () => ({
+      lease: await db.manager.findOneByOrFail(Lease, { id: f.id }),
+      bills: await db.manager.find(Bill, {
+        where: { leaseId: f.id },
+        order: { id: 'ASC' },
+      }),
+      payments: await db.manager.find(Payment, {
+        where: { leaseId: f.id },
+        relations: { allocations: true },
+      }),
+    });
+    const before = await snapshot();
+    expect(before.payments).toMatchObject([
+      { amount: 10, allocations: [{ amount: 10 }] },
+    ]);
+    await f.req
+      .patch(path + '/before-move-in')
+      .set(headers)
+      .send({ ...input, rentAmount: 1700 })
+      .expect(409);
     await f.req
       .patch(path + '/before-move-in')
       .set(headers)
       .send({ ...input, revision: paid.updatedAt })
       .expect(409);
+    expect(await snapshot()).toEqual(before);
   });
   it('同一时间只能有一条待生效费用调整，租期与押金立即变更且不改实收', async () => {
     enterFixture(app, headers);
@@ -363,6 +384,9 @@ describe('未履约编辑和合同变更', () => {
     }
     expect(await snapshot()).toEqual(before);
     const result = await run(quote.netAmount).expect(201);
+    const committed = await snapshot();
+    await run(quote.netAmount).expect(400);
+    expect(await snapshot()).toEqual(committed);
     const id = result.body.data.renewal.leaseId as string;
     expect(await db.manager.findOneByOrFail(Lease, { id })).toMatchObject({
       endDate: null,

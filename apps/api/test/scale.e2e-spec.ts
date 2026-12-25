@@ -233,11 +233,18 @@ it('多年经营数据的账单、实收、押金和利润与独立核算一致'
     const [{ id, apartmentId }] = await db.query<
       Array<{ id: string; apartmentId: string }>
     >(`SELECT id,"apartmentId" FROM rooms WHERE "roomNo"='1'`);
+    const failures: unknown[] = [];
     for (const [path, expected] of Object.entries(
       workloads(scale, apartmentId, id),
     )) {
-      await measure(path, () => read(path), expected, db);
+      try {
+        await measure(path, () => read(path), expected, db);
+      } catch (error) {
+        failures.push(new Error(path, { cause: error }));
+      }
     }
+    if (failures.length)
+      throw new AggregateError(failures, failures.map(String).join('\n'));
     const keyword = encodeURIComponent('租客2025-' + scale.occupied);
     const filtered = 'bills/status-counts?keyword=' + keyword;
     expect(await read(filtered)).toEqual({

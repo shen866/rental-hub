@@ -489,10 +489,7 @@ export class PaymentsService {
           throw new BadRequestException('仅未冲正的正向收款可以退款');
         const amount = roundMoney(request.amount);
         const [allocations, refunds] = await Promise.all([
-          this.allocations(manager).find({
-            where: { paymentId },
-            order: { createdAt: 'ASC', id: 'ASC' },
-          }),
+          this.refundAllocations(payment, manager),
           this.refunds(manager).find({ where: { paymentId } }),
         ]);
         const refunded = addMoney(...refunds.map((refund) => refund.amount));
@@ -904,6 +901,34 @@ export class PaymentsService {
 
   private payments(manager?: EntityManager) {
     return (manager ?? this.dataSource).getRepository(Payment);
+  }
+
+  /** 同一事务的 createdAt 相同。旧分摊先于新分摊，时间相同时参考原首项和勾选顺序。 */
+  private refundAllocations(payment: Payment, manager: EntityManager) {
+    return this.allocations(manager)
+      .createQueryBuilder('a')
+      .leftJoin(
+        'bill_statement_items',
+        'item',
+        'a."allocationOrder" IS NULL AND item."billId" = a."billId"',
+      )
+      .leftJoin(
+        'cash_request_statements',
+        'choice',
+        'choice."statementId" = item."statementId" AND choice."requestId" = :requestId',
+        { requestId: payment.requestId ?? null },
+      )
+      .where('a.paymentId = :paymentId', { paymentId: payment.id })
+      .setParameter('primaryBill', payment.billId ?? null)
+      .orderBy('a."allocationOrder"', 'ASC', 'NULLS FIRST')
+      .addOrderBy('a.createdAt', 'ASC')
+      .addOrderBy(
+        'CASE WHEN a."billId" = :primaryBill THEN 0 ELSE 1 END',
+        'ASC',
+      )
+      .addOrderBy('choice.position', 'ASC', 'NULLS LAST')
+      .addOrderBy('a.id', 'ASC')
+      .getMany();
   }
 
   private allocations(manager?: EntityManager) {

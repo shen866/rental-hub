@@ -217,3 +217,61 @@ it('押金台账按公寓与权限过滤，直接退付和合同调减共享可�
     await app.close();
   }
 });
+
+it('押金 1500 抵 200 退 300，退款重试和超额请求后余额仍为 1000', async () => {
+  const { app, a, db } = await createApartmentPair();
+  try {
+    const { req, id, path } = await a.run(() =>
+      createPaidLease(app, a.headers, {
+        currentApartment: true,
+        roomDepositAmount: 1500,
+      }),
+    );
+    const fee = await a.run(() => createUnpaidFee(app, id, '定损', 200));
+    const post = (input: object) =>
+      req
+        .post(path + '/deposit')
+        .set(a.headers)
+        .send(input);
+    const cash = () =>
+      a.run(() => db.getRepository(Payment).findBy({ leaseId: id }));
+    const before = await cash();
+    await post({
+      type: 'DEDUCT',
+      requestId: randomUUID(),
+      amount: 200,
+      expectedBalance: 1500,
+      expectedDueAmount: 200,
+    }).expect(201);
+    expect(await cash()).toEqual(before);
+    expect(
+      await a.run(() => db.getRepository(Bill).findOneByOrFail({ id: fee.id })),
+    ).toMatchObject({ status: 'PAID' });
+    const input = {
+      type: 'REFUND',
+      amount: 300,
+      requestId: randomUUID(),
+      method: 'CASH',
+      expectedBalance: 1300,
+      expectedDueAmount: 0,
+    };
+    await post(input).expect(201);
+    await post(input).expect(201);
+    await post({
+      ...input,
+      requestId: randomUUID(),
+      amount: 1000.01,
+      expectedBalance: 1000,
+    }).expect(400);
+    const summary = await req
+      .get(path + '/deposit')
+      .set(a.headers)
+      .expect(200);
+    expect(summary.body.data).toMatchObject({ balance: 1000, unpaidAmount: 0 });
+    expect((await cash()).map((p) => p.amount).sort((x, y) => x - y)).toEqual([
+      -300, 2500,
+    ]);
+  } finally {
+    await app.close();
+  }
+});

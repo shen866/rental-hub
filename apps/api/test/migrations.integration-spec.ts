@@ -1,3 +1,4 @@
+import { AllocationOrder1797638400026 } from '../src/database/migrations/1797638400026-AllocationOrder';
 import { ApartmentGroups1797638400017 } from '../src/database/migrations/1797638400017-ApartmentGroups';
 import { ApartmentPaymentReferences1797638400012 } from '../src/database/migrations/1797638400012-ApartmentPaymentReferences';
 import { OperatingQueryIndexes1797638400007 } from '../src/database/migrations/1797638400007-OperatingQueryIndexes';
@@ -10,6 +11,44 @@ import { AppDataSource } from '../src/database/data-source';
 describe('首次安装和重复迁移', () => {
   beforeAll(() => AppDataSource.initialize());
   afterAll(() => AppDataSource.destroy());
+
+  it('核销顺序迁移不回填旧账，同一事务内新分摊按写入顺序编号', async () => {
+    const runner = AppDataSource.createQueryRunner();
+    await runner.startTransaction();
+    try {
+      const migration = new AllocationOrder1797638400026();
+      await runner.query(`
+        CREATE SCHEMA allocation_test;
+        SET LOCAL search_path TO allocation_test;
+        CREATE TABLE payment_allocations (amount numeric(12,2));
+        INSERT INTO payment_allocations VALUES (180),(-50)
+      `);
+      await migration.up(runner);
+      await runner.query(
+        'INSERT INTO payment_allocations (amount) VALUES (60),(100)',
+      );
+      expect(
+        await runner.query(
+          'SELECT * FROM payment_allocations ORDER BY "allocationOrder" NULLS FIRST, amount',
+        ),
+      ).toEqual([
+        { amount: '-50.00', allocationOrder: null },
+        { amount: '180.00', allocationOrder: null },
+        { amount: '60.00', allocationOrder: '1' },
+        { amount: '100.00', allocationOrder: '2' },
+      ]);
+      await migration.down(runner);
+      expect(
+        await runner.query('SELECT * FROM payment_allocations ORDER BY amount'),
+      ).toEqual(
+        ['-50.00', '60.00', '100.00', '180.00'].map((amount) => ({ amount })),
+      );
+      await migration.up(runner);
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
 
   it('个人公寓组合表与成员退出触发器可回滚并重建', async () => {
     const runner = AppDataSource.createQueryRunner();
@@ -131,9 +170,26 @@ describe('首次安装和重复迁移', () => {
   it('空库直接使用当前业务字段', async () => {
     const obsolete =
       (await AppDataSource.query(`SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='public' AND (table_name,column_name) IN (
-      ('leases','occupiedUntil'),('tenants','isPlaceholder'),('leases','keyDepositAmount'),('leases','managementFee'),('apartments','pricingMode'),('apartments','status'),('apartments','currentMasterLeaseId'),('rooms','layout'),
+      ('leases','occupiedUntil'),('tenants','isPlaceholder'),('leases','keyDepositAmount'),('leases','managementFee'),('apartments','pricingMode'),('apartments','status'),('apartments','currentMasterLeaseId'),
       ('master_leases','utilityBillingMode'),('master_leases','waterUnitPrice'),('master_leases','powerUnitPrice'),('master_leases','freeRentDays'))`)) as unknown[];
     expect(obsolete).toEqual([]);
+    const listing = await AppDataSource.query(`
+      SELECT column_name, character_maximum_length, is_nullable FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='rooms' AND data_type='character varying'
+        AND column_name IN ('layout','direction') ORDER BY column_name
+    `);
+    expect(listing).toEqual([
+      {
+        column_name: 'direction',
+        character_maximum_length: 16,
+        is_nullable: 'YES',
+      },
+      {
+        column_name: 'layout',
+        character_maximum_length: 32,
+        is_nullable: 'YES',
+      },
+    ]);
   });
 
   it('数据库直接写入的空白联系信息归空，并保留真实文本', async () => {

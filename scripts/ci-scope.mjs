@@ -42,7 +42,11 @@ export function plan(event, files = []) {
 export function suiteFor(path) {
   if (/\/(.*-browser\.e2e|import-model\.integration)-spec\.ts$/.test(path))
     return 'browser';
-  if (/\/(load|scale|three-month-operation)\.e2e-spec\.ts$/.test(path))
+  if (
+    /\/(load|scale|three-month-operation|annual-operation|mixed-operation)\.e2e-spec\.ts$/.test(
+      path,
+    )
+  )
     return 'special';
   if (path.endsWith('.integration-spec.ts')) return 'integration';
   if (path.endsWith('.e2e-spec.ts')) return 'core';

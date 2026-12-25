@@ -14,6 +14,16 @@ async function date(page, name, value) {
     }, value);
 }
 async function sameRow(client, left, right) {
+  await client.field(left).waitFor();
+  await client.page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations === 1)
+        .map((a) => a.finished),
+    );
+  });
   const a = await client.field(left).boundingBox();
   const b = await client.field(right).boundingBox();
   assert(
@@ -117,8 +127,14 @@ async function checkout(d, m) {
   assert.equal(await collect.count(), 0);
   await d.go('/bills?view=ALL');
   await d.text('已结清').waitFor();
-  await m.go('/leases');
-  await m.click('青松验收公寓 · 101');
+  if (process.env.TEST_ENTRY === 'rooms') {
+    await m.go('/rooms');
+    await m.page.getByRole('button', { name: /101/ }).first().click();
+    await m.press('租约详情');
+  } else {
+    await m.go('/leases');
+    await m.click('青松验收公寓 · 101');
+  }
   await m.press('退房结算');
   await m.press('取消预约并继续');
   await m.field('water').waitFor();
@@ -152,6 +168,13 @@ async function checkout(d, m) {
   assert.equal(await m.dialog.getByText('作废结算').count(), 0);
   await m.press('结算详情');
   await m.dialog.getByText(/1,655/).first().waitFor();
+  await m.page.goBack();
+  await m.idle();
+  assert.equal(await m.field('damage').count(), 0);
+  await m.page.reload();
+  await m.idle();
+  assert.equal(await m.field('damage').count(), 0);
+  assert.equal(await m.text('确认已退款 ¥1,655.00').count(), 0);
   await d.go('/leases?view=handoverLog');
   await d.dialog.getByText(/1,655/).first().waitFor();
   await d.go('/bills?view=flows');

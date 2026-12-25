@@ -81,7 +81,8 @@ import { WorkOrderAccountingModule } from './modules/accounting/work-orders-acco
     { provide: APP_GUARD, useClass: SystemReadyGuard },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     BusinessConnections,
-    { provide: APP_INTERCEPTOR, useClass: BusinessInterceptor },
+    BusinessInterceptor,
+    { provide: APP_INTERCEPTOR, useExisting: BusinessInterceptor },
     { provide: APP_INTERCEPTOR, useClass: OperationAuditInterceptor },
   ],
 })

@@ -1,3 +1,5 @@
+import { Client } from 'pg';
+import { databaseUrl } from './test-database';
 import { DataSource } from 'typeorm';
 import { databaseName } from './env.setup';
 
@@ -22,6 +24,8 @@ export async function seedScale(db: DataSource, userId: string, scale: Scale) {
       [rooms, occupied, years, userId],
     );
     await m.query(`
+      -- 空库尚无统计数据，逐行触发器的位图扫描会反复读取整栋索引。仅造数事务禁用，提交即恢复。
+      SET LOCAL enable_bitmapscan = off;
       UPDATE apartments SET name='基准公寓',address='测试路';
       INSERT INTO landlords(name) VALUES ('测试业主');
       INSERT INTO master_leases("apartmentId","landlordId","startDate","endDate","rentAmount")
@@ -51,10 +55,18 @@ export async function seedScale(db: DataSource, userId: string, scale: Scale) {
         SELECT l.id lease,s.ref||'-'||mo ref,make_date(y,mo,1) due,
           y=2025 AND mo=12 AND n%10=0 unpaid
         FROM stays s JOIN leases l ON l.ref=s.ref CROSS JOIN generate_series(1,12) mo;
+      -- 按月分批触发出账，保留全部生产约束。
+      CREATE INDEX ON cycles (due);
+      DO $months$
+      DECLARE period_start date;
+      BEGIN
+      FOR period_start IN SELECT DISTINCT due FROM cycles ORDER BY due LOOP
       INSERT INTO bills("leaseId",ref,name,category,"billingCycleStart","billingDate","periodStart","periodEnd","dueDate","totalAmount","confirmedAmount","paidAmount",status)
         SELECT lease,ref,'房租','RENT',due,due,due,due+interval '1 month - 1 day',due,1200,1200,
         CASE WHEN unpaid THEN 0 ELSE 1200 END,(CASE WHEN unpaid THEN 'UNPAID' ELSE 'PAID' END)::bills_status_enum
-        FROM cycles;
+        FROM cycles WHERE due=period_start;
+      END LOOP;
+      END $months$;
       INSERT INTO meters("roomId",type,code)
         SELECT id,kind::meters_type_enum,kind||"roomNo" FROM rooms CROSS JOIN (VALUES ('WATER'),('POWER')) t(kind);
       INSERT INTO meter_readings("meterId","leaseId",month,value)
@@ -79,5 +91,18 @@ export async function seedScale(db: DataSource, userId: string, scale: Scale) {
       INSERT INTO payment_allocations("paymentId","billId",amount) SELECT id,id,amount FROM payments;
     `);
   });
-  await db.query('ANALYZE');
+  // 受限运行角色不是表所有者，ANALYZE 会跳过业务表。仅在本次临时库用建库连接刷新统计。
+  const owner = new Client({ connectionString: databaseUrl(databaseName) });
+  await owner.connect();
+  try {
+    await owner.query('ANALYZE');
+    const { rows } = await owner.query(
+      "SELECT reltuples FROM pg_class WHERE oid='bills'::regclass",
+    );
+    expect(Number(rows[0].reltuples)).toBeGreaterThanOrEqual(
+      occupied * 12 * years,
+    );
+  } finally {
+    await owner.end();
+  }
 }

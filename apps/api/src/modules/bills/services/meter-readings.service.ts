@@ -635,7 +635,21 @@ export class MeterReadingsService {
     // 待抄表账单反查：把非生效租约、出账日历外的缺读数月份也纳入任务，并识别读数异常
     const relevantBills = (
       await this.bills().find({
-        where: { status: BillStatus.PENDING },
+        // 先读待抄费用，再批量载入关联。避免为少量或空结果编译所有账单、合同的虚拟列。
+        select: {
+          id: true,
+          leaseId: true,
+          billingDate: true,
+          billingCycleStart: true,
+          meterCycleMonths: true,
+          category: true,
+          confirmation: true,
+        },
+        where: {
+          status: BillStatus.PENDING,
+          ...(query.leaseId ? { leaseId: query.leaseId } : {}),
+        },
+        relationLoadStrategy: 'query',
         relations: { lease: { room: { apartment: true } } },
       })
     ).filter((bill) => {

@@ -1,13 +1,18 @@
 import dayjs from 'dayjs';
-import { Any, Between, DataSource, In, IsNull, Not } from 'typeorm';
+import { Any, Between, DataSource, In, IsNull, Not, Raw } from 'typeorm';
 import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
 import { operatingReceiptEntriesSql } from '../bills';
 
 // 汇总和脱敏明细共用现金口径。仅使用经营金额，不读取姓名、联系方式、备注或凭证。
+// 三个入口均以 $2、$3 传入现金时间区间。先限定当期再物化，避免统计滞后时按每间房重复扫描收款和分摊。
 export const operatingCashSql = `
+ WITH period_receipts AS MATERIALIZED (
+   SELECT * FROM (${operatingReceiptEntriesSql}) receipts
+   WHERE receipts."occurredAt">=$2 AND receipts."occurredAt"<$3
+ )
  SELECT r."apartmentId",cash."occurredAt",true AS incoming,cash.amount,cash."transactionId",cash."paymentId" AS "sourceId",
  CASE WHEN cash."paymentId" IS NULL THEN 'booking' ELSE 'payment' END AS kind
- FROM (${operatingReceiptEntriesSql}) cash JOIN rooms r ON r.id=cash."roomId"
+ FROM period_receipts cash JOIN rooms r ON r.id=cash."roomId"
  UNION ALL
  SELECT COALESCE(e."apartmentId",m."apartmentId"),d."paidAt",false,d.amount,d.id,e.id,'expense'
  FROM disbursements d JOIN expenses e ON e.id=d."expenseId" LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
@@ -16,6 +21,11 @@ export const operatingCashSql = `
  SELECT "apartmentId","terminatedAt",true,"exitIncome",id,id,'master' FROM master_leases
  UNION ALL
  SELECT "apartmentId","terminatedAt",false,"exitExpense",id,id,'master' FROM master_leases`;
+
+/** 先找当期整单的费用编号，避免为每张历史费用读取整单。日期参数仅由调用处绑定。 */
+function issuedInPeriod(start: string, end: string) {
+  return `SELECT i."billId" FROM bill_statements s JOIN bill_statement_items i ON i."statementId"=s.id WHERE s."dueDate">=${start} AND s."dueDate"<${end}`;
+}
 
 // 月结与工作台共用到期日、抵扣及减免口径。
 export const progressSql = `WITH tenant_leases AS (
@@ -26,6 +36,8 @@ export const progressSql = `WITH tenant_leases AS (
         LEFT JOIN bill_statement_items i ON i."billId"=b.id
         LEFT JOIN bill_statements s ON s.id=i."statementId"
         WHERE b.category <> 'DEPOSIT' AND b."deletedAt" IS NULL AND b.status NOT IN ('VOID','UNVERIFIED') AND b."confirmedAmount" > 0
+          AND ((COALESCE(b."dueDate",b."billingCycleStart") >= $4 AND COALESCE(b."dueDate",b."billingCycleStart") < $5)
+               OR b.id IN (${issuedInPeriod('$4', '$5')}))
           AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") >= $4
           AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") < $5
       ), bill_amounts AS (
@@ -87,7 +99,20 @@ export function monthlyBills(
     },
     where: [
       { ...scope, periodStart: month },
-      { ...scope, issuance: { statement: { dueDate: month } } },
+      // 单房已有租约索引缩小范围，直接匹配关联日期，避免枚举整栋当期账单。
+      roomIds.length === 1
+        ? { ...scope, issuance: { statement: { dueDate: month } } }
+        : {
+            ...scope,
+            id: Raw(
+              (alias) =>
+                `${alias} IN (${issuedInPeriod(':periodStart', ':periodEnd')})`,
+              {
+                periodStart: start.toISOString().slice(0, 10),
+                periodEnd: end.toISOString().slice(0, 10),
+              },
+            ),
+          },
       { ...scope, dueDate: month },
       { ...scope, dueDate: IsNull(), billingCycleStart: month },
     ],
@@ -109,7 +134,9 @@ export async function vacancyRows(
     `SELECT r."apartmentId",day::date::text AS day, h.status,h."shareRatio" AS share,
         (h.status='VACANT' OR (h.status='PENDING_MOVE_IN' AND day::date<h."handoverOn") OR
           (h.status='PENDING_MOVE_OUT' AND day::date>=h."handoverOn")) IS TRUE AS vacant
-       FROM rooms r CROSS JOIN generate_series($3::date,least($4::date-1,$5::date), interval '1 day') day
+       FROM rooms r CROSS JOIN (
+         SELECT $3::date + n AS day FROM generate_series(0,least($4::date-1,$5::date)-$3::date) n
+       ) dates
        LEFT JOIN LATERAL (SELECT * FROM room_operating_history h WHERE h."roomId"=r.id AND h.since<=day::date ORDER BY since DESC LIMIT 1) h ON true
        WHERE r."apartmentId"=ANY($1::uuid[]) AND ($2::uuid IS NULL OR r.id=$2)
        AND day::date >= (r."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Shanghai')::date

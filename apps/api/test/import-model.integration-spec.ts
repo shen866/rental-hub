@@ -1,3 +1,4 @@
+import { HistoryExcelParser } from '../src/modules/imports/parsers/history-excel.parser';
 import {
   createMember,
   createTestApp,
@@ -25,6 +26,7 @@ describe('模型配置与智能导入', () => {
   const batches = '/api/v1/staff/imports/migration/batches';
   let url: string;
   const calls: string[] = [];
+  let stall = false;
   let browserTest = false;
   let reply = '{"ok":true}';
   const server = createServer((req, res) => {
@@ -33,6 +35,7 @@ describe('模型配置与智能导入', () => {
     req.on('end', () => {
       const raw = Buffer.concat(chunks).toString();
       calls.push(raw);
+      if (stall) return;
       if (
         req.headers['x-goog-api-key'] === 'secret-value' &&
         raw.includes('"contents"')
@@ -417,6 +420,59 @@ describe('模型配置与智能导入', () => {
     }) as Buffer;
     return file;
   }
+
+  it('模型超时可见且不回显密钥，上传后未确认不产生合同或凭证', async () => {
+    enterFixture(app, owner.headers);
+    const req = request(app.getHttpServer());
+    const settings = {
+      ...config,
+      url,
+      timeoutSeconds: 2,
+      apiKey: 'secret-value',
+    };
+    const saved = await req
+      .put(base)
+      .auth(owner.token, { type: 'bearer' })
+      .send(settings)
+      .expect(200);
+    expect(saved.text).not.toContain(settings.apiKey);
+    await req
+      .put(base + '/enabled')
+      .auth(owner.token, { type: 'bearer' })
+      .send({ enabled: true })
+      .expect(200);
+    await switchToNewApartment(app, owner.headers, '超时样本', '隔离地址');
+    const counts = () =>
+      app
+        .get(DataSource)
+        .query(
+          'SELECT (SELECT count(*) FROM master_leases) AS contracts,(SELECT count(*) FROM landlords) AS landlords,(SELECT count(*) FROM expenses) AS expenses,(SELECT count(*) FROM payments) AS payments',
+        );
+    const before = await counts();
+    stall = true;
+    try {
+      const probe = await req
+        .post(base + '/probe')
+        .auth(owner.token, { type: 'bearer' })
+        .send(settings)
+        .expect(400);
+      expect(probe.text).toContain('超时');
+      expect(probe.text).not.toContain(settings.apiKey);
+      const uploaded = await req
+        .post(batches + '/smart')
+        .set(owner.headers)
+        .attach('file', workbook(), 'timeout.xlsx')
+        .expect(201);
+      expect(uploaded.body.data.workbookReview.smart.assistance).toContain(
+        '不可用',
+      );
+      expect(uploaded.text).not.toContain(settings.apiKey);
+      expect(calls).toHaveLength(2);
+      expect(await counts()).toEqual(before);
+    } finally {
+      stall = false;
+    }
+  });
   if (process.env.E2E_IMPORT_BROWSER === '1')
     it('浏览器配置、上传、复核和迁入', async () => {
       enterFixture(app, owner.headers);
@@ -453,14 +509,27 @@ describe('模型配置与智能导入', () => {
             TEST_APP_ORIGIN: await app.getUrl(),
             TEST_TOKEN: owner.token,
           },
-          stdio: ['pipe', 'inherit', 'inherit'],
+          stdio: ['pipe', 'inherit', 'inherit', 'ipc'],
         },
       );
-      child.stdin.end(workbook('合成公寓浏览器'));
-      expect(await new Promise((resolve) => child.once('exit', resolve))).toBe(
-        0,
+      const exit = new Promise((resolve) => child.once('exit', resolve));
+      const cancelled = new Promise((resolve) =>
+        child.once('message', resolve),
       );
-      browserTest = false;
+      child.stdin!.end(workbook('合成公寓浏览器'));
+      try {
+        expect(await Promise.race([cancelled, exit])).toBe('cancelled');
+        expect(await db.query('SELECT status FROM import_batches')).toEqual([
+          { status: 'PENDING' },
+        ]);
+        expect(await contracts()).toEqual([]);
+        expect(await db.query('SELECT id FROM landlords')).toEqual([]);
+        child.send(true);
+        expect(await exit).toBe(0);
+      } finally {
+        if (child.exitCode === null) child.kill();
+        browserTest = false;
+      }
       expect(await contracts()).toEqual([{ phone: '13900000001', rent: 5000 }]);
       expect(await db.query('SELECT phone FROM landlords')).toEqual([
         { phone: '13900000001' },
@@ -584,4 +653,55 @@ describe('模型配置与智能导入', () => {
       .send({ enabled: true })
       .expect(400);
   });
+  if (process.env.E2E_IMPORT_BROWSER === '1')
+    it('浏览器修正公寓台账错行，刷新复查后取消，业务零写入', async () => {
+      enterFixture(app, owner.headers);
+      await switchToNewApartment(app, owner.headers, '错行验收', '测试地址');
+      const db = app.get(DataSource);
+      const today = startOfDay(businessDateStart());
+      const workbook = app.get(HistoryExcelParser).buildMigrationWorkbook({
+        apartments: [
+          {
+            rowNumber: 2,
+            apartmentName: '错行验收',
+            address: '测试地址',
+            landlordName: '测试房东',
+            startDate: today.subtract(1, 'month').format('YYYY-MM-DD'),
+            endDate: today.add(1, 'year').format('YYYY-MM-DD'),
+            rentAmount: -500,
+          },
+        ],
+        rooms: [],
+        leases: [],
+        openingBills: [],
+      });
+      const child = spawn(
+        process.execPath,
+        ['../client/test/import-correction-live.mjs'],
+        {
+          env: {
+            PATH: process.env.PATH,
+            HOME: process.env.HOME,
+            CHROMIUM_PATH: process.env.CHROMIUM_PATH,
+            TEST_APP_ORIGIN: await app.getUrl(),
+            TEST_TOKEN: owner.token,
+          },
+          stdio: ['pipe', 'inherit', 'inherit'],
+        },
+      );
+      const exit = new Promise((resolve) => child.once('exit', resolve));
+      child.stdin!.end(workbook);
+      expect(await exit).toBe(0);
+      expect(await db.query('SELECT status FROM import_batches')).toEqual([
+        { status: 'PENDING' },
+      ]);
+      for (const table of [
+        'landlords',
+        'master_leases',
+        'expenses',
+        'disbursements',
+        'payments',
+      ])
+        expect(await db.query('SELECT id FROM ' + table)).toEqual([]);
+    });
 });

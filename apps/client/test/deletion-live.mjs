@@ -15,6 +15,66 @@ await scenario(async (client) => {
     await user.check();
   }
   assert.equal(await staff.text('删除租约').count(), 0);
+  await staff.dialog.getByRole('button', { name: '查看租约' }).click();
+  await staff.press('租客档案');
+  await staff.text('姓名', staff.dialog).waitFor();
+  assert.equal(await staff.text('删除租客').count(), 0);
+  await staff.go('/rooms?view=manage');
+  await staff.press('全选');
+  await staff.text('已选 2 间', staff.dialog).waitFor();
+  assert.equal(await staff.text('批量删除').count(), 0);
+  await staff.press('取消全选');
+  await staff.press('101');
+  await staff.text('已选 1 间', staff.dialog).waitFor();
+  assert.equal(await staff.text('删除房间').count(), 0);
+  await staff.press('详情');
+  await staff.press('抄表记录');
+  for (const name of ['水表', '电表']) {
+    await staff.text(name, staff.dialog).first().waitFor();
+    assert.equal(await staff.text('删除' + name + '读数').count(), 0);
+  }
+  const apt = process.env.TEST_APARTMENT;
+  await staff.go('/contracts?apt=' + apt + '&item=' + process.env.TEST_MASTER);
+  await staff.text('实际接管', staff.dialog).waitFor();
+  assert.equal(await staff.text('删除拿房合同').count(), 0);
+  await staff.go('/orders?apt=' + apt);
+  await staff.page
+    .getByText(/验收维修水管/)
+    .first()
+    .waitFor();
+  await staff.page
+    .getByText(/成本 ¥/)
+    .first()
+    .waitFor();
+  assert.equal(await staff.text('删除工单').count(), 0);
+  await staff.go('/recruit?view=bookings');
+  await staff.click('删除验收公寓 · 102');
+  await staff.text('房间详情', staff.dialog).waitFor();
+  assert.equal(await staff.text('删除预订').count(), 0);
+
+  const viewer = await client(390);
+  await viewer.login(process.env.TEST_VIEWER, 'e2e-pass-123456');
+  await viewer.go('/apartments?apt=' + apt);
+  await viewer.page
+    .getByText(/^水费（元\/吨）/)
+    .first()
+    .waitFor();
+  assert.equal(await viewer.text('公寓数据管理').count(), 0);
+  await viewer.go('/profile/security');
+  await viewer.press('退出登录');
+  const loggedOut = async () => {
+    await viewer.field('account').waitFor();
+    assert.equal(new URL(viewer.page.url()).pathname, '/login');
+    assert.equal(await viewer.page.getByText(/删除验收公寓/).count(), 0);
+  };
+  await loggedOut();
+  await viewer.page.goBack();
+  await loggedOut();
+  await viewer.go('/apartments?apt=' + apt);
+  await viewer.page.reload();
+  await loggedOut();
+  await viewer.check();
+  await staff.check();
   const writes = [];
   owner.page.on('request', (r) => {
     if (r.method() === 'DELETE' || r.url().endsWith('/batch-delete'))
@@ -30,6 +90,18 @@ await scenario(async (client) => {
   await owner.dialog.getByText(/全部租约/).waitFor();
   await owner.press('取消');
   assert.equal(writes.length, 0);
+  await owner.go('/owners?apt=' + apt);
+  await owner.text('编辑档案').waitFor();
+  assert.equal(
+    await owner.page.getByRole('button', { name: /删除/ }).count(),
+    0,
+  );
+  await owner.click('编辑档案');
+  await owner.text('编辑房东档案', owner.dialog).waitFor();
+  assert.equal(
+    await owner.dialog.getByRole('button', { name: /删除/ }).count(),
+    0,
+  );
   await owner.go('/rooms?view=manage');
   await owner.press('全选');
   const filter = owner.dialog.getByLabel('搜索房号');

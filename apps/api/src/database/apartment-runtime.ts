@@ -68,7 +68,7 @@ export async function prepareApartmentRuntime(
  GRANT SELECT,INSERT,UPDATE,DELETE ON ${businessTables.filter((t) => t !== 'apartments').join(',')} TO ${user};
  GRANT SELECT ON apartment_fee_defaults,lease_import_details,primary_payment_bills TO ${user};
  GRANT UPDATE (name,address,code,"defaultWaterUnitPrice","defaultPowerUnitPrice","updatedAt") ON apartment_overview TO ${user};
- GRANT USAGE ON SEQUENCE bill_statement_numbers TO ${user};
+ GRANT USAGE ON SEQUENCE bill_statement_numbers,payment_allocation_order TO ${user};
  GRANT SELECT,INSERT,UPDATE ON apartment_jobs TO ${user};
  GRANT SELECT,INSERT,DELETE,UPDATE ("requestId") ON apartment_request_records TO ${user};
  GRANT SELECT,INSERT,UPDATE,DELETE ON apartment_dispatch_claims TO ${user};

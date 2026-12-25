@@ -7,6 +7,7 @@ import {
 import { setTimeout as delay } from 'node:timers/promises';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import request from 'supertest';
+import { useApartmentRuntime } from './postgres.setup';
 import { DataSource } from 'typeorm';
 import { OutboxDispatcher } from '../src/modules/events/outbox-dispatcher.service';
 import { scales, seedScale, Scale } from './scale-fixture';
@@ -64,6 +65,7 @@ it('连接池耗尽时存活探针可用，就绪探针和业务请求及时返�
 const seconds = Number(process.env.RENTAL_LOAD_SECONDS ?? 0);
 if (!Number.isInteger(seconds) || seconds < 0 || seconds > 86400)
   throw new Error('RENTAL_LOAD_SECONDS 需为 0 至 86400 的整数');
+beforeAll(() => useApartmentRuntime(undefined, seconds));
 const scale = seconds ? scales.medium : scales.small;
 const MiB = 1024 * 1024;
 const waveIntervalMs = 800;
@@ -218,7 +220,22 @@ it(
             const res = await call
               .set(staff[user].headers)
               .timeout(10000)
-              .expect(200);
+              .expect(200)
+              .catch((cause: unknown) => {
+                throw new Error(
+                  '负载轮次 ' +
+                    index +
+                    '，接口 ' +
+                    path.split('?')[0] +
+                    '，耗时 ' +
+                    Math.round(performance.now() - start) +
+                    'ms，连接 ' +
+                    pool.totalCount +
+                    '，等待 ' +
+                    pool.waitingCount,
+                  { cause },
+                );
+              });
             const elapsed = Math.round(performance.now() - start);
             if ('length' in body)
               expect(res.body.data).toHaveLength(body.length);
@@ -230,10 +247,15 @@ it(
             return elapsed;
           }),
         );
-        return results.map((result) => {
-          if (result.status === 'rejected') throw result.reason;
-          return result.value;
-        });
+        const failures: unknown[] = [];
+        const times: number[] = [];
+        for (const result of results) {
+          if (result.status === 'rejected') failures.push(result.reason);
+          else times.push(result.value);
+        }
+        if (failures.length)
+          throw new AggregateError(failures, failures.map(String).join('\n'));
+        return times;
       }
       const rounds = await runLoad(pool, staff.length, wave);
       await app.get(OutboxDispatcher).onApplicationShutdown();
