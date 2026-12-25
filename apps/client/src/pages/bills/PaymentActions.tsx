@@ -3,6 +3,7 @@ import {
   type Payment,
 } from '@rental-hub/api-client';
 import { useState, type ReactNode } from 'react';
+import { businessDay } from '../../lib/today';
 import { createPortal } from 'react-dom';
 import { useScope } from '../../auth/useScope';
 import { methods, OperationError } from '../../components/business';
@@ -84,7 +85,7 @@ export function PaymentActions({
       {refunds.data?.map((f) => (
         <small key={f.id}>
           退款 {money(f.amount)} · {methods[f.method]} ·{' '}
-          {f.refundedAt.slice(0, 10)} · {f.id}
+          {businessDay(f.refundedAt)} · {f.id}
         </small>
       ))}
     </>

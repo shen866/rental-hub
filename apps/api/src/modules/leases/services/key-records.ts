@@ -20,7 +20,7 @@ export async function reverseKeyHandover(
 ) {
   await manager
     .getRepository(KeyRecord)
-    .update({ checkoutId }, { reversedAt: new Date() });
+    .update({ checkoutId }, { reversedAt: () => 'CURRENT_TIMESTAMP' });
 }
 
 export function keyHistory(manager: EntityManager, leaseId: string) {

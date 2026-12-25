@@ -7,6 +7,7 @@ import {
   masterLeasesControllerGetDeposit,
 } from '@rental-hub/api-client';
 import { useState, type ReactNode } from 'react';
+import { businessDay } from '../../lib/today';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
@@ -109,7 +110,7 @@ export function ContractDetail({
               </p>
               {d.transactions.map((t) => (
                 <small key={t.id}>
-                  {t.paidAt.slice(0, 10)} ·{' '}
+                  {businessDay(t.paidAt)} ·{' '}
                   {{ PAY: '支付', DEDUCT: '抵扣', RECOVER: '收回' }[t.type]}{' '}
                   {money(t.amount)} · {t.note}
                 </small>
@@ -126,9 +127,9 @@ export function ContractDetail({
       render: () => (
         <Card stack>
           <h3>办理记录</h3>
-          <small>{m.createdAt?.slice(0, 10)} 签订合同</small>
+          <small>{m.createdAt && businessDay(m.createdAt)} 签订合同</small>
           {m.takenOverAt && (
-            <small>{m.takenOverAt.slice(0, 10)} 确认接管</small>
+            <small>{businessDay(m.takenOverAt)} 确认接管</small>
           )}
           {m.rentChanges?.map((c) => (
             <small key={c.id}>
@@ -140,12 +141,12 @@ export function ContractDetail({
           ))}
           {m.rentCorrections?.map((c, i) => (
             <small key={i}>
-              {c.createdAt.slice(0, 10)} 录入更正 · {c.reason} ·{' '}
+              {businessDay(c.createdAt)} 录入更正 · {c.reason} ·{' '}
               {money(c.before)} → {money(c.after)}
             </small>
           ))}
           {m.terminatedAt && (
-            <small>{m.terminatedAt.slice(0, 10)} 退出经营</small>
+            <small>{businessDay(m.terminatedAt)} 退出经营</small>
           )}
         </Card>
       ),
@@ -215,7 +216,9 @@ export function ContractDetail({
         </p>
       </section>
       <Card>
-        <Info label="实际接管">{m.takenOverAt?.slice(0, 10) ?? '待确认'}</Info>
+        <Info label="实际接管">
+          {m.takenOverAt ? businessDay(m.takenOverAt) : '待确认'}
+        </Info>
         <Info label="房东">{m.landlord?.name}</Info>
         <Info label="每期租金">
           {{ MONTHLY: '月付', QUARTERLY: '季付', YEARLY: '年付' }[m.rentCycle]}{' '}

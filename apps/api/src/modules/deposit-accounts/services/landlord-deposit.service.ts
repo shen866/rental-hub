@@ -1,6 +1,6 @@
 import { groupById } from '../../../common/utils/group-by-id';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { DataSource, EntityManager, In, MoreThanOrEqual } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import {
   resolveDepositStatus,
@@ -8,6 +8,7 @@ import {
 } from './deposit.util';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { paginate } from '../../../common/utils/paginate';
+import { recordedSince } from '../../../shared/database/postgres-time';
 import { PaymentMethod } from '../../../shared/payment-method.enum';
 import { ListLandlordDepositsQueryDto } from '../dto/list-landlord-deposits-query.dto';
 import {
@@ -274,7 +275,7 @@ export function landlordSettlementSince(
         LandlordDepositTransactionType.DEDUCT,
         LandlordDepositTransactionType.RECOVER,
       ]),
-      createdAt: MoreThanOrEqual(since),
+      createdAt: recordedSince(since),
     },
     select: { id: true },
   });

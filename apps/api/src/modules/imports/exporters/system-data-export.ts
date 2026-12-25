@@ -173,7 +173,7 @@ export function migrationRows(
       landlordPhone: c.landlord.phone ?? undefined,
       startDate: date(c.startDate),
       endDate: date(c.endDate),
-      takenOverOn: date(c.takenOverAt),
+      takenOverOn: c.takenOverAt ? businessToday(c.takenOverAt) : undefined,
       settledThroughMonth: exportedBillingMonth(
         date(c.nextBillingDate ?? c.billingFromDate),
         date(c.rentStartDate ?? c.startDate),
@@ -197,7 +197,7 @@ export function migrationRows(
       bedroomCount: r.bedroomCount,
       bathroomCount: r.bathroomCount,
       livingRoomCount: r.livingRoomCount,
-      vacantSince: date(r.vacantSince),
+      vacantSince: r.vacantSince ? businessToday(r.vacantSince) : undefined,
       handoverOn: r.handoverOn ?? undefined,
     })),
     leases: leases.map((l, i) => {

@@ -11,6 +11,7 @@ import {
 } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
+import { businessDay } from '../../lib/today';
 import { useScope } from '../../auth/useScope';
 import {
   PaymentMethodField,
@@ -427,7 +428,7 @@ export default function Deposits({
               <h3>钥匙交接记录</h3>
               {keys.data.keyRecords.map((r) => (
                 <p key={r.id}>
-                  {r.createdAt.slice(0, 10)} ·{' '}
+                  {businessDay(r.createdAt)} ·{' '}
                   {r.action === 'ISSUE' ? '发放' : '收回'} {r.quantity} 把 ·{' '}
                   {money(r.amount)} {r.reversed ? '已冲回' : r.note}
                 </p>

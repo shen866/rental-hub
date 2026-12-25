@@ -31,6 +31,10 @@ NestJS 11、TypeORM、PostgreSQL 16。先按[本地开发指南](../../docs/deve
 | [SessionScopeGuard](src/common/guards/session-scope.guard.ts) | 校验[会话范围](src/common/decorators/session-scope.decorator.ts)和会话有效性，按范围建立授权上下文 |
 | [PermissionsGuard](src/common/guards/permissions.guard.ts)    | 使用当前范围的权限检查访问策略。`RequirePermissions` 要求全部满足，`RequireAny` 要求至少满足一项   |
 
+## 数据库时间
+
+API 和迁移工具共用[连接时区设置](src/shared/database/postgres-time.ts)。数据库会话使用 UTC。既有 `timestamp without time zone` 列保存 UTC 时间点，写入使用数据库时钟，范围查询传入 UTC 边界。新增事件时间使用 `timestamptz`。客户端按上海时间展示事件。合同起止日、账期等 `date` 值保留原日历日，不做时区换算。
+
 ## 配置与运行模式
 
 配置模板见[.env.example](../../.env.example)。[启动入口](src/main.ts) 启用 Helmet，按 `CORS_ORIGINS` 配置跨域访问。非生产环境提供 [Swagger UI](http://localhost:3006/api/api-docs) 和 `/api/api-docs-json`。

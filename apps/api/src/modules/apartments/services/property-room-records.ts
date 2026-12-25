@@ -121,7 +121,7 @@ export class PropertyRoomRecords {
     await this.roomsRepository.manager.transaction(async (manager) => {
       await manager
         .getRepository(Room)
-        .update(room.id, { ...details, updatedAt: new Date() });
+        .update(room.id, { ...details, updatedAt: () => 'CURRENT_TIMESTAMP' });
       await manager.query('DELETE FROM room_furnishings WHERE "roomId"=$1', [
         room.id,
       ]);

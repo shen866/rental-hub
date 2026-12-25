@@ -1,3 +1,4 @@
+import { businessDay } from '../src/lib/today.ts';
 import { nextLeaseTrail } from '../src/pages/leases/leaseTrail.ts';
 import { read } from '../src/lib/read.ts';
 import assert from 'node:assert/strict';
@@ -11,6 +12,12 @@ import {
 import { agrees, matches, sum } from '../src/pages/ledger/journalMetrics.ts';
 import { usage } from '../src/pages/meter-readings/meterUsage.ts';
 import { monthlyRents, roomSpec } from '../src/pages/rooms/roomFacts.ts';
+
+test('办理时间按上海零点换日，跨年和带偏移量的同一时刻归入同一天', () => {
+  assert.equal(businessDay('2026-12-31T15:59:59.999Z'), '2026-12-31');
+  assert.equal(businessDay('2026-12-31T16:00:00Z'), '2027-01-01');
+  assert.equal(businessDay('2027-01-01T00:00:00+08:00'), '2027-01-01');
+});
 
 test('房间摘要优先使用挂牌户型，兼容历史分项数据', () => {
   assert.equal(

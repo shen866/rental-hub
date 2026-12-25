@@ -668,6 +668,26 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     expect(detail.body.data).toMatchObject({ floor: null, area: 20 });
   });
 
+  it('数据库时间点按 UTC 还原，上海跨日不改变合同日历日', async () => {
+    for (const db of [dataSource, await migrationDatabase()]) {
+      const [row] = await db.query(
+        `SELECT current_setting('TimeZone') AS zone,
+          timestamp '2026-12-25 16:08:15.123456' AS recorded,
+          timestamptz '2026-12-26 00:08:15.123456+08' AS paid,
+          date '2026-12-26' AS day`,
+      );
+      expect(row.recorded.toISOString()).toBe('2026-12-25T16:08:15.123Z');
+      expect(row.paid).toEqual(row.recorded);
+      expect(businessToday(row.recorded)).toBe('2026-12-26');
+      expect([
+        row.day.getFullYear(),
+        row.day.getMonth(),
+        row.day.getDate(),
+      ]).toEqual([2026, 11, 26]);
+      expect(row.zone).toBe('UTC');
+    }
+  });
+
   it('统一工单支持多房间、筛选和相同的执行验收流程', async () => {
     enterFixture(app, headers);
     const f = await fixture();
@@ -686,7 +706,15 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       })
       .expect(201);
     const id = created.body.data.id as string;
+    const [stored] = await dataSource.query(
+      `SELECT "createdAt" AT TIME ZONE 'UTC' AS instant
+       FROM maintenance_work_orders WHERE id=$1`,
+      [id],
+    );
     expect(created.body.data).toMatchObject({
+      createdAt: stored.instant.toISOString(),
+      updatedAt: stored.instant.toISOString(),
+      expectedCompletionAt: `${key(3)}T23:59:00.000Z`,
       status: 'IN_PROGRESS',
       assigneeId: userId,
       affectsRental: false,

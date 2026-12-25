@@ -30,6 +30,7 @@ import { startOfDay } from '../../../common/utils/date.util';
 import { addMoney, roundMoney } from '../../../common/utils/money.util';
 import { paginate } from '../../../common/utils/paginate';
 import { allocateOldestFirst } from './settlement.util';
+import { recordedSince } from '../../../shared/database/postgres-time';
 import { PaymentMethod } from '../../../shared/payment-method.enum';
 import { LandlordDepositService } from '../../deposit-accounts';
 import { Disbursement } from '../entities/disbursement.entity';
@@ -623,7 +624,7 @@ export function masterPaymentSince(
   return manager.getRepository(Disbursement).findOne({
     where: {
       expense: { masterLeaseId },
-      createdAt: MoreThanOrEqual(since),
+      createdAt: recordedSince(since),
     },
     select: { id: true },
   });

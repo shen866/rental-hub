@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { postgresTime } from './postgres-time';
 
 // pg 同时限制新建连接和排队取连接，给容器 3.5 秒就绪探针留出响应时间。
 const CONNECTION_TIMEOUT_MS = 2500;
@@ -25,7 +26,10 @@ const CONNECTION_TIMEOUT_MS = 2500;
         // 避免「事务内加枚举值后同批使用」在全新库首次部署时失败
         migrationsTransactionMode: 'each' as const,
         // 测试环境每个用例独立创建 App/连接池，限制池大小避免触及 PostgreSQL max_connections
-        extra: process.env.NODE_ENV === 'test' ? { max: 3 } : undefined,
+        extra: {
+          ...postgresTime,
+          ...(process.env.NODE_ENV === 'test' ? { max: 3 } : {}),
+        },
       }),
     }),
   ],

@@ -1,4 +1,5 @@
 import { ledgerControllerFlows } from '@rental-hub/api-client';
+import { businessDay } from '../../lib/today';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
 import { methods, isPaymentMethod } from '../../components/business/payment';
@@ -70,9 +71,7 @@ export function useCashFlows(range: BillRange, kind: string, query: string) {
               : '未指定',
           },
           key: [id, row.id, row.kind].join('/'),
-          date: new Date(Date.parse(row.at) + 28800000)
-            .toISOString()
-            .slice(0, 10),
+          date: businessDay(row.at),
         })) ?? [],
     )
     .sort(

@@ -10,7 +10,10 @@ import { OutboxEvent } from '../src/modules/events/outbox-event.entity';
 import { DomainEventType } from '../src/modules/events/domain-event';
 import * as businessDates from '../src/common/utils/date.util';
 import { LandlordDeposit } from '../src/modules/deposit-accounts/entities/landlord-deposit.entity';
-import { ExpenseEngineService } from '../src/modules/expenses';
+import {
+  ExpenseEngineService,
+  masterPaymentSince,
+} from '../src/modules/expenses';
 import {
   Expense,
   ExpenseSource,
@@ -1387,6 +1390,14 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
       .set(headers)
       .send({ requestId: randomUUID(), method: 'CASH', amount: 600 })
       .expect(201);
+    const [stored] = await dataSource.query<{ instant: Date }[]>(
+      `SELECT "createdAt" AT TIME ZONE 'UTC' AS instant FROM disbursements WHERE id=$1`,
+      [payment.body.data.id],
+    );
+    const since = (date: Date) =>
+      masterPaymentSince(dataSource.manager, id, date);
+    expect(await since(stored.instant)).toEqual({ id: payment.body.data.id });
+    expect(await since(new Date(stored.instant.getTime() + 1))).toBeNull();
     expect((await detail()).body.data).toMatchObject({
       grossProfit: before.grossProfit,
       paid: 0,

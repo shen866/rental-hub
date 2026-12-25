@@ -4,6 +4,7 @@ import {
   workOrderTypeLabels,
 } from '@rental-hub/api-client';
 import { type ReactNode } from 'react';
+import { businessDay } from '../../lib/today';
 import { betweenClasses } from '../../components/ui/styles';
 import { Card, Tag } from '../../components/ui';
 
@@ -28,7 +29,7 @@ export function WorkOrderCard({
       </div>
       <span className="tw:whitespace-pre-wrap">{o.description}</span>
       <small>
-        {o.assignee ?? '未指派'} · 预计 {o.expectedCompletionAt.slice(0, 10)} ·{' '}
+        {o.assignee ?? '未指派'} · 预计 {businessDay(o.expectedCompletionAt)} ·{' '}
         {o.affectsRental && o.status !== 'COMPLETED'
           ? '限制出租'
           : '不限制出租'}

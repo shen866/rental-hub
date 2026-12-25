@@ -806,12 +806,14 @@ export class MeterReadingsService {
     if (!lease) throw new NotFoundException('目标租约不存在');
     if (lease.roomId !== roomId)
       throw new BadRequestException('目标租约不属于该房间');
-    if (
-      month < monthOf(lease.startDate) ||
-      (lease.endDate &&
-        !lease.occupiesRoom &&
-        month > monthOf(lease.terminatedAt ?? lease.endDate))
-    )
+    // 占用结束时刻不含在原租约内，上海月初零点交接时当月归新约。
+    const pastEnd =
+      lease.endDate &&
+      !lease.occupiesRoom &&
+      (lease.terminatedAt
+        ? lease.terminatedAt <= new Date(input.month + '-01T00:00:00+08:00')
+        : month > monthOf(lease.endDate));
+    if (month < monthOf(lease.startDate) || pastEnd)
       throw new BadRequestException('读数月份不在目标租约合同区间内');
     return lease;
   }

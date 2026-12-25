@@ -1,4 +1,5 @@
 import { billsControllerHistory } from '@rental-hub/api-client';
+import { businessDay } from '../../lib/today';
 import { useRead } from '../../auth/useRead';
 import { Notice } from '../../components/business';
 
@@ -20,7 +21,7 @@ export function BillHistory({ id, item }: { id: string; item: string }) {
       {history.data.length === 0 && <p>暂无变更记录</p>}
       {history.data.map((a) => (
         <small key={a.id}>
-          {a.createdAt.slice(0, 10)} ·{' '}
+          {businessDay(a.createdAt)} ·{' '}
           {a.action === 'RESTORE'
             ? '恢复账单'
             : a.action === 'WRITE_OFF'
