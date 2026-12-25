@@ -14,7 +14,7 @@ import { useScope } from '../../auth/useScope';
 import { Notice, SummaryActions } from '../../components/business';
 import { ActionGrid, Drawer, Flex, type Action } from '../../components/ui';
 import { allPages } from '../../lib/allPages';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import { adminDrawerClasses } from '../../styles/drawerLayouts';
 import { ApartmentEditor } from '../apartments/ApartmentEditor';
 import { ContractDetail } from '../master-leases/ContractDetail';
@@ -61,56 +61,40 @@ export function ApartmentPanel({
   );
   const current = contracts.data?.find((m) => m.performanceStatus !== 'ENDED');
 
-  const [data, showData] = useState(false);
-  const [meter, showMeter] = useState(false);
-  const [contract, inspect] = useState('');
-  const [editing, setEditing] = useState(false);
-  const [configuring, configure] = useState(false);
+  const [task, open] = useState<
+    | { kind: 'data' | 'meter' | 'edit' | 'config' }
+    | { kind: 'contract'; contractId: string }
+  >();
+  const back = () => open(undefined);
   const utilities = can(id, 'apartment:manage') && can(id, 'apartment:view');
   const fees = can(id, 'settings:manage');
   const meterContract = profile.data?.currentMasterLeaseId ?? current?.id;
-  if (data && utilities)
-    return <ApartmentData key={id} id={id} close={() => showData(false)} />;
-  if (meter && meterContract)
-    return (
-      <UtilityMeter
-        id={id}
-        contract={meterContract}
-        close={() => showMeter(false)}
-      />
-    );
-  if (contract && can(id, 'master_lease:view'))
+  if (task?.kind === 'data' && utilities)
+    return <ApartmentData key={id} id={id} close={back} />;
+  if (task?.kind === 'meter' && meterContract)
+    return <UtilityMeter id={id} contract={meterContract} close={back} />;
+  if (task?.kind === 'contract' && can(id, 'master_lease:view'))
     return (
       <Drawer
         title="拿房合同"
         className={adminDrawerClasses}
         grouped
-        onBack={() => inspect('')}
+        onBack={back}
         onClose={close}
       >
-        <ContractDetail removed={() => inspect('')} id={id} item={contract} />
+        <ContractDetail removed={back} id={id} item={task.contractId} />
       </Drawer>
     );
   const canEdit = utilities && profile.data && profile.data.status !== 'CLOSED';
-  if (editing && canEdit)
+  if (task?.kind === 'edit' && canEdit)
     return (
-      <Drawer
-        grouped
-        title="编辑档案"
-        onBack={() => setEditing(false)}
-        onClose={close}
-      >
+      <Drawer grouped title="编辑档案" onBack={back} onClose={close}>
         <ApartmentEditor id={id} apartment={profile.data} />
       </Drawer>
     );
-  if (configuring)
+  if (task?.kind === 'config')
     return (
-      <Drawer
-        title="公寓配置"
-        grouped
-        onBack={() => configure(false)}
-        onClose={close}
-      >
+      <Drawer title="公寓配置" grouped onBack={back} onClose={close}>
         <Flex direction="column" gap="card-gap">
           <h2>{name}</h2>
           {utilities &&
@@ -162,21 +146,23 @@ export function ApartmentPanel({
       label: '拿房合同',
       id: 'Landlord',
       icon: 'Landlord',
-      onClick: current ? () => inspect(current.id) : go('/contracts'),
+      onClick: current
+        ? () => open({ kind: 'contract', contractId: current.id })
+        : go('/contracts'),
     });
   if (utilities)
     items.push({
       id: 'data',
       icon: 'Manage',
       label: '数据管理',
-      onClick: () => showData(true),
+      onClick: () => open({ kind: 'data' }),
     });
   if (meterContract && can(id, 'expense:view'))
     items.push({
       id: 'meter',
       label: '公寓总表',
       icon: 'Meter',
-      onClick: () => showMeter(true),
+      onClick: () => open({ kind: 'meter' }),
     });
   if (can(id, 'user:manage'))
     items.push({
@@ -197,13 +183,13 @@ export function ApartmentPanel({
       label: '公寓配置',
       id: 'Config',
       icon: 'Config',
-      onClick: () => configure(true),
+      onClick: () => open({ kind: 'config' }),
     });
   const actions = (
     <SummaryActions
       name="公寓"
       view={can(id, 'apartment:view') ? go('/apartments') : null}
-      edit={canEdit ? () => setEditing(true) : undefined}
+      edit={canEdit ? () => open({ kind: 'edit' }) : undefined}
     />
   );
   return (

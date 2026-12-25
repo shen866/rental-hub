@@ -2,18 +2,25 @@ import { useState } from 'react';
 import { TaskDrawer } from '../../../components/business';
 import LeaseDetails from '../../leases/LeaseDetails';
 import { useLeasePanels } from '../../leases/useLeasePanels';
-import type { RoomPageProps, RoomTask } from './roomViews';
+import { panelTitles, type LeasePanel } from '../../leases/leasePanels';
 
 /** 关联租约独立维护办理栈，退出详情后返回原房间页面。 */
 export function RoomLease({
-  room,
+  apartmentId,
   today,
-  task,
+  leaseId,
+  initialPanel,
   back,
   close,
-  data,
-}: RoomPageProps & { task: RoomTask }) {
-  const [contract, selectLease] = useState(task.leaseId);
+}: {
+  apartmentId: string;
+  today: string;
+  leaseId: string;
+  initialPanel?: LeasePanel;
+  back: () => void;
+  close: () => void;
+}) {
+  const [contract, selectLease] = useState(leaseId);
   const {
     panel,
     setPanel,
@@ -21,21 +28,20 @@ export function RoomLease({
     checkoutBack,
     labels,
   } = useLeasePanels(
-    task.panel && task.panel !== '租约详情' ? [task.panel] : [],
+    initialPanel && initialPanel !== 'home' ? [initialPanel] : [],
   );
   function returnFromLease() {
-    if (panel !== '租约详情') return backPanel();
+    if (panel !== 'home') return backPanel();
     back();
-    if (data.lease.isEnabled) void data.lease.refetch();
   }
   function openRelated(id: string) {
     selectLease(id);
-    setPanel('租约详情');
+    setPanel('home');
   }
   return (
     <TaskDrawer
-      title={panel}
-      grouped={['租约详情', '临时收费', '退房结算', '结算详情'].includes(panel)}
+      title={panelTitles[panel]}
+      grouped={['home', 'incidental', 'checkout', 'settlement'].includes(panel)}
       progress={labels ? { steps: labels, current: 0 } : undefined}
       onClose={close}
       onBack={returnFromLease}
@@ -43,7 +49,7 @@ export function RoomLease({
       <LeaseDetails
         removed={close}
         key={contract}
-        row={{ id: contract, apartmentId: room.apartmentId }}
+        row={{ id: contract, apartmentId }}
         panel={panel}
         checkoutBack={checkoutBack}
         back={backPanel}

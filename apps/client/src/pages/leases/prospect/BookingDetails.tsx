@@ -33,7 +33,10 @@ export function BookingDetails({
   go,
   finish,
   close,
-}: ProspectProps) {
+}: Pick<
+  ProspectProps,
+  'room' | 'profile' | 'booking' | 'go' | 'finish' | 'close'
+>) {
   const { can, scope } = useScope();
   const { title, rent } = useProspectRoom(room, profile);
   const id = room.apartmentId;

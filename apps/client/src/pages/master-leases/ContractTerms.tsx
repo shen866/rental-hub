@@ -13,9 +13,15 @@ import {
   useConfirmation,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { read, today } from '../../lib/operations';
+import { read } from '../../lib/read';
+import { today } from '../../lib/today';
 
-export type TermsTask = '协商变更' | '编辑合同' | '续签';
+export const termTitles = {
+  amend: '协商变更',
+  edit: '编辑合同',
+  renew: '续签',
+};
+export type TermsTask = keyof typeof termTitles;
 
 /** 更正绑定原合同版本及试算结果。续签只延长期限，不用原始租金覆盖已生效的协商价。 */
 export function ContractTerms({
@@ -31,12 +37,12 @@ export function ContractTerms({
 }) {
   const ask = useConfirmation();
   const end = m.endDate.slice(0, 10);
-  const editing = task === '编辑合同',
-    renew = task === '续签';
+  const editing = task === 'edit',
+    renew = task === 'renew';
   return (
     <OperatingAction
       id={id}
-      title={'确认' + task}
+      title={'确认' + termTitles[task]}
       done={done}
       run={async (f, r) => {
         const reason = read(f, 'reason');
@@ -128,7 +134,7 @@ export function ContractTerms({
         );
       }}
     >
-      <h3>{task}</h3>
+      <h3>{termTitles[task]}</h3>
       {editing ? (
         <>
           <small>

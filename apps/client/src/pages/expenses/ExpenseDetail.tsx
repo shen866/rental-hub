@@ -1,9 +1,8 @@
+import { ExpenseHistory } from './ExpenseHistory';
 import { ExpensePayment } from './ExpensePayment';
 import { UtilityMeter } from './UtilityMeter';
 import {
   expensesControllerGetById,
-  expensesControllerHistory,
-  expensesControllerVoid,
   getExpensesControllerVoucherUrl,
   readAuthenticatedFile,
   type Expense,
@@ -12,11 +11,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useScope } from '../../auth/useScope';
-import {
-  Notice,
-  OperatingAction,
-  OperationError,
-} from '../../components/business';
+import { Notice, OperationError } from '../../components/business';
 import {
   ActionGrid,
   type Action,
@@ -26,16 +21,21 @@ import {
   useDrawerBusy,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import { status, title } from './expenseSummary';
 import { Manual } from './Manual';
 import { Paid } from './Paid';
+
+import { VoidExpense } from './VoidExpense';
 
 const balance = (e: Expense) =>
   Math.round((e.totalAmount - e.paidAmount - e.settlementOffsetAmount) * 100) /
   100;
 
+type TaskId =
+  'recover' | 'pay' | 'meter' | 'adjust' | 'void' | 'payments' | 'history';
 type Task = Pick<Action, 'icon' | 'label'> & {
+  id: TaskId;
   render: (close: () => void) => ReactNode;
 };
 
@@ -70,10 +70,8 @@ export function ExpenseDetail({
   const query = useRead(id, ['expense', item], (r) =>
     expensesControllerGetById(item, r),
   );
-  const history = useRead(id, ['expenseLog', item], (r) =>
-    expensesControllerHistory(item, r),
-  );
-  const [openTask, setOpenTask] = useState<string>();
+
+  const [openTask, setOpenTask] = useState<TaskId>();
   if (query.error)
     return (
       <Notice
@@ -94,6 +92,7 @@ export function ExpenseDetail({
     can(id, recover ? 'disbursement:correct' : 'disbursement:pay')
   )
     tasks.push({
+      id: recover ? 'recover' : 'pay',
       label: recover ? '登记追回' : '登记付款',
       icon: 'Outgo',
       render: (close) => <ExpensePayment id={id} expense={e} close={close} />,
@@ -104,26 +103,21 @@ export function ExpenseDetail({
     (!e.utilityContractId || !e.paidAmount)
   )
     tasks.push({
+      id: 'adjust',
       label: '调整支出',
       icon: 'EditS',
       render: (close) => <Manual id={id} expense={e} done={close} />,
     });
   if (adjust)
     tasks.push({
+      id: 'void',
       label: '作废应付',
       icon: 'Cancel',
-      render: (close) => (
-        <OperatingAction
-          done={close}
-          id={id}
-          title="作废应付"
-          confirm="确认作废该应付单？已有付款的单据请先核对冲正。"
-          run={(_, r) => expensesControllerVoid(item, r)}
-        />
-      ),
+      render: (close) => <VoidExpense id={id} close={close} item={item} />,
     });
   tasks.push(
     {
+      id: 'payments',
       label: '付款流水',
       icon: 'Flow',
       render: () =>
@@ -134,25 +128,16 @@ export function ExpenseDetail({
         ),
     },
     {
+      id: 'history',
       label: '变更记录',
       icon: 'History',
-      render: () => (
-        <>
-          <OperationError error={history.error} />
-          {history.data?.map((h) => (
-            <p key={h.id}>
-              {h.createdAt.slice(0, 10)} · {h.action} · {h.reason}
-            </p>
-          ))}
-          {history.data?.length === 0 && <p>暂无变更记录</p>}
-        </>
-      ),
+      render: () => <ExpenseHistory id={id} item={item} />,
     },
   );
   const totalMeterContract =
     e.utilityContractId ??
     (e.billKind === 'UTILITY' ? e.masterLeaseId : undefined);
-  if (totalMeterContract && openTask === '公寓总表')
+  if (totalMeterContract && openTask === 'meter')
     return (
       <UtilityMeter
         id={id}
@@ -162,7 +147,7 @@ export function ExpenseDetail({
         close={() => setOpenTask(undefined)}
       />
     );
-  const current = tasks.find((task) => task.label === openTask);
+  const current = tasks.find((task) => task.id === openTask);
   const close = () => setOpenTask(undefined);
   const subject = (
     <>
@@ -214,16 +199,16 @@ export function ExpenseDetail({
         </strong>
       )}
       {totalMeterContract && (
-        <Button appearance="link" onClick={() => setOpenTask('公寓总表')}>
+        <Button appearance="link" onClick={() => setOpenTask('meter')}>
           回查公寓总表 · {e.utilityMonth}
         </Button>
       )}
       <ActionGrid
-        items={tasks.map(({ icon, label }) => ({
-          id: label,
+        items={tasks.map(({ id: taskId, icon, label }) => ({
+          id: taskId,
           icon,
           label,
-          onClick: () => setOpenTask(label),
+          onClick: () => setOpenTask(taskId),
         }))}
       />
       {current &&

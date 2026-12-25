@@ -1,3 +1,4 @@
+import { type LeasePanel } from './leasePanels';
 import {
   checkoutsControllerList,
   checkoutsControllerVoid,
@@ -23,12 +24,12 @@ import {
 } from '../../components/ui';
 import { money } from '../../lib/money';
 import { allPages } from '../../lib/allPages';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import Incidental from '../bills/Incidental';
 import Checkout from '../checkouts/Checkout';
 import { Amendment } from './Amendment';
 import Deposits from './Deposits';
-import { depositPanels } from './depositPanels';
+import { isDepositPanel } from './depositPanels';
 import { LeaseContract } from './detail/LeaseContract';
 import { CheckoutRecord } from './detail/CheckoutRecord';
 import { LeaseHistory } from './detail/LeaseHistory';
@@ -56,10 +57,10 @@ export default function LeaseDetails({
 }: {
   removed: () => void;
   row: LeaseSelection;
-  panel: string;
+  panel: LeasePanel;
   checkoutBack: RefObject<(() => void) | null>;
   back: () => void;
-  setPanel: (name: string) => void;
+  setPanel: (name: LeasePanel) => void;
   openRelated: (id: string) => void;
   today: string;
 }) {
@@ -156,12 +157,12 @@ export default function LeaseDetails({
     can(apartmentId, 'checkout:void');
 
   /** 取消预约需先向用户核对退房日期。 */
-  function go(name: string) {
+  function go(name: LeasePanel) {
     write.reset();
 
     const earlyCheckout =
-      name === '退房结算' && lease.checkoutPlan?.terminateDate > today;
-    if ((name === '办理换房' || earlyCheckout) && lease.checkoutPlan) {
+      name === 'checkout' && lease.checkoutPlan?.terminateDate > today;
+    if ((name === 'transfer' || earlyCheckout) && lease.checkoutPlan) {
       void askUser(
         title +
           ' · ' +
@@ -183,7 +184,7 @@ export default function LeaseDetails({
             onSuccess: () => setPanel(name),
           });
       });
-    } else if (name === '取消预约') {
+    } else if (name === 'cancelPlan') {
       void askUser(
         '确认取消 ' + lease.checkoutPlan?.terminateDate + ' 的退房预约？',
       ).then((ok) => {
@@ -193,7 +194,7 @@ export default function LeaseDetails({
   }
   return (
     <>
-      {tab === '租约详情' && (
+      {tab === 'home' && (
         <LeaseHome
           removed={removed}
           lease={lease}
@@ -217,8 +218,8 @@ export default function LeaseDetails({
           retry={() => void amounts.refetch()}
         />
       )}
-      {tab === '登记收款' && <LeaseCollection {...info} done={finish} />}
-      {tab === '临时收费' && (
+      {tab === 'collect' && <LeaseCollection {...info} done={finish} />}
+      {tab === 'incidental' && (
         <Incidental
           apartmentId={apartmentId}
           lease={lease}
@@ -226,7 +227,7 @@ export default function LeaseDetails({
           done={finish}
         />
       )}
-      {tab === '变更合同' && (
+      {tab === 'amend' && (
         <Amendment
           lease={lease}
           monthlyRent={monthlyRent}
@@ -235,11 +236,11 @@ export default function LeaseDetails({
           today={today}
           done={() => {
             void changed();
-            setPanel('合同信息');
+            setPanel('contract');
           }}
         />
       )}
-      {depositPanels.includes(tab) && can(apartmentId, 'deposit:view') && (
+      {isDepositPanel(tab) && can(apartmentId, 'deposit:view') && (
         <Deposits
           key={tab}
           panel={tab}
@@ -250,7 +251,7 @@ export default function LeaseDetails({
           changed={changed}
         />
       )}
-      {tab === '结算详情' && completed && (
+      {tab === 'settlement' && completed && (
         <Card stack>
           <h3>
             {title} · {tenant.name}
@@ -258,16 +259,16 @@ export default function LeaseDetails({
           <CheckoutRecord record={completed} />
         </Card>
       )}
-      {(tab === '预约退房' || tab === '退房结算') && active && manage && (
+      {(tab === 'schedule' || tab === 'checkout') && active && manage && (
         <Checkout
           mode={tab}
           checkoutBack={checkoutBack}
           back={back}
           done={async () => {
             await client.invalidateQueries({ queryKey: scope.queryKey });
-            setPanel('租约详情');
+            setPanel('home');
           }}
-          cancelPlan={() => go('退房结算')}
+          cancelPlan={() => go('checkout')}
           changed={changed}
           lease={{
             ...info,
@@ -279,10 +280,10 @@ export default function LeaseDetails({
         />
       )}
       <OperationError error={write.error} />
-      {tab === '约定费用' && (
+      {tab === 'recurring' && (
         <Recurring lease={lease} apartmentId={apartmentId} today={today} />
       )}
-      {tab === '合同信息' && (
+      {tab === 'contract' && (
         <LeaseContract
           openRelated={openRelated}
           lease={lease}
@@ -298,7 +299,7 @@ export default function LeaseDetails({
           loading={query.isFetching}
         />
       )}
-      {tab === '租客' && (
+      {tab === 'tenant' && (
         <TenantProfile
           removed={removed}
           lease={lease}
@@ -308,7 +309,7 @@ export default function LeaseDetails({
           loading={query.isFetching}
         />
       )}
-      {tab === '办理记录' && (
+      {tab === 'history' && (
         <LeaseHistory
           lease={lease}
           title={title}
@@ -318,7 +319,7 @@ export default function LeaseDetails({
           apartmentId={apartmentId}
         />
       )}
-      {tab === '作废结算' && canVoidCheckout && (
+      {tab === 'voidSettlement' && canVoidCheckout && (
         <FormStack
           onSubmit={(e) => {
             e.preventDefault();
@@ -331,7 +332,7 @@ export default function LeaseDetails({
                 write.mutate(
                   (req) =>
                     checkoutsControllerVoid(completed.id, { reason }, req),
-                  { onSuccess: () => setPanel('租约详情') },
+                  { onSuccess: () => setPanel('home') },
                 );
             });
           }}
@@ -352,7 +353,7 @@ export default function LeaseDetails({
           </DrawerFooter>
         </FormStack>
       )}
-      {tab === '办理入住' && (
+      {tab === 'moveIn' && (
         <MoveIn
           lease={lease}
           title={title}
@@ -363,16 +364,16 @@ export default function LeaseDetails({
           loading={query.isFetching}
         />
       )}
-      {tab === '办理续租' && renew && (
+      {tab === 'renew' && renew && (
         <Renewal
           lease={lease}
           apartmentId={apartmentId}
-          done={() => setPanel('合同信息')}
+          done={() => setPanel('contract')}
         />
       )}
-      {(tab === '办理换房' || tab === '换房交接') && canTransfer && (
+      {(tab === 'transfer' || tab === 'handover') && canTransfer && (
         <Transfer
-          collect={() => go('登记收款')}
+          collect={() => go('collect')}
           title={title}
           lease={lease}
           apartmentId={apartmentId}

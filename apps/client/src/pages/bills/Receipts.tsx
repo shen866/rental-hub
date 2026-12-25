@@ -16,7 +16,7 @@ function monthRange(day: string, offset = 0) {
   d.setUTCMonth(d.getUTCMonth() + offset);
   const from = d.toISOString().slice(0, 10);
   d.setUTCMonth(d.getUTCMonth() + 1, 0);
-  return { from, to: d.toISOString().slice(0, 10), kind: '全部' };
+  return { from, to: d.toISOString().slice(0, 10), kind: '' };
 }
 export default function Receipts({ today }: { today: string }) {
   const { scope, can, label } = useScope();
@@ -78,7 +78,7 @@ export default function Receipts({ today }: { today: string }) {
           !!(
             range.building ||
             range.transaction ||
-            range.kind !== '全部' ||
+            range.kind ||
             range.from !== monthRange(today).from ||
             range.to !== monthRange(today).to
           )

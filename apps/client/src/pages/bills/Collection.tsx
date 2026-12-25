@@ -1,3 +1,4 @@
+import { paymentMethod } from '../../components/business/payment';
 import type { PaymentMethod, StatementRowDto } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
 import { type FormEvent } from 'react';
@@ -64,7 +65,7 @@ export default function Collection({
     const form = new FormData(event.currentTarget);
     payment.mutate({
       amount: Number(form.get('amount')),
-      method: form.get('method') as PaymentMethod,
+      method: paymentMethod(form),
       requestId: crypto.randomUUID(),
     });
   }

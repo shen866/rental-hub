@@ -18,12 +18,14 @@ import {
   TextInput,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { today, useRead } from '../../lib/operations';
-const steps = ['核对影响', '登记收支', '确认退出'].map((label) => ({
-  id: label,
-  label,
-}));
-
+import { today } from '../../lib/today';
+import { useRead } from '../../auth/useRead';
+const steps = [
+  { id: 'impact', label: '核对影响' },
+  { id: 'cash', label: '登记收支' },
+  { id: 'review', label: '确认退出' },
+];
+const lists = { leases: '在履租约', balances: '未结账款' };
 /** 进入登记后固定预览版本。影响变化时必须重新确认，保留时间和两项金额。 */
 export function ApartmentExit({
   id,
@@ -40,7 +42,7 @@ export function ApartmentExit({
   );
   const [step, go] = useState(0);
   const [token, remember] = useState('');
-  const [list, show] = useState('');
+  const [list, show] = useState<keyof typeof lists>();
   const [date, setDate] = useState('');
   const [income, receive] = useState('0');
   const [expense, pay] = useState('0');
@@ -61,18 +63,23 @@ export function ApartmentExit({
   const sum = (key: 'arrears' | 'deposit' | 'prepaid') =>
     money(leases.reduce((n, l) => n + l[key], 0));
   const rows =
-    list === '在履租约'
+    list === 'leases'
       ? leases
       : leases.filter((l) => l.arrears || l.deposit || l.prepaid);
   if (list)
     return (
-      <Drawer title={list} grouped onBack={() => show('')} onClose={close}>
+      <Drawer
+        title={lists[list]}
+        grouped
+        onBack={() => show(undefined)}
+        onClose={close}
+      >
         {rows.map((l) => (
           <Card stack key={l.id}>
             <h3>
               {l.room} · {l.ref}
             </h3>
-            {list === '在履租约' ? (
+            {list === 'leases' ? (
               <>
                 <Info label="租期">
                   {l.start} 至 {l.end ?? '长期'}
@@ -96,7 +103,7 @@ export function ApartmentExit({
             )}
           </Card>
         ))}
-        {!rows.length && <Notice message={'暂无' + list} />}
+        {!rows.length && <Notice message={'暂无' + lists[list]} />}
       </Drawer>
     );
   const impact = (
@@ -137,12 +144,20 @@ export function ApartmentExit({
             </p>
           )}
           <ActionGrid
-            items={['在履租约', '未结账款'].map((name, i) => ({
-              id: name,
-              label: name,
-              icon: i ? 'Bill' : 'Terms',
-              onClick: () => show(name),
-            }))}
+            items={[
+              {
+                id: 'leases',
+                label: lists.leases,
+                icon: 'Terms',
+                onClick: () => show('leases'),
+              },
+              {
+                id: 'balances',
+                label: lists.balances,
+                icon: 'Bill',
+                onClick: () => show('balances'),
+              },
+            ]}
           />
           <DrawerFooter>
             <Button

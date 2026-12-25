@@ -1,7 +1,7 @@
 import type { Posting } from '@rental-hub/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useScope } from '../../../auth/useScope';
-import { read } from '../../../lib/operations';
+import { read } from '../../../lib/read';
 export type OperatingWrite = {
   id: string;
   run: (form: FormData, request: RequestInit, key: string) => Promise<unknown>;

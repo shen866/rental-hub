@@ -1,11 +1,7 @@
+import { type LeasePanel } from '../leases/leasePanels';
 import type { Action } from '../../components/ui';
-import type { RoomPageProps } from './detail/roomViews';
+import type { RoomNavigation as Navigation } from './detail/roomViews';
 import type { RoomDetailData } from './useRoomDetails';
-
-type Navigation = Pick<
-  RoomPageProps,
-  'go' | 'openLease' | 'calendar' | 'openRecords'
->;
 
 function action(
   id: string,
@@ -32,14 +28,16 @@ function leaseActions(
     manageLease,
     lease: { data: lease },
   } = data;
-  const open = (name: string) => openLease(day.leaseId, name);
+  const open = (name: LeasePanel) => openLease(day.leaseId, name);
   const items = [
-    action('leaseDetails', '租约详情', 'File', () => open('租约详情')),
+    action('leaseDetails', '租约详情', 'File', () => open('home')),
   ];
   if (charges?.totalDueAmount && data.collectPayment)
-    items.push(action('collect', '登记收款', 'Charge', () => open('登记收款')));
+    items.push(action('collect', '登记收款', 'Charge', () => open('collect')));
   else if (charges && data.manageBills)
-    items.push(action('charge', '临时收费', 'Charge', () => open('临时收费')));
+    items.push(
+      action('charge', '临时收费', 'Charge', () => open('incidental')),
+    );
 
   if (!manageLease) return items;
   const canCheckout =
@@ -52,10 +50,10 @@ function leaseActions(
     !lease.plannedTransferRoomId;
   if (canCheckout)
     items.push(
-      action('checkout', '退房结算', 'Receipt', () => open('退房结算')),
+      action('checkout', '退房结算', 'Receipt', () => open('checkout')),
     );
   else if (canRenew)
-    items.push(action('renew', '办理续租', 'File', () => open('办理续租')));
+    items.push(action('renew', '办理续租', 'File', () => open('renew')));
   return items;
 }
 

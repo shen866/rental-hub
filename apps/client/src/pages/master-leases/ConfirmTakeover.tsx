@@ -14,7 +14,7 @@ import {
   useConfirmation,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 
 /** 接管权限与查看合同权限独立，未授权时仅核对公寓。 */
 export function ConfirmTakeover({

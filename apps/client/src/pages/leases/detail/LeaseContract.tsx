@@ -1,3 +1,4 @@
+import { type LeasePanel } from '../leasePanels';
 import { clsx } from 'clsx';
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
 import { leasesControllerVoid } from '@rental-hub/api-client';
@@ -19,7 +20,9 @@ import { MAX_FILES } from './contractFilesLimit';
 import { UploadContract } from './UploadContract';
 import { useLeaseWrite } from './useLeaseWrite';
 
+type TaskId = 'upload';
 type Task = Pick<Action, 'icon' | 'label'> & {
+  id: TaskId;
   render: (close: () => void) => ReactNode;
 };
 
@@ -43,7 +46,7 @@ export function LeaseContract({
   period: string;
   monthlyRent: number;
   openRelated: (id: string) => void;
-  go: (name: string) => void;
+  go: (name: LeasePanel) => void;
   manage: boolean;
   active: boolean;
   info: {
@@ -62,7 +65,7 @@ export function LeaseContract({
   const askUser = useConfirmation();
   const id = lease.id;
   const { tenant } = lease;
-  const [openTask, setOpenTask] = useState<string>();
+  const [openTask, setOpenTask] = useState<TaskId>();
   const write = useLeaseWrite(apartmentId, changed);
   const busy = write.isPending || loading;
   const cycle = { MONTHLY: '月付', QUARTERLY: '季付', YEARLY: '年付' }[
@@ -89,6 +92,7 @@ export function LeaseContract({
   const tasks: Task[] = [];
   if (manage && files.length < MAX_FILES)
     tasks.push({
+      id: 'upload',
       label: '添加附件',
       icon: 'Upload',
       render: (close) => (
@@ -105,19 +109,19 @@ export function LeaseContract({
       id: 'fees',
       icon: 'Terms',
       label: '约定费用',
-      onClick: () => go('约定费用'),
+      onClick: () => go('recurring'),
     },
     {
       id: 'history',
       icon: 'History',
       label: '办理记录',
-      onClick: () => go('办理记录'),
+      onClick: () => go('history'),
     },
     {
       id: 'tenant',
       icon: 'User',
       label: '租客档案',
-      onClick: () => go('租客'),
+      onClick: () => go('tenant'),
     },
   ];
   if (manage && active) {
@@ -125,7 +129,7 @@ export function LeaseContract({
       id: 'change',
       icon: 'EditS',
       label: '协商变更',
-      onClick: () => go('变更合同'),
+      onClick: () => go('amend'),
     });
   }
   if (can(apartmentId, 'bill:view')) {
@@ -154,7 +158,7 @@ export function LeaseContract({
         );
       },
     });
-  const current = tasks.find((task) => task.label === openTask);
+  const current = tasks.find((task) => task.id === openTask);
   const close = () => setOpenTask(undefined);
   const subject = title + ' · ' + tenant.name + ' · ' + lease.ref;
   return (
@@ -220,12 +224,12 @@ export function LeaseContract({
       />
       <ActionGrid
         items={[
-          ...tasks.map(({ icon, label }) => ({
-            id: label,
+          ...tasks.map(({ id: taskId, icon, label }) => ({
+            id: taskId,
             icon,
             label,
             disabled: busy,
-            onClick: () => setOpenTask(label),
+            onClick: () => setOpenTask(taskId),
           })),
           ...actions,
         ]}

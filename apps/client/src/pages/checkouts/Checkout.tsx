@@ -1,3 +1,4 @@
+import { paymentMethod } from '../../components/business/payment';
 import {
   leasesControllerCheckoutBalance,
   leasesControllerPrepareCheckoutBills,
@@ -5,7 +6,6 @@ import {
   leasesControllerScheduleCheckout,
   type LeaseCheckoutPlanDto,
   type LeaseRowDto,
-  type PaymentMethod,
   type SettleCheckoutDto,
 } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
@@ -42,7 +42,7 @@ import {
   useSuccess,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import { LeaseCollection } from '../leases/LeaseCollection';
 import { CheckoutSummary } from './CheckoutSummary';
 import type { FinalReadings } from './finalReadings';
@@ -64,7 +64,7 @@ export default function Checkout({
   back: () => void;
   checkoutBack: RefObject<(() => void) | null>;
   cancelPlan: () => void;
-  mode: '退房结算' | '预约退房';
+  mode: 'checkout' | 'schedule';
   lease: Pick<
     LeaseRowDto,
     | 'id'
@@ -85,7 +85,7 @@ export default function Checkout({
   const [editingMeters, editMeters] = useState(true);
   const [daily, setDaily] = useState(false);
   const { id, apartmentId, checkoutDate, roomNo, tenantName } = lease;
-  const scheduling = mode === '预约退房';
+  const scheduling = mode === 'schedule';
   const title = label(apartmentId, lease.apartmentName) + ' · ' + roomNo;
   const day = checkoutDate ?? today;
   const earliestDay = lease.startDate > today ? lease.startDate : today;
@@ -146,7 +146,8 @@ export default function Checkout({
     can(apartmentId, net > 0 ? 'payment:collect' : 'payment:refund');
   const success = useSuccess();
   const settle = useMutation({
-    mutationFn: async (method: PaymentMethod) => {
+    mutationFn: async (form: FormData) => {
+      const method = net === 0 ? undefined : paymentMethod(form);
       const target = await scope.enter(apartmentId);
       return (
         await target.cash.settle(id, {
@@ -246,9 +247,7 @@ export default function Checkout({
   function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (review && allowed && settle.isIdle)
-      settle.mutate(
-        new FormData(event.currentTarget).get('method') as PaymentMethod,
-      );
+      settle.mutate(new FormData(event.currentTarget));
   }
   return (
     <>

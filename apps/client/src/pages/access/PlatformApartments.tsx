@@ -8,7 +8,10 @@ import { reason, type Can } from './platformShared';
 /** 停复用携带版本，恢复后的中断记录单独核对。 */
 export function PlatformApartments({ can }: { can: Can }) {
   const q = api.usePlatformControllerApartments();
-  if (!q.data) return <Notice error={q.error} message="正在读取公寓…" />;
+  if (!q.data)
+    return (
+      <Notice error={q.error} message={q.error ? undefined : '正在读取公寓…'} />
+    );
   return (
     <FieldStack>
       {q.data.data.map((a) => (

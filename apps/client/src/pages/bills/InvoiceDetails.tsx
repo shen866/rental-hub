@@ -2,7 +2,7 @@ import { billsControllerStatement } from '@rental-hub/api-client';
 import { Notice } from '../../components/business';
 import { Info } from '../../components/ui';
 import { money } from '../../lib/money';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import { statuses } from './billStatuses';
 
 /** 按当前公寓和整单编号读取明细，收款表单保留在原抽屉。 */
@@ -22,7 +22,7 @@ export function InvoiceDetails({
   if (!b)
     return (
       <Notice
-        message="读取账单中…"
+        message={query.error ? undefined : '读取账单中…'}
         error={query.error}
         retry={() => void query.refetch()}
       />

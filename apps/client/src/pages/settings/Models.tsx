@@ -8,7 +8,10 @@ import { ModelForm } from './ModelForm';
 export function Models({ can }: { can: (permission: string) => boolean }) {
   const q = api.useImportModelControllerGet();
   const d = q.data?.data;
-  if (!d) return <Notice error={q.error} message="正在读取模型…" />;
+  if (!d)
+    return (
+      <Notice error={q.error} message={q.error ? undefined : '正在读取模型…'} />
+    );
   const edit = can('modelEdit');
   return (
     <FieldStack>

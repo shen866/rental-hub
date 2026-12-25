@@ -9,7 +9,7 @@ import { useScope } from '../../auth/useScope';
 import { Notice, OperationError } from '../../components/business';
 import { useDrawerBusy } from '../../components/ui';
 import { allPages } from '../../lib/allPages';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import { listing } from './listing';
 import { ListingEditor } from './ListingEditor';
 import { ManageSelection } from './ManageSelection';

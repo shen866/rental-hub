@@ -1,16 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { PaymentMethod } from '@rental-hub/api-client';
-import { useScope } from '../auth/useScope';
-export { today } from './today';
-export const read = (form: FormData, key: string) =>
-  (form.get(key) as string | null)?.trim() ?? '';
-export function receipt(form: FormData, requestId: string) {
-  return {
-    requestId,
-    amount: Number(read(form, 'amount')),
-    method: read(form, 'method') as PaymentMethod,
-  };
-}
+import { useScope } from './useScope';
 /** 每个读取都绑定当前会员并继承取消信号。 */
 export function useRead<T extends { data: unknown }>(
   id: string,

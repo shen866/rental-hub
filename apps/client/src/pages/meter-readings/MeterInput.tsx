@@ -7,14 +7,14 @@ import { reading, usage } from './meterUsage';
 export function MeterInput({
   compact,
   prefix,
-  title,
+  meter,
   previous,
   next,
   allow,
 }: {
   compact?: boolean;
   prefix: string;
-  title: '水表' | '电表';
+  meter: 'water' | 'power';
   previous: number | null;
   next: number | null;
   allow: boolean;
@@ -36,7 +36,7 @@ export function MeterInput({
     });
   }
   const minimum = kind ? (reading(initial) ?? 0) : (previous ?? 0);
-  const unit = title === '水表' ? '吨' : '度';
+  const [title, unit] = meter === 'water' ? ['水表', '吨'] : ['电表', '度'];
   const result = usage(
     previous,
     current,

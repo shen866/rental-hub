@@ -16,7 +16,7 @@ export function Reading({
     <Grid columns={1} gap={compact ? 'sm' : 'lg'}>
       <MeterInput
         compact={compact}
-        title="水表"
+        meter="water"
         prefix={task.taskId + 'w'}
         previous={task.previousWaterValue}
         next={task.nextWaterValue}
@@ -24,7 +24,7 @@ export function Reading({
       />
       <MeterInput
         compact={compact}
-        title="电表"
+        meter="power"
         prefix={task.taskId + 'p'}
         previous={task.previousPowerValue}
         next={task.nextPowerValue}

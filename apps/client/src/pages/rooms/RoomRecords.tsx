@@ -2,11 +2,17 @@ import { leasesControllerList } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { Notice } from '../../components/business';
 import { ListRow, Pager } from '../../components/ui';
-import { useRead } from '../../lib/operations';
-import type { RoomPageProps } from './detail/roomViews';
+import { useRead } from '../../auth/useRead';
+import type { WorkspaceRoomDto } from '@rental-hub/api-client';
 
 /** 分页查看房间租住记录，点击历史合同打开对应租约。 */
-export default function RoomRecords({ room, openLease }: RoomPageProps) {
+export default function RoomRecords({
+  room,
+  openLease,
+}: {
+  room: Pick<WorkspaceRoomDto, 'roomId' | 'apartmentId'>;
+  openLease: (leaseId: string) => void;
+}) {
   const { roomId, apartmentId: id } = room;
   const [page, set] = useState(1);
   const leases = useRead(id, ['room-history', roomId, page], (r) =>

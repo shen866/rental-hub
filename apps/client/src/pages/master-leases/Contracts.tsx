@@ -8,7 +8,7 @@ import { useScope } from '../../auth/useScope';
 import { OperationError } from '../../components/business';
 import { Button, Card, Drawer, Grid, Pager } from '../../components/ui';
 import { money } from '../../lib/money';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import Takeover from '../apartments/Takeover';
 import { ContractDetail } from './ContractDetail';
 

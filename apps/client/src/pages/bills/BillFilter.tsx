@@ -1,3 +1,4 @@
+import { methods } from '../../components/business/payment';
 import { useState } from 'react';
 import {
   Button,
@@ -32,7 +33,11 @@ export function BillFilter({
   close: () => void;
 }) {
   const [draft, set] = useState<BillRange>(
-    range ?? { from: today.slice(0, 7) + '-01', to: today, kind: '全部' },
+    range ?? {
+      from: today.slice(0, 7) + '-01',
+      to: today,
+      kind: flow ? '' : '全部',
+    },
   );
   const invalid = draft.from > draft.to;
   return (
@@ -110,13 +115,26 @@ export function BillFilter({
           label={flow ? '收付方式' : '账单范围'}
           value={draft.kind}
           onChange={(kind) => set({ ...draft, kind })}
-          options={(flow
-            ? ['全部', '银行转账', '微信', '支付宝', '现金', '其他', '未指定']
-            : ['全部', '逾期', '已核销', '水电', ...fees]
-          ).map((value) => ({
-            value,
-            label: value,
-          }))}
+          options={
+            flow
+              ? [
+                  { value: '', label: '全部' },
+                  ...(
+                    [
+                      'BANK_TRANSFER',
+                      'WECHAT',
+                      'ALIPAY',
+                      'CASH',
+                      'OTHER',
+                    ] as const
+                  ).map((value) => ({ value, label: methods[value] })),
+                  { value: 'NONE', label: '未指定' },
+                ]
+              : ['全部', '逾期', '已核销', '水电', ...fees].map((value) => ({
+                  value,
+                  label: value,
+                }))
+          }
         />
       </FormItem>
     </Drawer>

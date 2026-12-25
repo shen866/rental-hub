@@ -1,3 +1,4 @@
+import { read } from '../../lib/read';
 /** 按表单的单位解析房间资料，保留显式填写的零。 */
 export function roomData(fields: FormData) {
   const number = (key: string) =>
@@ -10,7 +11,7 @@ export function roomData(fields: FormData) {
     livingRoomCount: number('livingRoomCount'),
     furnishings: [
       ...new Set(
-        (fields.get('furnishings') as string)
+        read(fields, 'furnishings')
           .split(/[,，、]/)
           .map((s) => s.trim())
           .filter(Boolean),

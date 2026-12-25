@@ -1,3 +1,4 @@
+import { type LeasePanel, panelTitles } from './leasePanels';
 import { leasesControllerRemove } from '@rental-hub/api-client';
 import { DeleteRecord } from '../../components/business';
 import {
@@ -42,7 +43,7 @@ export default function LeaseHome({
   settlementNet?: number;
   renew: boolean;
   transfer: boolean;
-  go: (panel: string) => void;
+  go: (panel: LeasePanel) => void;
 }) {
   const navigate = useNavigate();
   const { can } = useScope();
@@ -59,10 +60,10 @@ export default function LeaseHome({
   const pending = lease.startDate.slice(0, 10) > today;
   const contract =
     lease.status === 'TERMINATED'
-      ? '终止'
+      ? 'terminated'
       : lease.hasExpired || lease.status === 'EXPIRED'
-        ? '到期'
-        : '生效';
+        ? 'expired'
+        : 'active';
   const stage = !lease.occupiesRoom
     ? '履约已结束'
     : pending
@@ -77,7 +78,7 @@ export default function LeaseHome({
       reminders.push(
         '起租日 ' + lease.startDate.slice(0, 10) + ' 起可办理交接结算。',
       );
-    else if (contract === '到期')
+    else if (contract === 'expired')
       reminders.push('合同已到期，房间仍由当前租客占用。');
     else if (!checkout && !move && days <= 7)
       reminders.push(
@@ -94,20 +95,26 @@ export default function LeaseHome({
   }
   const items: Action[] = [];
   const related: Action[] = [];
-  function add(label: string, icon: Action['icon'], primary = false) {
-    items.push({ id: label, icon, label, primary, onClick: () => go(label) });
+  function add(panel: LeasePanel, icon: Action['icon'], primary = false) {
+    items.push({
+      id: panel,
+      icon,
+      label: panelTitles[panel],
+      primary,
+      onClick: () => go(panel),
+    });
   }
   if (summary?.totalDueAmount && allow('payment:collect'))
-    add('登记收款', 'Charge');
-  if (lease.canSettle && allow('bill:manage')) add('临时收费', 'Extra');
-  if (deposit) add('押金详情', 'Bankcard');
-  if (manage && !move && !pending) add('退房结算', 'Receipt', true);
-  if (moveIn) add('办理入住', 'Key');
-  if (renew) add('办理续租', 'Loop');
-  if (transfer) add(move ? '换房交接' : '办理换房', 'Swap');
-  if (manage && !move) add(checkout ? '取消预约' : '预约退房', 'PlanExit');
-  if (settlementNet != null) add('结算详情', 'Receipt');
-  if (canVoidCheckout) add('作废结算', 'Cancel');
+    add('collect', 'Charge');
+  if (lease.canSettle && allow('bill:manage')) add('incidental', 'Extra');
+  if (deposit) add('deposit', 'Bankcard');
+  if (manage && !move && !pending) add('checkout', 'Receipt', true);
+  if (moveIn) add('moveIn', 'Key');
+  if (renew) add('renew', 'Loop');
+  if (transfer) add(move ? 'handover' : 'transfer', 'Swap');
+  if (manage && !move) add(checkout ? 'cancelPlan' : 'schedule', 'PlanExit');
+  if (settlementNet != null) add('settlement', 'Receipt');
+  if (canVoidCheckout) add('voidSettlement', 'Cancel');
   if (allow('bill:view'))
     related.push({
       id: 'bills',
@@ -127,7 +134,7 @@ export default function LeaseHome({
     id: 'history',
     label: '办理记录',
     icon: 'History',
-    onClick: () => go('办理记录'),
+    onClick: () => go('history'),
   });
   if (allow('room:view'))
     related.push({
@@ -167,7 +174,7 @@ export default function LeaseHome({
   return (
     <div>
       <DetailSummary
-        actions={<SummaryActions name="租约" view={() => go('合同信息')} />}
+        actions={<SummaryActions name="租约" view={() => go('contract')} />}
         kind="lease"
         title={lease.tenant.name}
         description={title}
@@ -176,14 +183,14 @@ export default function LeaseHome({
         <Flex gap="sm" wrap className="tw:mt-md">
           <Tag
             tone={
-              contract === '生效'
+              contract === 'active'
                 ? 'success'
-                : contract === '到期'
+                : contract === 'expired'
                   ? 'warning'
                   : 'neutral'
             }
           >
-            {contract}
+            {{ active: '生效', expired: '到期', terminated: '终止' }[contract]}
           </Tag>
           <Tag tone={lease.occupiesRoom ? 'info' : 'neutral'}>{stage}</Tag>
           {checkout && <Tag tone="error">待退房</Tag>}

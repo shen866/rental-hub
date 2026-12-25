@@ -8,7 +8,7 @@ import { useScope } from '../../auth/useScope';
 import { OperatingAction } from '../../components/business';
 import { ContactFields } from '../../components/business/ContactFields';
 import { Card, Disclosure, Drawer, Grid, TextInput } from '../../components/ui';
-import { read } from '../../lib/operations';
+import { read } from '../../lib/read';
 
 /** 保存成功后将新档案交回接管任务，避免依赖分页列表包含新记录。 */
 export function OwnerEditor({

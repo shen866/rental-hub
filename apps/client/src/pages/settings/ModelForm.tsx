@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import * as api from '@rental-hub/api-client';
 import { Choice, Disclosure, TextInput } from '../../components/ui';
-import { read } from '../../lib/operations';
+import { read } from '../../lib/read';
 import { Submit } from '../access/Submit';
 
 /** 配置表单和连接测试共享协议字段，测试不会保存更改。 */

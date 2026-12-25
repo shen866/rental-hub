@@ -13,7 +13,7 @@ import {
 } from '../../components/business';
 import { Card, Button, Drawer, Info } from '../../components/ui';
 import { money } from '../../lib/money';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import { Paid } from '../expenses/Paid';
 import { PaymentActions } from './PaymentActions';
 

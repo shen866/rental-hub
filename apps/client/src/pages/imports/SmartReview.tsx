@@ -7,7 +7,7 @@ import {
 } from '@rental-hub/api-client';
 import { Notice, OperatingAction } from '../../components/business';
 import { Card, Choice, Disclosure, FieldStack } from '../../components/ui';
-import { read } from '../../lib/operations';
+import { read } from '../../lib/read';
 
 /** 逐步核对原表、候选字段与关联，每次提交都使用服务端最新快照。 */
 export default function SmartReview({

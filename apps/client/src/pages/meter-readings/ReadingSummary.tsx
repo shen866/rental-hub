@@ -11,7 +11,7 @@ import {
   Reason,
 } from '../../components/business';
 import { Button, Drawer, Flex, TextInput } from '../../components/ui';
-import { read } from '../../lib/operations';
+import { read } from '../../lib/read';
 
 type Reading = MeterReadingResponseDto & {
   usage: number | null;

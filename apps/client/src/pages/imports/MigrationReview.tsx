@@ -2,7 +2,7 @@ import * as api from '@rental-hub/api-client';
 import { Notice, OperatingAction } from '../../components/business';
 import { Button, Card, FieldStack } from '../../components/ui';
 import { money } from '../../lib/money';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import { Mapping } from './Mapping';
 import { MigrationDownload } from './MigrationDownload';
 import { MigrationResult } from './MigrationResult';
@@ -32,7 +32,7 @@ export function MigrationReview({
     return (
       <Notice
         error={q.error}
-        message="正在核对台账…"
+        message={q.error ? undefined : '正在核对台账…'}
         busy={q.isFetching}
         retry={() => void q.refetch()}
       />

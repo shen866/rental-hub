@@ -69,19 +69,19 @@ export function InventoryView({
       );
   }, [focus, mode]);
   const [query, search] = useState('');
-  const [status, filter] = useState(onlyVacant ? '空置' : '全部房态');
+  const [status, filter] = useState(onlyVacant ? 'vacant' : 'all');
 
   const rows = rooms.filter(
     (r) =>
       (apt === 'all' || String(r.apt) === apt) &&
       (mode !== 2 ||
         (r.title.includes(query.trim()) &&
-          (status === '全部房态' ||
-            (status === '空置'
+          (status === 'all' ||
+            (status === 'vacant'
               ? r.vacant
-              : status === '在租'
+              : status === 'occupied'
                 ? r.occupied
-                : labels[r.tone] === status)))),
+                : r.tone === status)))),
   );
   if (mode === 2) rows.sort((a, b) => Number(b.vacant) - Number(a.vacant));
   const visible = Array.from(
@@ -215,10 +215,13 @@ export function InventoryView({
               label="房态"
               value={status}
               onChange={filter}
-              options={['全部房态', ...Object.values(labels)].map((value) => ({
-                value,
-                label: value,
-              }))}
+              options={[
+                { value: 'all', label: '全部房态' },
+                ...Object.entries(labels).map(([value, label]) => ({
+                  value,
+                  label,
+                })),
+              ]}
             />
             {manage && (
               <Button appearance="link" onClick={manage}>

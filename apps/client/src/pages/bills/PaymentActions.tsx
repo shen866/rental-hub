@@ -1,25 +1,21 @@
 import {
   paymentsControllerListRefunds,
-  paymentsControllerRefund,
-  paymentsControllerReverse,
   type Payment,
 } from '@rental-hub/api-client';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useScope } from '../../auth/useScope';
-import {
-  Amount,
-  PaymentMethodField,
-  methods,
-  OperatingAction,
-  OperationError,
-  Reason,
-} from '../../components/business';
+import { methods, OperationError } from '../../components/business';
 import { ActionGrid, type Action, Drawer, Flex } from '../../components/ui';
 import { money } from '../../lib/money';
-import { read, receipt, useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 
+import { RefundPayment } from './RefundPayment';
+import { ReversePayment } from './ReversePayment';
+
+type TaskId = 'refund' | 'reverse' | 'history';
 type Task = Pick<Action, 'icon' | 'label'> & {
+  id: TaskId;
   render: (close: () => void) => ReactNode;
 };
 
@@ -34,7 +30,7 @@ export function PaymentActions({
   row: Payment;
 }) {
   const { can, label } = useScope();
-  const [openTask, setOpenTask] = useState<string>();
+  const [openTask, setOpenTask] = useState<TaskId>();
   const refunds = useRead(
     id,
     ['refunds', row.id],
@@ -56,42 +52,30 @@ export function PaymentActions({
     !row.reversalOfId
   ) {
     tasks.push({
+      id: 'refund',
       label: '原款退款',
       icon: 'Outgo',
       render: (close) => (
-        <OperatingAction
-          done={close}
+        <RefundPayment
           id={id}
-          posting={['原款退款', row.id]}
-          title="确认已退款"
-          run={(f, r, key) =>
-            paymentsControllerRefund(row.id, receipt(f, key), r)
-          }
-        >
-          <Amount label="实退金额" max={available} defaultValue={available} />
-          <PaymentMethodField />
-        </OperatingAction>
+          close={close}
+          paymentId={row.id}
+          available={available}
+        />
       ),
     });
     if (!refunds.data.length)
       tasks.push({
+        id: 'reverse',
         label: '收款冲正',
         icon: 'Reset',
         render: (close) => (
-          <OperatingAction
-            done={close}
+          <ReversePayment
             id={id}
-            posting={['冲正收款', row.id, row.amount]}
-            title="确认冲正收款"
-            confirm={
-              '确认整笔冲正 ' + money(row.amount) + '？仅适用于收款登记错误。'
-            }
-            run={(f, r) =>
-              paymentsControllerReverse(row.id, { note: read(f, 'reason') }, r)
-            }
-          >
-            <Reason />
-          </OperatingAction>
+            close={close}
+            paymentId={row.id}
+            amount={row.amount}
+          />
         ),
       });
   }
@@ -106,8 +90,13 @@ export function PaymentActions({
     </>
   );
   if (!readOnly && refunds.data?.length)
-    tasks.push({ label: '退款记录', icon: 'History', render: () => records });
-  const current = tasks.find((task) => task.label === openTask);
+    tasks.push({
+      id: 'history',
+      label: '退款记录',
+      icon: 'History',
+      render: () => records,
+    });
+  const current = tasks.find((task) => task.id === openTask);
   const close = () => setOpenTask(undefined);
   const subject = (
     <>
@@ -124,11 +113,11 @@ export function PaymentActions({
       <OperationError error={refunds.error} />
       {readOnly && records}
       <ActionGrid
-        items={tasks.map(({ icon, label }) => ({
-          id: label,
+        items={tasks.map(({ id: taskId, icon, label }) => ({
+          id: taskId,
           icon,
           label,
-          onClick: () => setOpenTask(label),
+          onClick: () => setOpenTask(taskId),
         }))}
       />
       {current &&

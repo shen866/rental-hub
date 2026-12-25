@@ -13,7 +13,7 @@ import {
   TextInput,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { today } from '../../lib/operations';
+import { today } from '../../lib/today';
 import { MeterFields } from '../meter-readings/MeterFields';
 import { draft, dial, estimateDials, type Draft } from './utilityReadings';
 

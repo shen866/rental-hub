@@ -16,7 +16,7 @@ export { Reason } from './Reason';
 export { SettlementBreakdown } from './SettlementBreakdown';
 export type { OperatingWrite } from './OperatingAction/useOperatingWrite';
 
-export { methods } from './PaymentMethodField';
+export { methods } from './payment';
 export type { PickerProps } from './Picker/Picker';
 export { PickerSearch } from './Picker/PickerSearch';
 export { roomStatusLabels, type Tone, type Unit } from './Matrix/roomMatrix';

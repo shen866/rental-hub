@@ -1,3 +1,4 @@
+import { read } from '../../lib/read';
 import {
   type Apartment,
   apartmentsControllerUpdate,
@@ -59,8 +60,8 @@ export function ApartmentEditor({
     const fields = new FormData(e.currentTarget);
     update.mutate({
       ...(!utilitiesOnly && {
-        name: (fields.get('name') as string).trim(),
-        address: (fields.get('address') as string).trim(),
+        name: read(fields, 'name'),
+        address: read(fields, 'address'),
       }),
       defaultWaterUnitPrice: Number(fields.get('water')) || null,
       defaultPowerUnitPrice: Number(fields.get('power')) || null,

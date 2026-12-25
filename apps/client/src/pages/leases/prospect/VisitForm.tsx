@@ -13,7 +13,7 @@ import {
   shiftDay,
   useDrawerBusy,
 } from '../../../components/ui';
-import { read } from '../../../lib/operations';
+import { read } from '../../../lib/read';
 import {
   localTime,
   type ProspectProps,
@@ -29,7 +29,10 @@ export function VisitForm({
   visit,
   today,
   finish,
-}: ProspectProps) {
+}: Pick<
+  ProspectProps,
+  'room' | 'profile' | 'visits' | 'visit' | 'today' | 'finish'
+>) {
   const { scope } = useScope();
   const { title } = useProspectRoom(room, profile);
   const free = room.days[0].signing === 'DIRECT';

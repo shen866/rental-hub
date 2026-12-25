@@ -1,14 +1,17 @@
 import * as api from '@rental-hub/api-client';
 import { Notice } from '../../components/business';
 import { Disclosure, FieldStack, TextInput } from '../../components/ui';
-import { read } from '../../lib/operations';
+import { read } from '../../lib/read';
 import { Submit } from './Submit';
 import { reason, type Can } from './platformShared';
 
 /** 逐项展示权限依赖，后端对权限集合做最终校验。 */
 export function PlatformRoles({ can }: { can: Can }) {
   const q = api.usePlatformControllerRoles();
-  if (!q.data) return <Notice error={q.error} message="正在读取角色…" />;
+  if (!q.data)
+    return (
+      <Notice error={q.error} message={q.error ? undefined : '正在读取角色…'} />
+    );
   const { roles, catalog } = q.data.data;
   const editor = (role?: api.SystemRoleDto) => (
     <Submit

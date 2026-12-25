@@ -1,3 +1,7 @@
+import {
+  operationTitles,
+  type StatementOperation,
+} from './statementOperations';
 import type { StatementRowDto } from '@rental-hub/api-client';
 import {
   billsControllerCopies,
@@ -19,7 +23,7 @@ import {
   Note,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import { BillDetail } from './BillDetail';
 import { statuses } from './billStatuses';
 import { InvoiceDetails } from './InvoiceDetails';
@@ -42,7 +46,7 @@ export function Statement({
 }) {
   const { scope, can, label } = useScope();
   const { apartmentId: id, id: item } = row;
-  const [operation, set] = useState('');
+  const [operation, set] = useState<StatementOperation>();
   const [fee, select] = useState('');
   const query = useRead(id, ['statement', item], (r) =>
     billsControllerStatement(item, r),
@@ -65,62 +69,64 @@ export function Statement({
   if (!b)
     return (
       <Drawer busy={copy.isPending} title="账单详情" grouped onClose={close}>
-        <Notice message="读取账单中…" error={query.error} />
+        <Notice
+          message={query.error ? undefined : '读取账单中…'}
+          error={query.error}
+        />
       </Drawer>
     );
   const actions: Action[] = [];
   function add(
-    label: string,
+    task: StatementOperation,
     icon: Action['icon'],
-    onClick = () => set(label),
+    onClick = () => set(task),
   ) {
-    actions.push({ id: label, label, icon, onClick });
+    actions.push({ id: task, label: operationTitles[task], icon, onClick });
   }
   if (b.collectibleAmount > 0) {
     if (collect && can(id, 'payment:collect'))
-      add('登记收款', 'Charge', () => collect());
-    if (can(id, 'bill:write_off')) add('核销尾款', 'Receipt');
+      add('collect', 'Charge', () => collect());
+    if (can(id, 'bill:write_off')) add('writeOff', 'Receipt');
 
-    if (can(id, 'bill:void')) add('作废费用', 'Cancel');
+    if (can(id, 'bill:void')) add('void', 'Cancel');
   }
   if (b.recoverableAmount > 0 && can(id, 'bill:write_off'))
-    add('恢复账单', 'Reset');
-  if (b.paidAmount > 0 && can(id, 'payment:refund')) add('账单退款', 'Outgo');
-  if (b.collectibleAmount > 0 && can(id, 'bill:adjust'))
-    add('调整费用', 'EditS');
-  add('费用详情', 'File');
-  add('复制账单', 'File', () => {
+    add('restore', 'Reset');
+  if (b.paidAmount > 0 && can(id, 'payment:refund')) add('refund', 'Outgo');
+  if (b.collectibleAmount > 0 && can(id, 'bill:adjust')) add('adjust', 'EditS');
+  add('detail', 'File');
+  add('copy', 'File', () => {
     copy.reset();
-    set('复制账单');
+    set('copy');
   });
-  if (copies.data?.length || copies.error) add('复制记录', 'History');
-  add('变更记录', 'History');
+  if (copies.data?.length || copies.error) add('copies', 'History');
+  add('history', 'History');
   const start =
     b.fees.find((f) => f.periodStart)?.periodStart?.slice(0, 10) ?? b.dueDate;
   const fees = b.fees.filter(
     (f) =>
-      operation === '变更记录' ||
-      operation === '费用详情' ||
+      operation === 'history' ||
+      operation === 'detail' ||
       (f.status !== 'VOID' &&
-        (operation !== '恢复账单' || f.status === 'WRITTEN_OFF') &&
-        (operation !== '核销尾款' ||
+        (operation !== 'restore' || f.status === 'WRITTEN_OFF') &&
+        (operation !== 'writeOff' ||
           f.status === 'UNPAID' ||
           f.status === 'PARTIAL') &&
-        (operation !== '账单退款' || f.paidAmount > 0)),
+        (operation !== 'refund' || f.paidAmount > 0)),
   );
-  if (operation === '复制账单' || operation === '复制记录')
+  if (operation === 'copy' || operation === 'copies')
     return (
       <Drawer
-        title={operation}
+        title={operationTitles[operation]}
         busy={copy.isPending}
-        onBack={() => set('')}
+        onBack={() => set(undefined)}
         onClose={close}
       >
         <h3>
           {label(id, row.apartmentName)} · {row.roomNo ?? b.ref} ·{' '}
           {row.tenantName}
         </h3>
-        {operation === '复制账单' ? (
+        {operation === 'copy' ? (
           <>
             <Info label="待收">{money(b.collectibleAmount)}</Info>
             {copy.error && <Notice error={copy.error} />}
@@ -183,11 +189,11 @@ export function Statement({
     return (
       <Drawer
         busy={copy.isPending}
-        title={operation}
+        title={operationTitles[operation]}
         onClose={close}
         onBack={() => {
           if (fee) select('');
-          else set('');
+          else set(undefined);
         }}
       >
         {fee ? (
@@ -196,10 +202,10 @@ export function Statement({
             id={id}
             item={fee}
             inspect={select}
-            operation={operation === '费用详情' ? undefined : operation}
+            operation={operation === 'detail' ? undefined : operation}
             done={() => {
               select('');
-              set('');
+              set(undefined);
             }}
           />
         ) : (

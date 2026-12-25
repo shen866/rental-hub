@@ -1,6 +1,6 @@
 import * as api from '@rental-hub/api-client';
 import { TextInput } from '../../components/ui';
-import { read } from '../../lib/operations';
+import { read } from '../../lib/read';
 import { Submit } from './Submit';
 import { reason } from './platformShared';
 

@@ -1,14 +1,20 @@
 import * as api from '@rental-hub/api-client';
 import { Notice } from '../../components/business';
 import { Choice, FieldStack, TextInput } from '../../components/ui';
-import { read } from '../../lib/operations';
+import { read } from '../../lib/read';
 import { Submit } from '../access/Submit';
 
 /** 凭证只写，测试使用已保存配置且需显式确认。 */
 export function SmsSettings() {
   const q = api.useSmsSettingsControllerSettings();
   const d = q.data?.data;
-  if (!d) return <Notice error={q.error} message="正在读取短信设置…" />;
+  if (!d)
+    return (
+      <Notice
+        error={q.error}
+        message={q.error ? undefined : '正在读取短信设置…'}
+      />
+    );
   return (
     <FieldStack>
       <Submit

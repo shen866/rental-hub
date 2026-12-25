@@ -1,8 +1,8 @@
+import { paymentMethod } from '../../../components/business/payment';
 import {
   bookingsControllerChange,
   bookingsControllerReserve,
   pendingCash,
-  type PaymentMethod,
 } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -25,7 +25,7 @@ import {
   useDrawerBusy,
 } from '../../../components/ui';
 import { money } from '../../../lib/money';
-import { read } from '../../../lib/operations';
+import { read } from '../../../lib/read';
 import { roomSpec } from '../../rooms/roomFacts';
 import { InfoPanel } from '../InfoPanel';
 import { RoomBrief } from '../RoomBrief';
@@ -39,7 +39,10 @@ export function BookingForm({
   visit,
   today,
   finish,
-}: ProspectProps) {
+}: Pick<
+  ProspectProps,
+  'room' | 'profile' | 'booking' | 'visit' | 'today' | 'finish'
+>) {
   const { scope, can } = useScope();
   const { roomId, apartmentId: id } = room;
   const { title, roomDescription, rent } = useProspectRoom(room, profile);
@@ -76,7 +79,7 @@ export function BookingForm({
         await target.cash.book({
           ...data,
           depositAmount,
-          depositMethod: read(f, 'method') as PaymentMethod,
+          depositMethod: paymentMethod(f),
         });
       } else await bookingsControllerReserve(data, r);
       return '已新增预订';

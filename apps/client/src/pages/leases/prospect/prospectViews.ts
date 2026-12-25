@@ -1,23 +1,4 @@
 import type { ProspectTarget } from './prospectData';
-import { BookingDetails } from './BookingDetails';
-import { BookingForm } from './BookingForm';
-import { BookingHistory } from './BookingHistory';
-import { ViewingRoom } from './ViewingRoom';
-import { VisitDetails } from './VisitDetails';
-import { VisitFollowUp } from './VisitFollowUp';
-import { VisitForm } from './VisitForm';
-
-export const prospectViews = {
-  viewingRoom: ViewingRoom,
-  visitDetails: VisitDetails,
-  newVisit: VisitForm,
-  editVisit: VisitForm,
-  followUp: VisitFollowUp,
-  bookingDetails: BookingDetails,
-  newBooking: BookingForm,
-  editBooking: BookingForm,
-  bookingHistory: BookingHistory,
-};
 export const taskTitles: Record<ProspectTarget, string> = {
   viewingRoom: '看房信息',
   visitDetails: '带看详情',

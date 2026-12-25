@@ -19,7 +19,7 @@ import {
   useConfirmation,
   useSuccess,
 } from '../../components/ui';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import { apartmentHeaderClasses } from '../../components/business/styles';
 
 /** 误录清理单独授权。切换公寓或影响变化后不得复用名称确认。 */

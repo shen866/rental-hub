@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Notice } from '../../components/business';
 import { ListRow, Pager } from '../../components/ui';
 import { money } from '../../lib/money';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import Collection from '../bills/Collection';
 
 /** 保留整单收款和原请求的恢复机制。 */

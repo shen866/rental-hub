@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { Notice } from '../../components/business';
 import { Choice, Flex, Pager } from '../../components/ui';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import { ReadingMonthCard } from '../meter-readings/ReadingMonthCard';
 import { loadReadingMonths } from '../meter-readings/monthlyReadings';
 

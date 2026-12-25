@@ -1,35 +1,29 @@
 import { workOrdersControllerRemove } from '@rental-hub/api-client';
 import { DeleteRecord } from '../../components/business';
-import {
-  usersControllerListOptions,
-  workOrdersControllerAccept,
-  workOrdersControllerComplete,
-  workOrdersControllerList,
-  workOrdersControllerTransfer,
-} from '@rental-hub/api-client';
+import { workOrdersControllerList } from '@rental-hub/api-client';
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
-import {
-  Amount,
-  OperatingAction,
-  OperationError,
-} from '../../components/business';
+import { Notice } from '../../components/business';
 import {
   ActionGrid,
   type Action,
-  Choice,
   Disclosure,
   Drawer,
-  FormItem,
   Grid,
   Pager,
 } from '../../components/ui';
-import { read, useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import { WorkOrderCard } from './WorkOrderCard';
 
+import { AssignOrder } from './AssignOrder';
+import { CompleteOrder } from './CompleteOrder';
+import { AcceptOrder } from './AcceptOrder';
+
+type TaskId = 'assign' | 'complete' | 'accept';
 type Task = Pick<Action, 'icon' | 'label'> & {
+  id: TaskId;
   render: (close: () => void) => ReactNode;
 };
 
@@ -51,7 +45,7 @@ export function Orders({
   const [page, go] = useState(1);
   const [openTask, setOpenTask] = useState<{
     orderId: string;
-    label: string;
+    taskId: TaskId;
   }>();
   const manage = scope !== 'LOG' && can(id, 'work_order:manage');
   const orders = useRead(id, ['orders', scope, page, roomId], (r) =>
@@ -72,67 +66,43 @@ export function Orders({
     )
       setOpenTask(undefined);
   }, [openTask, orders.data]);
-  const people = useRead(id, ['assignees'], usersControllerListOptions, manage);
   return (
     <>
-      <OperationError error={orders.error ?? people.error} />
+      {orders.error ? (
+        <Notice
+          error={orders.error}
+          retry={() => void orders.refetch()}
+          busy={orders.isFetching}
+        />
+      ) : !orders.data ? (
+        <Notice message="正在读取工单…" />
+      ) : !orders.data.items.length ? (
+        <Notice message="暂无工单" />
+      ) : null}
       <Grid>
         {orders.data?.items.map((o) => {
           const tasks: Task[] = [];
           if (manage && o.status !== 'COMPLETED')
             tasks.push({
+              id: 'assign',
               label: '派工',
               icon: 'User',
               render: (close) => (
-                <OperatingAction
-                  done={close}
+                <AssignOrder
                   id={id}
-                  title="确认派工"
-                  run={(f, r) =>
-                    workOrdersControllerTransfer(
-                      o.id,
-                      { assigneeId: read(f, 'person') },
-                      r,
-                    )
-                  }
-                >
-                  <FormItem label="负责人">
-                    <Choice
-                      label="负责人"
-                      name="person"
-                      required
-                      defaultValue={o.assigneeId ?? ''}
-                      options={[
-                        { value: '', label: '请选择成员' },
-                        ...(people.data?.map((u) => ({
-                          value: u.id,
-                          label: u.username,
-                        })) ?? []),
-                      ]}
-                    />
-                  </FormItem>
-                </OperatingAction>
+                  close={close}
+                  orderId={o.id}
+                  assigneeId={o.assigneeId ?? null}
+                />
               ),
             });
           if (manage && o.status === 'IN_PROGRESS')
             tasks.push({
+              id: 'complete',
               label: '提交完工',
               icon: 'Wrench',
               render: (close) => (
-                <OperatingAction
-                  done={close}
-                  id={id}
-                  title="提交完工"
-                  run={(f, r) =>
-                    workOrdersControllerComplete(
-                      o.id,
-                      { cost: Number(read(f, 'amount')) },
-                      r,
-                    )
-                  }
-                >
-                  <Amount label="维修成本（元）" min={0} />
-                </OperatingAction>
+                <CompleteOrder id={id} close={close} orderId={o.id} />
               ),
             });
           if (
@@ -141,18 +111,18 @@ export function Orders({
             o.status === 'PENDING_ACCEPTANCE'
           )
             tasks.push({
+              id: 'accept',
               label: '验收通过',
               icon: 'Check',
               render: (close) => (
-                <OperatingAction
+                <AcceptOrder
                   id={id}
-                  title="验收通过"
-                  done={() => {
+                  close={() => {
                     close();
                     accepted();
                     go(1);
                   }}
-                  run={(_, r) => workOrdersControllerAccept(o.id, r)}
+                  orderId={o.id}
                 />
               ),
             });
@@ -160,7 +130,7 @@ export function Orders({
             o.rooms.map((r) => r.roomNo).join('、') + ' · ' + o.description;
           const current =
             openTask?.orderId === o.id
-              ? tasks.find((task) => task.label === openTask.label)
+              ? tasks.find((task) => task.id === openTask.taskId)
               : undefined;
           const close = () => setOpenTask(undefined);
           const taskSubject = label(id) + ' · ' + subject;
@@ -213,11 +183,11 @@ export function Orders({
                 )}
               </WorkOrderCard>
               <ActionGrid
-                items={tasks.map(({ icon, label }) => ({
-                  id: label,
+                items={tasks.map(({ id: taskId, icon, label }) => ({
+                  id: taskId,
                   icon,
                   label,
-                  onClick: () => setOpenTask({ orderId: o.id, label }),
+                  onClick: () => setOpenTask({ orderId: o.id, taskId }),
                 }))}
               />
               {current &&

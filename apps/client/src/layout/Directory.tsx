@@ -1,8 +1,8 @@
 import { clsx } from 'clsx';
-import { useContext, useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { MeterPicker } from '../pages/meter-readings/MeterPicker';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Entry } from '../auth/entry';
+import { useEntry } from '../auth/entry';
 import { surfaceClasses } from '../components/ui/styles';
 import {
   Button,
@@ -17,7 +17,7 @@ import { directorySections } from './directoryItems';
 export default function Directory({ onNavigate }: { onNavigate?: () => void }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const open = useContext(Entry);
+  const open = useEntry();
   const [keyword, setKeyword] = useState('');
   const sections = directorySections(keyword);
   const reading =

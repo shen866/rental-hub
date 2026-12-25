@@ -7,7 +7,7 @@ export function PlatformDefaults({ can }: { can: Can }) {
   const q = api.usePlatformControllerDefaults();
   const d = q.data?.data;
   return !d ? (
-    <Notice error={q.error} message="正在读取配额…" />
+    <Notice error={q.error} message={q.error ? undefined : '正在读取配额…'} />
   ) : can('defaults') ? (
     <PlatformQuota values={d} scope="defaults" />
   ) : (

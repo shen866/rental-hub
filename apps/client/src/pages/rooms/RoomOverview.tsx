@@ -11,7 +11,9 @@ import {
 import { ActionGrid, Flex, Info, ListRow } from '../../components/ui';
 import { money } from '../../lib/money';
 import { roomAppearance } from './status';
-import type { RoomPageProps } from './detail/roomViews';
+import type { WorkspaceRoomDto } from '@rental-hub/api-client';
+import type { RoomDetailData } from './useRoomDetails';
+import type { RoomNavigation } from './detail/roomViews';
 import { roomActions } from './roomActions';
 import { roomSpec } from './roomFacts';
 import { contactRow, scheduleRow, formatAmount } from './roomSummary';
@@ -25,7 +27,11 @@ export function RoomOverview({
   calendar,
   close,
   openRecords,
-}: RoomPageProps) {
+}: RoomNavigation & {
+  room: WorkspaceRoomDto;
+  data: RoomDetailData;
+  close: () => void;
+}) {
   const { can, label } = useScope();
   const title =
     label(room.apartmentId, room.apartmentName) + ' · ' + room.roomNo;
@@ -59,7 +65,10 @@ export function RoomOverview({
                     <Info label="挂牌月租">{listedRent}</Info>
                   </>
                 ) : (
-                  <Notice message="正在读取房间资料…" error={profile.error} />
+                  <Notice
+                    message={profile.error ? undefined : '正在读取房间资料…'}
+                    error={profile.error}
+                  />
                 )}
               </div>
             }

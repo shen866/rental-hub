@@ -8,7 +8,7 @@ import {
   type WorkspaceRoomDto,
 } from '@rental-hub/api-client';
 import { useScope } from '../../auth/useScope';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 
 export type RoomDetailData = ReturnType<typeof useRoomDetails>;
 

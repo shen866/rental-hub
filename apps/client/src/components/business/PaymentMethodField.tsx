@@ -2,14 +2,9 @@ import { type PaymentMethod } from '@rental-hub/api-client';
 import { FormItem } from '../ui/FormItem';
 import { Choice } from '../ui/Choice/Choice';
 
-export const methods: Record<PaymentMethod, string> = {
-  CASH: '现金',
-  WECHAT: '微信',
-  ALIPAY: '支付宝',
-  BANK_TRANSFER: '银行转账',
-  OTHER: '其他',
-};
-const allMethods = Object.keys(methods) as PaymentMethod[];
+import { methods, isPaymentMethod } from './payment';
+
+const allMethods = Object.keys(methods).filter(isPaymentMethod);
 /** 未指定默认渠道时，要求用户明确选择实际收付方式。 */
 export function PaymentMethodField({
   label = '收付方式',

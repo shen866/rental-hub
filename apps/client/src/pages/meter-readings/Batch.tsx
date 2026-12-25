@@ -16,7 +16,7 @@ import {
   useDrawerBusy,
   useSuccess,
 } from '../../components/ui';
-import { read } from '../../lib/operations';
+import { read } from '../../lib/read';
 import { Reading } from './Reading';
 import { toBatchReading, linkReadings } from './batchReadings';
 

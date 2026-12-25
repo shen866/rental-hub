@@ -1,3 +1,4 @@
+import { type LeasePanel } from './leasePanels';
 import {
   paymentsControllerList,
   bookingsControllerList,
@@ -18,7 +19,7 @@ type Entry = {
   date: string;
   tail?: string;
   lease?: string;
-  panel?: string;
+  panel?: LeasePanel;
   path?: string;
   floor?: number;
   group?: string;
@@ -87,7 +88,7 @@ async function readContracts({
             l.canSettle &&
             can(id, 'lease:manage') &&
             l.checkoutPlan.terminateDate <= today
-              ? '退房结算'
+              ? 'checkout'
               : undefined,
         });
       if (people && !seen.has(l.tenantId)) {
@@ -99,16 +100,16 @@ async function readContracts({
             .join(' · '),
           lease,
           date: '',
-          panel: '租客',
+          panel: 'tenant',
           group: '租客',
         });
       }
       if (archive) {
         for (const event of l.history ?? [])
-          entries.push({ ...event, detail, lease, panel: '办理记录' });
+          entries.push({ ...event, detail, lease, panel: 'history' });
         if (l.checkoutPlan)
           entries.push({
-            title: '预约退房',
+            title: 'schedule',
             detail,
             date: l.checkoutPlan.terminateDate,
             lease,
@@ -218,7 +219,7 @@ async function readHandovers({ request, apartment, id }: Source) {
         .join(' · '),
       tail: s ? money(s.settlementNetAmount) : undefined,
       lease: c.leaseId ?? undefined,
-      panel: '办理记录',
+      panel: 'history',
       path: c.masterLeaseId
         ? contracts + '&item=' + c.masterLeaseId
         : contracts,
@@ -243,7 +244,7 @@ async function readDeposits({ request, apartment, id, can, view }: Source) {
       const detail = [apartment, d.lease?.room?.roomNo, d.lease?.tenant?.name]
         .filter(Boolean)
         .join(' · ');
-      const link = { lease: d.leaseId, panel: '押金详情', detail };
+      const link = { lease: d.leaseId, panel: 'deposit', detail } as const;
       if (extra)
         entries.push({
           ...link,

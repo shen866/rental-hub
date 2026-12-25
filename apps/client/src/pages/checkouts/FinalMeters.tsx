@@ -9,7 +9,7 @@ import {
   TextInput,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { read } from '../../lib/operations';
+import { read } from '../../lib/read';
 import { MeterFields } from '../meter-readings/MeterFields';
 import {
   blank,

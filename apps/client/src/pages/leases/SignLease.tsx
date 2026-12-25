@@ -1,3 +1,4 @@
+import { read } from '../../lib/read';
 import { clsx } from 'clsx';
 import {
   feeTypesControllerList,
@@ -132,32 +133,32 @@ export default function SignLease({
     }
     if (draft) return;
     const form = new FormData(event.currentTarget);
-    const read = (name: string) => (form.get(name) as string).trim();
     quote.mutate({
       roomId: room.roomId,
       tenant: {
-        name: read('name'),
-        phone: read('phone'),
+        name: read(form, 'name'),
+        phone: read(form, 'phone'),
       },
-      startDate: read('start'),
+      startDate: read(form, 'start'),
       endDate: end,
       rentCycle: cycle,
       bookingId: booking?.id,
       visitId,
-      paymentDay: Number(read('paymentDay')) || undefined,
-      note: read('note') || undefined,
+      paymentDay: Number(read(form, 'paymentDay')) || undefined,
+      note: read(form, 'note') || undefined,
       autoRenew: form.has('autoRenew'),
       fees: extras.map((key) => ({
-        name: read('fee-' + key),
+        name: read(form, 'fee-' + key),
         amount:
-          (Math.round(Number(read('amount-' + key)) * 100) * months) / 100,
+          (Math.round(Number(read(form, 'amount-' + key)) * 100) * months) /
+          100,
       })),
-      rentAmount: (Math.round(Number(read('rent')) * 100) * months) / 100,
-      roomDepositAmount: Number(read('deposit')),
-      initialWaterReading: Number(read('water')),
-      initialPowerReading: Number(read('power')),
-      waterUnitPrice: Number(read('waterPrice')),
-      powerUnitPrice: Number(read('powerPrice')),
+      rentAmount: (Math.round(Number(read(form, 'rent')) * 100) * months) / 100,
+      roomDepositAmount: Number(read(form, 'deposit')),
+      initialWaterReading: Number(read(form, 'water')),
+      initialPowerReading: Number(read(form, 'power')),
+      waterUnitPrice: Number(read(form, 'waterPrice')),
+      powerUnitPrice: Number(read(form, 'powerPrice')),
     });
   }
   function previous() {

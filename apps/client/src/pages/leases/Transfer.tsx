@@ -1,10 +1,10 @@
+import { read } from '../../lib/read';
 import {
   leasesControllerPrepareTransfer,
   leaseTransferControllerCancel,
   leaseTransferControllerSchedule,
   roomsControllerListOptions,
   type LeaseDetailResponseDto,
-  type PaymentMethod,
 } from '@rental-hub/api-client';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
@@ -116,7 +116,7 @@ export default function Transfer({
             initialPowerReading: form.get('planPower')
               ? Number(form.get('planPower'))
               : undefined,
-            planNote: (form.get('planNote') as string) || undefined,
+            planNote: read(form, 'planNote') || undefined,
           },
           request,
         );
@@ -150,8 +150,7 @@ export default function Transfer({
     if (!targetRoomId && selected) plan.mutate(form);
     else if (!balance || (balance.unpaidAmount > 0 && !offset)) return;
     else if (!review) quote.mutate(form);
-    else if (allowed && confirm.isIdle)
-      confirm.mutate(form.get('method') as PaymentMethod);
+    else if (allowed && confirm.isIdle) confirm.mutate(form);
   }
   return (
     <FormStack step onSubmit={submit}>

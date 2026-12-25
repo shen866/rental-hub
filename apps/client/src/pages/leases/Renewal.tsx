@@ -20,7 +20,8 @@ import {
   useSuccess,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { read, useRead } from '../../lib/operations';
+import { read } from '../../lib/read';
+import { useRead } from '../../auth/useRead';
 import { InfoPanel } from './InfoPanel';
 
 /** 原合同只续期，核对过的退房预约随续约一起取消。 */

@@ -18,15 +18,18 @@ import styles from './ManageSelection.module.css';
 
 const maxRoomsPerDeletion = 100;
 const filters = [
-  '全部房态',
-  ...Object.values(roomStatusLabels),
-  '待定价',
-  '资料未全',
+  { value: 'all', label: '全部房态' },
+  ...Object.entries(roomStatusLabels).map(([value, label]) => ({
+    value,
+    label,
+  })),
+  { value: 'unpriced', label: '待定价' },
+  { value: 'incomplete', label: '资料未全' },
 ];
 function matches(r: Listing, filter: string) {
-  if (filter === '待定价') return !(r.asking ?? r.rent);
-  if (filter === '资料未全') return !r.layout || !r.area || !r.direction;
-  return filter === '全部房态' || roomStatusLabels[r.tone] === filter;
+  if (filter === 'unpriced') return !(r.asking ?? r.rent);
+  if (filter === 'incomplete') return !r.layout || !r.area || !r.direction;
+  return filter === 'all' || r.tone === filter;
 }
 /** 切换筛选只改变可操作范围，已选集合跨楼层和筛选保留。 */
 export function ManageSelection({
@@ -47,7 +50,7 @@ export function ManageSelection({
   const { can } = useScope();
   const [ids, select] = useState<string[]>([]);
   const [query, search] = useState('');
-  const [filter, filterBy] = useState(filters[0]);
+  const [filter, filterBy] = useState(filters[0].value);
   const visible = units
     .filter(
       (r) =>
@@ -98,7 +101,7 @@ export function ManageSelection({
             label="筛选房间"
             value={filter}
             onChange={(next) => filterBy(next)}
-            options={[...filters.map((item) => ({ value: item, label: item }))]}
+            options={filters}
           />
         </div>
       </div>

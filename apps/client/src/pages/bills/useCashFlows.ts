@@ -1,10 +1,7 @@
-import {
-  ledgerControllerFlows,
-  type PaymentMethod,
-} from '@rental-hub/api-client';
+import { ledgerControllerFlows } from '@rental-hub/api-client';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
-import { methods } from '../../components/business';
+import { methods, isPaymentMethod } from '../../components/business/payment';
 import type { BillRange } from './BillFilter';
 
 export const flowPageSize = 30;
@@ -34,12 +31,7 @@ export function useCashFlows(range: BillRange, kind: string, query: string) {
                 direction:
                   kind === '收入' || kind === '支出' ? kind : undefined,
                 kind: range.transaction || undefined,
-                method:
-                  range.kind === '全部'
-                    ? undefined
-                    : (Object.keys(methods).find(
-                        (k) => methods[k as PaymentMethod] === range.kind,
-                      ) ?? 'NONE'),
+                method: range.kind || undefined,
               },
               request,
             );
@@ -73,7 +65,9 @@ export function useCashFlows(range: BillRange, kind: string, query: string) {
           name,
           row: {
             ...row,
-            method: methods[row.method as PaymentMethod] ?? '未指定',
+            method: isPaymentMethod(row.method)
+              ? methods[row.method]
+              : '未指定',
           },
           key: [id, row.id, row.kind].join('/'),
           date: new Date(Date.parse(row.at) + 28800000)

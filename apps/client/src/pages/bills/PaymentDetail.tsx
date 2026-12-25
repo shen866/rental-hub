@@ -2,7 +2,7 @@ import { paymentsControllerList } from '@rental-hub/api-client';
 import { methods, Notice } from '../../components/business';
 import { Button } from '../../components/ui';
 import { money } from '../../lib/money';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import { PaymentActions } from './PaymentActions';
 
 /** 从月报按原收款主键读取完整分摊，不以金额推断来源。 */

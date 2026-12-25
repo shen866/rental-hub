@@ -7,7 +7,7 @@ import {
   SearchField,
   TextInput,
 } from '../../components/ui';
-import { read } from '../../lib/operations';
+import { read } from '../../lib/read';
 import { Submit } from './Submit';
 import { PlatformQuota } from './PlatformQuota';
 import { reason, type Can } from './platformShared';
@@ -29,7 +29,13 @@ export function PlatformUsers({
       query: { enabled: can('assign') && !handover },
     });
   const [term, set] = useState('');
-  if (!q.data) return <Notice error={q.error} message="正在读取系统用户…" />;
+  if (!q.data)
+    return (
+      <Notice
+        error={q.error}
+        message={q.error ? undefined : '正在读取系统用户…'}
+      />
+    );
   const users = q.data.data.filter(
     (u) =>
       (u.account + u.username).includes(term) &&

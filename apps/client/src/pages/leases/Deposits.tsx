@@ -1,3 +1,5 @@
+import { paymentMethod } from '../../components/business/payment';
+import { type LeasePanel } from './leasePanels';
 import {
   leaseChargesControllerIssue,
   leaseChargesControllerManageDeposit,
@@ -29,7 +31,8 @@ import {
   useSuccess,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { read, useRead } from '../../lib/operations';
+import { read } from '../../lib/read';
+import { useRead } from '../../auth/useRead';
 import { labels, depositKinds, type Kind } from './depositPanels';
 
 type Draft = {
@@ -52,8 +55,8 @@ export default function Deposits({
   changed,
 }: {
   lease: LeaseDetailResponseDto;
-  panel: string;
-  open: (panel: string) => void;
+  panel: LeasePanel;
+  open: (panel: LeasePanel) => void;
   apartmentId: string;
   summary?: RoomDepositSummaryDto;
   changed: () => Promise<void>;
@@ -76,7 +79,7 @@ export default function Deposits({
     (r) => leaseChargesControllerSummary(id, r),
     can(apartmentId, 'bill:view'),
   );
-  const kind = depositKinds.find((k) => labels[k] === panel);
+  const kind = depositKinds.find((k) => k === panel);
   const [draft, review] = useState<Draft>();
 
   const success = useSuccess();
@@ -111,7 +114,7 @@ export default function Deposits({
       success(labels[input.kind] + '已登记 · ' + money(input.amount));
       await changed();
       await keys.refetch();
-      open('押金详情');
+      open('deposit');
     },
   });
   useDrawerBusy(save.isPending);
@@ -155,14 +158,14 @@ export default function Deposits({
           icon: icons[k],
           label:
             k === 'CHARGE' ? '收押金' : k === 'REFUND' ? '退押金' : labels[k],
-          onClick: () => open(labels[k]),
+          onClick: () => open(k),
         }))
     : [];
   actions.push({
     id: 'history',
     icon: 'History',
     label: '押金记录',
-    onClick: () => open('押金记录'),
+    onClick: () => open('depositHistory'),
   });
   const canSubmit = kind && available[kind] && !!summary;
   return (
@@ -255,7 +258,7 @@ export default function Deposits({
                   quantity: Number(form.get('quantity')),
                   method:
                     amount && kind !== 'DEDUCT'
-                      ? (form.get('method') as PaymentMethod)
+                      ? paymentMethod(form)
                       : undefined,
                   note: read(form, 'note').trim(),
                   expectedBalance: balance,
@@ -323,10 +326,10 @@ export default function Deposits({
       )}
       {kind && !canSubmit && !draft && (
         <DrawerFooter>
-          <Button onClick={() => open('押金详情')}>返回押金详情</Button>
+          <Button onClick={() => open('deposit')}>返回押金详情</Button>
         </DrawerFooter>
       )}
-      {panel === '押金详情' && (
+      {panel === 'deposit' && (
         <>
           {summary ? (
             <section
@@ -389,7 +392,7 @@ export default function Deposits({
           <ActionGrid items={actions} />
         </>
       )}
-      {panel === '押金记录' && (
+      {panel === 'depositHistory' && (
         <Flex direction="column" gap="card-gap">
           <Card stack>
             <h3>{context}</h3>

@@ -19,6 +19,13 @@ import RoomDetails from './RoomDetails';
 import { useInventory } from './useInventory';
 import { useRooms } from './useRooms';
 
+const taskTitles = {
+  create: '新增房间',
+  manage: '房间管理',
+  apartment: '公寓详情',
+  batch: '批量设置',
+};
+
 /** 每次路由进入时读取快捷操作，页内切换视图保留当前公寓与筛选。 */
 export default function RoomsPage() {
   const { scope, can, refresh, label } = useScope();
@@ -30,9 +37,9 @@ export default function RoomsPage() {
   const view = params.get('view');
   const entry =
     view === 'initialize' || view === 'new'
-      ? '新增房间'
+      ? 'create'
       : view === 'manage'
-        ? '房间管理'
+        ? 'manage'
         : '';
   const mode = view === 'calendar' ? 1 : view === 'list' ? 2 : 0;
   const apt = params.get('apt') || 'all';
@@ -47,7 +54,7 @@ export default function RoomsPage() {
     void navigate({ search: search.toString() }, { replace: true });
   }
   const [chosen, pick] = useState<WorkspaceRoomDto>();
-  const [task, setTask] = useState(entry);
+  const [task, setTask] = useState<keyof typeof taskTitles | ''>(entry);
   const [fromManagement, setFromManagement] = useState(false);
   const [ids, setIds] = useState<string[]>([]);
   const [target, setTarget] = useState('');
@@ -75,7 +82,7 @@ export default function RoomsPage() {
     (!target && managers.length === 1 ? managers[0][0] : undefined);
   const selecting = !id && !target && managers.length > 1;
   const choices = useAccountAccessControllerChoices({
-    query: { enabled: selecting && !!task && task !== '公寓详情' },
+    query: { enabled: selecting && !!task && task !== 'apartment' },
   });
   /** 关闭目录快捷任务时清理地址，页内任务只清理本地状态。 */
   function closeTask() {
@@ -90,7 +97,7 @@ export default function RoomsPage() {
   }
   function backToManagement() {
     setFromManagement(false);
-    setTask('房间管理');
+    setTask('manage');
   }
   async function saved(message = '已更新房间资料') {
     success(message);
@@ -115,11 +122,11 @@ export default function RoomsPage() {
         pick={(id) => pick(byId.get(id))}
         openApartment={(id) => {
           setTarget(id);
-          setTask('公寓详情');
+          setTask('apartment');
         }}
         manage={
           managers.length > 0 && !loading && !last.partial
-            ? () => setTask('房间管理')
+            ? () => setTask('manage')
             : undefined
         }
         calendar={
@@ -144,42 +151,42 @@ export default function RoomsPage() {
       )}
       {loading && <small role="status">正在加载更多房间…</small>}
       {!loading && !rows.length && mode !== 2 && <Notice message="暂无房间" />}
-      {task === '公寓详情' && (
+      {task === 'apartment' && (
         <ApartmentPanel
           id={target}
           name={apartments.get(target)}
           rooms={byApartment.get(target) ?? []}
           close={closeTask}
-          manage={() => setTask('房间管理')}
+          manage={() => setTask('manage')}
           overview={() => {
             changeMode(0, target);
           }}
         />
       )}
       {task &&
-        task !== '公寓详情' &&
+        task !== 'apartment' &&
         !room &&
         (loading ? (
           <LoadingState>正在加载房间…</LoadingState>
         ) : last.partial ? null : (
           <TaskDrawer
             bodyClassName={
-              task === '房间管理' && id
+              task === 'manage' && id
                 ? 'tw:flex tw:flex-col tw:flex-1 tw:gap-2.5 tw:py-2.5 tw:px-md'
                 : undefined
             }
-            title={view === 'initialize' ? '新建公寓' : task}
+            title={view === 'initialize' ? '新建公寓' : taskTitles[task]}
             className={
-              view === 'initialize' || task === '新增房间'
+              view === 'initialize' || task === 'create'
                 ? adminDrawerClasses
-                : task === '房间管理' && id
+                : task === 'manage' && id
                   ? matrixDrawerClasses
                   : undefined
             }
             grouped={
               view === 'initialize' ||
-              task === '新增房间' ||
-              (task === '房间管理' && !!id)
+              task === 'create' ||
+              (task === 'manage' && !!id)
             }
             progress={
               view === 'initialize'
@@ -190,7 +197,7 @@ export default function RoomsPage() {
                     ],
                     current: 1,
                   }
-                : task === '新增房间' && managers.length > 1 && !fromManagement
+                : task === 'create' && managers.length > 1 && !fromManagement
                   ? {
                       steps: [
                         { id: 'apartment', label: '选择公寓' },
@@ -202,7 +209,7 @@ export default function RoomsPage() {
             }
             onClose={closeTask}
             onBack={
-              task === '批量设置' || fromManagement
+              task === 'batch' || fromManagement
                 ? backToManagement
                 : target && managers.length > 1
                   ? () => setTarget('')
@@ -215,7 +222,7 @@ export default function RoomsPage() {
                 {managers.map(([value, name]) => (
                   <ListRow
                     key={value}
-                    icon={task === '新增房间' ? 'NewDoor' : 'Manage'}
+                    icon={task === 'create' ? 'NewDoor' : 'Manage'}
                     description={
                       choices.data?.data.find((a) => a.apartmentId === value)
                         ?.address
@@ -228,7 +235,7 @@ export default function RoomsPage() {
               </Card>
             ) : !id ? (
               <Notice message="当前公寓组合中没有可管理房间的公寓" />
-            ) : task === '新增房间' ? (
+            ) : task === 'create' ? (
               <>
                 {view === 'initialize' && (
                   <>
@@ -253,12 +260,12 @@ export default function RoomsPage() {
                 saved={() => saved()}
                 add={() => {
                   setFromManagement(true);
-                  setTask('新增房间');
+                  setTask('create');
                 }}
-                ids={task === '批量设置' ? ids : undefined}
+                ids={task === 'batch' ? ids : undefined}
                 apply={(ids) => {
                   setIds(ids);
-                  setTask('批量设置');
+                  setTask('batch');
                 }}
                 pick={pick}
               />

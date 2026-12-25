@@ -27,7 +27,7 @@ export function VisitDetails({
   visit,
   go,
   finish,
-}: ProspectProps) {
+}: Pick<ProspectProps, 'room' | 'profile' | 'visit' | 'go' | 'finish'>) {
   const { can, scope } = useScope();
   const { title, rent } = useProspectRoom(room, profile);
   const id = room.apartmentId;

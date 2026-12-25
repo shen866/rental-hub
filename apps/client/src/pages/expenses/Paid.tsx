@@ -2,17 +2,13 @@ import {
   disbursementsControllerReverse,
   type Disbursement,
 } from '@rental-hub/api-client';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useScope } from '../../auth/useScope';
 import { methods, OperatingAction, Reason } from '../../components/business';
-import { ActionGrid, type Action, Drawer } from '../../components/ui';
+import { ActionGrid, Drawer } from '../../components/ui';
 import { money } from '../../lib/money';
-import { read } from '../../lib/operations';
-
-type Task = Pick<Action, 'icon' | 'label'> & {
-  render: (close: () => void) => ReactNode;
-};
+import { read } from '../../lib/read';
 
 /** 原流水和反向流水都保留，禁止二次冲正。 */
 export function Paid({
@@ -25,8 +21,7 @@ export function Paid({
   row: Disbursement;
 }) {
   const { can, label } = useScope();
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [reversing, setReversing] = useState(false);
+  const [view, setView] = useState<'summary' | 'detail' | 'reverse'>('summary');
   const summary = (
     <section className="tw:[main_&]:divider-b tw:[main_&]:py-md tw:[main_&:last-child]:border-0">
       <strong className="tw:tabular-nums">
@@ -58,60 +53,47 @@ export function Paid({
   const detailSubject =
     row.expense?.payee ?? row.expense?.expenseType ?? '付款流水';
   const closeDetail = () => {
-    setDetailOpen(false);
-    setReversing(false);
+    setView('summary');
   };
-  const tasks: Task[] = reversible
-    ? [
-        {
-          label: '冲正付款',
-          icon: 'Reset',
-          render: (close) => (
-            <OperatingAction
-              done={close}
-              id={id}
-              posting={['冲正付款', row.id, row.amount]}
-              title="确认冲正付款"
-              confirm="确认整笔冲正？原付款会保留。"
-              run={(f, r) =>
-                disbursementsControllerReverse(
-                  row.id,
-                  { note: read(f, 'reason') },
-                  r,
-                )
-              }
-            >
-              <Reason />
-            </OperatingAction>
-          ),
-        },
-      ]
-    : [];
+  const back = () => setView('detail');
   const content = (
     <>
       {summary}
       {reversible && (
         <>
           <ActionGrid
-            items={tasks.map(({ icon, label }) => ({
-              id: label,
-              icon,
-              label,
-              onClick: () => setReversing(true),
-            }))}
+            items={[
+              {
+                id: 'reverse',
+                icon: 'Reset',
+                label: '冲正付款',
+                onClick: () => setView('reverse'),
+              },
+            ]}
           />
-          {reversing &&
+          {view === 'reverse' &&
             createPortal(
-              <Drawer
-                title="冲正付款"
-                onBack={() => setReversing(false)}
-                onClose={() => setReversing(false)}
-              >
+              <Drawer title="冲正付款" onBack={back} onClose={back}>
                 <div className="tw:grid tw:gap-md tw:wrap-anywhere">
                   <div className="tw:text-caption tw:text-secondary">
                     {reverseSubject}
                   </div>
-                  {tasks[0]?.render(() => setReversing(false))}
+                  <OperatingAction
+                    done={back}
+                    id={id}
+                    posting={['冲正付款', row.id, row.amount]}
+                    title="确认冲正付款"
+                    confirm="确认整笔冲正？原付款会保留。"
+                    run={(f, r) =>
+                      disbursementsControllerReverse(
+                        row.id,
+                        { note: read(f, 'reason') },
+                        r,
+                      )
+                    }
+                  >
+                    <Reason />
+                  </OperatingAction>
                 </div>
               </Drawer>,
               document.body,
@@ -132,11 +114,11 @@ export function Paid({
             id: 'detail',
             label: '付款详情',
             icon: 'Flow',
-            onClick: () => setDetailOpen(true),
+            onClick: () => setView('detail'),
           },
         ]}
       />
-      {detailOpen &&
+      {view !== 'summary' &&
         createPortal(
           <Drawer title="付款详情" onBack={closeDetail} onClose={closeDetail}>
             <div className="tw:grid tw:gap-md tw:wrap-anywhere">

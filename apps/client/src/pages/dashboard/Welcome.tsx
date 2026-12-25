@@ -2,14 +2,13 @@ import {
   useAccountAccessControllerInbox,
   useAccountAccessControllerChoices,
 } from '@rental-hub/api-client';
-import { useContext } from 'react';
-import { Entry } from '../../auth/entry';
+import { useEntry } from '../../auth/entry';
 import { Button, Card, Flex, ListRow, LoadingState } from '../../components/ui';
 import { Notice } from '../../components/business';
 
 /** 区分尚未加入、空组合、已有成员关系但没有查看权限。 */
 export function Welcome({ group }: { group: boolean }) {
-  const open = useContext(Entry);
+  const open = useEntry();
   const inbox = useAccountAccessControllerInbox();
   const choices = useAccountAccessControllerChoices();
   const invites = inbox.data?.data;

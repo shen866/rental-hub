@@ -4,7 +4,8 @@ import {
 } from '@rental-hub/api-client';
 import { Notice, OperatingAction } from '../../components/business';
 import { Card, TextInput } from '../../components/ui';
-import { read, useRead } from '../../lib/operations';
+import { read } from '../../lib/read';
+import { useRead } from '../../auth/useRead';
 
 /** 经营参数只应用于当前公寓，切换时重新读取。 */
 export default function Preferences({ id }: { id: string }) {

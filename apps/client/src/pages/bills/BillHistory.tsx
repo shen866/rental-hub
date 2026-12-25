@@ -1,0 +1,34 @@
+import { billsControllerHistory } from '@rental-hub/api-client';
+import { useRead } from '../../auth/useRead';
+import { Notice } from '../../components/business';
+
+export function BillHistory({ id, item }: { id: string; item: string }) {
+  const history = useRead(id, ['billLog', item], (r) =>
+    billsControllerHistory(item, r),
+  );
+  if (history.error)
+    return (
+      <Notice
+        error={history.error}
+        busy={history.isFetching}
+        retry={() => void history.refetch()}
+      />
+    );
+  if (!history.data) return <Notice message="正在读取变更记录…" />;
+  return (
+    <>
+      {history.data.length === 0 && <p>暂无变更记录</p>}
+      {history.data.map((a) => (
+        <small key={a.id}>
+          {a.createdAt.slice(0, 10)} ·{' '}
+          {a.action === 'RESTORE'
+            ? '恢复账单'
+            : a.action === 'WRITE_OFF'
+              ? '核销尾款'
+              : a.action}{' '}
+          · {a.reason}
+        </small>
+      ))}
+    </>
+  );
+}

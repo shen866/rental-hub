@@ -1,3 +1,5 @@
+import { nextLeaseTrail } from '../src/pages/leases/leaseTrail.ts';
+import { read } from '../src/lib/read.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { preview, blank } from '../src/pages/checkouts/finalReadings.ts';
@@ -77,4 +79,30 @@ test('经营月报对账拒绝未知分类和金额不一致', () => {
     0.3,
   );
   assert.equal(matches('现金流水', '租客押金'), false);
+});
+
+test('办理后返回详情或记录时移除已提交的任务，保留上层入口', () => {
+  assert.deepEqual(nextLeaseTrail(['moveIn'], 'history'), ['history']);
+  for (const task of ['renew', 'amend']) {
+    assert.deepEqual(nextLeaseTrail(['contract', task], 'contract'), [
+      'contract',
+    ]);
+  }
+  assert.deepEqual(nextLeaseTrail(['deposit', 'CHARGE'], 'deposit'), [
+    'deposit',
+  ]);
+  assert.deepEqual(nextLeaseTrail(['checkout'], 'home'), []);
+  assert.deepEqual(nextLeaseTrail(['contract'], 'tenant'), [
+    'contract',
+    'tenant',
+  ]);
+});
+
+test('文本字段保留零，去掉首尾空白，文件不会被当作文本', () => {
+  const form = new FormData();
+  form.set('value', ' 0 ');
+  form.set('file', new Blob(['data']));
+  assert.equal(read(form, 'value'), '0');
+  assert.equal(read(form, 'missing'), '');
+  assert.equal(read(form, 'file'), '');
 });

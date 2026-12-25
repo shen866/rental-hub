@@ -16,7 +16,9 @@
 
 ## React 代码组织示例
 
-以房间详情为例，租住记录只需公寓 ID、房间 ID 和打开租约的回调。新增经营分析时，入口挂载独立组件，月份、查询和计算留在分析用例中，租住记录的分页与查询保持独立。
+[房间详情](src/pages/rooms/RoomDetails.tsx)按[任务类型](src/pages/rooms/detail/roomViews.ts)选择组件。[租住记录](src/pages/rooms/RoomRecords.tsx)只需公寓 ID、房间 ID 和打开租约的回调。[经营分析](src/pages/rooms/detail/RoomAnalysis.tsx)独立管理月份与查询。房间和招租入口通过 [ProspectTask](src/pages/leases/prospect/ProspectTask.tsx) 选择带看和预订组件。
+
+公寓读取使用 [useRead](src/auth/useRead.ts) 绑定当前授权范围与请求取消信号。文本字段由 [read](src/lib/read.ts) 读取，收付方式校验和收退款参数转换见 [payment](src/components/business/payment.ts)。租约任务的[标题](src/pages/leases/leasePanels.ts)与[返回路径](src/pages/leases/leaseTrail.ts)分别维护。
 
 - 文件按外部依赖、项目依赖、同域依赖与样式、私有类型、常量、组件组织。类型使用 `import type` 或行内 `type`。
 - 组件内部按数据依赖和操作顺序组织。先定义查询参数，再使用查询结果。依赖事件处理器的配置放在处理器之后。所有 Hook 调用完成后再按加载、错误和空态提前返回。

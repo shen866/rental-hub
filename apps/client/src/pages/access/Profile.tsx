@@ -4,10 +4,9 @@ import {
   useAccountAccessControllerChoices,
   authControllerUpdateProfile,
 } from '@rental-hub/api-client';
-import { useContext } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import type { Selection } from '../../auth/ScopePicker';
-import { Entry } from '../../auth/entry';
+import { useEntry } from '../../auth/entry';
 import {
   Card,
   Grid,
@@ -17,14 +16,14 @@ import {
   Button,
 } from '../../components/ui';
 import { Notice } from '../../components/business';
-import { read } from '../../lib/operations';
+import { read } from '../../lib/read';
 import { Submit } from './Submit';
 import Platform from './Platform';
 
 /** 岗位来自真实成员身份，平台管理独立于公寓组合。 */
 export default function Profile({ logout }: { logout: () => void }) {
   const selectScope = useOutletContext<(value: Selection) => void>();
-  const open = useContext(Entry),
+  const open = useEntry(),
     nav = useNavigate(),
     { section } = useParams();
   const self = useAccountAccessControllerSelf(),
@@ -35,7 +34,7 @@ export default function Profile({ logout }: { logout: () => void }) {
     return (
       <Notice
         error={self.error}
-        message="正在读取账号…"
+        message={self.error ? undefined : '正在读取账号…'}
         busy={self.isFetching}
         retry={() => void self.refetch()}
       />

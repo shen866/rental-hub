@@ -2,11 +2,14 @@ import { bookingsControllerHistory } from '@rental-hub/api-client';
 import { methods, OperationError } from '../../../components/business';
 import { Info, Note } from '../../../components/ui';
 import { money } from '../../../lib/money';
-import { useRead } from '../../../lib/operations';
+import { useRead } from '../../../auth/useRead';
 import { localTime, type ProspectProps } from './prospectData';
 
 /** 仅读取当前预订的办理事件。 */
-export function BookingHistory({ room, booking }: ProspectProps) {
+export function BookingHistory({
+  room,
+  booking,
+}: Pick<ProspectProps, 'room' | 'booking'>) {
   const history = useRead(
     room.apartmentId,
     ['booking-history', booking?.id],

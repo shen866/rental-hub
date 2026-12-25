@@ -1,3 +1,4 @@
+import { paymentMethod } from '../../components/business/payment';
 import {
   expensesControllerAdjustManual,
   expensesControllerCreateManual,
@@ -24,7 +25,8 @@ import {
   Grid,
   TextInput,
 } from '../../components/ui';
-import { read, today } from '../../lib/operations';
+import { read } from '../../lib/read';
+import { today } from '../../lib/today';
 
 import { money } from '../../lib/money';
 const maxVoucherBytes = 10 * 1024 * 1024;
@@ -70,9 +72,7 @@ export function Manual({
           note: read(f, 'note') || undefined,
           voucher: read(f, 'voucher') || undefined,
           paid,
-          method: paid
-            ? (read(f, 'method') as ManualExpenseDto['method'])
-            : undefined,
+          method: paid ? paymentMethod(f) : undefined,
         };
         if (
           !e &&

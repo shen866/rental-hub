@@ -45,6 +45,12 @@ import { MemberRow } from './MemberRow';
 import { permissionName } from './permissions';
 import RoleEditor from './RoleEditor';
 
+const tabs = [
+  { value: 'members', label: '成员' },
+  { value: 'invitations', label: '邀请' },
+  { value: 'roles', label: '岗位' },
+] as const;
+
 type Contact = { kind: 'assign' | 'transfer'; member: TeamMemberDto };
 type Editor =
   Contact | { kind: 'invite' } | { kind: 'role'; role?: ApartmentRoleDto };
@@ -67,7 +73,7 @@ export default function Team({
   const askUser = useConfirmation();
 
   const { refresh, scope, label } = useScope();
-  const [tab, setTab] = useState('成员');
+  const [tab, setTab] = useState<(typeof tabs)[number]['value']>('members');
   const [keyword, search] = useState('');
   const [editor, edit] = useState<Editor>();
   const [credential, show] = useState<CredentialDto>();
@@ -129,10 +135,7 @@ export default function Team({
       <Segments
         label="团队管理"
         disabled={busy}
-        items={(['成员', '邀请', '岗位'] as const).map((value) => ({
-          value,
-          label: value,
-        }))}
+        items={tabs}
         value={tab}
         onChange={(v) => {
           setTab(v);
@@ -140,7 +143,7 @@ export default function Team({
         }}
       />
       {!editor && <OperationError error={change.error} />}
-      {tab !== '岗位' && (
+      {tab !== 'roles' && (
         <Button
           appearance="link"
           disabled={busy || full}
@@ -149,7 +152,7 @@ export default function Team({
           {full ? '已达成员上限' : '邀请成员'}
         </Button>
       )}
-      {tab === '成员' && (
+      {tab === 'members' && (
         <>
           <SearchField
             aria-label="搜索成员"
@@ -234,7 +237,7 @@ export default function Team({
           </Grid>
         </>
       )}
-      {tab === '邀请' &&
+      {tab === 'invitations' &&
         (!data.invitations.length ? (
           <Notice message="暂无待接受邀请" />
         ) : (
@@ -258,7 +261,7 @@ export default function Team({
             </Card>
           ))
         ))}
-      {tab === '岗位' && (
+      {tab === 'roles' && (
         <>
           {owner && (
             <Button disabled={busy} onClick={() => open({ kind: 'role' })}>

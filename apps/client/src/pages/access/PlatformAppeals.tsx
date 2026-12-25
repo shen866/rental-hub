@@ -6,7 +6,10 @@ import { reason } from './platformShared';
 
 export function PlatformAppeals() {
   const q = api.usePlatformControllerAppeals();
-  if (!q.data) return <Notice error={q.error} message="正在读取申诉…" />;
+  if (!q.data)
+    return (
+      <Notice error={q.error} message={q.error ? undefined : '正在读取申诉…'} />
+    );
   return q.data.data.length ? (
     q.data.data.map((a) => (
       <Disclosure key={a.id} summary={a.phone + ' · ' + a.expiresAt}>

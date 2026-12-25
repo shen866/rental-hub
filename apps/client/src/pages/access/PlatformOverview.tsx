@@ -26,7 +26,10 @@ export function PlatformOverview({ can }: { can: Can }) {
             </small>
           </FieldStack>
         ) : (
-          <Notice error={overview.error} message="正在读取概览…" />
+          <Notice
+            error={overview.error}
+            message={overview.error ? undefined : '正在读取概览…'}
+          />
         ))}
       {can('health') && (
         <Button appearance="soft" onClick={() => void health.refetch()}>

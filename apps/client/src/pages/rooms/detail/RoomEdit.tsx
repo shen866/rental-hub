@@ -1,17 +1,26 @@
 import { useScope } from '../../../auth/useScope';
 import { Notice } from '../../../components/business';
 import { RoomProfile } from '../RoomProfile';
-import type { RoomPageProps } from './roomViews';
+import type { WorkspaceRoomDto } from '@rental-hub/api-client';
+import type { RoomDetailData } from '../useRoomDetails';
 
 /** 房间资料加载完成且具备管理权限时开放编辑。 */
-export function RoomEdit({ room, data, finish }: RoomPageProps) {
+export function RoomEdit({
+  room,
+  profile,
+  finish,
+}: {
+  room: WorkspaceRoomDto;
+  profile: RoomDetailData['profile'];
+  finish: (message: string) => Promise<void>;
+}) {
   const { can } = useScope();
-  if (data.profile.isLoading) return <Notice message="正在读取房间资料…" />;
-  if (!can(room.apartmentId, 'room:manage') || !data.profile.data) return null;
+  if (profile.isLoading) return <Notice message="正在读取房间资料…" />;
+  if (!can(room.apartmentId, 'room:manage') || !profile.data) return null;
   return (
     <RoomProfile
       room={room}
-      profile={data.profile.data}
+      profile={profile.data}
       saved={() => finish('已更新房间资料')}
     />
   );

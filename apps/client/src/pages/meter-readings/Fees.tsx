@@ -9,7 +9,7 @@ import { useScope } from '../../auth/useScope';
 import { PortfolioRows } from '../../components/business/PortfolioRows';
 import { OperatingAction } from '../../components/business';
 import { Card, Disclosure, Drawer } from '../../components/ui';
-import { read } from '../../lib/operations';
+import { read } from '../../lib/read';
 import { FeeDefaults } from './FeeDefaults';
 
 function fields(f: FormData) {

@@ -9,7 +9,7 @@ import {
   ListRow,
   TextInput,
 } from '../../components/ui';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import { MigrationDownload } from './MigrationDownload';
 import { status } from './migrationUtils';
 
@@ -79,7 +79,7 @@ export function MigrationUpload({
       {!q.data ? (
         <Notice
           error={q.error}
-          message="正在读取记录…"
+          message={q.error ? undefined : '正在读取记录…'}
           busy={q.isFetching}
           retry={() => void q.refetch()}
         />

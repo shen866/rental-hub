@@ -1,11 +1,27 @@
+import { type LeasePanel } from '../leases/leasePanels';
 import type { VisitDto, WorkspaceRoomDto } from '@rental-hub/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { useSuccess } from '../../components/ui';
 import { RoomLease } from './detail/RoomLease';
-import { RoomMeterHistory } from './detail/RoomMeterHistory';
-import { roomTask, type RoomTask, type RoomView } from './detail/roomViews';
+import { TaskDrawer, Notice } from '../../components/business';
+import { RoomMeterRecordsDrawer } from './RoomMeterRecordsDrawer';
+import { RoomOverview } from './RoomOverview';
+import { RoomEdit } from './detail/RoomEdit';
+import { RoomAnalysis } from './detail/RoomAnalysis';
+import RoomRecords from './RoomRecords';
+import { RoomMeterTask } from './RoomMeterTask';
+import { NewOrder } from '../work-orders/NewOrder';
+import WorkOrders from '../work-orders/WorkOrders';
+import SignLease from '../leases/SignLease';
+import { ProspectTask } from '../leases/prospect/ProspectTask';
+import {
+  roomTitles,
+  bookingProgress,
+  type RoomTask,
+  type RoomView,
+} from './detail/roomViews';
 import { useRoomDetails } from './useRoomDetails';
 
 /** 房间入口只维护当前任务、选中带看和提交后的刷新。 */
@@ -26,48 +42,143 @@ export default function RoomDetails({
   const success = useSuccess();
   const client = useQueryClient();
   const [visitId, selectVisit] = useState('');
-  const [task, setTask] = useState<RoomTask>(() =>
-    roomTask(
+  const [task, setTask] = useState<RoomTask>(() => ({
+    kind: 'view',
+    view:
       initialEdit && can(room.apartmentId, 'room:manage')
         ? 'editRoom'
         : 'roomDetails',
-    ),
-  );
+  }));
   const data = useRoomDetails(room, visitId);
-  const { Screen } = task;
-  const back = task.onBack ?? (initialEdit ? close : () => go('roomDetails'));
+  const back = initialEdit ? close : () => go('roomDetails');
   function go(name: RoomView, visit?: VisitDto) {
     if (visit) selectVisit(visit.id);
-    setTask(roomTask(name, visit));
+    setTask({ kind: 'view', view: name, visitId: visit?.id });
   }
-  function openLease(leaseId: string, panel?: string) {
-    setTask({ Screen: RoomLease, leaseId, panel, onBack: () => setTask(task) });
+  function openLease(leaseId: string, panel?: LeasePanel) {
+    setTask({ kind: 'lease', leaseId, panel, previous: task });
   }
   function openRecords(month = '') {
-    setTask({ Screen: RoomMeterHistory, month });
+    setTask({ kind: 'meterHistory', month });
   }
   async function finish(message: string) {
     success(message);
     close();
     await client.invalidateQueries({ queryKey: scope.queryKey });
   }
+  if (task.kind === 'lease')
+    return (
+      <RoomLease
+        apartmentId={room.apartmentId}
+        leaseId={task.leaseId}
+        initialPanel={task.panel}
+        today={today}
+        close={close}
+        back={() => {
+          setTask(task.previous);
+          if (data.lease.isEnabled) void data.lease.refetch();
+        }}
+      />
+    );
+  if (task.kind === 'meterHistory')
+    return (
+      <RoomMeterRecordsDrawer
+        room={room}
+        initialMonth={task.month}
+        onClose={close}
+        onBack={back}
+      />
+    );
+  const { view } = task;
+  const visit = data.activeVisits.find((v) => v.id === task.visitId);
+  const { booking, failed } = data;
+  if (view === 'directSign' || view === 'bookingSign')
+    return (
+      <SignLease
+        room={room}
+        today={today}
+        contact={booking ?? visit}
+        booking={booking}
+        visitId={visit?.id}
+        onClose={close}
+        onBack={back}
+        onSigned={() => void finish('签约成功')}
+      />
+    );
+  function content(name: Exclude<RoomView, 'directSign' | 'bookingSign'>) {
+    switch (name) {
+      case 'roomDetails':
+        return (
+          <RoomOverview
+            room={room}
+            data={data}
+            go={go}
+            openLease={openLease}
+            calendar={calendar}
+            close={close}
+            openRecords={openRecords}
+          />
+        );
+      case 'editRoom':
+        return <RoomEdit room={room} profile={data.profile} finish={finish} />;
+      case 'repair':
+        return (
+          <NewOrder
+            id={room.apartmentId}
+            rooms={[room]}
+            done={() => void finish('已创建工单')}
+          />
+        );
+      case 'orders':
+        return <WorkOrders id={room.apartmentId} roomId={room.roomId} />;
+      case 'meterReading':
+        return data.canRecord ? (
+          <RoomMeterTask room={room} complete={back} records={openRecords} />
+        ) : null;
+      case 'records':
+        return <RoomRecords room={room} openLease={openLease} />;
+      case 'analysis':
+        return (
+          <RoomAnalysis
+            room={room}
+            today={today}
+            openRecords={() => go('records')}
+          />
+        );
+      default:
+        return (
+          <ProspectTask
+            key={name}
+            view={name}
+            room={room}
+            profile={data.profile.data}
+            visit={visit}
+            visits={data.activeVisits}
+            booking={booking}
+            today={today}
+            go={go}
+            close={close}
+            finish={(message) => void finish(message)}
+          />
+        );
+    }
+  }
   return (
-    <Screen
-      task={task}
-      room={room}
-      today={today}
-      data={data}
-      profile={data.profile.data}
-      booking={data.booking}
-      visits={data.activeVisits}
-      visit={data.activeVisits.find((v) => v.id === task.visitId)}
-      go={go}
-      openLease={openLease}
-      openRecords={openRecords}
-      calendar={calendar}
-      finish={finish}
-      back={back}
-      close={close}
-    />
+    <TaskDrawer
+      title={roomTitles[view]}
+      grouped={view === 'roomDetails' || view === 'meterReading'}
+      progress={view === 'newBooking' ? bookingProgress : undefined}
+      onClose={close}
+      onBack={view === 'roomDetails' ? undefined : back}
+    >
+      {failed && (
+        <Notice
+          error={failed.error}
+          busy={failed.isFetching}
+          retry={() => void failed.refetch()}
+        />
+      )}
+      {content(view)}
+    </TaskDrawer>
   );
 }

@@ -4,7 +4,7 @@ import {
 } from '@rental-hub/api-client';
 import { useScope } from '../../auth/useScope';
 import { Notice } from '../../components/business';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import { ChargeForm, type Props } from './ChargeForm';
 
 /** 费用类型和当前待收均来自租约所属公寓。 */

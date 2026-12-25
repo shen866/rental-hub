@@ -1,5 +1,5 @@
 import { UtilityMeter } from './UtilityMeter';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import {
   utilityMeterControllerCurrent,
   disbursementsControllerList,
@@ -21,6 +21,12 @@ import { status, title } from './expenseSummary';
 import { Manual } from './Manual';
 import { Paid } from './Paid';
 
+const tabs = [
+  { value: 'plan', label: '应付计划' },
+  { value: 'payments', label: '付款流水' },
+  { value: 'issues', label: '出账异常' },
+] as const;
+
 // 与应付接口的分页顺序保持一致。
 const expenseOrder = { UNPAID: 0, PAID: 1, VOID: 2, REFUND_PENDING: 3 };
 
@@ -32,7 +38,7 @@ export default function Expenses() {
   const contract = apt ? params.get('contract') || undefined : undefined;
   const initial = params.get('item');
   const [view, filter] = useState<ExpensesControllerListView>('ALL');
-  const [tab, choose] = useState('应付计划');
+  const [tab, choose] = useState<(typeof tabs)[number]['value']>('plan');
   const members = scope.apartments.filter((a) => !apt || a.apartmentId === apt);
   const [detail, select] = useState(
     apt && initial && members.length ? { id: apt, item: initial } : undefined,
@@ -67,18 +73,18 @@ export default function Expenses() {
         <Notice message="当前公寓组合中没有可登记支出的公寓。" />
       )}
       <Flex align="center" justify="space-between" gap="sm" wrap>
-        {['应付计划', '付款流水', '出账异常'].map((t) => (
+        {tabs.map(({ value: t, label }) => (
           <Button
             appearance="link"
             key={t}
             aria-pressed={tab === t}
             onClick={() => choose(t)}
           >
-            {t}
+            {label}
           </Button>
         ))}
       </Flex>
-      {tab === '应付计划' && members.length > 0 && (
+      {tab === 'plan' && members.length > 0 && (
         <Button
           appearance="link"
           icon="Meter"
@@ -137,7 +143,7 @@ export default function Expenses() {
         </Button>
       )}
 
-      {tab === '应付计划' ? (
+      {tab === 'plan' ? (
         <>
           <Flex align="center" justify="space-between" gap="sm" wrap>
             {(
@@ -200,7 +206,7 @@ export default function Expenses() {
             )}
           </PortfolioRows>
         </>
-      ) : tab === '付款流水' ? (
+      ) : tab === 'payments' ? (
         <PortfolioRows
           key="payments"
           apt={apt}

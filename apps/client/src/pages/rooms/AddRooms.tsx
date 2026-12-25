@@ -159,14 +159,14 @@ export default function AddRooms({
       <FieldStack disabled={create.isPending}>
         <Segments
           label="新增方式"
-          items={(['单间', '批量'] as const).map((value) => ({
-            value,
-            label: value,
-          }))}
-          value={batch ? '批量' : '单间'}
+          items={[
+            { value: 'single', label: '单间' },
+            { value: 'batch', label: '批量' },
+          ]}
+          value={batch ? 'batch' : 'single'}
           onChange={(v) => {
             setExcluded(new Set());
-            setBatch(v === '批量');
+            setBatch(v === 'batch');
           }}
         />
         {batch && (

@@ -1,3 +1,4 @@
+import { read } from '../../lib/read';
 import { clsx } from 'clsx';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -308,7 +309,7 @@ export default function Assistant() {
           )}
           onSubmit={(e) => {
             e.preventDefault();
-            ask((new FormData(e.currentTarget).get('q') as string).trim());
+            ask(read(new FormData(e.currentTarget), 'q'));
             e.currentTarget.reset();
           }}
         >

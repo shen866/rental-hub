@@ -1,7 +1,7 @@
 import { leasesControllerGetById } from '@rental-hub/api-client';
 import { useScope } from '../../auth/useScope';
 import { money } from '../../lib/money';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 
 /** 出账失败尚无已确认金额。仅显示关联合同月租供定位。 */
 export function Failure({ id, lease }: { id: string; lease: string }) {

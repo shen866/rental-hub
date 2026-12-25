@@ -7,9 +7,9 @@ import { Welcome } from './Welcome';
 import { useTaskCounts } from './useTaskCounts';
 import { ApartmentPanel } from '../rooms/ApartmentPanel';
 import { useQuery } from '@tanstack/react-query';
-import { useContext, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Entry } from '../../auth/entry';
+import { useEntry } from '../../auth/entry';
 import { useScope } from '../../auth/useScope';
 import { MiniMatrix, Notice } from '../../components/business';
 import {
@@ -38,7 +38,7 @@ import { Overview } from './Overview';
 export default function DashboardPage() {
   const navigate = useNavigate();
   const [task, show] = useState('');
-  const open = useContext(Entry);
+  const open = useEntry();
   const { scope, selection, refresh, label } = useScope();
   const summary = useQuery({
     queryKey: [...scope.queryKey, 'summary'],

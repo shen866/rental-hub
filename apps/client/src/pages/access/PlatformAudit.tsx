@@ -8,7 +8,10 @@ import type { Can } from './platformShared';
 export function PlatformAudit({ can }: { can: Can }) {
   const q = api.usePlatformControllerLogs();
   const [term, set] = useState('');
-  if (!q.data) return <Notice error={q.error} message="正在读取日志…" />;
+  if (!q.data)
+    return (
+      <Notice error={q.error} message={q.error ? undefined : '正在读取日志…'} />
+    );
   const logs = q.data.data.filter((l) =>
     Object.values(l).join(' ').includes(term),
   );

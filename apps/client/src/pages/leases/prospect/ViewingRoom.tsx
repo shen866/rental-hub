@@ -16,7 +16,12 @@ import {
 } from './prospectData';
 
 /** 展示待带看的房间及已约时段。 */
-export function ViewingRoom({ room, profile, visits = [], go }: ProspectProps) {
+export function ViewingRoom({
+  room,
+  profile,
+  visits = [],
+  go,
+}: Pick<ProspectProps, 'room' | 'profile' | 'visits' | 'go'>) {
   const { can } = useScope();
   const { title, roomDescription, rent } = useProspectRoom(room, profile);
   const id = room.apartmentId;

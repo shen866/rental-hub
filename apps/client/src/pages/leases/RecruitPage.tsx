@@ -16,7 +16,8 @@ import {
 import CashRecovery from '../bills/CashRecovery';
 import RoomDetails from '../rooms/RoomDetails';
 import type { ProspectTarget, ProspectRow } from './prospect/prospectData';
-import { prospectViews, taskTitles } from './prospect/prospectViews';
+import { ProspectTask } from './prospect/ProspectTask';
+import { taskTitles } from './prospect/prospectViews';
 import { RecruitView, type RecruitTab } from './RecruitView';
 import { RentalPicker } from './RentalPicker';
 import { signingSteps } from './signingTerms';
@@ -27,7 +28,7 @@ import { availableForViewing, buildSchedule } from './recruitmentRules';
 import { RecruitSchedule } from './RecruitSchedule';
 
 type Entry = { tab: ProspectTarget; row?: ProspectRow };
-const recruitViews = new Map(Object.entries(prospectViews));
+
 const intents: Record<string, Entry['tab']> = {
   sign: 'directSign',
   reserve: 'newBooking',
@@ -161,7 +162,7 @@ export default function RecruitPage({
             can(u.apartmentId, 'lease:manage'),
         )
       : undefined);
-  const Prospect = recruitViews.get(current?.tab);
+
   const signing = ['directSign', 'bookingSign'].includes(current?.tab);
   const labels =
     row && trail.at(-2)?.tab !== current?.tab ? undefined : steps[current?.tab];
@@ -241,7 +242,8 @@ export default function RecruitPage({
               void navigate('/rooms?view=calendar&apt=' + row.room.apartmentId)
             }
           />
-        ) : signing && row ? (
+        ) : (current.tab === 'directSign' || current.tab === 'bookingSign') &&
+          row ? (
           <SignLease
             canChangeRoom={
               current.tab === 'directSign' && trail.at(-2)?.tab === 'directSign'
@@ -285,16 +287,20 @@ export default function RecruitPage({
                 <RentalPicker key={picker} {...roomSelection(current.tab)} />
               )
             ) : (
-              <Prospect
-                key={current.tab}
-                {...row}
-                today={today}
-                go={(name, visit) =>
-                  push(name, visit ? { ...row, visit } : row)
-                }
-                close={close}
-                finish={finish}
-              />
+              current.tab !== 'directSign' &&
+              current.tab !== 'bookingSign' && (
+                <ProspectTask
+                  view={current.tab}
+                  key={current.tab}
+                  {...row}
+                  today={today}
+                  go={(name, visit) =>
+                    push(name, visit ? { ...row, visit } : row)
+                  }
+                  close={close}
+                  finish={finish}
+                />
+              )
             )}
           </TaskDrawer>
         ))}

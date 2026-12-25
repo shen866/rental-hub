@@ -11,7 +11,7 @@ import {
   TextInput,
   useDrawerBusy,
 } from '../../../components/ui';
-import { read } from '../../../lib/operations';
+import { read } from '../../../lib/read';
 import {
   type ProspectProps,
   useProspectRoom,
@@ -19,7 +19,11 @@ import {
 } from './prospectData';
 
 /** 仅更新带看意向和跟进备注。 */
-export function VisitFollowUp({ room, visit, finish }: ProspectProps) {
+export function VisitFollowUp({
+  room,
+  visit,
+  finish,
+}: Pick<ProspectProps, 'room' | 'visit' | 'finish'>) {
   const { scope } = useScope();
   const { title } = useProspectRoom(room);
   const save = useMutation({

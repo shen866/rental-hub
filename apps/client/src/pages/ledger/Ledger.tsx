@@ -16,7 +16,7 @@ import {
   TextInput,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { today } from '../../lib/operations';
+import { today } from '../../lib/today';
 import CashRecovery from '../bills/CashRecovery';
 import { Source, type Entry } from './Source';
 import { columns, metrics, sum, cents } from './journalMetrics';

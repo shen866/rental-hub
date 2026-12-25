@@ -1,3 +1,4 @@
+import { type LeasePanel } from './leasePanels';
 import { useQueries } from '@tanstack/react-query';
 import { readDirectory } from './readDirectory';
 
@@ -28,7 +29,11 @@ export const directories = {
   bondLog: '押金变动记录',
 };
 export type DirectoryKey = keyof typeof directories;
-export type DirectoryFilter = { apt: string; keyword: string; range: string };
+export type DirectoryFilter = {
+  apt: string;
+  keyword: string;
+  range: 'all' | 'today' | 'tomorrow' | 'week';
+};
 /** 只请求当前入口有权读取的公寓和业务，合并前保留各条记录的归属。 */
 export function LeaseDirectory({
   view,
@@ -41,7 +46,7 @@ export function LeaseDirectory({
   update: (value: DirectoryFilter) => void;
   view: DirectoryKey;
   today: string;
-  select: (row: LeaseSelection, panel?: string) => void;
+  select: (row: LeaseSelection, panel?: LeasePanel) => void;
 }) {
   const { can, scope, label } = useScope();
   const navigate = useNavigate();
@@ -82,10 +87,10 @@ export function LeaseDirectory({
           .join(' ')
           .includes(keyword.trim()) &&
         (!checkout ||
-          range === '全部' ||
-          (range === '近7天'
+          range === 'all' ||
+          (range === 'week'
             ? r.date >= today && r.date <= shiftDay(today, 6)
-            : r.date === (range === '今天' ? today : tomorrow))),
+            : r.date === (range === 'today' ? today : tomorrow))),
     );
   rows.sort((a, b) =>
     checkout
@@ -135,9 +140,12 @@ export function LeaseDirectory({
           <Segments
             label="计划退房日期"
             value={range}
-            items={(['全部', '今天', '明天', '近7天'] as const).map(
-              (value) => ({ value, label: value }),
-            )}
+            items={[
+              { value: 'all', label: '全部' },
+              { value: 'today', label: '今天' },
+              { value: 'tomorrow', label: '明天' },
+              { value: 'week', label: '近7天' },
+            ]}
             onChange={(range) => update({ ...filter, range })}
           />
           <Note>可选租约 · {rows.length} 份</Note>

@@ -1,3 +1,4 @@
+import { read } from '../../lib/read';
 import {
   includePermissionRequirements,
   type ApartmentRoleDto,
@@ -28,7 +29,7 @@ export default function RoleEditor({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     save({
-      name: (new FormData(event.currentTarget).get('name') as string).trim(),
+      name: read(new FormData(event.currentTarget), 'name'),
       permissions: effective,
     });
   }

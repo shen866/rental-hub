@@ -1,3 +1,4 @@
+import { type LeasePanel } from '../leasePanels';
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
 import { moveInControllerRecord } from '@rental-hub/api-client';
 import { OperationError } from '../../../components/business';
@@ -22,7 +23,7 @@ export function MoveIn({
   lease: LeaseDetailResponseDto;
   title: string;
   canMoveIn: boolean;
-  setPanel: (name: string) => void;
+  setPanel: (name: LeasePanel) => void;
   apartmentId: string;
   changed: () => Promise<void>;
   loading: boolean;
@@ -44,7 +45,7 @@ export function MoveIn({
               e.preventDefault();
               const note = new FormData(e.currentTarget).get('note') as string;
               write.mutate((req) => moveInControllerRecord(id, { note }, req), {
-                onSuccess: () => setPanel('办理记录'),
+                onSuccess: () => setPanel('history'),
               });
             }}
           >

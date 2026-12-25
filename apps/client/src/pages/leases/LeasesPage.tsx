@@ -1,3 +1,4 @@
+import { panelTitles } from './leasePanels';
 import type { WorkspaceLeasesQueryDtoView } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
@@ -15,6 +16,7 @@ import {
   LeaseDirectory,
   directories,
   type DirectoryKey,
+  type DirectoryFilter,
 } from './LeaseDirectory';
 import { LeaseList } from './LeaseList';
 import { LeaseReminder } from './LeaseReminder';
@@ -51,7 +53,7 @@ export default function LeasesPage() {
     from?.id && can(from.apartmentId, 'lease:view') ? from : undefined,
   );
   const { panel, trail, labels, back, checkoutBack, setPanel, setTrail } =
-    useLeasePanels(detail && from?.history ? ['办理记录'] : []);
+    useLeasePanels(detail && from?.history ? ['history'] : []);
   const [status, setStatus] = useState('OCCUPIED');
   const [selectedApartment, setApartment] = useState('');
   const [keyword, search] = useState('');
@@ -61,15 +63,17 @@ export default function LeasesPage() {
     ).find((k) => params.get('view') === k) ?? 'OCCUPIED';
   const ledger = view in filters;
 
-  const [filter, update] = useState({ apt: '', range: '全部', keyword: '' });
+  const [filter, update] = useState<DirectoryFilter>({
+    apt: '',
+    range: 'all',
+    keyword: '',
+  });
   const [records, openRecords] = useState<LedgerPanel>();
-  const directory = records
-    ? records === '房东与钥匙押金'
-      ? 'extraBonds'
-      : 'bondLog'
-    : (Object.keys(directories) as DirectoryKey[]).find(
-        (k) => params.get('view') === k,
-      );
+  const directory =
+    records ??
+    (Object.keys(directories) as DirectoryKey[]).find(
+      (k) => params.get('view') === k,
+    );
   const apartments = scope.apartments.filter((a) =>
     can(a.apartmentId, 'lease:view'),
   );
@@ -82,7 +86,7 @@ export default function LeasesPage() {
   const page = query.data?.pages[0];
   function change(key: WorkspaceLeasesQueryDtoView) {
     openRecords(undefined);
-    update({ apt: '', range: '全部', keyword: '' });
+    update({ apt: '', range: 'all', keyword: '' });
     const next = new URLSearchParams(params);
     next.delete('item');
     next.delete('lease');
@@ -91,7 +95,7 @@ export default function LeasesPage() {
     setParams(next, { replace: true, state: null });
   }
   function select(row: LeaseSelection, deposit = false) {
-    setTrail(deposit ? ['押金详情'] : []);
+    setTrail(deposit ? ['deposit'] : []);
 
     setDetail(row);
   }
@@ -101,7 +105,7 @@ export default function LeasesPage() {
       setParams(params, { replace: true });
     }
     setDetail(undefined);
-    setPanel('租约详情');
+    setPanel('home');
     void query.refetch();
   }
   return (
@@ -155,19 +159,19 @@ export default function LeasesPage() {
       {detail && page ? (
         <TaskDrawer
           grouped={[
-            '租约详情',
-            '押金详情',
-            '押金记录',
-            '临时收费',
-            '退房结算',
-            '结算详情',
+            'home',
+            'deposit',
+            'depositHistory',
+            'incidental',
+            'checkout',
+            'settlement',
           ].includes(panel)}
           progress={labels ? { steps: labels, current: 0 } : undefined}
-          title={panel}
+          title={panelTitles[panel]}
           onBack={
-            (directory || ledger) && trail.length === 1 && panel !== '退房结算'
+            (directory || ledger) && trail.length === 1 && panel !== 'checkout'
               ? close
-              : panel !== '租约详情'
+              : panel !== 'home'
                 ? back
                 : view !== 'OCCUPIED' || directory
                   ? close
@@ -209,7 +213,7 @@ export default function LeasesPage() {
               records
                 ? () => {
                     openRecords(undefined);
-                    update({ apt: '', range: '全部', keyword: '' });
+                    update({ apt: '', range: 'all', keyword: '' });
                   }
                 : undefined
             }

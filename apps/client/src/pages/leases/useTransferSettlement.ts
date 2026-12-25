@@ -1,8 +1,9 @@
+import { paymentMethod } from '../../components/business/payment';
+import { read } from '../../lib/read';
 import type { TransferHandoverDto } from '@rental-hub/api-client';
 import {
   leaseTransferControllerPreview,
   type LeaseDetailResponseDto,
-  type PaymentMethod,
   type TransferLeaseDto,
 } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
@@ -36,7 +37,7 @@ export function useTransferSettlement(
         }),
         roomDepositAmount: number('nextDeposit'),
         transferFeeAmount: number('transferFee'),
-        newEndDate: (form.get('nextEnd') as string) || null,
+        newEndDate: read(form, 'nextEnd') || null,
         collectFirst: true,
       };
       const input: TransferLeaseDto = {
@@ -45,7 +46,7 @@ export function useTransferSettlement(
         returnedKeyCount: number('keys'),
         initialWaterReading: number('initialWater'),
         initialPowerReading: number('initialPower'),
-        inspectionNote: (form.get('inspection') as string) || undefined,
+        inspectionNote: read(form, 'inspection') || undefined,
       };
       const { request } = await scope.enter(apartmentId);
       const { data } = await leaseTransferControllerPreview(id, terms, request);
@@ -59,7 +60,8 @@ export function useTransferSettlement(
     can(apartmentId, net > 0 ? 'payment:collect' : 'payment:refund');
   const success = useSuccess();
   const confirm = useMutation({
-    mutationFn: async (method: PaymentMethod) => {
+    mutationFn: async (form: FormData) => {
+      const method = net === 0 ? undefined : paymentMethod(form);
       const target = await scope.enter(apartmentId);
       await target.cash.transfer(
         id,

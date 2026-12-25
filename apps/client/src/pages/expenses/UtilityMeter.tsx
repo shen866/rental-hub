@@ -26,10 +26,22 @@ import {
   TextInput,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { read, today, useRead } from '../../lib/operations';
+import { read } from '../../lib/read';
+import { today } from '../../lib/today';
+import { useRead } from '../../auth/useRead';
 import { UtilityForm } from './UtilityForm';
 import { status } from './expenseSummary';
 
+const titles = {
+  base: '登记起始读数',
+  correct: '更正读数',
+  read: '登记总表读数',
+  bill: '水电应付',
+  history: '抄表记录',
+  confirm: '确认应付',
+  adjust: '调整应付',
+  pay: '登记付款',
+};
 /** 公寓、合同和水电应付共享同一份按月核对视图。 */
 export function UtilityMeter({
   id,
@@ -50,7 +62,7 @@ export function UtilityMeter({
   const query = useRead(id, ['utility', contract], (r) =>
     utilityMeterControllerOverview(contract, r),
   );
-  const [task, open] = useState('');
+  const [task, open] = useState<keyof typeof titles | ''>('');
   const [period, select] = useState(month ?? today().slice(0, 7));
   const [actual, set] = useState('');
   const data = query.data;
@@ -60,9 +72,7 @@ export function UtilityMeter({
   const edit = data?.operating && can(id, 'meter:record');
   const back = () =>
     task
-      ? open(
-          ['确认应付', '调整应付', '登记付款'].includes(task) ? '水电应付' : '',
-        )
+      ? open(['confirm', 'adjust', 'pay'].includes(task) ? 'bill' : '')
       : close();
   const items: Action[] = [];
   const requiresTransition = !!(row?.water.transition || row?.power.transition);
@@ -71,36 +81,30 @@ export function UtilityMeter({
     (!row || row === current[0]) &&
     (!requiresTransition || can(id, 'meter:transition_confirm'))
   ) {
-    const title = !data.base
-      ? '登记起始读数'
-      : row
-        ? '更正读数'
-        : '登记总表读数';
+    const readingTask = !data.base ? 'base' : row ? 'correct' : 'read';
     items.push({
       id: 'read',
-      label: title,
+      label: titles[readingTask],
       icon: 'Meter',
       primary: true,
-      onClick: () => open(title),
+      onClick: () => open(readingTask),
     });
   }
   items.push(
     {
       id: 'bill',
-      label: '水电应付',
+      label: titles.bill,
       icon: 'Bill',
-      onClick: () => open('水电应付'),
+      onClick: () => open('bill'),
     },
     {
       id: 'history',
-      label: '抄表记录',
+      label: titles.history,
       icon: 'History',
-      onClick: () => open('抄表记录'),
+      onClick: () => open('history'),
     },
   );
-  const billing = ['水电应付', '确认应付', '调整应付', '登记付款'].includes(
-    task,
-  );
+  const billing = ['bill', 'confirm', 'adjust', 'pay'].includes(task);
   const metrics = billing
     ? [
         ['估算金额', row ? money(row.estimate) : '—'],
@@ -149,16 +153,16 @@ export function UtilityMeter({
       billActions.push({
         id: 'adjust',
         icon: 'EditS',
-        label: '调整应付',
-        onClick: () => open('调整应付'),
+        label: titles.adjust,
+        onClick: () => open('adjust'),
       });
     if (can(id, 'disbursement:pay'))
       billActions.push({
         id: 'pay',
         primary: true,
         icon: 'Outgo',
-        label: '登记付款',
-        onClick: () => open('登记付款'),
+        label: titles.pay,
+        onClick: () => open('pay'),
       });
   }
   if (row && data?.operating && !e && can(id, 'expense:manage'))
@@ -166,14 +170,19 @@ export function UtilityMeter({
       id: 'confirm',
       primary: true,
       icon: 'Bill',
-      label: '确认应付',
+      label: titles.confirm,
       onClick: () => {
         set(String(row.estimate));
-        open('确认应付');
+        open('confirm');
       },
     });
   return createPortal(
-    <Drawer title={task || '公寓总表'} grouped onBack={back} onClose={close}>
+    <Drawer
+      title={task ? titles[task] : '公寓总表'}
+      grouped
+      onBack={back}
+      onClose={close}
+    >
       {query.error || !data ? (
         <Notice
           error={query.error}
@@ -183,9 +192,9 @@ export function UtilityMeter({
       ) : (
         <>
           {summary}
-          {task === '登记付款' && e ? (
+          {task === 'pay' && e ? (
             <ExpensePayment id={id} expense={e} close={back} />
-          ) : task === '调整应付' && e ? (
+          ) : task === 'adjust' && e ? (
             <Manual id={id} expense={e} done={back} />
           ) : !task ? (
             <>
@@ -251,7 +260,7 @@ export function UtilityMeter({
               </small>
               <ActionGrid items={items} />
             </>
-          ) : task === '抄表记录' ? (
+          ) : task === 'history' ? (
             <>
               {data.records.map((r) => (
                 <Card stack key={r.id}>
@@ -285,7 +294,7 @@ export function UtilityMeter({
                 <Notice message="暂无读数" />
               )}
             </>
-          ) : task === '水电应付' ? (
+          ) : task === 'bill' ? (
             <>
               <Card stack>
                 {row ? (
@@ -334,7 +343,7 @@ export function UtilityMeter({
               </Card>
               <ActionGrid items={billActions} />
             </>
-          ) : task === '确认应付' && row ? (
+          ) : task === 'confirm' && row ? (
             <OperatingAction
               id={id}
               title="确认水电应付"
@@ -385,7 +394,7 @@ export function UtilityMeter({
               contract={contract}
               data={data}
               key={current[0]?.id ?? data.base?.day ?? 'initial'}
-              correct={task === '更正读数'}
+              correct={task === 'correct'}
               done={(day) => {
                 select(day.slice(0, 7));
                 open('');

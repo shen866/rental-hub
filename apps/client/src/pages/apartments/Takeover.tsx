@@ -1,3 +1,4 @@
+import { read } from '../../lib/read';
 import {
   type Landlord,
   landlordsControllerList,
@@ -75,11 +76,10 @@ export default function Takeover({
     e.preventDefault();
     if (busy) return;
     const fields = new FormData(e.currentTarget);
-    const read = (key: string) => (fields.get(key) as string).trim();
-    const startDate = read('start'),
-      endDate = read('end'),
-      rentAmount = Number(read('rent')),
-      depositAmount = Number(read('deposit'));
+    const startDate = read(fields, 'start'),
+      endDate = read(fields, 'end'),
+      rentAmount = Number(read(fields, 'rent')),
+      depositAmount = Number(read(fields, 'deposit'));
     if (
       await askUser(
         a.name +

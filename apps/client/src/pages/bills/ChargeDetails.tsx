@@ -4,7 +4,7 @@ import {
 } from '@rental-hub/api-client';
 import { Notice } from '../../components/business';
 import { LoadingState } from '../../components/ui';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import Incidental from './Incidental';
 
 /** 进入收款前按租约详情重新核对可办理状态。 */

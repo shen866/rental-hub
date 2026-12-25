@@ -264,7 +264,19 @@ async function manualExpenses(d, m) {
   await d.press('确认保存');
   await d.text('走廊灯维修 · 待付', d.dialog).waitFor();
   await d.go('/expenses');
+  // 应付按到期日升序排列，早于今天的房东租金可能占满首页。
+  const expense = d.text('走廊灯维修 · 待付');
+  const pager = d.page.getByRole('navigation', { name: '分页' });
+  const next = pager.getByRole('button', { name: '下一页' });
+  await d.text('应付详情').waitFor();
+  for (let page = 2; !(await expense.isVisible()); page++) {
+    if (!(await next.isVisible()) || !(await next.isEnabled())) break;
+    await next.click();
+    await pager.getByText('第 ' + page + ' 页 ·').waitFor();
+  }
   await d.text('走廊灯维修 · 待付').waitFor();
+  const card = d.page.getByRole('article').filter({ has: expense });
+  await card.getByText(/应付 ¥88\.50 · 已付 ¥0\.00/).waitFor();
   await m.go('/bills?view=flows');
   await m.click('登记支出');
   await m.fill({ category: '公区保洁', amount: '68.50' });

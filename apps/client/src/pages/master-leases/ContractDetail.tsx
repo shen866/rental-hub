@@ -21,11 +21,21 @@ import {
   LoadingState,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import { ConfirmTakeover } from './ConfirmTakeover';
-import { ContractTerms, type TermsTask } from './ContractTerms';
+import { termTitles, ContractTerms, type TermsTask } from './ContractTerms';
 
+type TaskId =
+  | 'amend'
+  | 'edit'
+  | 'renew'
+  | 'takeover'
+  | 'exit'
+  | 'meter'
+  | 'deposit'
+  | 'history';
 type Task = Pick<Action, 'icon' | 'label'> & {
+  id: TaskId;
   render: (close: () => void) => ReactNode;
 };
 
@@ -41,7 +51,7 @@ export function ContractDetail({
 }) {
   const navigate = useNavigate();
   const { can } = useScope();
-  const [openTask, setOpenTask] = useState<string>();
+  const [openTask, setOpenTask] = useState<TaskId>();
   const query = useRead(id, ['master', item], (r) =>
     masterLeasesControllerGetById(item, r),
   );
@@ -63,17 +73,18 @@ export function ContractDetail({
     m.performanceStatus === 'OPERATING' && m.status === 'ACTIVE';
   const terms = (task: TermsTask, icon: Action['icon']) =>
     tasks.push({
-      label: task,
+      id: task,
+      label: termTitles[task],
       icon,
       render: (close) => (
         <ContractTerms id={id} m={m} task={task} done={close} />
       ),
     });
   if (manage && operating) {
-    terms('协商变更', 'Terms');
-    terms('续签', 'Loop');
+    terms('amend', 'Terms');
+    terms('renew', 'Loop');
   }
-  if (manage && !ended && can(id, 'expense:manage')) terms('编辑合同', 'EditS');
+  if (manage && !ended && can(id, 'expense:manage')) terms('edit', 'EditS');
   if (manage && m.performanceStatus === 'AWAITING_TAKEOVER')
     links.push({
       id: 'takeover',
@@ -83,6 +94,7 @@ export function ContractDetail({
     });
   tasks.push(
     {
+      id: 'deposit',
       label: '房东押金',
       icon: 'Bankcard',
       render: () => (
@@ -108,6 +120,7 @@ export function ContractDetail({
       ),
     },
     {
+      id: 'history',
       label: '办理记录',
       icon: 'History',
       render: () => (
@@ -139,7 +152,7 @@ export function ContractDetail({
     },
   );
   if (!ended && can(id, 'master_lease:exit')) {
-    if (openTask === '退出经营')
+    if (openTask === 'exit')
       return createPortal(
         <ApartmentExit
           id={id}
@@ -152,7 +165,7 @@ export function ContractDetail({
       id: 'exit',
       label: '退出经营',
       icon: 'End',
-      onClick: () => setOpenTask('退出经营'),
+      onClick: () => setOpenTask('exit'),
     });
   }
   if (can(id, 'expense:view')) {
@@ -160,7 +173,7 @@ export function ContractDetail({
       id: 'meter',
       label: '公寓总表',
       icon: 'Meter',
-      onClick: () => setOpenTask('公寓总表'),
+      onClick: () => setOpenTask('meter'),
     });
     const path = '/expenses?apt=' + id + '&contract=' + item;
     links.push({
@@ -177,7 +190,7 @@ export function ContractDetail({
         onClick: () => void navigate(path + '&item=new'),
       });
   }
-  if (can(id, 'expense:view') && openTask === '公寓总表')
+  if (can(id, 'expense:view') && openTask === 'meter')
     return (
       <UtilityMeter
         id={id}
@@ -185,7 +198,7 @@ export function ContractDetail({
         close={() => setOpenTask(undefined)}
       />
     );
-  const current = tasks.find((task) => task.label === openTask);
+  const current = tasks.find((task) => task.id === openTask);
   const close = () => setOpenTask(undefined);
   const subject = (
     <>
@@ -233,11 +246,11 @@ export function ContractDetail({
       </Card>
       <ActionGrid
         items={[
-          ...tasks.map(({ icon, label }) => ({
-            id: label,
+          ...tasks.map(({ id: taskId, icon, label }) => ({
+            id: taskId,
             icon,
             label,
-            onClick: () => setOpenTask(label),
+            onClick: () => setOpenTask(taskId),
           })),
           ...links,
         ]}

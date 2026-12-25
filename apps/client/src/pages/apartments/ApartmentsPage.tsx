@@ -5,9 +5,9 @@ import {
   useAccountAccessControllerChoices,
 } from '@rental-hub/api-client';
 import { useQuery } from '@tanstack/react-query';
-import { useContext, useState } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Entry } from '../../auth/entry';
+import { useEntry } from '../../auth/entry';
 import { useScope } from '../../auth/useScope';
 import { apartmentHeaderClasses } from '../../components/business/styles';
 import { Notice } from '../../components/business';
@@ -19,7 +19,7 @@ import Takeover from './Takeover';
 /** 账号公寓列表包含全部有效成员关系，完整档案按目标公寓授权读取。 */
 export default function ApartmentsPage() {
   const { scope, can } = useScope();
-  const open = useContext(Entry);
+  const open = useEntry();
   const [params, setParams] = useSearchParams();
   const [task, setTask] = useState<'edit' | 'takeover' | 'data' | 'meter'>();
   const choices = useAccountAccessControllerChoices();

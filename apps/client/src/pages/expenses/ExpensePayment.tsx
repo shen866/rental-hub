@@ -9,7 +9,8 @@ import {
   OperatingAction,
 } from '../../components/business';
 import { TextInput } from '../../components/ui';
-import { read, receipt } from '../../lib/operations';
+import { read } from '../../lib/read';
+import { receipt } from '../../components/business/payment';
 /** 应付详情与总表共用同一笔实付的请求、余额和确认。 */
 export function ExpensePayment({
   id,

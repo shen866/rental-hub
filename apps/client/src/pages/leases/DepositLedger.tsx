@@ -17,7 +17,7 @@ export const filters = {
 
 export type Select = (row: LeaseSelection) => void;
 
-export type LedgerPanel = '房东与钥匙押金' | '押金变动记录';
+export type LedgerPanel = 'extraBonds' | 'bondLog';
 
 /** 房租押金按租约统计，钥匙独立按交付批次管理。 */
 export function DepositLedger({
@@ -44,9 +44,9 @@ export function DepositLedger({
       <ListRow
         title="房东与钥匙押金"
         tail={first ? '钥匙 ' + money(first.keyTotal ?? 0) : undefined}
-        onClick={() => open('房东与钥匙押金')}
+        onClick={() => open('extraBonds')}
       />
-      <ListRow title="押金变动记录" onClick={() => open('押金变动记录')} />
+      <ListRow title="押金变动记录" onClick={() => open('bondLog')} />
       <DepositFilters
         query={keyword}
         search={search}

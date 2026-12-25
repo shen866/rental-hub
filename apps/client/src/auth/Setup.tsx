@@ -6,7 +6,7 @@ import { type ReactNode } from 'react';
 import { Notice } from '../components/business';
 import { Card, TextInput } from '../components/ui';
 import { Submit } from '../pages/access/Submit';
-import { read } from '../lib/operations';
+import { read } from '../lib/read';
 
 /** 首次部署先创建管理员，已初始化实例沿用登录流程。 */
 export default function Setup({ children }: { children: ReactNode }) {

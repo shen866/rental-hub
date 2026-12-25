@@ -7,5 +7,15 @@ export const labels = {
 };
 export type Kind = keyof typeof labels;
 
-export const depositKinds = Object.keys(labels) as Kind[];
-export const depositPanels = ['押金详情', '押金记录', ...Object.values(labels)];
+export const depositKinds = Object.keys(labels).filter((key): key is Kind =>
+  Object.hasOwn(labels, key),
+);
+export function isDepositPanel(
+  panel: string,
+): panel is Kind | 'deposit' | 'depositHistory' {
+  return (
+    panel === 'deposit' ||
+    panel === 'depositHistory' ||
+    Object.hasOwn(labels, panel)
+  );
+}

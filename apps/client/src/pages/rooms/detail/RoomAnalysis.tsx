@@ -4,11 +4,22 @@ import { useScope } from '../../../auth/useScope';
 import { Notice } from '../../../components/business';
 import { TextInput, Info, ListRow } from '../../../components/ui';
 import { money } from '../../../lib/money';
-import { useRead } from '../../../lib/operations';
-import type { RoomPageProps } from './roomViews';
+import { useRead } from '../../../auth/useRead';
+import type { WorkspaceRoomDto } from '@rental-hub/api-client';
 
 /** 按所选月份读取单间经营数据。 */
-export function RoomAnalysis({ room, today, go }: RoomPageProps) {
+export function RoomAnalysis({
+  room,
+  today,
+  openRecords,
+}: {
+  room: Pick<
+    WorkspaceRoomDto,
+    'roomId' | 'apartmentId' | 'apartmentName' | 'roomNo'
+  >;
+  today: string;
+  openRecords: () => void;
+}) {
   const { can } = useScope();
   const { roomId, apartmentId: id } = room;
   const [period, choose] = useState(today.slice(0, 7));
@@ -55,7 +66,7 @@ export function RoomAnalysis({ room, today, go }: RoomPageProps) {
           <Info label="应付">{money(ledger.data.payable)}</Info>
           <Info label="经营毛利">{money(ledger.data.grossProfit)}</Info>
           {can(id, 'lease:view') && (
-            <ListRow title="查看房间记录" onClick={() => go('records')} />
+            <ListRow title="查看房间记录" onClick={openRecords} />
           )}
           <Info label="空置天数">{ledger.data.vacancyDays ?? '—'}</Info>
         </div>

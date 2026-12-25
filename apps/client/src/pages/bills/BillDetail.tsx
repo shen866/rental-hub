@@ -1,41 +1,40 @@
-import {
-  billsControllerCreateDifference,
-  billsControllerGetById,
-  billsControllerHistory,
-  billsControllerRecordRefund,
-  billsControllerRestore,
-  billsControllerRetryBilling,
-  billsControllerVoid,
-  billsControllerWriteOff,
-  type CreateBillDifferenceDto,
-} from '@rental-hub/api-client';
+import { BillHistory } from './BillHistory';
+import type { StatementOperation } from './statementOperations';
+import { billsControllerGetById } from '@rental-hub/api-client';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useScope } from '../../auth/useScope';
-import {
-  Amount,
-  PaymentMethodField,
-  methods,
-  Notice,
-  OperatingAction,
-  OperationError,
-  Reason,
-} from '../../components/business';
+import { methods, Notice } from '../../components/business';
 import {
   ActionGrid,
   type Action,
   Button,
-  Choice,
   Disclosure,
   Drawer,
-  FormItem,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { read, receipt, useRead } from '../../lib/operations';
+import { useRead } from '../../auth/useRead';
 import { statuses } from './billStatuses';
 import { PaymentActions } from './PaymentActions';
 
+import { RetryBilling } from './RetryBilling';
+import { AdjustBill } from './AdjustBill';
+import { RecordBillRefund } from './RecordBillRefund';
+import { RestoreBill } from './RestoreBill';
+import { WriteOffBill } from './WriteOffBill';
+import { VoidBill } from './VoidBill';
+
+type TaskId =
+  | 'retry'
+  | 'adjust'
+  | 'payout'
+  | 'restore'
+  | 'writeOff'
+  | 'void'
+  | 'payments'
+  | 'history';
 type Task = Pick<Action, 'icon' | 'label'> & {
+  id: TaskId;
   render: (close: () => void) => ReactNode;
 };
 
@@ -47,22 +46,26 @@ export function BillDetail({
   operation,
   done,
 }: {
-  operation?: string;
+  operation?: StatementOperation;
   done?: () => void;
   id: string;
   item: string;
   inspect: (bill: string) => void;
 }) {
   const { can, label } = useScope();
-  const [openTask, setOpenTask] = useState<string>();
+  const [openTask, setOpenTask] = useState<TaskId>();
   const bill = useRead(id, ['bill', item], (r) =>
     billsControllerGetById(item, r),
   );
-  const history = useRead(id, ['billLog', item], (r) =>
-    billsControllerHistory(item, r),
-  );
+
   const b = bill.data;
-  if (!b) return <Notice message="读取费用中…" error={bill.error} />;
+  if (!b)
+    return (
+      <Notice
+        message={bill.error ? undefined : '读取费用中…'}
+        error={bill.error}
+      />
+    );
   const subject = (
     <>
       {label(id)} · {b.name} · {b.ref} · 应收{' '}
@@ -70,23 +73,7 @@ export function BillDetail({
       {money(b.paidAmount)}
     </>
   );
-  const records = (
-    <>
-      <OperationError error={history.error} />
-      {history.data?.length === 0 && <p>暂无变更记录</p>}
-      {history.data?.map((a) => (
-        <small key={a.id}>
-          {a.createdAt.slice(0, 10)} ·{' '}
-          {a.action === 'RESTORE'
-            ? '恢复账单'
-            : a.action === 'WRITE_OFF'
-              ? '核销尾款'
-              : a.action}{' '}
-          · {a.reason}
-        </small>
-      ))}
-    </>
-  );
+  const records = <BillHistory id={id} item={item} />;
   const payments = (
     <>
       {b.payments.map((p) => (
@@ -100,13 +87,13 @@ export function BillDetail({
             </>
           }
         >
-          <PaymentActions id={id} row={p} readOnly={operation === '变更记录'} />
+          <PaymentActions id={id} row={p} readOnly={operation === 'history'} />
         </Disclosure>
       ))}
       {!b.payments.length && <p>暂无收付流水</p>}
     </>
   );
-  if (operation === '变更记录')
+  if (operation === 'history')
     return (
       <>
         {subject}
@@ -118,73 +105,32 @@ export function BillDetail({
   if (b.status !== 'VOID') {
     if (b.status === 'UNVERIFIED' && can(id, 'bill:manage'))
       tasks.push({
+        id: 'retry',
         label: '重试计费',
         icon: 'Reset',
-        render: (close) => (
-          <OperatingAction
-            done={close}
-            id={id}
-            title="重试计费"
-            run={(_, r) => billsControllerRetryBilling(item, r)}
-          />
-        ),
+        render: (close) => <RetryBilling id={id} close={close} item={item} />,
       });
     if (can(id, 'bill:adjust'))
       tasks.push({
+        id: 'adjust',
         label: '调整费用',
         icon: 'EditS',
         render: (close) => (
-          <OperatingAction
-            done={close}
-            id={id}
-            title="开具差额单"
-            run={(f, r, key) =>
-              billsControllerCreateDifference(
-                item,
-                {
-                  requestId: key,
-                  revision: b.revision,
-                  type: read(f, 'type') as CreateBillDifferenceDto['type'],
-                  amount: Number(read(f, 'amount')),
-                  reason: read(f, 'reason'),
-                },
-                r,
-              )
-            }
-          >
-            <FormItem label="调整方式">
-              <Choice
-                label="调整方式"
-                name="type"
-                options={[
-                  { value: 'SUPPLEMENT', label: '补收' },
-                  { value: 'REDUCTION', label: '减免' },
-                  { value: 'REFUND', label: '退费' },
-                ]}
-              />
-            </FormItem>
-            <Amount />
-            <Reason />
-          </OperatingAction>
+          <AdjustBill id={id} close={close} item={item} revision={b.revision} />
         ),
       });
     if (b.refundAvailable > 0 && can(id, 'payment:refund'))
       tasks.push({
+        id: 'payout',
         label: '登记退付',
         icon: 'Outgo',
         render: (close) => (
-          <OperatingAction
-            done={close}
+          <RecordBillRefund
             id={id}
-            posting={['退付', item]}
-            title="确认单据退付"
-            run={(f, r, key) =>
-              billsControllerRecordRefund(item, receipt(f, key), r)
-            }
-          >
-            <Amount defaultValue={b.refundAvailable} max={b.refundAvailable} />
-            <PaymentMethodField />
-          </OperatingAction>
+            close={close}
+            item={item}
+            refundAvailable={b.refundAvailable}
+          />
         ),
       });
     if (
@@ -193,56 +139,34 @@ export function BillDetail({
       b.recoverableAmount > 0
     )
       tasks.push({
+        id: 'restore',
         label: '恢复账单',
         icon: 'Reset',
         render: (close) => (
-          <OperatingAction
-            done={close}
+          <RestoreBill
             id={id}
-            title="确认恢复"
-            confirm={'确认将 ' + money(b.recoverableAmount) + ' 恢复为应收？'}
-            run={(f, r) =>
-              billsControllerRestore(item, { note: read(f, 'reason') }, r)
-            }
-          >
-            <Reason />
-          </OperatingAction>
+            close={close}
+            item={item}
+            recoverableAmount={b.recoverableAmount}
+          />
         ),
       });
     if (can(id, 'bill:write_off') && b.collectibleAmount > 0)
       tasks.push({
+        id: 'writeOff',
         label: '核销尾款',
         icon: 'Receipt',
-        render: (close) => (
-          <OperatingAction
-            done={close}
-            id={id}
-            title="核销剩余欠款"
-            confirm="确认将无法收回的余额转入核销损失？"
-            run={(f, r) =>
-              billsControllerWriteOff(item, { note: read(f, 'reason') }, r)
-            }
-          >
-            <Reason />
-          </OperatingAction>
-        ),
+        render: (close) => <WriteOffBill id={id} close={close} item={item} />,
       });
     if (can(id, 'bill:void'))
       tasks.push({
+        id: 'void',
         label: '作废费用',
         icon: 'Cancel',
-        render: (close) => (
-          <OperatingAction
-            done={close}
-            id={id}
-            title="确认作废"
-            confirm="确认作废本项费用？"
-            run={(_, r) => billsControllerVoid(item, r)}
-          />
-        ),
+        render: (close) => <VoidBill id={id} close={close} item={item} />,
       });
   }
-  if (operation === '账单退款')
+  if (operation === 'refund')
     return (
       <>
         {subject}
@@ -250,7 +174,7 @@ export function BillDetail({
       </>
     );
   if (operation && done) {
-    const active = tasks.find((t) => t.label === operation);
+    const active = tasks.find((t) => t.id === operation);
     return (
       <>
         {subject}
@@ -263,9 +187,19 @@ export function BillDetail({
     );
   }
   if (b.payments.length)
-    tasks.push({ label: '收付流水', icon: 'Flow', render: () => payments });
-  tasks.push({ label: '变更记录', icon: 'History', render: () => records });
-  const current = tasks.find((task) => task.label === openTask);
+    tasks.push({
+      id: 'payments',
+      label: '收付流水',
+      icon: 'Flow',
+      render: () => payments,
+    });
+  tasks.push({
+    id: 'history',
+    label: '变更记录',
+    icon: 'History',
+    render: () => records,
+  });
+  const current = tasks.find((task) => task.id === openTask);
   const close = () => setOpenTask(undefined);
   return (
     <>
@@ -291,11 +225,11 @@ export function BillDetail({
         </Button>
       ))}
       <ActionGrid
-        items={tasks.map(({ icon, label }) => ({
-          id: label,
+        items={tasks.map(({ id: taskId, icon, label }) => ({
+          id: taskId,
           icon,
           label,
-          onClick: () => setOpenTask(label),
+          onClick: () => setOpenTask(taskId),
         }))}
       />
       {current &&
