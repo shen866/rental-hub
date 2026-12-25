@@ -1,5 +1,11 @@
 import { SessionScope } from '../../../common/decorators/session-scope.decorator';
-import { ApiOperation } from '@nestjs/swagger';
+import {
+  ApiOperation,
+  ApiNotFoundResponse,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { OperatingRecordDeletionService } from '../../rental-properties';
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import {
@@ -12,12 +18,6 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import {
-  ApiNotFoundResponse,
-  ApiCreatedResponse,
-  ApiOkResponse,
-  ApiTags,
-} from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
@@ -32,7 +32,7 @@ import {
   WorkOrdersService,
 } from '../../work-orders';
 import { AcceptWorkOrderService } from '../accept-work-order.service';
-import { ManualExpensesService } from '../../expenses';
+import { WorkOrderListService } from './work-order-list.service';
 
 @ApiTags('WorkOrders')
 @SessionScope('business')
@@ -42,24 +42,14 @@ export class WorkOrdersController {
     private readonly deletion: OperatingRecordDeletionService,
     private readonly workOrders: WorkOrdersService,
     private readonly acceptance: AcceptWorkOrderService,
-    private readonly expenses: ManualExpensesService,
+    private readonly listing: WorkOrderListService,
   ) {}
 
   @Get()
   @RequirePermissions(PERMISSIONS.WORK_ORDER_VIEW)
   @ApiOkResponse({ type: PaginatedResponse(WorkOrderDto) })
-  async list(@Query() query: ListWorkOrdersQueryDto) {
-    const page = await this.workOrders.list(query);
-    const sources = await this.expenses.workOrderExpenses(
-      page.items.map((order) => order.id),
-    );
-    return {
-      ...page,
-      items: page.items.map((order) => ({
-        ...order,
-        expenseId: sources.get(order.id) ?? null,
-      })),
-    };
+  list(@Query() query: ListWorkOrdersQueryDto) {
+    return this.listing.list(query);
   }
 
   @Post()

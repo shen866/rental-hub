@@ -1,5 +1,5 @@
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Checkout } from '../inspections/entities/checkout.entity';
+import { InspectionDataModule } from '../inspections/inspection-data.module';
 import { Settlement } from './entities/settlement.entity';
 import { RentSettlementService } from './services/rent-settlement.service';
 import { CheckoutQueryService } from './services/checkout-query.service';
@@ -21,7 +21,8 @@ import { CheckoutService } from './checkout.service';
 /** 租客退租意向与结算、退房记录查询、房东退房结算作废。 */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Checkout, Settlement]),
+    InspectionDataModule,
+    TypeOrmModule.forFeature([Settlement]),
     BillsModule,
     LeaseDepositModule,
     LeaseLifecycleModule,

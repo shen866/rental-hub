@@ -1,3 +1,8 @@
+import {
+  lockLeaseRow,
+  isImportedLeaseManaged,
+  LeaseLifecycleService,
+} from '../../leases';
 import { BillCategory } from '../entities/receivable.types';
 import {
   collectibleAmount,
@@ -38,10 +43,9 @@ import {
   DepositStatus,
   DepositType,
 } from '../../deposit-accounts/entities/deposit.entity';
-import { Lease } from '../../leases/entities/lease.entity';
+
 import { DepositService } from '../../deposit-accounts';
-import { isImportedLeaseManaged, LeaseLifecycleService } from '../../leases';
-import { User } from '../../identity/entities/user.entity';
+import { hidePasswordHash } from '../../identity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
 import { BillStatement } from '../entities/bill-statement.entity';
@@ -189,9 +193,7 @@ export class PaymentsService {
     for (const payment of items) {
       payment.bill = payment.primaryBills?.[0] ?? null;
       delete payment.primaryBills;
-      if (payment.recordedBy) {
-        delete (payment.recordedBy as Partial<User>).passwordHash;
-      }
+      hidePasswordHash(payment.recordedBy);
     }
     const refunds = await this.dataSource.getRepository(PaymentRefund).find({
       where: { paymentId: In(items.map((p) => p.id)) },
@@ -940,10 +942,7 @@ export class PaymentsService {
   }
 
   private async lockLease(leaseId: string, manager: EntityManager) {
-    const lease = await manager.getRepository(Lease).findOne({
-      where: { id: leaseId },
-      lock: { mode: 'pessimistic_write' },
-    });
+    const lease = await lockLeaseRow(manager, leaseId);
     if (lease?.managementHandoverId)
       throw new BadRequestException('租约已交割，不能登记收退');
     return lease;

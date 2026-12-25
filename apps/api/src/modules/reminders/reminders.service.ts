@@ -1,27 +1,27 @@
+import { LeaseQueryService } from '../leases';
+import { MasterLeaseQueryService } from '../master-leases';
+import { PropertyQueryService } from '../apartments';
 import { PERMISSIONS, hasPermission } from '../identity/permissions.constants';
 import { Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
-import { DataSource, In, LessThanOrEqual, Not, Raw } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { businessDateStart, startOfDay } from '../../common/utils/date.util';
 import { BillsService, MeterReadingsService } from '../bills';
-import { ApartmentStatus } from '../apartments/entities/apartment.entity';
-import { Room, RoomStatus } from '../apartments/entities/room.entity';
-import {
-  LegacyLeaseStage,
-  Lease,
-  LeaseStatus,
-} from '../leases/entities/lease.entity';
-import {
-  MasterLease,
-  MasterLeaseStatus,
-} from '../master-leases/entities/master-lease.entity';
+import type { Lease } from '../leases/entities/lease.entity';
+import type { MasterLease } from '../master-leases/entities/master-lease.entity';
 import { ReminderItemDto, ReminderType } from './reminder.dto';
 import { SystemSettingsService } from '../setup';
 
+const leaseWarningDays = 30;
+const masterWarningDays = 90;
+const vacancyWarningDays = 15;
 @Injectable()
 export class RemindersService {
   constructor(
     private readonly dataSource: DataSource,
+    private readonly properties: PropertyQueryService,
+    private readonly leases: LeaseQueryService,
+    private readonly masters: MasterLeaseQueryService,
     private readonly settings: SystemSettingsService,
     private readonly meterReadings: MeterReadingsService,
     private readonly billing: BillsService,
@@ -43,67 +43,26 @@ export class RemindersService {
       plannedLeases,
       readings,
     ] = await Promise.all([
-      allowed(PERMISSIONS.LEASE_VIEW)
-        ? this.dataSource.getRepository(Lease).find({
-            where: { legacyStage: LegacyLeaseStage.PENDING_PAYMENT },
-            select: {
-              id: true,
-              reservedUntil: true,
-              room: { id: true, roomNo: true },
-              tenant: { id: true, name: true },
-            },
-            relations: { room: true, tenant: true },
-          })
-        : [],
+      allowed(PERMISSIONS.LEASE_VIEW) ? this.leases.pendingFirstPayments() : [],
       allowed(PERMISSIONS.BILL_VIEW) ? this.billing.overdueReminders() : [],
       allowed(PERMISSIONS.LEASE_VIEW)
-        ? this.dataSource.getRepository(Lease).find({
-            where: {
-              occupiesRoom: true,
-              status: In([LeaseStatus.ACTIVE, LeaseStatus.EXPIRED]),
-              endDate: LessThanOrEqual(today.add(30, 'day').toDate()),
-            },
-            select: {
-              id: true,
-              endDate: true,
-              room: { id: true, roomNo: true },
-              tenant: { id: true, name: true },
-            },
-            relations: { room: true, tenant: true },
-          })
+        ? this.leases.occupiedEndingBy(
+            today.add(leaseWarningDays, 'day').toDate(),
+          )
         : [],
       allowed(PERMISSIONS.MASTER_LEASE_VIEW)
-        ? this.dataSource.getRepository(MasterLease).find({
-            where: {
-              status: MasterLeaseStatus.ACTIVE,
-              endDate: LessThanOrEqual(today.add(90, 'day').toDate()),
-            },
-            relations: { apartment: true },
-          })
+        ? this.masters.activeEndingBy(
+            today.add(masterWarningDays, 'day').toDate(),
+          )
         : [],
       allowed(PERMISSIONS.ROOM_VIEW)
-        ? this.dataSource.getRepository(Room).find({
-            where: {
-              apartment: { status: Not(ApartmentStatus.CLOSED) },
-              status: RoomStatus.VACANT,
-              vacantSince: LessThanOrEqual(today.subtract(15, 'day').toDate()),
-            },
-            relations: { apartment: true },
-          })
+        ? this.properties.vacantSince(
+            this.dataSource.manager,
+            today.subtract(vacancyWarningDays, 'day').toDate(),
+          )
         : [],
       allowed(PERMISSIONS.LEASE_VIEW)
-        ? this.dataSource.getRepository(Lease).find({
-            where: {
-              occupiesRoom: true,
-              checkoutPlan: Raw(
-                (column) => `(${column}) ->> 'terminateDate' <= :today`,
-                {
-                  today: today.format('YYYY-MM-DD'),
-                },
-              ),
-            },
-            relations: { room: true, tenant: true },
-          })
+        ? this.leases.checkoutDueBy(today.format('YYYY-MM-DD'))
         : [],
       allowed(PERMISSIONS.BILL_VIEW)
         ? this.meterReadings.listTasks({
@@ -142,12 +101,12 @@ export class RemindersService {
     for (const lease of leases) {
       if (!lease.endDate) continue;
       const days = today.diff(startOfDay(lease.endDate), 'day') * -1;
-      if (days > 30) continue;
+      if (days > leaseWarningDays) continue;
       items.push({
         id: `lease-expiring-${lease.id}`,
         type: ReminderType.LEASE_EXPIRING,
         level: days <= 7 ? 2 : 1,
-        windowDays: days <= 7 ? 7 : 30,
+        windowDays: days <= 7 ? 7 : leaseWarningDays,
         title: `${lease.room.roomNo} · ${lease.tenant.name}`,
         description:
           days < 0
@@ -163,21 +122,9 @@ export class RemindersService {
     );
     const byApartment = new Map<string, Lease[]>();
     if (upcoming.length && allowed(PERMISSIONS.LEASE_VIEW)) {
-      const conflicts = await this.dataSource.getRepository(Lease).find({
-        where: {
-          room: {
-            apartmentId: In(upcoming.map((master) => master.apartmentId)),
-          },
-          occupiesRoom: true,
-        },
-        select: {
-          id: true,
-          endDate: true,
-          room: { id: true, roomNo: true, apartmentId: true },
-          tenant: { id: true, name: true },
-        },
-        relations: { room: true, tenant: true },
-      });
+      const conflicts = await this.leases.occupiedInApartments(
+        upcoming.map((master) => master.apartmentId),
+      );
       for (const lease of conflicts) {
         const group = byApartment.get(lease.room.apartmentId) ?? [];
         group.push(lease);
@@ -191,7 +138,7 @@ export class RemindersService {
         (lease) =>
           !lease.endDate ||
           !startOfDay(lease.endDate).isBefore(
-            startOfDay(master.endDate).subtract(90, 'day'),
+            startOfDay(master.endDate).subtract(masterWarningDays, 'day'),
             'day',
           ),
       );
@@ -199,7 +146,7 @@ export class RemindersService {
         id: `master-expiring-${master.id}`,
         type: ReminderType.MASTER_EXPIRING,
         level: days <= 30 ? 3 : 1,
-        windowDays: days <= 30 ? 30 : 90,
+        windowDays: days <= 30 ? 30 : masterWarningDays,
         title: `${master.apartment.name} · 拿房合同${days} 天后到期`,
         description: conflictingLeases.length
           ? `${conflictingLeases.length} 份下游合同需要先核对续租边界`

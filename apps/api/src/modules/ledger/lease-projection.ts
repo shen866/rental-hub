@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
 import { nextLeaseBillingDate } from '../leases/entities/rental-month';
 import { leaseFeesOn } from '../leases/entities/dated-lease-fees';
-import { datedTermOn } from '../../common/utils/dated-rates';
+import { datedTermOn } from '../../shared/dated-rates';
 import { monthKeyOf } from '../../common/utils/date.util';
 import { addMoney } from '../../common/utils/money.util';
 import { BillCategory } from '../bills/entities/receivable.types';

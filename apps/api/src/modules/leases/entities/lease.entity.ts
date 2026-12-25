@@ -1,10 +1,7 @@
 import { RentCycle } from '../../../shared/rent-cycle';
-import { datedTermOn } from '../../../common/utils/dated-rates';
+import { datedTermOn } from '../../../shared/dated-rates';
 import { roundMoney } from '../../../common/utils/money.util';
-import {
-  cycleMonthsOn,
-  cycleRentOn,
-} from '../../../common/utils/billing-cycle';
+import { cycleMonthsOn, cycleRentOn } from '../../../shared/billing-cycle';
 export { CYCLE_MONTHS, RentCycle } from '../../../shared/rent-cycle';
 import { RentChangeRecord } from '../../../shared/rent-change.dto';
 import { ManagementHandover } from '../../master-leases/entities/management-handover.entity';

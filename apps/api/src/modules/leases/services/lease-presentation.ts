@@ -4,7 +4,7 @@ import {
   businessToday,
   dateKeyOf,
 } from '../../../common/utils/date.util';
-import { datedTermOn } from '../../../common/utils/dated-rates';
+import { datedTermOn } from '../../../shared/dated-rates';
 import {
   type Lease,
   canVoidContract,

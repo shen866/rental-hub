@@ -1,3 +1,10 @@
+import {
+  lockMasterLeaseRow,
+  MasterLeaseQueryService,
+} from '../../master-leases';
+import { hidePasswordHash } from '../../identity';
+import { ExpenseItem } from '../entities/expense-item.entity';
+import { groupById } from '../../../common/utils/group-by-id';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import {
@@ -22,14 +29,9 @@ import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { startOfDay } from '../../../common/utils/date.util';
 import { addMoney, roundMoney } from '../../../common/utils/money.util';
 import { paginate } from '../../../common/utils/paginate';
-import {
-  allocateOldestFirst,
-  hidePasswordHash,
-} from '../../../common/utils/settlement.util';
+import { allocateOldestFirst } from './settlement.util';
 import { PaymentMethod } from '../../../shared/payment-method.enum';
 import { LandlordDepositService } from '../../deposit-accounts';
-import { MasterLeaseQueryService } from '../../master-leases';
-import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { Disbursement } from '../entities/disbursement.entity';
 import {
   Expense,
@@ -143,7 +145,6 @@ export class ExpensePaymentsService {
           : where,
         relations: {
           expense: {
-            items: true,
             apartment: true,
             masterLease: { apartment: true, landlord: true },
           },
@@ -154,7 +155,21 @@ export class ExpensePaymentsService {
       page,
       pageSize,
     );
+    const ids = [
+      ...new Set(
+        result.items.flatMap((row) => (row.expense ? [row.expense.id] : [])),
+      ),
+    ];
+    const details = ids.length
+      ? await this.dataSource.getRepository(ExpenseItem).find({
+          where: { expenseId: In(ids) },
+          order: { createdAt: 'ASC', id: 'ASC' },
+        })
+      : [];
+    const items = groupById(details, (item) => item.expenseId);
     for (const disbursement of result.items) {
+      if (disbursement.expense)
+        disbursement.expense.items = items.get(disbursement.expense.id) ?? [];
       hidePasswordHash(disbursement.paidBy);
     }
     return result;
@@ -263,7 +278,7 @@ export class ExpensePaymentsService {
     });
     if (!target) throw new NotFoundException('应付账单不存在');
     if (target.masterLeaseId)
-      await this.lockMasterLease(target.masterLeaseId, manager);
+      await lockMasterLeaseRow(manager, target.masterLeaseId);
     const replay = await this.replayRequest(
       request.requestId,
       request,
@@ -321,7 +336,7 @@ export class ExpensePaymentsService {
       });
       if (!targetExpense) throw new NotFoundException('应付账单不存在');
       if (targetExpense.masterLeaseId)
-        await this.lockMasterLease(targetExpense.masterLeaseId, manager);
+        await lockMasterLeaseRow(manager, targetExpense.masterLeaseId);
       // 父合同、应付、流水依次加锁，与付款及退房作废路径一致。
       const lockedExpense = await this.expenses(manager).findOne({
         where: { id: target.expenseId },
@@ -398,7 +413,7 @@ export class ExpensePaymentsService {
     }
     const masterLease = await this.masterLeaseQueries.findById(masterLeaseId);
     if (!masterLease) throw new NotFoundException('拿房合同不存在');
-    await this.lockMasterLease(masterLeaseId, manager);
+    await lockMasterLeaseRow(manager, masterLeaseId);
     const replay = await this.replayRequest(
       request.requestId,
       request,
@@ -470,13 +485,6 @@ export class ExpensePaymentsService {
 
   private disbursements(manager?: EntityManager) {
     return (manager ?? this.dataSource).getRepository(Disbursement);
-  }
-
-  private lockMasterLease(masterLeaseId: string, manager: EntityManager) {
-    return manager.getRepository(MasterLease).findOne({
-      where: { id: masterLeaseId },
-      lock: { mode: 'pessimistic_write' },
-    });
   }
 
   /** 按原账期顺序读取请求组，保证重放响应顺序与首次一致。 */
@@ -605,4 +613,18 @@ export class ExpensePaymentsService {
       manager,
     );
   }
+}
+
+export function masterPaymentSince(
+  manager: EntityManager,
+  masterLeaseId: string,
+  since: Date,
+) {
+  return manager.getRepository(Disbursement).findOne({
+    where: {
+      expense: { masterLeaseId },
+      createdAt: MoreThanOrEqual(since),
+    },
+    select: { id: true },
+  });
 }

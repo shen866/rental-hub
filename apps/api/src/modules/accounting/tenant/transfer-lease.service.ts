@@ -1,5 +1,5 @@
 import { addMoney, roundMoney } from '../../../common/utils/money.util';
-import { lockTransferLease } from '../../leases';
+import { leaseById, lockTransferLease } from '../../leases';
 import { settlementCashPermissions } from '../../identity/permissions.constants';
 import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
@@ -18,7 +18,7 @@ import {
   TransferSettlementPreviewDto,
 } from './transfer-lease.dto';
 import { SignTransferLeaseService } from './sign-transfer-lease.service';
-import { Room } from '../../apartments/entities/room.entity';
+import { roomWithApartment } from '../../apartments';
 import { lockRentableMasterLease } from '../../master-leases';
 
 @Injectable()
@@ -32,9 +32,7 @@ export class TransferLeaseService {
 
   /** 只在约定日到达后，按原房计租末日试算收退。 */
   async preview(leaseId: string, dto: TransferSettlementPreviewDto) {
-    const lease = await this.dataSource
-      .getRepository(Lease)
-      .findOneBy({ id: leaseId });
+    const lease = await leaseById(this.dataSource, leaseId);
     if (!lease) throw new NotFoundException('原租约不存在');
     this.assertDuePlan(lease, dto.handoverDate);
     const quote = await this.checkout.previewTransfer(
@@ -76,10 +74,7 @@ export class TransferLeaseService {
   ) {
     const result = await this.dataSource.transaction(async (manager) => {
       // 统一按上游合同→旧租约加锁，避免换房与合同编辑/续租形成反向锁序。
-      const targetRoom = await manager.getRepository(Room).findOne({
-        where: { id: dto.targetRoomId },
-        relations: { apartment: true },
-      });
+      const targetRoom = await roomWithApartment(manager, dto.targetRoomId);
       if (!targetRoom) throw new NotFoundException('目标房间不存在');
       const masterLeaseId = targetRoom.apartment?.currentMasterLeaseId;
       if (!masterLeaseId) {
@@ -108,7 +103,7 @@ export class TransferLeaseService {
           operatorId,
           manager,
         );
-        await this.charges.transfer(leaseId, renewal.leaseId, manager);
+        await this.charges.transfer(oldLease, renewal.leaseId, manager);
         return renewal.leaseId;
       };
       const checkout = await this.checkout.terminateInTransaction(

@@ -8,11 +8,13 @@ NestJS 11、TypeORM、PostgreSQL 16。先按[本地开发指南](../../docs/deve
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
 | [src/modules](src/modules)                                         | 各业务模块的控制器、服务、DTO 和实体。简单服务就近放置，多服务模块沿用 `services/`，按需划分 Data、写入和生命周期模块 |
 | [src/common](src/common)                                           | 装饰器、基础 DTO、过滤器、守卫、拦截器和通用工具                                                                      |
-| [src/shared](src/shared)                                           | 数据库模块、数值转换器和既有跨域共享词汇                                                                              |
+| [src/shared](src/shared)                                           | 数据库模块、数值转换器、计费周期、分段费率和出账重试                                                                  |
 | [src/config](src/config)                                           | 应用配置、数据库配置与启动校验                                                                                        |
 | [src/database](src/database)                                       | TypeORM 数据源、迁移、公寓授权和离线转换                                                                              |
 | [src/health](src/health) 与 [src/daily-billing](src/daily-billing) | 健康检查与每日出账任务                                                                                                |
 | [test](test) 与 [scripts](scripts)                                 | PostgreSQL 集成和 HTTP 测试、容器启动脚本                                                                             |
+
+跨域读取示例见[工单](src/modules/work-orders/work-orders.service.ts)使用的[成员查询](src/modules/identity/member-query.service.ts)和[物业查询](src/modules/apartments/property-query.service.ts)。[工作台租约查询](src/modules/workspace/workspace-leases.service.ts)按每栋公寓的授权组合租约和押金数据。[台账导出](src/modules/imports/exporters/system-data-export.ts)将同一事务的 `EntityManager` 传给各领域查询，按租约 ID 关联本次导出的费用和押金。
 
 ## 从路由到响应
 

@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { RoomStatus } from '../../apartments/entities/room.entity';
-import { MeterReadingTaskStatus } from '../../../common/utils/reading-task-status';
+import { MeterReadingTaskStatus } from '../utils/reading-task-status';
 
 /** 分表抄表任务（一条 = 一个租约的某一个应抄月份，水电合并为一条任务） */
 export class MeterReadingTaskDto {

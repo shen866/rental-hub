@@ -1,24 +1,26 @@
 import {
+  ForbiddenException,
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import {
+  hasPermission,
+  PERMISSIONS,
+  settlementCashPermissions,
+} from '../../identity/permissions.constants';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { requestRecordId } from '../../../shared/database/request-record';
 import { businessToday } from '../../../common/utils/date.util';
-import {
-  addMoney,
-  subMoney,
-  depositAvailable,
-} from '../../../common/utils/money.util';
-import { DepositService } from '../../deposit-accounts';
+import { depositAvailable, DepositService } from '../../deposit-accounts';
+import { addMoney, subMoney } from '../../../common/utils/money.util';
 import {
   Deposit,
   DepositType,
 } from '../../deposit-accounts/entities/deposit.entity';
 import { DepositTransactionType as Operation } from '../../deposit-accounts/entities/deposit-transaction.entity';
-import { isImportedLeaseManaged } from '../../leases';
+import { isImportedLeaseManaged, lockLeaseRow, leaseById } from '../../leases';
 import {
   canSettleLease,
   Lease,
@@ -42,12 +44,16 @@ export class RoomDepositsService {
     private readonly extras: ExtraBillsService,
     private readonly payments: PaymentsService,
   ) {}
-  async summary(id: string) {
-    const lease = await this.db.manager.findOneBy(Lease, { id });
+  async summary(id: string, grants: string[]) {
+    const lease = await leaseById(this.db.manager, id);
     if (!lease || !isImportedLeaseManaged(lease.importHandover))
       throw new NotFoundException('租约不存在');
     const { summary } = await this.read(this.db.manager, lease);
-    return summary;
+    if (hasPermission(grants, PERMISSIONS.DEPOSIT_VIEW)) return summary;
+    return {
+      monthlyRent: summary.monthlyRent,
+      totalDueAmount: summary.totalDueAmount,
+    };
   }
   /** 待收总额含押金，抵扣上限只包含已确认的非押金应收。 */
   private async read(m: EntityManager, lease: Lease, lock = false) {
@@ -91,14 +97,22 @@ export class RoomDepositsService {
     };
   }
   /** 租约锁下重验余额。资金、账单、核销和押金流水必须一起提交。 */
-  async post(id: string, dto: RoomDepositInputDto, actor: string) {
+  async post(
+    id: string,
+    dto: RoomDepositInputDto,
+    actor: string,
+    grants: string[],
+  ) {
+    const permissions = settlementCashPermissions(grants);
+    const allowed =
+      dto.type === Operation.CHARGE
+        ? permissions.canCollect
+        : permissions.canRefund;
+    if (!allowed) throw new ForbiddenException('无押金收退权限');
     if (dto.type === Operation.DEDUCT ? !!dto.method : !dto.method)
       throw new BadRequestException('请核对收付方式');
     await this.db.transaction(async (m) => {
-      const lease = await m.findOne(Lease, {
-        where: { id },
-        lock: { mode: 'pessimistic_write' },
-      });
+      const lease = await lockLeaseRow(m, id);
       if (!lease || !isImportedLeaseManaged(lease.importHandover))
         throw new NotFoundException('租约不存在');
       const key = await requestRecordId(m, 'room_deposits', dto.requestId);

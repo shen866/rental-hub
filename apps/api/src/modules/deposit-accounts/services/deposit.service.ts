@@ -1,11 +1,13 @@
-import { KeyRecord } from '../../leases/entities/key-record.entity';
+import { managedLeaseHandover, issuedKeyDepositIds } from '../../leases';
+import { groupById } from '../../../common/utils/group-by-id';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { DataSource, EntityManager, Raw } from 'typeorm';
+import { DataSource, EntityManager, In, Raw } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import {
+  depositAvailable,
   resolveDepositStatus,
   summarizeDepositTransactions,
-} from '../../../common/utils/deposit.util';
+} from './deposit.util';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { paginate } from '../../../common/utils/paginate';
 import { PaymentMethod } from '../../../shared/payment-method.enum';
@@ -50,7 +52,7 @@ export class DepositService {
 
   /** 收租客押金台账（分页；含租约房间/租客与流水） */
   async list(query: ListDepositsQueryDto): Promise<PaginatedResult<Deposit>> {
-    return paginate(
+    const page = await paginate(
       this.deposits(),
       {
         where: {
@@ -66,21 +68,26 @@ export class DepositService {
             : {}),
           ...(query.status ? { status: query.status } : {}),
           lease: {
-            importHandover: Raw(
-              (alias) =>
-                `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
-            ),
+            importHandover: managedLeaseHandover(),
           },
         },
         relations: {
           lease: { room: true, tenant: true },
-          transactions: true,
         },
-        order: { createdAt: 'DESC', transactions: { createdAt: 'ASC' } },
+        order: { createdAt: 'DESC', id: 'DESC' },
       },
       query.page,
       query.pageSize,
     );
+    if (!page.items.length) return page;
+    const transactions = await this.transactions().find({
+      where: { depositId: In(page.items.map((item) => item.id)) },
+      order: { createdAt: 'ASC', id: 'ASC' },
+    });
+    const grouped = groupById(transactions, (row) => row.depositId);
+    for (const item of page.items)
+      item.transactions = grouped.get(item.id) ?? [];
+    return page;
   }
 
   create(input: CreateDepositInput, manager?: EntityManager): Promise<Deposit> {
@@ -198,6 +205,13 @@ export class DepositService {
     );
   }
 
+  leaseHistory(leaseId: string) {
+    return this.deposits().find({
+      where: { leaseId },
+      relations: { transactions: true },
+    });
+  }
+
   findByLeaseId(leaseId: string, manager?: EntityManager): Promise<Deposit[]> {
     return this.deposits(manager).find({
       where: { leaseId },
@@ -252,19 +266,20 @@ export class DepositService {
   /** 收款退款/冲正前置检查：关联押金已退付、扣减或结转时拒绝，并按账单锁定押金行。 */
   async assertReversibleByBill(
     billId: string,
-    manager?: EntityManager,
+    manager: EntityManager,
   ): Promise<void> {
     const linkedDeposits = await this.deposits(manager).find({
       where: { billId },
       lock: { mode: 'pessimistic_write' },
     });
+    const issued = await issuedKeyDepositIds(
+      manager,
+      linkedDeposits
+        .filter((deposit) => deposit.type === DepositType.KEY)
+        .map((deposit) => deposit.id),
+    );
     for (const deposit of linkedDeposits) {
-      if (
-        deposit.type === DepositType.KEY &&
-        (await (manager ?? this.dataSource)
-          .getRepository(KeyRecord)
-          .existsBy({ depositId: deposit.id }))
-      )
+      if (issued.has(deposit.id))
         throw new BadRequestException('发放钥匙的押金请通过退还钥匙办理');
       if (deposit.refundedAmount > 0 || deposit.deductedAmount > 0)
         throw new BadRequestException(
@@ -434,4 +449,28 @@ export function transferDepositAccounts(
   return manager
     .getRepository(Deposit)
     .update({ leaseId: previousId }, { leaseId: successorId });
+}
+
+export async function roomDepositAvailable(
+  manager: EntityManager,
+  leaseId: string,
+) {
+  const room = await manager
+    .getRepository(Deposit)
+    .findOneBy({ leaseId, type: DepositType.ROOM });
+  return room ? depositAvailable(room) : 0;
+}
+
+export async function onlyUnfundedRoomDeposits(
+  manager: EntityManager,
+  leaseId: string,
+) {
+  const deposits = await manager.find(Deposit, {
+    where: { leaseId },
+    relations: { transactions: true },
+  });
+  return deposits.every(
+    (d) =>
+      d.type === DepositType.ROOM && !d.paidAmount && !d.transactions?.length,
+  );
 }

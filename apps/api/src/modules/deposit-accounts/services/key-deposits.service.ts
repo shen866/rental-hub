@@ -1,19 +1,19 @@
 import { requestRecordId } from '../../../shared/database/request-record';
 import {
+  keyHistory,
+  keyImportHandover,
+  keyRecordById,
   recordKeyHandover,
   linkKeyBill,
   reverseKeyHandover,
 } from '../../leases';
-import { Lease } from '../../leases/entities/lease.entity';
+
 import type { ImportHandover } from '../../leases/entities/import-handover';
 import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import {
-  addMoney,
-  depositAvailable,
-  subMoney,
-} from '../../../common/utils/money.util';
+import { depositAvailable } from './deposit.util';
+import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { Deposit, DepositType } from '../entities/deposit.entity';
 import { DepositTransactionType } from '../entities/deposit-transaction.entity';
 import {
@@ -38,18 +38,13 @@ export class KeyDepositsService {
 
   /** 汇总实际余额和数量，迁入押金缺少钥匙数量时显示未知。 */
   async snapshot(leaseId: string, manager: EntityManager) {
-    const records = await manager
-      .getRepository(KeyRecord)
-      .find({ where: { leaseId }, order: { createdAt: 'DESC', id: 'DESC' } });
+    const records = await keyHistory(manager, leaseId);
     const deposits = await this.deposits.findByLeaseId(leaseId, manager);
-    const lease = await manager.findOne(Lease, {
-      where: { id: leaseId },
-      select: { id: true, importHandover: true },
-    });
+    const handover = await keyImportHandover(manager, leaseId);
     return summarizeKeys(
       records,
       deposits.filter((deposit) => deposit.type === DepositType.KEY),
-      lease?.importHandover,
+      handover,
     );
   }
 
@@ -217,9 +212,7 @@ export class KeyDepositsService {
     input: KeyActionInput,
     manager: EntityManager,
   ) {
-    const record = await manager
-      .getRepository(KeyRecord)
-      .findOneBy({ id: recordId });
+    const record = await keyRecordById(manager, recordId);
     if (!record) return null;
     if (
       record.checkoutId ||

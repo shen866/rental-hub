@@ -1,3 +1,5 @@
+import { WorkspaceLeasesService } from './workspace-leases.service';
+import { PropertyDataModule } from '../apartments/property-data.module';
 import { Module } from '@nestjs/common';
 import { OperatingScopeModule } from '../operating-scope/operating-scope.module';
 import { RoomStateDataModule } from '../rental-properties/room-state-data.module';
@@ -9,12 +11,13 @@ import { WorkspaceService } from './workspace.service';
 
 @Module({
   imports: [
+    PropertyDataModule,
     OperatingScopeModule,
     RoomStateDataModule,
     LeaseDataModule,
     StatementDataModule,
   ],
   controllers: [WorkspaceController],
-  providers: [WorkspaceService, WorkspaceReader],
+  providers: [WorkspaceService, WorkspaceLeasesService, WorkspaceReader],
 })
 export class WorkspaceModule {}

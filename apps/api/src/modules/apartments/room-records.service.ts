@@ -1,3 +1,6 @@
+import { paginate, resolvePagination } from '../../common/utils/paginate';
+import type { ListRoomsQueryDto } from './dto/list-rooms-query.dto';
+import type { ListRoomOptionsQueryDto } from './dto/list-room-options-query.dto';
 import { presentRoom } from './services/room-presentation';
 import { WorkOrderAvailabilityService } from '../work-orders';
 import {
@@ -9,6 +12,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import {
   DataSource,
   EntityManager,
+  ILike,
+  type FindOperator,
   In,
   IsNull,
   Not,
@@ -129,5 +134,59 @@ export class RoomRecordsService {
       if (duplicates > 0) throw new ConflictException('房间号已存在');
     }
     await this.roomLifecycle.saveManualEdit(room, data);
+  }
+
+  protected managedRoomsPage(
+    query: ListRoomsQueryDto,
+    eligibleIds?: FindOperator<string>,
+  ) {
+    const filters = {
+      ...(eligibleIds ? { id: eligibleIds } : {}),
+      ...(query.apartmentId ? { apartmentId: query.apartmentId } : {}),
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.keyword ? { roomNo: ILike('%' + query.keyword + '%') } : {}),
+    };
+    return paginate(
+      this.roomsRepository,
+      {
+        where: [
+          { ...filters, importBatchId: IsNull() },
+          { ...filters, managedAt: Not(IsNull()) },
+        ],
+        relations: { apartment: true },
+        order: { createdAt: 'DESC', id: 'ASC' },
+      },
+      query.page,
+      query.pageSize,
+    );
+  }
+  protected managedRoomOptions(
+    query: ListRoomOptionsQueryDto,
+    eligibleIds?: FindOperator<string>,
+    manager?: EntityManager,
+  ) {
+    const { skip, take } = resolvePagination(query.page, query.pageSize);
+    const qb = (manager?.getRepository(Room) ?? this.roomsRepository)
+      .createQueryBuilder('room')
+      .innerJoinAndSelect('room.apartment', 'apartment')
+      .where('(room."importBatchId" IS NULL OR room."managedAt" IS NOT NULL)')
+      .orderBy('room.createdAt', 'DESC')
+      .addOrderBy('room.roomNo', 'ASC')
+      .addOrderBy('room.id', 'ASC');
+    if (query.roomId)
+      qb.andWhere('room.id = :roomId', { roomId: query.roomId });
+    if (query.apartmentId)
+      qb.andWhere('room."apartmentId" = :apartmentId', {
+        apartmentId: query.apartmentId,
+      });
+    if (query.status)
+      qb.andWhere('room.status = :status', { status: query.status });
+    if (query.keyword)
+      qb.andWhere('room."roomNo" ILIKE :roomNo', {
+        roomNo: `%${query.keyword}%`,
+      });
+
+    if (eligibleIds) qb.andWhere({ id: eligibleIds });
+    return qb.skip(skip).take(take).getManyAndCount();
   }
 }

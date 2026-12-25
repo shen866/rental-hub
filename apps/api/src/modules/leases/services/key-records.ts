@@ -1,4 +1,5 @@
-import { EntityManager, DeepPartial } from 'typeorm';
+import { Lease } from '../entities/lease.entity';
+import { EntityManager, DeepPartial, In } from 'typeorm';
 import { KeyRecord } from '../entities/key-record.entity';
 export function recordKeyHandover(
   manager: EntityManager,
@@ -20,4 +21,32 @@ export async function reverseKeyHandover(
   await manager
     .getRepository(KeyRecord)
     .update({ checkoutId }, { reversedAt: new Date() });
+}
+
+export function keyHistory(manager: EntityManager, leaseId: string) {
+  return manager
+    .getRepository(KeyRecord)
+    .find({ where: { leaseId }, order: { createdAt: 'DESC', id: 'DESC' } });
+}
+export function keyRecordById(manager: EntityManager, id: string) {
+  return manager.getRepository(KeyRecord).findOneBy({ id });
+}
+
+export async function issuedKeyDepositIds(
+  manager: EntityManager,
+  depositIds: string[],
+) {
+  if (!depositIds.length) return new Set<string>();
+  const rows = await manager.getRepository(KeyRecord).find({
+    select: { depositId: true },
+    where: { depositId: In(depositIds) },
+  });
+  return new Set(rows.map((row) => row.depositId));
+}
+export async function keyImportHandover(manager: EntityManager, id: string) {
+  const lease = await manager.findOne(Lease, {
+    where: { id },
+    select: { id: true, importHandover: true },
+  });
+  return lease?.importHandover;
 }

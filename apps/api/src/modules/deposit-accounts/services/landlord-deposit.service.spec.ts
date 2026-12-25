@@ -13,6 +13,7 @@ import {
 import { LandlordDepositService } from './landlord-deposit.service';
 
 type RepoMock = {
+  findAndCount: jest.Mock;
   find: jest.Mock;
   findOne: jest.Mock;
   create: jest.Mock;
@@ -21,6 +22,7 @@ type RepoMock = {
 };
 
 const createRepoMock = (): RepoMock => ({
+  findAndCount: jest.fn(),
   find: jest.fn(),
   findOne: jest.fn(),
   create: jest.fn((data) => data),
@@ -67,6 +69,44 @@ describe('LandlordDepositService', () => {
   });
 
   describe('create', () => {
+    it('先分页押金再补流水，保留主记录顺序和无流水的押金', async () => {
+      depositsRepo.findAndCount.mockResolvedValue([
+        [{ id: 'b' }, { id: 'a' }],
+        3,
+      ]);
+      const rows = [
+        { id: 't1', landlordDepositId: 'a' },
+        { id: 't2', landlordDepositId: 'a' },
+      ];
+      transactionsRepo.find.mockResolvedValue(rows);
+      const page = await service.list({ page: 1, pageSize: 2 });
+      expect(page).toEqual({
+        total: 3,
+        items: [
+          { id: 'b', transactions: [] },
+          { id: 'a', transactions: rows },
+        ],
+      });
+      const options = depositsRepo.findAndCount.mock.calls[0][0];
+      expect(options.relations).not.toHaveProperty('transactions');
+      expect(options.order).toEqual({ createdAt: 'DESC', id: 'DESC' });
+      expect(transactionsRepo.find).toHaveBeenCalledTimes(1);
+      expect(
+        transactionsRepo.find.mock.calls[0][0].where.landlordDepositId.value,
+      ).toEqual(['b', 'a']);
+      expect(transactionsRepo.find.mock.calls[0][0].order).toEqual({
+        paidAt: 'ASC',
+        id: 'ASC',
+      });
+    });
+    it('越界页保留总数且不查流水', async () => {
+      depositsRepo.findAndCount.mockResolvedValue([[], 3]);
+      expect(await service.list({ page: 3, pageSize: 2 })).toEqual({
+        total: 3,
+        items: [],
+      });
+      expect(transactionsRepo.find).not.toHaveBeenCalled();
+    });
     it('新建押金记录初始为 UNPAID', async () => {
       await service.create({
         masterLeaseId: 'ml1',

@@ -2,12 +2,8 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { EntityManager, Not } from 'typeorm';
 import { Lease } from '../../leases/entities/lease.entity';
 import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
-import { DepositService } from '../../deposit-accounts';
-import {
-  addMoney,
-  subMoney,
-  depositAvailable,
-} from '../../../common/utils/money.util';
+import { DepositService, depositAvailable } from '../../deposit-accounts';
+import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { Bill, BillAdjustmentType, BillStatus } from '../entities/bill.entity';
 import { BillCategory } from '../entities/receivable.types';
 import { BillDifferencesService } from './bill-differences.service';

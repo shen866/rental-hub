@@ -1,3 +1,5 @@
+import { LeaseQueryService } from '../leases';
+import { PropertyQueryService } from '../apartments';
 import {
   HttpException,
   Injectable,
@@ -10,14 +12,8 @@ import { ApartmentSessionService } from '../identity';
 import { hasPermission, PERMISSIONS } from '../identity/permissions.constants';
 import { User } from '../identity/entities/user.entity';
 import { BillsService, MeterReadingsService, StatementView } from '../bills';
-import { Lease } from '../leases/entities/lease.entity';
-import { Room, RoomStatus } from '../apartments/entities/room.entity';
-import type {
-  CardSummaryDto,
-  DashboardQueryDto,
-  LeaseCountDto,
-  RoomCountDto,
-} from './dashboard.dto';
+import { RoomStatus } from '../apartments/entities/room.entity';
+import type { CardSummaryDto, DashboardQueryDto } from './dashboard.dto';
 
 const readingWindowDays = 5;
 
@@ -26,6 +22,9 @@ export class DashboardService {
   private readonly logger = new Logger(DashboardService.name);
   constructor(
     private readonly db: DataSource,
+    private readonly properties: PropertyQueryService,
+    private readonly leases: LeaseQueryService,
+
     private readonly sessions: ApartmentSessionService,
     private readonly bills: BillsService,
     private readonly meters: MeterReadingsService,
@@ -64,10 +63,10 @@ export class DashboardService {
       throw new NotFoundException();
     const [rooms, leases, statements] = await Promise.all([
       hasPermission(permissions, PERMISSIONS.ROOM_VIEW)
-        ? this.rooms()
+        ? this.properties.roomCounts(this.db.manager)
         : undefined,
       hasPermission(permissions, PERMISSIONS.LEASE_VIEW)
-        ? this.leases()
+        ? this.leases.statusCounts()
         : undefined,
       hasPermission(permissions, PERMISSIONS.BILL_VIEW)
         ? this.bills.statementSummary(billingMonth)
@@ -92,14 +91,14 @@ export class DashboardService {
     };
     if (hasPermission(permissions, PERMISSIONS.ROOM_VIEW))
       await read('rooms', async () => {
-        const rooms = await this.rooms();
+        const rooms = await this.properties.roomCounts(this.db.manager);
         card.rooms = rooms.reduce((n, row) => n + row.count, 0);
         card.vacant =
           rooms.find((row) => row.status === RoomStatus.VACANT)?.count ?? 0;
       });
     if (hasPermission(permissions, PERMISSIONS.LEASE_VIEW))
       await read('leases', async () => {
-        card.plannedCheckouts = (await this.leases()).reduce(
+        card.plannedCheckouts = (await this.leases.statusCounts()).reduce(
           (n, row) => n + row.planned,
           0,
         );
@@ -119,43 +118,5 @@ export class DashboardService {
         ).total;
       });
     }
-  }
-
-  /** 仅统计已纳入管理的房间，范围与房间列表一致。 */
-  private rooms() {
-    const query = this.db
-      .getRepository(Room)
-      .createQueryBuilder('room')
-      .select('room.status', 'status')
-      .addSelect('COUNT(*)::int', 'count')
-      .where('(room."importBatchId" IS NULL OR room."managedAt" IS NOT NULL)')
-      .groupBy('room.status');
-    return query.getRawMany<RoomCountDto>();
-  }
-
-  /** 合同状态互斥，履约计划仅统计仍占用房间的租约。 */
-  private leases() {
-    const query = this.db
-      .getRepository(Lease)
-      .createQueryBuilder('lease')
-      .select('lease.status', 'status')
-      .addSelect('COUNT(*)::int', 'count')
-      .addSelect(
-        'COUNT(*) FILTER (WHERE lease."occupiesRoom")::int',
-        'occupied',
-      )
-      .addSelect(
-        'COUNT(*) FILTER (WHERE lease."occupiesRoom" AND EXISTS (SELECT FROM lease_checkout_plans p WHERE p."leaseId"=lease.id))::int',
-        'planned',
-      )
-      .addSelect(
-        'COUNT(*) FILTER (WHERE lease."occupiesRoom" AND EXISTS (SELECT FROM lease_transfer_plans p WHERE p."leaseId"=lease.id))::int',
-        'transfers',
-      )
-      .where(
-        `NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED')`,
-      )
-      .groupBy('lease.status');
-    return query.getRawMany<LeaseCountDto>();
   }
 }

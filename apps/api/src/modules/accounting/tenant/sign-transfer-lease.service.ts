@@ -1,18 +1,14 @@
-import { datedTermOn } from '../../../common/utils/dated-rates';
-import { rentChangesForVersion } from '../../leases/entities/lease.entity';
-import { MetersService } from '../../apartments';
 import {
+  lockLeaseRow,
   findManagedLease,
   createTransferContract,
   RenewLeaseDto,
   LeasesService,
 } from '../../leases';
-import { BadRequestException, Injectable } from '@nestjs/common';
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
-import { EntityManager } from 'typeorm';
-import { depositAvailable, subMoney } from '../../../common/utils/money.util';
+import { lockMasterLeaseRow } from '../../master-leases';
+import { datedTermOn } from '../../../shared/dated-rates';
 import {
+  rentChangesForVersion,
   Lease,
   LeaseStatus,
   RentCycle,
@@ -20,21 +16,24 @@ import {
   leaseRentOn,
   leaseDepositOn,
 } from '../../leases/entities/lease.entity';
+import { MetersService } from '../../apartments';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import { EntityManager } from 'typeorm';
+import { depositAvailable, DepositService } from '../../deposit-accounts';
+import { subMoney } from '../../../common/utils/money.util';
 import type { TransferLeaseDto } from './transfer-lease.dto';
 import {
   Deposit,
   DepositType,
 } from '../../deposit-accounts/entities/deposit.entity';
 import { DepositTransactionType } from '../../deposit-accounts/entities/deposit-transaction.entity';
-import { DepositService } from '../../deposit-accounts';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { BillingEngineService } from '../../bills';
 import { RoomLifecycleService } from '../../rental-properties';
-import {
-  EFFECTIVE_MASTER_LEASE_STATUSES,
-  MasterLease,
-} from '../../master-leases/entities/master-lease.entity';
+import { EFFECTIVE_MASTER_LEASE_STATUSES } from '../../master-leases/entities/master-lease.entity';
 
 dayjs.extend(utc);
 
@@ -108,22 +107,16 @@ export class SignTransferLeaseService {
       rentCycle: RentCycle.MONTHLY,
       ...terms,
     });
-    const currentMasterLease = await manager
-      .getRepository(MasterLease)
-      .findOne({
-        where: { id: masterLease.id },
-        lock: { mode: 'pessimistic_write' },
-      });
+    const currentMasterLease = await lockMasterLeaseRow(
+      manager,
+      masterLease.id,
+    );
     if (
       !currentMasterLease ||
       !EFFECTIVE_MASTER_LEASE_STATUSES.includes(currentMasterLease.status)
     )
       throw new BadRequestException('上游拿房合同状态已变化，请刷新后重试');
-    const repo = manager.getRepository(Lease);
-    const current = await repo.findOne({
-      where: { id: oldLease.id },
-      lock: { mode: 'pessimistic_write' },
-    });
+    const current = await lockLeaseRow(manager, oldLease.id);
     if (
       !current ||
       current.status === LeaseStatus.ACTIVE ||

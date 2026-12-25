@@ -1,9 +1,11 @@
-import { LandlordDepositService } from '../../deposit-accounts';
 import {
-  cycleMonthsOn,
-  cycleRentOn,
-} from '../../../common/utils/billing-cycle';
-import { datedTermOn } from '../../../common/utils/dated-rates';
+  lockMasterLeaseRow,
+  MasterLeaseLifecycleService,
+  MasterLeaseQueryService,
+} from '../../master-leases';
+import { LandlordDepositService } from '../../deposit-accounts';
+import { cycleMonthsOn, cycleRentOn } from '../../../shared/billing-cycle';
+import { datedTermOn } from '../../../shared/dated-rates';
 import {
   businessDateStart,
   businessToday,
@@ -13,7 +15,7 @@ import {
 import {
   runBillingTarget,
   pendingBillingAttempts,
-} from '../../../common/utils/billing-attempt';
+} from '../../../shared/billing-attempt';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   Between,
@@ -40,10 +42,6 @@ import {
   type MasterLeaseEscalation,
   type MasterLeaseRentPeriod,
 } from '../../master-leases/entities/master-lease.entity';
-import {
-  MasterLeaseLifecycleService,
-  MasterLeaseQueryService,
-} from '../../master-leases';
 import { ExpenseItem, ExpenseCategory } from '../entities/expense-item.entity';
 import {
   Expense,
@@ -80,6 +78,20 @@ type RentReconciliation = {
  */
 @Injectable()
 export class ExpenseEngineService {
+  /** 更正合同时包含已删除的原始租金期，排除后续调整单。 */
+  contractRentPeriods(manager: EntityManager, masterLeaseId: string) {
+    return manager.getRepository(Expense).find({
+      withDeleted: true,
+      select: { id: true, periodStart: true },
+      where: [ExpenseBillKind.RENT, IsNull()].map((billKind) => ({
+        masterLeaseId: masterLeaseId,
+        source: ExpenseSource.CONTRACT,
+        adjustsExpenseId: IsNull(),
+        billKind,
+      })),
+    });
+  }
+
   constructor(
     private readonly dataSource: DataSource,
     private readonly paymentsService: ExpensePaymentsService,
@@ -587,10 +599,7 @@ export class ExpenseEngineService {
       );
     }
     const manager = options.manager;
-    const masterLease = await manager.getRepository(MasterLease).findOne({
-      where: { id: masterLeaseId },
-      lock: { mode: 'pessimistic_write' },
-    });
+    const masterLease = await lockMasterLeaseRow(manager, masterLeaseId);
     if (!masterLease || !this.isExpenseBillable(masterLease)) {
       return { expenseIds: [] };
     }

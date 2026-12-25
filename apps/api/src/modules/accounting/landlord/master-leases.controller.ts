@@ -13,7 +13,16 @@ import { User } from '../../identity/entities/user.entity';
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { ApartmentExitDto, ExitImpactDto } from './apartment-exit.dto';
-import { ApartmentManagementService } from '../../master-leases';
+import {
+  ApartmentManagementService,
+  ListMasterLeasesQueryDto,
+  MasterLeaseExpiringResponseDto,
+  MasterLeaseAmendmentDto,
+  UpdateMasterLeaseAmendmentDto,
+  SignMasterLeaseDto,
+  MasterLeasesService,
+  MasterLeaseQueryService,
+} from '../../master-leases';
 import {
   Body,
   Controller,
@@ -37,21 +46,12 @@ import { RequirePermissions } from '../../../common/decorators/require-permissio
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../../identity/permissions.constants';
 import {
-  ListMasterLeasesQueryDto,
-  MasterLeaseExpiringResponseDto,
-  MasterLeaseAmendmentDto,
-  UpdateMasterLeaseAmendmentDto,
-  SignMasterLeaseDto,
-  MasterLeasesService,
-} from '../../master-leases';
-import {
   LandlordDepositDetailDto,
   LandlordDepositService,
 } from '../../deposit-accounts';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { SignMasterLeaseService } from './sign-master-lease.service';
 
-import { ManagementHandoverService } from './management-handover.service';
 import { ManagementHandover } from '../../master-leases/entities/management-handover.entity';
 
 /** 拿房合同接口（查看需 master_lease:view，操作需 master_lease:manage） */
@@ -63,7 +63,7 @@ export class MasterLeasesController {
     private readonly changes: MasterLeaseChangesService,
     private readonly deletion: OperatingRecordDeletionService,
     private readonly apartmentManagement: ApartmentManagementService,
-    private readonly management: ManagementHandoverService,
+    private readonly masterLeaseQueries: MasterLeaseQueryService,
     private readonly masterLeasesService: MasterLeasesService,
     private readonly signMasterLeaseService: SignMasterLeaseService,
     private readonly landlordDepositService: LandlordDepositService,
@@ -81,7 +81,7 @@ export class MasterLeasesController {
   @RequirePermissions(PERMISSIONS.MASTER_LEASE_VIEW)
   @ApiOkResponse({ type: ManagementHandover })
   getHandover(@Param('id', ParseUUIDPipe) id: string) {
-    return this.management.get(id);
+    return this.masterLeaseQueries.handover(id);
   }
 
   @Get()

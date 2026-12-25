@@ -1,3 +1,5 @@
+import { leaseStatesByRef } from '../../leases';
+import { selectedApartment, apartmentNameCandidates } from '../../apartments';
 import { businessContext } from '../../../shared/database/business-context';
 import { ImportModelService } from './import-model.service';
 import { assist, remember } from '../smart/assistant';
@@ -12,8 +14,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Apartment } from '../../apartments/entities/apartment.entity';
-import { DataSource, EntityManager, In, Raw } from 'typeorm';
+import { DataSource, EntityManager, Raw } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { businessToday } from '../../../common/utils/date.util';
 import { paginate } from '../../../common/utils/paginate';
@@ -25,7 +26,7 @@ import {
 import { standardFeeRates } from '../billing/apartment-lease-defaults';
 import { monthlyFeesSchema } from '../billing/lease-fees';
 import { migrationReview } from '../workbook/migration-review';
-import { Lease, LeaseStatus } from '../../leases/entities/lease.entity';
+import { LeaseStatus } from '../../leases/entities/lease.entity';
 import { BatchReviewDto, ResolveMissingRoomDto } from '../dto/batch-review.dto';
 import { SaveMappingDto } from '../dto/workbook-preview.dto';
 import { migrationSheets } from '../sheets/migration-sheets';
@@ -401,7 +402,7 @@ export class ImportsService {
               },
             ]
           : scope,
-        order: { createdAt: 'DESC' },
+        order: { createdAt: 'DESC', id: 'DESC' },
       },
       query.page,
       query.pageSize,
@@ -425,10 +426,7 @@ export class ImportsService {
     );
     const lookup = refs.filter((ref): ref is string => !!ref);
     const existing = lookup.length
-      ? await this.dataSource.getRepository(Lease).find({
-          select: { ref: true, status: true },
-          where: { ref: In(lookup) },
-        })
+      ? await leaseStatesByRef(this.dataSource, lookup)
       : [];
     const states = new Map(existing.map((lease) => [lease.ref, lease.status]));
     const invalid = new Set(
@@ -476,7 +474,7 @@ export class ImportsService {
 
     const apartment = rows.apartments[0];
     if (apartment?.apartmentName) {
-      const matches = await this.findByApartmentName(
+      const matches = await apartmentNameCandidates(
         this.dataSource.manager,
         apartment.apartmentName,
       );
@@ -973,9 +971,7 @@ export class ImportsService {
     const apartment = rows.apartments[0];
     const scope = businessContext.getStore();
     if (!scope) throw new BadRequestException('请先进入公寓');
-    const selected = await manager
-      .getRepository(Apartment)
-      .findOneByOrFail({ id: scope.apartmentId });
+    const selected = await selectedApartment(manager, scope.apartmentId);
     const code = workbookApartmentCode(rows);
     if (
       (apartment?.apartmentName &&
@@ -997,16 +993,6 @@ export class ImportsService {
         code ??
         (apartment ? 'GY-' + selected.id.replaceAll('-', '') : undefined),
     );
-  }
-
-  private findByApartmentName(manager: EntityManager, name: string) {
-    return manager.getRepository(Apartment).find({
-      select: { id: true, name: true, address: true, code: true },
-      where: {
-        name: Raw((alias) => `LOWER(${alias}) = LOWER(:name)`, { name }),
-      },
-      take: 2,
-    });
   }
 
   /** 所有工作表解析完成后统一校验字段、跨表关联与在库业务状态；草稿和提交复用。 */

@@ -1,7 +1,5 @@
-import dayjs from 'dayjs';
-import { Any, Between, DataSource, In, IsNull, Not, Raw } from 'typeorm';
-import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
-import { operatingReceiptEntriesSql } from '../bills';
+import type { DataSource } from 'typeorm';
+import { issuedPeriodBillIds, operatingReceiptEntriesSql } from '../bills';
 
 // 汇总和脱敏明细共用现金口径。仅使用经营金额，不读取姓名、联系方式、备注或凭证。
 // 三个入口均以 $2、$3 传入现金时间区间。先限定当期再物化，避免统计滞后时按每间房重复扫描收款和分摊。
@@ -22,11 +20,6 @@ export const operatingCashSql = `
  UNION ALL
  SELECT "apartmentId","terminatedAt",false,"exitExpense",id,id,'master' FROM master_leases`;
 
-/** 先找当期整单的费用编号，避免为每张历史费用读取整单。日期参数仅由调用处绑定。 */
-function issuedInPeriod(start: string, end: string) {
-  return `SELECT i."billId" FROM bill_statements s JOIN bill_statement_items i ON i."statementId"=s.id WHERE s."dueDate">=${start} AND s."dueDate"<${end}`;
-}
-
 // 月结与工作台共用到期日、抵扣及减免口径。
 export const progressSql = `WITH tenant_leases AS (
         SELECT l.id,r."apartmentId" FROM leases l JOIN rooms r ON r.id=l."roomId" WHERE r."apartmentId"=ANY($1::uuid[]) AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=l.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))
@@ -37,7 +30,7 @@ export const progressSql = `WITH tenant_leases AS (
         LEFT JOIN bill_statements s ON s.id=i."statementId"
         WHERE b.category <> 'DEPOSIT' AND b."deletedAt" IS NULL AND b.status NOT IN ('VOID','UNVERIFIED') AND b."confirmedAmount" > 0
           AND ((COALESCE(b."dueDate",b."billingCycleStart") >= $4 AND COALESCE(b."dueDate",b."billingCycleStart") < $5)
-               OR b.id IN (${issuedInPeriod('$4', '$5')}))
+               OR b.id IN (${issuedPeriodBillIds}))
           AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") >= $4
           AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") < $5
       ), bill_amounts AS (
@@ -60,65 +53,6 @@ export type VacancyDay = {
   vacant: boolean;
   share: string | null;
 };
-
-/** 预计应收按费用周期去重，收入按整单交租日归期。跨月时任一命中都必须保留。 */
-export function monthlyBills(
-  roomIds: string[],
-  start: Date,
-  end: Date,
-  manager: Pick<DataSource, 'query' | 'getRepository'>,
-) {
-  const scope = {
-    source: In([
-      BillSource.INITIAL,
-      BillSource.PERIODIC,
-      BillSource.EXTRA,
-      BillSource.SETTLEMENT,
-      BillSource.HISTORY,
-    ]),
-    status: Not(In([BillStatus.VOID, BillStatus.UNVERIFIED])),
-    lease: { roomId: Any(roomIds) },
-  };
-  const month = Between(start, dayjs.utc(end).subtract(1, 'day').toDate());
-  return manager.getRepository(Bill).find({
-    select: {
-      id: true,
-      leaseId: true,
-      source: true,
-      status: true,
-      name: true,
-      category: true,
-      periodStart: true,
-      billingCycleStart: true,
-      dueDate: true,
-      totalAmount: true,
-      confirmedAmount: true,
-      paidAmount: true,
-      lease: { id: true, roomId: true },
-      issuance: { billId: true, statement: { id: true, dueDate: true } },
-    },
-    where: [
-      { ...scope, periodStart: month },
-      // 单房已有租约索引缩小范围，直接匹配关联日期，避免枚举整栋当期账单。
-      roomIds.length === 1
-        ? { ...scope, issuance: { statement: { dueDate: month } } }
-        : {
-            ...scope,
-            id: Raw(
-              (alias) =>
-                `${alias} IN (${issuedInPeriod(':periodStart', ':periodEnd')})`,
-              {
-                periodStart: start.toISOString().slice(0, 10),
-                periodEnd: end.toISOString().slice(0, 10),
-              },
-            ),
-          },
-      { ...scope, dueDate: month },
-      { ...scope, dueDate: IsNull(), billingCycleStart: month },
-    ],
-    relations: { lease: true, issuance: { statement: true } },
-  });
-}
 
 /** 按经营日取当日房态、有效拿房合同和分摊；未留存的历史区间返回未知。 */
 export async function vacancyRows(

@@ -1,5 +1,20 @@
+import { groupById } from '../../../common/utils/group-by-id';
+import {
+  billsForExport,
+  serviceChargesForExport,
+  rentMonthStart,
+} from '../../bills';
+import {
+  tenantDepositsForExport,
+  landlordDepositsForExport,
+  summarizeKeys,
+  depositAvailable,
+} from '../../deposit-accounts';
+import { expensesForExport } from '../../expenses';
+import { activeContractsForExport } from '../../master-leases';
+import { occupiedLeasesForExport, keyRecordsForExport } from '../../leases';
+import { roomsForExport, latestReadingsForExport } from '../../apartments';
 import { exportedBillingMonth } from '../billing/billing-month';
-import { summarizeKeys } from '../../deposit-accounts';
 import { KeyRecord } from '../../leases/entities/key-record.entity';
 import {
   openingBillChoices,
@@ -11,10 +26,9 @@ import { FEE_FIELDS } from '../billing/lease-fees';
 import { LeaseCharge } from '../../bills/entities/lease-charge.entity';
 import { LeaseFeeCategory } from '../../leases/entities/lease-fee.entity';
 import { isNetworkFee } from '../../leases/entities/network-fee';
-import { rentMonthStart } from '../../bills';
-import { In, IsNull, type EntityManager } from 'typeorm';
+import { type EntityManager } from 'typeorm';
 import { businessToday, dateKeyOf } from '../../../common/utils/date.util';
-import { addMoney, depositAvailable } from '../../../common/utils/money.util';
+import { addMoney } from '../../../common/utils/money.util';
 import { MeterType } from '../../apartments/entities/meter.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import { Bill, BillStatus } from '../../bills/entities/bill.entity';
@@ -32,10 +46,7 @@ import {
   TRANSFER_OUT_STAGES,
   CYCLE_MONTHS,
 } from '../../leases/entities/lease.entity';
-import {
-  MasterLease,
-  MasterLeaseStatus,
-} from '../../master-leases/entities/master-lease.entity';
+import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { LandlordDeposit } from '../../deposit-accounts/entities/landlord-deposit.entity';
 import { ROOM_IMPORT_STATUSES } from '../sheets/operation-import-columns';
 import type { MigrationBatchRows } from '../types/migration-batch.type';
@@ -52,13 +63,7 @@ export async function loadMigrationRows(
   manager: EntityManager,
   today = businessToday(),
 ): Promise<MigrationBatchRows> {
-  const contracts = (
-    await manager.find(MasterLease, {
-      where: { status: MasterLeaseStatus.ACTIVE },
-      relations: { apartment: true, landlord: true },
-      order: { id: 'ASC' },
-    })
-  ).filter(
+  const contracts = (await activeContractsForExport(manager)).filter(
     (c) =>
       c.apartment.currentMasterLeaseId === c.id &&
       dateKeyOf(c.startDate) <= today &&
@@ -66,69 +71,21 @@ export async function loadMigrationRows(
   );
   const ids = contracts.map((c) => c.id);
   const apartments = contracts.map((c) => c.apartmentId);
-  const leases = await manager.find(Lease, {
-    where: {
-      masterLeaseId: In(ids),
-      occupiesRoom: true,
-    },
-    relations: { room: true, tenant: true, fees: true, deposits: true },
-    order: { ref: 'ASC' },
-  });
+  const leases = await occupiedLeasesForExport(manager, ids);
   const leaseIds = leases.map((l) => l.id);
-  const charges = await manager.findBy(LeaseCharge, {
-    leaseId: In(leaseIds),
-  });
-  const keys = await manager.findBy(KeyRecord, { leaseId: In(leaseIds) });
-  const rooms = await manager.find(Room, {
-    where: { apartmentId: In(apartments) },
-    order: { apartmentId: 'ASC', roomNo: 'ASC' },
-  });
-  const deposits = await manager.findBy(LandlordDeposit, {
-    masterLeaseId: In(ids),
-  });
-  const bills = await manager.find(Bill, {
-    where: {
-      leaseId: In(leaseIds),
-      status: In([
-        BillStatus.UNPAID,
-        BillStatus.PARTIAL,
-        BillStatus.PENDING,
-        BillStatus.PAID,
-      ]),
-    },
-    order: { id: 'ASC' },
-  });
-  const expenses = await manager.find(Expense, {
-    where: [
-      {
-        masterLeaseId: In(ids),
-        status: In([ExpenseStatus.UNPAID, ExpenseStatus.PAID]),
-      },
-      {
-        apartmentId: In(apartments),
-        masterLeaseId: IsNull(),
-        source: ExpenseSource.MANUAL,
-        status: In([ExpenseStatus.UNPAID, ExpenseStatus.PAID]),
-      },
-    ],
-    relations: { items: true },
-    order: { id: 'ASC' },
-  });
-  const readings = await manager
-    .getRepository(MeterReading)
-    .createQueryBuilder('r')
-    .innerJoinAndSelect('r.meter', 'meter')
-    .where('r.leaseId IN (:...leaseIds)', {
-      leaseIds: leaseIds.length ? leaseIds : [null],
-    })
-    .innerJoin('r.lease', 'readingLease')
-    .andWhere('r.month <= GREATEST(:today, readingLease.startDate)', { today })
-    .distinctOn(['r.leaseId', 'meter.type'])
-    .orderBy('r.leaseId')
-    .addOrderBy('meter.type')
-    .addOrderBy('r.month', 'DESC')
-    .addOrderBy('r.id', 'DESC')
-    .getMany();
+  // 费用和押金都是一对多，分开批量读取以免相乘。
+  const byLease = groupById(
+    await tenantDepositsForExport(manager, leaseIds),
+    (deposit) => deposit.leaseId,
+  );
+  for (const lease of leases) lease.deposits = byLease.get(lease.id) ?? [];
+  const charges = await serviceChargesForExport(manager, leaseIds);
+  const keys = await keyRecordsForExport(manager, leaseIds);
+  const rooms = await roomsForExport(manager, apartments);
+  const deposits = await landlordDepositsForExport(manager, ids);
+  const bills = await billsForExport(manager, leaseIds);
+  const expenses = await expensesForExport(manager, ids, apartments);
+  const readings = await latestReadingsForExport(manager, leaseIds, today);
   return migrationRows(
     contracts,
     rooms,

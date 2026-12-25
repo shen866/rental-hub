@@ -1,4 +1,3 @@
-import { businessToday } from '../../../common/utils/date.util';
 import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import {
   RentChangePreviewDto,
@@ -8,7 +7,6 @@ import { OperatingRecordDeletionService } from '../../rental-properties';
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { LeaseAccountQueryService } from './lease-account-query.service';
 import { VoidLeaseService } from '../void-lease.service';
-import { checkoutRentPeriod } from '../../leases/entities/rental-month';
 import { LeaseChangesService } from './lease-changes.service';
 import {
   EditLeaseDto,
@@ -23,7 +21,6 @@ import {
   RenewalPreviewDto,
   RenewLeaseService,
 } from '../../leases';
-import { LeaseContractSide } from '../../leases/entities/lease-contract.entity';
 import {
   Body,
   Controller,
@@ -47,10 +44,7 @@ import {
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
-import {
-  hasPermission,
-  PERMISSIONS,
-} from '../../identity/permissions.constants';
+import { PERMISSIONS } from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import {
   InitialRentDto,
@@ -108,37 +102,8 @@ export class LeasesController {
   @RequirePermissions(PERMISSIONS.LEASE_VIEW)
   @ApiOkResponse({ type: LeaseDetailResponseDto })
   @ApiNotFoundResponse({ description: '租约不存在' })
-  async getById(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: User,
-  ) {
-    const lease = await this.leasesService.getById(id);
-    if (
-      !hasPermission(
-        user.role?.permissions ?? [],
-        PERMISSIONS.MASTER_LEASE_VIEW,
-      )
-    )
-      lease.contracts = lease.contracts?.filter(
-        (item) => item.side === LeaseContractSide.TENANT,
-      );
-    return presentLease({
-      ...lease,
-      ...(await this.changes.transferDetails(lease)),
-      transferDefaults: lease.plannedTransferDate
-        ? presentLease(
-            lease,
-            lease.plannedTransferDate < businessToday()
-              ? businessToday()
-              : lease.plannedTransferDate,
-          )
-        : undefined,
-      canEdit: await this.changes.canEdit(lease),
-      billingDates: this.changes.billingDates(lease),
-      checkoutRentPeriod: lease.checkoutPlan
-        ? checkoutRentPeriod(lease, lease.checkoutPlan.terminateDate)
-        : undefined,
-    });
+  getById(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
+    return this.leasesService.detail(id, user.role?.permissions ?? []);
   }
 
   @Post(':id/amendments/preview')

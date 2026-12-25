@@ -1,7 +1,6 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { DataSource, In, Not } from 'typeorm';
+import { Injectable } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { BillsService } from '../bills';
-import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
 import { LeasesService } from '../leases';
 
 @Injectable()
@@ -15,24 +14,7 @@ export class VoidLeaseService {
   async void(id: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const lease = await this.leases.lockForVoid(manager, id);
-      const repository = manager.getRepository(Bill);
-      const contractBills = {
-        leaseId: id,
-        source: In([BillSource.INITIAL, BillSource.PERIODIC]),
-      };
-      if (await repository.existsBy({ ...contractBills, paidAmount: Not(0) }))
-        throw new BadRequestException('已发生首款核销，请先冲正后再作废');
-      const bills = await repository.findBy({
-        ...contractBills,
-        status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
-      });
-      for (const bill of bills)
-        await this.billsService.void(
-          bill.id,
-          null,
-          '管理员作废待首款租约',
-          manager,
-        );
+      await this.billsService.voidInitialContractBills(manager, id);
       await this.leases.finishVoid(manager, lease);
     });
   }

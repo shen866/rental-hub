@@ -1,5 +1,9 @@
-import { voidInspection } from '../../inspections';
-import { DepositService, KeyDepositsService } from '../../deposit-accounts';
+import { InspectionQueryService, voidInspection } from '../../inspections';
+import {
+  landlordSettlementSince,
+  DepositService,
+  KeyDepositsService,
+} from '../../deposit-accounts';
 import { LeaseLifecycleService } from '../../leases';
 import { SettlementBillService, type DepositBillSnapshot } from '../../bills';
 import {
@@ -7,15 +11,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, In, MoreThanOrEqual, Not } from 'typeorm';
-import { ApartmentManagementService } from '../../master-leases';
-import { RoomLifecycleService } from '../../rental-properties';
-import { MasterLeaseLifecycleService } from '../../master-leases';
+import { DataSource, EntityManager, Not } from 'typeorm';
 import {
-  LandlordDepositTransaction,
-  LandlordDepositTransactionType,
-} from '../../deposit-accounts/entities/landlord-deposit-transaction.entity';
-import { Disbursement } from '../../expenses/entities/disbursement.entity';
+  ApartmentManagementService,
+  MasterLeaseLifecycleService,
+} from '../../master-leases';
+import { RoomLifecycleService } from '../../rental-properties';
+import { masterPaymentSince } from '../../expenses';
 import {
   Checkout,
   CheckoutStatus,
@@ -30,6 +32,7 @@ import { assertCheckoutManage, CheckoutAccess } from './checkout-access';
 export class CheckoutVoidService {
   constructor(
     private readonly dataSource: DataSource,
+    private readonly inspections: InspectionQueryService,
     private readonly deposits: DepositService,
     private readonly leaseLifecycle: LeaseLifecycleService,
     private readonly settlementBills: SettlementBillService,
@@ -49,18 +52,7 @@ export class CheckoutVoidService {
   ) {
     await this.dataSource.transaction(async (manager) => {
       // 锁定验收单后再校验，避免重复作废。
-      const checkout = await manager.getRepository(Checkout).findOne({
-        select: {
-          id: true,
-          leaseId: true,
-          masterLeaseId: true,
-          status: true,
-          createdAt: true,
-          settlementBillIds: true,
-        },
-        where: { id },
-        lock: { mode: 'pessimistic_write' },
-      });
+      const checkout = await this.inspections.lockForVoid(manager, id);
       if (!checkout) throw new NotFoundException('验收单不存在');
       assertCheckoutManage(checkout, access);
       if (checkout.leaseId && checkout.status !== CheckoutStatus.SETTLED)
@@ -177,27 +169,16 @@ export class CheckoutVoidService {
     checkout: Checkout,
     manager: EntityManager,
   ) {
-    const occurredAt = MoreThanOrEqual(checkout.createdAt);
-    const disbursement = await manager.getRepository(Disbursement).findOne({
-      where: {
-        expense: { masterLeaseId: checkout.masterLeaseId! },
-        createdAt: occurredAt,
-      },
-      select: { id: true },
-    });
-    const depositTransaction = await manager
-      .getRepository(LandlordDepositTransaction)
-      .findOne({
-        where: {
-          landlordDeposit: { masterLeaseId: checkout.masterLeaseId! },
-          type: In([
-            LandlordDepositTransactionType.DEDUCT,
-            LandlordDepositTransactionType.RECOVER,
-          ]),
-          createdAt: occurredAt,
-        },
-        select: { id: true },
-      });
+    const disbursement = await masterPaymentSince(
+      manager,
+      checkout.masterLeaseId!,
+      checkout.createdAt,
+    );
+    const depositTransaction = await landlordSettlementSince(
+      manager,
+      checkout.masterLeaseId!,
+      checkout.createdAt,
+    );
     if (disbursement || depositTransaction)
       throw new BadRequestException('本次退房已发生付款或押金清算，不能作废');
   }

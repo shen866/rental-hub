@@ -1,4 +1,4 @@
-import { dateKeyOf } from './date.util';
+import { dateKeyOf } from '../common/utils/date.util';
 
 /** 查找截至业务日已生效且明确约定了该字段的最新值。 */
 export function datedTermOn<K extends string, T>(

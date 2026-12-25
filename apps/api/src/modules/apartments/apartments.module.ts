@@ -1,3 +1,4 @@
+import { MeterReading } from './entities/meter-reading.entity';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { WorkOrderAvailabilityDataModule } from '../work-orders/work-order-availability-data.module';
@@ -12,7 +13,7 @@ import { PropertyRoomRecords } from './services/property-room-records';
 @Module({
   imports: [
     WorkOrderAvailabilityDataModule,
-    TypeOrmModule.forFeature([Apartment, Room, Meter]),
+    TypeOrmModule.forFeature([Apartment, Room, Meter, MeterReading]),
   ],
   providers: [
     ApartmentsService,

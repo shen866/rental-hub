@@ -1,22 +1,27 @@
-import { sniffFileContentType } from '../../../common/utils/file-signature';
 import {
-  openingBillChoices,
-  payableItemLabels,
-} from '../../../shared/opening-bill-categories';
-import {
+  ForbiddenException,
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import {
+  hasPermission,
+  PERMISSIONS,
+} from '../../identity/permissions.constants';
+import { sniffFileContentType } from '../../../common/utils/file-signature';
+import {
+  openingBillChoices,
+  payableItemLabels,
+} from '../../../shared/opening-bill-categories';
 import { requestRecordId } from '../../../shared/database/request-record';
 import { DataSource, EntityManager } from 'typeorm';
-import { ManagementHandover } from '../../master-leases/entities/management-handover.entity';
-import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import {
-  Apartment,
-  ApartmentStatus,
-} from '../../apartments/entities/apartment.entity';
+  hasManagementHandover,
+  contractInApartment,
+} from '../../master-leases';
+import { lockApartmentForRead } from '../../apartments';
+import { ApartmentStatus } from '../../apartments/entities/apartment.entity';
 import {
   Expense,
   ExpenseBillKind,
@@ -173,8 +178,14 @@ export class ManualExpensesService {
   async create(
     input: ManualExpenseDto,
     operatorId: string,
+    grants: string[],
     file?: Express.Multer.File,
   ) {
+    if (
+      input.paid !== false &&
+      !hasPermission(grants, PERMISSIONS.DISBURSEMENT_PAY)
+    )
+      throw new ForbiddenException('登记已付款支出需要登记付款权限');
     if (
       file &&
       (!file.mimetype.startsWith('image/') ||
@@ -284,10 +295,11 @@ export class ManualExpensesService {
       };
       const keepContract =
         expense.masterLeaseId &&
-        (await manager.getRepository(MasterLease).existsBy({
-          id: expense.masterLeaseId,
-          apartmentId: input.apartmentId,
-        }));
+        (await contractInApartment(
+          manager,
+          expense.masterLeaseId,
+          input.apartmentId,
+        ));
       const after = {
         ...expense,
         ...this.values(input),
@@ -345,31 +357,10 @@ export class ManualExpensesService {
   private async validate(manager: EntityManager, input: ManualExpenseDto) {
     if (!input.expenseCategory.trim())
       throw new BadRequestException('支出分类必填');
-    // 公寓概览是只读视图，先在底表锁住档案和经营关系。
-    await manager.query('SELECT id FROM apartments WHERE id=$1 FOR SHARE', [
-      input.apartmentId,
-    ]);
-    await manager.query(
-      'SELECT "apartmentId" FROM apartment_management WHERE "apartmentId"=$1 FOR SHARE',
-      [input.apartmentId],
-    );
-    const apartment = await manager
-      .getRepository(Apartment)
-      .findOneBy({ id: input.apartmentId });
+    const apartment = await lockApartmentForRead(manager, input.apartmentId);
     if (!apartment) throw new BadRequestException('公寓不存在');
     if (apartment.status === ApartmentStatus.CLOSED) {
-      const archived = await manager
-        .getRepository(ManagementHandover)
-        .createQueryBuilder('archive')
-        .innerJoin(
-          MasterLease,
-          'contract',
-          'contract.id = archive.masterLeaseId',
-        )
-        .where('contract.apartmentId = :apartmentId', {
-          apartmentId: apartment.id,
-        })
-        .getExists();
+      const archived = await hasManagementHandover(manager, apartment.id);
       if (archived)
         throw new BadRequestException('公寓已交割，不能新增经营支出');
     }

@@ -1,4 +1,5 @@
-import { leaseDepositOn } from '../../leases/entities/lease.entity';
+import { leaseById } from '../../leases';
+import { leaseDepositOn, Lease } from '../../leases/entities/lease.entity';
 import {
   billingMonthsOn,
   checkoutRentPeriod,
@@ -11,24 +12,21 @@ import {
 } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { DataSource, EntityManager, In, Not, LessThanOrEqual } from 'typeorm';
-import {
-  Deposit,
-  DepositType,
-} from '../../deposit-accounts/entities/deposit.entity';
+import { DataSource, EntityManager } from 'typeorm';
+import { roomDepositAvailable } from '../../deposit-accounts';
 import {
   addMoney,
   roundMoney,
   subMoney,
-  depositAvailable,
 } from '../../../common/utils/money.util';
 import { MeterType } from '../../apartments/entities/meter.entity';
-import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
 import {
   BillCategory,
   ReceivableDraft,
 } from '../../bills/entities/receivable.types';
 import {
+  rentSettlementBills,
+  lastContractRent,
   MeterReadingsService,
   unusedAdvance,
   calculateSettledRent,
@@ -37,7 +35,6 @@ import {
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import { startOfDay } from '../../../common/utils/date.util';
 import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
-import { Lease } from '../../leases/entities/lease.entity';
 import { validateRentSettlement } from './rent-settlement-rules';
 import type { SettlementItemsResult } from './checkout-settlement.types';
 
@@ -53,7 +50,7 @@ export class RentSettlementService {
   /** 查询原租约两块表的尾期计费依据；试算不补账也不登记抄表。 */
   async transferUtilityContext(leaseId: string, date: string) {
     const manager = this.dataSource.manager;
-    const lease = await manager.getRepository(Lease).findOneBy({ id: leaseId });
+    const lease = await leaseById(manager, leaseId);
     if (!lease) throw new NotFoundException('租约不存在');
     const terminateDate = startOfDay(date).toDate();
     return this.utilityContext(lease, terminateDate, manager);
@@ -85,10 +82,7 @@ export class RentSettlementService {
       terminateDate,
       manager,
     );
-    const roomDeposit = await manager
-      .getRepository(Deposit)
-      .findOneBy({ leaseId, type: DepositType.ROOM });
-    const available = roomDeposit ? depositAvailable(roomDeposit) : 0;
+    const available = await roomDepositAvailable(manager, leaseId);
     const desired =
       dto.roomDepositAmount ??
       leaseDepositOn(lease, startOfDay(terminateDate).add(1, 'day').toDate());
@@ -260,69 +254,59 @@ export class RentSettlementService {
     checkoutId?: string,
     dailyPeriod?: ReturnType<typeof checkoutRentPeriod>,
   ) {
-    const bills = await manager.getRepository(Bill).find({
-      where: {
-        leaseId: lease.id,
-        status: Not(In([BillStatus.VOID, BillStatus.WRITTEN_OFF])),
-      },
-
-      order: { billingCycleStart: 'ASC' },
-    });
-
+    const bills = await rentSettlementBills(manager, lease.id);
     const rentItems: Array<Partial<ReceivableDraft>> = [];
     let rentAdjustmentAmount = 0;
-    for (const bill of bills) {
-      for (const item of [bill].filter(
-        (entry) =>
-          entry.category === BillCategory.RENT &&
-          !unusedAdvance(entry, terminateDate) &&
-          !entry.adjustmentCheckoutId &&
-          !entry.adjustmentType,
-      )) {
-        const periodAmount = rentBillAmount(item, bills);
-        const days =
-          startOfDay(item.periodEnd).diff(startOfDay(item.periodStart), 'day') +
-          1;
-        const occupied =
-          startOfDay(terminateDate).diff(startOfDay(item.periodStart), 'day') +
-          1;
-        const target = dto.moveOutOn
-          ? roundMoney(
-              (periodAmount * Math.max(0, Math.min(days, occupied))) / days,
-            )
-          : calculateSettledRent({
-              leaseStart: lease.billingAnchorDate ?? lease.startDate,
-              periodStart: item.periodStart,
-              cycleMonths: billingMonthsOn(lease, item.periodStart),
-              periodAmount,
-              terminateDate,
-              dailyStart: dailyPeriod?.startDate,
-              dailyRent: dto.dailyRent,
-            });
-        const delta = subMoney(target, periodAmount);
-        if (delta === 0) continue;
-        rentAdjustmentAmount = addMoney(rentAdjustmentAmount, delta);
-        rentItems.push({
-          category: BillCategory.RENT,
-          name:
-            dto.rentSettlementMode === RentSettlementMode.DAILY
-              ? '转日租租金调整'
-              : dto.moveOutOn
-                ? '换房按实际天数结算'
-                : '按完整月结算调整',
-          amount: delta,
-          periodStart: item.periodStart,
-          periodEnd: terminateDate,
-          adjustmentCheckoutId: checkoutId,
-          adjustsBillId: item.id,
-          note:
-            dto.rentSettlementMode === RentSettlementMode.DAILY
-              ? `本周期已住 ${dailyPeriod?.occupiedDays} 天，日租 ${dto.dailyRent} 元，退租日计费；本期应收 ${target} 元`
-              : dto.moveOutOn
-                ? `换房按实际入住天数折算，本期应收 ${target} 元`
-                : `已入住月份按完整月收租；本期应收 ${target} 元`,
-        });
-      }
+    for (const item of bills) {
+      if (
+        item.category !== BillCategory.RENT ||
+        unusedAdvance(item, terminateDate) ||
+        item.adjustmentCheckoutId ||
+        item.adjustmentType
+      )
+        continue;
+      const periodAmount = rentBillAmount(item, bills);
+      const days =
+        startOfDay(item.periodEnd).diff(startOfDay(item.periodStart), 'day') +
+        1;
+      const occupied =
+        startOfDay(terminateDate).diff(startOfDay(item.periodStart), 'day') + 1;
+      const target = dto.moveOutOn
+        ? roundMoney(
+            (periodAmount * Math.max(0, Math.min(days, occupied))) / days,
+          )
+        : calculateSettledRent({
+            leaseStart: lease.billingAnchorDate ?? lease.startDate,
+            periodStart: item.periodStart,
+            cycleMonths: billingMonthsOn(lease, item.periodStart),
+            periodAmount,
+            terminateDate,
+            dailyStart: dailyPeriod?.startDate,
+            dailyRent: dto.dailyRent,
+          });
+      const delta = subMoney(target, periodAmount);
+      if (delta === 0) continue;
+      rentAdjustmentAmount = addMoney(rentAdjustmentAmount, delta);
+      rentItems.push({
+        category: BillCategory.RENT,
+        name:
+          dto.rentSettlementMode === RentSettlementMode.DAILY
+            ? '转日租租金调整'
+            : dto.moveOutOn
+              ? '换房按实际天数结算'
+              : '按完整月结算调整',
+        amount: delta,
+        periodStart: item.periodStart,
+        periodEnd: terminateDate,
+        adjustmentCheckoutId: checkoutId,
+        adjustsBillId: item.id,
+        note:
+          dto.rentSettlementMode === RentSettlementMode.DAILY
+            ? `本周期已住 ${dailyPeriod?.occupiedDays} 天，日租 ${dto.dailyRent} 元，退租日计费；本期应收 ${target} 元`
+            : dto.moveOutOn
+              ? `换房按实际入住天数折算，本期应收 ${target} 元`
+              : `已入住月份按完整月收租；本期应收 ${target} 元`,
+      });
     }
 
     return { rentItems, rentAdjustmentAmount };
@@ -334,16 +318,7 @@ export class RentSettlementService {
     terminateDate: Date,
     manager: EntityManager,
   ): Promise<Date> {
-    const lastBill = await manager.getRepository(Bill).findOne({
-      where: {
-        leaseId: lease.id,
-        status: Not(BillStatus.VOID),
-        source: In([BillSource.INITIAL, BillSource.PERIODIC]),
-        category: BillCategory.RENT,
-        billingCycleStart: LessThanOrEqual(terminateDate),
-      },
-      order: { billingCycleStart: 'DESC' },
-    });
+    const lastBill = await lastContractRent(manager, lease.id, terminateDate);
     const leaseStart = dayjs.utc(lease.startDate).startOf('day');
     const candidates = [leaseStart.toDate()];
     if (lastBill)

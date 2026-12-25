@@ -1,4 +1,4 @@
-import { datedTermOn } from '../../../common/utils/dated-rates';
+import { datedTermOn } from '../../../shared/dated-rates';
 import {
   businessToday,
   startOfDay,
@@ -9,6 +9,8 @@ import {
   canSettleLease,
   monthlyLeaseAmount,
   leaseRentOn,
+  Lease,
+  LeaseStatus,
 } from '../entities/lease.entity';
 import {
   BadRequestException,
@@ -18,7 +20,6 @@ import {
 import { DataSource, EntityManager } from 'typeorm';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { isImportedLeaseManaged } from '../entities/import-handover';
 import { RenewLeaseDto } from '../dto/renew-lease.dto';
 import { LeasesService } from './leases.service';

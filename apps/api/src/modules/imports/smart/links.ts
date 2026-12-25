@@ -1,8 +1,7 @@
+import { leaseLinkCandidates } from '../../leases';
+import { apartmentLinkCandidates, roomLinkCandidates } from '../../apartments';
 /** 在同一公寓范围中核对房间、租约与账单，生成必须由操作人确认的关联快照。 */
-import { Raw, In, type EntityManager } from 'typeorm';
-import { Apartment } from '../../apartments/entities/apartment.entity';
-import { Room } from '../../apartments/entities/room.entity';
-import { Lease } from '../../leases/entities/lease.entity';
+import type { EntityManager } from 'typeorm';
 import type { MigrationBatchRows } from '../types/migration-batch.type';
 import { workbookApartmentCode } from '../workbook/apartment-workbook';
 import { fingerprint } from './reader';
@@ -15,25 +14,7 @@ export async function inspectLinks(
 ) {
   const name = rows.apartments[0]?.apartmentName;
   const code = workbookApartmentCode(rows);
-  const where = name
-    ? { name: Raw((a) => 'LOWER(' + a + ')=LOWER(:name)', { name }) }
-    : code
-      ? { code: Raw((a) => 'LOWER(' + a + ')=LOWER(:code)', { code }) }
-      : undefined;
-  const matches = where
-    ? await manager.getRepository(Apartment).find({
-        where,
-        take: 2,
-        select: {
-          id: true,
-          code: true,
-          name: true,
-          address: true,
-          updatedAt: true,
-          currentMasterLeaseId: true,
-        },
-      })
-    : [];
+  const matches = await apartmentLinkCandidates(manager, name, code);
   const [apt] = matches;
   const issues: string[] = [];
   if (matches.length > 1 || (!name && matches.length !== 1))
@@ -51,24 +32,13 @@ export async function inspectLinks(
   ];
   const rooms =
     apt && numbers.length
-      ? await manager.getRepository(Room).find({
-          where: { apartmentId: apt.id, roomNo: In(numbers) },
-          select: { id: true, roomNo: true, status: true, updatedAt: true },
-          order: { id: 'ASC' },
-        })
+      ? await roomLinkCandidates(manager, apt.id, numbers)
       : [];
   const leases = rooms.length
-    ? await manager.getRepository(Lease).find({
-        where: { roomId: In(rooms.map((r) => r.id)) },
-        select: {
-          id: true,
-          roomId: true,
-          tenantId: true,
-          status: true,
-          updatedAt: true,
-        },
-        order: { id: 'ASC' },
-      })
+    ? await leaseLinkCandidates(
+        manager,
+        rooms.map((r) => r.id),
+      )
     : [];
   const links = [
     apt

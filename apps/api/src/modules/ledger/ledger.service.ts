@@ -1,38 +1,27 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import dayjs from 'dayjs';
+import { monthlyBills, operatingReceiptEntriesSql } from '../bills';
+import { landlordDepositHistory } from '../deposit-accounts';
+import { operatingExpenses, ExpenseEngineService } from '../expenses';
+import { retainedBookingDeposits } from '../bookings';
+import { contractsByApartment } from '../master-leases';
+import { leasesOverlappingPeriod, isImportedLeaseManaged } from '../leases';
 import {
-  And,
-  Any,
-  Between,
-  DataSource,
-  In,
-  IsNull,
-  LessThan,
-  MoreThanOrEqual,
-  Not,
-  Or,
-} from 'typeorm';
+  reportingRooms,
+  reportingRoom,
+  reportingApartment,
+  reportingApartments,
+  requireApartment,
+} from '../apartments';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { hasPermission, PERMISSIONS } from '../identity/permissions.constants';
 import { businessContext } from '../../shared/database/business-context';
 import { resolvePagination } from '../../common/utils/paginate';
 import type { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { businessToday, businessDateStart } from '../../common/utils/date.util';
 import { addMoney } from '../../common/utils/money.util';
-import { Booking } from '../bookings/entities/booking.entity';
 import { Apartment } from '../apartments/entities/apartment.entity';
-import { Room } from '../apartments/entities/room.entity';
-import { operatingReceiptEntriesSql } from '../bills';
 import { DepositTransactionType } from '../deposit-accounts/entities/deposit-transaction.entity';
-import { Lease, LegacyLeaseStage } from '../leases/entities/lease.entity';
-import { isImportedLeaseManaged } from '../leases';
-import {
-  Expense,
-  ExpenseSource,
-  ExpenseStatus,
-} from '../expenses/entities/expense.entity';
-import { ExpenseEngineService } from '../expenses';
-import { LandlordDeposit } from '../deposit-accounts/entities/landlord-deposit.entity';
-import { MasterLease } from '../master-leases/entities/master-lease.entity';
+import { LegacyLeaseStage } from '../leases/entities/lease.entity';
 import { readFlows } from './flows';
 import type { FlowQueryDto } from './dto/flow.dto';
 import type { JournalEntryDto } from './dto/ledger-response.dto';
@@ -42,12 +31,7 @@ import type {
 } from './dto/ledger-response.dto';
 import { calculateSnapshot } from './ledger-snapshot';
 import { resolvePeriod, overlapsPeriod } from './ledger-period';
-import {
-  monthlyBills,
-  vacancyRows,
-  operatingCashSql,
-  progressSql,
-} from './ledger-queries';
+import { vacancyRows, operatingCashSql, progressSql } from './ledger-queries';
 
 /** 只归集属于本次查询公寓范围的经营记录。 */
 function groupByApartment<T>(
@@ -77,9 +61,7 @@ export class LedgerService {
   }
   /** 毛利按经营费用归期，收付进度按到期单据归期，现金流水按上海发生月归期。 */
   async apartmentPeriod(apartmentId: string, period: string) {
-    const apartment = await this.dataSource.getRepository(Apartment).findOne({
-      where: { id: apartmentId },
-    });
+    const apartment = await reportingApartment(this.dataSource, apartmentId);
     if (!apartment) throw new NotFoundException('公寓不存在');
     const [row] = await this.apartmentRows([apartment], period);
     return row;
@@ -87,9 +69,7 @@ export class LedgerService {
 
   /** 单元级经营下钻；上游费用按房间分摊比例计算。 */
   async roomPeriod(roomId: string, period: string) {
-    const room = await this.dataSource.getRepository(Room).findOne({
-      where: { id: roomId },
-    });
+    const room = await reportingRoom(this.dataSource, roomId);
     if (!room) throw new NotFoundException('房间不存在');
     const [snapshot] = await this.snapshots([room.apartmentId], period, roomId);
     const { cashStart, cashEnd } = resolvePeriod(period);
@@ -143,7 +123,7 @@ export class LedgerService {
 
   /** 批量核算各公寓，再按相同的金额精度汇总。 */
   async overview(period: string) {
-    const apartments = await this.dataSource.getRepository(Apartment).find();
+    const apartments = await reportingApartments(this.dataSource);
     const rows = await this.apartmentRows(apartments, period);
     return {
       period,
@@ -191,9 +171,7 @@ export class LedgerService {
     if (!scope) throw new NotFoundException();
     const { start, end, cashStart, cashEnd } = resolvePeriod(period);
     return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
-      const apt = await manager.findOneByOrFail(Apartment, {
-        id: scope.apartmentId,
-      });
+      const apt = await requireApartment(manager, scope.apartmentId);
       const [totals] = await this.apartmentRows([apt], period, manager);
       const entries = await manager.query<JournalEntryDto[]>(
         `
@@ -308,34 +286,15 @@ export class LedgerService {
     roomId?: string,
     manager: Pick<DataSource, 'query' | 'getRepository'> = this.dataSource,
   ) {
-    const apartmentId = Any(ids);
     const { start, end, cashEnd } = resolvePeriod(period);
     const today = businessDateStart();
-    const allRooms = await manager.getRepository(Room).find({
-      select: {
-        id: true,
-        apartmentId: true,
-        importBatchId: true,
-        managedAt: true,
-        status: true,
-        createdAt: true,
-        shareRatio: !!roomId,
-      },
-      where: { apartmentId, ...(roomId ? { id: roomId } : {}) },
-    });
+    const allRooms = await reportingRooms(manager, ids, roomId);
     const managedRooms = allRooms.filter(
       (room) => !room.importBatchId || room.managedAt,
     );
     const roomIds = managedRooms.map((room) => room.id);
     const leases = (
-      await manager.getRepository(Lease).find({
-        where: {
-          room: { apartmentId, ...(roomId ? { id: roomId } : {}) },
-          startDate: LessThan(end),
-          endDate: Or(IsNull(), MoreThanOrEqual(start)),
-        },
-        relations: { fees: true },
-      })
+      await leasesOverlappingPeriod(manager, ids, start, end, roomId)
     ).filter(
       (lease) =>
         (!lease.legacyStage ||
@@ -346,10 +305,7 @@ export class LedgerService {
           ].includes(lease.legacyStage)) &&
         isImportedLeaseManaged(lease.importHandover),
     );
-    const allMasters = await manager.getRepository(MasterLease).find({
-      where: { apartmentId },
-      order: { createdAt: 'DESC' },
-    });
+    const allMasters = await contractsByApartment(manager, ids);
     const masterLeases = allMasters.filter((master) =>
       overlapsPeriod(master.startDate, master.endDate, start, end),
     );
@@ -359,42 +315,16 @@ export class LedgerService {
       : [];
     // 定金在到期日终成为收入，实收仍归原收款月份。签约转款已归租约账单。
     const retainedDeposits = roomIds.length
-      ? await manager.getRepository(Booking).find({
-          select: { roomId: true, depositAmount: true },
-          where: {
-            roomId: In(roomIds),
-            depositAmount: Not(IsNull()),
-            refundedAt: IsNull(),
-            paymentId: IsNull(),
-            checkInDate: And(
-              Between(
-                dayjs.utc(start).subtract(1, 'day').format('YYYY-MM-DD'),
-                dayjs.utc(end).subtract(2, 'day').format('YYYY-MM-DD'),
-              ),
-              LessThan(businessToday()),
-            ),
-          },
-        })
+      ? await retainedBookingDeposits(
+          manager,
+          roomIds,
+          start,
+          end,
+          businessToday(),
+        )
       : [];
-    const expenses = await manager.getRepository(Expense).find({
-      where: [
-        {
-          status: Not(ExpenseStatus.VOID),
-          source: In([ExpenseSource.CONTRACT, ExpenseSource.MANUAL]),
-          masterLease: { apartmentId },
-        },
-        {
-          status: Not(ExpenseStatus.VOID),
-          source: ExpenseSource.MANUAL,
-          apartmentId,
-        },
-      ],
-      relations: { items: true },
-    });
-    const landlordDeposits = await manager.getRepository(LandlordDeposit).find({
-      where: { masterLease: { apartmentId } },
-      relations: { transactions: true },
-    });
+    const expenses = await operatingExpenses(manager, ids);
+    const landlordDeposits = await landlordDepositHistory(manager, ids);
     const vacancies = masterLeases.length
       ? await vacancyRows(ids, roomId, start, end, today, manager)
       : [];

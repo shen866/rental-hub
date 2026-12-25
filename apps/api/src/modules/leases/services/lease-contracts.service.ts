@@ -1,5 +1,6 @@
 import { sniffFileContentType } from '../../../common/utils/file-signature';
 import {
+  ForbiddenException,
   BadRequestException,
   Injectable,
   NotFoundException,
@@ -52,8 +53,12 @@ export class LeaseContractsService {
   async upload(
     leaseId: string,
     side: LeaseContractSide,
-    file: Express.Multer.File,
+    canManageLandlord: boolean,
+    file?: Express.Multer.File,
   ): Promise<LeaseContractResponseDto> {
+    if (side === LeaseContractSide.LANDLORD && !canManageLandlord)
+      throw new ForbiddenException('需要拿房合同管理权限');
+    if (!file) throw new BadRequestException('请选择要上传的合同影像');
     this.assertFileValid(file);
     return this.leasesRepository.manager.transaction(async (manager) => {
       const lease = await manager.getRepository(Lease).findOne({

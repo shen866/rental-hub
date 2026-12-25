@@ -1,3 +1,4 @@
+import { lockMasterLeaseRow } from './lock-master-lease';
 import {
   insertMasterLease,
   type MasterLeaseTerms,
@@ -98,10 +99,7 @@ export class MasterLeaseLifecycleService {
     apartmentId: string;
     restoredMasterLease: MasterLease;
   }> {
-    const masterLease = await manager.getRepository(MasterLease).findOne({
-      where: { id: masterLeaseId },
-      lock: { mode: 'pessimistic_write' },
-    });
+    const masterLease = await lockMasterLeaseRow(manager, masterLeaseId);
     if (!masterLease) {
       throw new NotFoundException('拿房合同不存在，无法作废退房');
     }

@@ -1,3 +1,4 @@
+import { InspectionQueryService } from '../src/modules/inspections';
 import { ApartmentManagement1797552000000 } from '../src/database/migrations/1797552000000-ApartmentManagement';
 import { randomUUID } from 'node:crypto';
 import type { EntityManager, QueryRunner } from 'typeorm';
@@ -262,7 +263,10 @@ describe('停机迁移的七项数据库约束', () => {
         [active, historical, checkout],
       );
     });
-    const service = new CheckoutQueryService(AppDataSource);
+    const service = new CheckoutQueryService(
+      AppDataSource,
+      new InspectionQueryService(AppDataSource),
+    );
     const list = await service.list({ leaseId: a.lease }, CHECKOUT_ALL_ACCESS);
     expect(list.items.find((row) => row.id === checkout)?.settlement?.id).toBe(
       active,

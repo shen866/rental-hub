@@ -1,14 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import {
-  Raw,
-  EntityManager,
-  FindOptionsWhere,
-  ILike,
-  IsNull,
-  Not,
-} from 'typeorm';
-import { startOfDay } from '../../common/utils/date.util';
-import { paginate, resolvePagination } from '../../common/utils/paginate';
+import { Raw, EntityManager } from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import {
   RoomRecordsService,
@@ -45,6 +36,16 @@ function rentalPeriod(query: ListRoomOptionsQueryDto) {
   };
 }
 
+function rentableIds(query: ListRoomOptionsQueryDto, blockedIds: string[]) {
+  if (!query.availableFrom) return undefined;
+  return Raw<string>(
+    (id) =>
+      availableRoomSql(id) +
+      (blockedIds.length ? ' AND ' + id + ' NOT IN (:...blockedIds)' : ''),
+    { ...rentalPeriod(query), blockedIds },
+  );
+}
+
 @Injectable()
 export class RoomsService extends RoomRecordsService {
   /** 批量附加租务预订状态，保留房间原有展示字段。 */
@@ -67,44 +68,11 @@ export class RoomsService extends RoomRecordsService {
   }
   /** 分页返回出租与维护状态，签约选房时排除影响出租的未完成工单范围。 */
   async list(query: ListRoomsQueryDto): Promise<PaginatedResult<Room>> {
-    const periodBlockedRooms = query.availableFrom
-      ? await this.workOrderAvailability.blockedRoomIds(
-          startOfDay(query.availableFrom).toDate(),
-          startOfDay(query.availableTo ?? query.availableFrom).toDate(),
-        )
-      : [];
-    const where: FindOptionsWhere<Room>[] = [
-      { importBatchId: IsNull() },
-      { managedAt: Not(IsNull()) },
-    ].map((visibility) => ({
-      ...visibility,
-      ...(query.availableFrom
-        ? {
-            id: Raw<string>(
-              (id) =>
-                availableRoomSql(id) +
-                (periodBlockedRooms.length
-                  ? ` AND ${id} NOT IN (:...periodBlockedRooms)`
-                  : ''),
-              { ...rentalPeriod(query), periodBlockedRooms },
-            ),
-          }
-        : {}),
-      ...(query.apartmentId ? { apartmentId: query.apartmentId } : {}),
-      ...(query.status ? { status: query.status } : {}),
-      ...(query.keyword ? { roomNo: ILike(`%${query.keyword}%`) } : {}),
-    }));
-    const result = await paginate(
-      this.roomsRepository,
-      {
-        where,
-        relations: { apartment: true },
-        order: { createdAt: 'DESC', id: 'ASC' },
-      },
-      query.page,
-      query.pageSize,
-    );
     const blockedIds = await this.workOrderAvailability.blockedRoomIds();
+    const result = await this.managedRoomsPage(
+      query,
+      rentableIds(query, blockedIds),
+    );
     return {
       ...result,
       items: await this.withBookingFlags(
@@ -118,42 +86,12 @@ export class RoomsService extends RoomRecordsService {
     query: ListRoomOptionsQueryDto,
     manager?: EntityManager,
   ): Promise<PaginatedResult<RoomOptionDto>> {
-    const { skip, take } = resolvePagination(query.page, query.pageSize);
-    const qb = (manager?.getRepository(Room) ?? this.roomsRepository)
-      .createQueryBuilder('room')
-      .innerJoinAndSelect('room.apartment', 'apartment')
-      .where('(room."importBatchId" IS NULL OR room."managedAt" IS NOT NULL)')
-      .orderBy('room.createdAt', 'DESC')
-      .addOrderBy('room.roomNo', 'ASC')
-      .addOrderBy('room.id', 'ASC');
-    if (query.roomId)
-      qb.andWhere('room.id = :roomId', { roomId: query.roomId });
-    if (query.apartmentId)
-      qb.andWhere('room."apartmentId" = :apartmentId', {
-        apartmentId: query.apartmentId,
-      });
-    if (query.status)
-      qb.andWhere('room.status = :status', { status: query.status });
-    if (query.keyword)
-      qb.andWhere('room."roomNo" ILIKE :roomNo', {
-        roomNo: `%${query.keyword}%`,
-      });
-    const blockedIds = await this.workOrderAvailability.blockedRoomIds(
-      query.availableFrom
-        ? startOfDay(query.availableFrom).toDate()
-        : undefined,
-      query.availableTo
-        ? startOfDay(query.availableTo).toDate()
-        : query.availableFrom
-          ? startOfDay(query.availableFrom).toDate()
-          : undefined,
+    const blockedIds = await this.workOrderAvailability.blockedRoomIds(manager);
+    const [rooms, total] = await this.managedRoomOptions(
+      query,
+      rentableIds(query, blockedIds),
       manager,
     );
-    if (query.availableFrom)
-      qb.andWhere(availableRoomSql('room.id'), rentalPeriod(query));
-    if (query.availableFrom && blockedIds.length)
-      qb.andWhere('room.id NOT IN (:...blockedIds)', { blockedIds });
-    const [rooms, total] = await qb.skip(skip).take(take).getManyAndCount();
     return {
       total,
       items: (await this.withBookingFlags(rooms, manager)).map((room) => ({

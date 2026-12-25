@@ -6,7 +6,8 @@ import {
 import { DataSource, EntityManager } from 'typeorm';
 import { businessToday, dateKeyOf } from '../../../common/utils/date.util';
 import { RoomsService } from '../../rental-properties';
-import { Room, RoomStatus } from '../../apartments/entities/room.entity';
+import { lockTransferRoom } from '../../apartments';
+import { RoomStatus } from '../../apartments/entities/room.entity';
 import { LeaseTransferPlanDto } from '../dto/lease-transfer-plan.dto';
 import { Lease, canSettleLease } from '../entities/lease.entity';
 import { isImportedLeaseManaged } from '../entities/import-handover';
@@ -42,11 +43,7 @@ export class LeaseTransferPlansService {
         throw new BadRequestException('换房日不能晚于原租约到期日');
       if (lease.roomId === plan.targetRoomId)
         throw new BadRequestException('新房间必须与旧房间不同');
-      const target = await manager.findOne(Room, {
-        where: { id: plan.targetRoomId },
-        select: { id: true },
-        lock: { mode: 'pessimistic_write' },
-      });
+      const target = await lockTransferRoom(manager, plan.targetRoomId);
       if (!target) throw new NotFoundException('目标房间不存在');
       const available = await this.rooms.listOptions(
         {

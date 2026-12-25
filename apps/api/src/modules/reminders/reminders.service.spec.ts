@@ -1,6 +1,11 @@
+import { LeaseQueryService } from '../leases';
+import { MasterLeaseQueryService } from '../master-leases';
+import { PropertyQueryService } from '../apartments';
+import type { Lease } from '../leases/entities/lease.entity';
+import type { MasterLease } from '../master-leases/entities/master-lease.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import { businessDateStart } from '../../common/utils/date.util';
-import { DataSource } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { BillsService, MeterReadingsService } from '../bills';
 import { RemindersService } from './reminders.service';
 
@@ -23,12 +28,17 @@ describe('RemindersService', () => {
   const overdueReminders = jest.fn().mockResolvedValue([]);
   const getRepository = jest.fn().mockReturnValue(repository);
   const dataSource = {
-    getRepository,
+    manager: { getRepository },
   } as unknown as DataSource;
   const meterReadings = { listTasks } as unknown as MeterReadingsService;
   const settings = { getSystemSettings: jest.fn() };
   const service = new RemindersService(
     dataSource,
+    new PropertyQueryService(),
+    new LeaseQueryService(repository as unknown as Repository<Lease>),
+    new MasterLeaseQueryService(
+      repository as unknown as Repository<MasterLease>,
+    ),
     settings as unknown as SystemSettingsService,
     meterReadings,
     {

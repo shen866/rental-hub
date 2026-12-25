@@ -1,6 +1,12 @@
+export {
+  checkoutReceivables,
+  rentSettlementBills,
+  lastContractRent,
+  visibleSettlementBills,
+  requireSettlementBills,
+} from './services/settlement-queries';
 export { operatingReceiptEntriesSql } from './utils/operating-receipts';
 export { recoverableAmount } from './utils/bill-amounts';
-export { lockRoomMeters } from './utils/lock-meter-bills';
 export { ContractDepositBillsService } from './services/contract-deposit-bills.service';
 export { BillingEngineService } from './services/billing-engine.service';
 export { PaymentsService } from './services/payments.service';
@@ -25,3 +31,23 @@ export { LeaseChargesService } from './services/lease-charges.service';
 export { LeaseChargeAgreementsService } from './services/lease-charge-agreements.service';
 export type { DepositBillSnapshot } from './services/settlement-bill.service';
 export { StatementDataService } from './services/statement-data.service';
+export {
+  lastContractCycle,
+  hasIssuedCycleSince,
+  hasRentBeyond,
+  hasInitialBill,
+  issuedDepositBill,
+  hasPaymentOrService,
+  onlyUnpaidInitialBills,
+  lockContractBills,
+} from './services/lease-amendment-queries';
+export {
+  issuedPeriodBillIds,
+  monthlyBills,
+  billsForExport,
+  serviceChargesForExport,
+} from './services/bill-report-queries';
+export {
+  leaseHasBills,
+  importedNetworkFee,
+} from './services/bill-import-queries';

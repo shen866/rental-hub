@@ -1,7 +1,10 @@
 import { MeterTransitionKind } from '../../apartments';
 import type { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
-import { datedTermOn } from '../../../common/utils/dated-rates';
-import { rentChangesForVersion } from '../../leases/entities/lease.entity';
+import { datedTermOn } from '../../../shared/dated-rates';
+import {
+  rentChangesForVersion,
+  Lease,
+} from '../../leases/entities/lease.entity';
 import { recordInspection, settleInspection } from '../../inspections';
 import {
   assertEarlyTerminationReason,
@@ -21,7 +24,7 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
-import { DataSource, EntityManager, In, Not } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import {
   businessToday,
@@ -31,11 +34,12 @@ import {
 import { RoomLifecycleService } from '../../rental-properties';
 import {
   Bill,
-  BillSource,
   BillStatus,
   requireBillAmount,
 } from '../../bills/entities/bill.entity';
 import {
+  checkoutReceivables,
+  requireSettlementBills,
   unusedAdvance,
   BillingEngineService,
   PaymentsService,
@@ -43,7 +47,6 @@ import {
 } from '../../bills';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
-import { Lease } from '../../leases/entities/lease.entity';
 import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
 import { Checkout } from '../../inspections/entities/checkout.entity';
 import { Settlement, SettlementStatus } from '../entities/settlement.entity';
@@ -777,11 +780,15 @@ export class LeaseCheckoutService {
       { id: original, ids: oldIds },
       { id: successor, ids: initial },
     ];
+    const bills = await requireSettlementBills(manager, [
+      ...oldIds,
+      ...initial,
+    ]);
     const amounts: number[] = [];
     for (const group of groups) {
       let amount = 0;
       for (const id of group.ids) {
-        const bill = await manager.findOneByOrFail(Bill, { id });
+        const bill = bills.get(id)!;
         amount = addMoney(amount, requireBillAmount(bill), -bill.paidAmount);
       }
       amounts.push(amount);
@@ -864,10 +871,11 @@ export class LeaseCheckoutService {
         -net,
         dto.refundMethod!,
       );
-    for (const billId of collected.settlementBillIds) {
-      const updated = await manager
-        .getRepository(Bill)
-        .findOneByOrFail({ id: billId });
+    const settled = await requireSettlementBills(
+      manager,
+      collected.settlementBillIds,
+    );
+    for (const updated of settled.values()) {
       if (updated.status !== BillStatus.PAID)
         throw new BadRequestException('退租费用尚未结清，不能完成退租');
     }
@@ -903,21 +911,7 @@ export class LeaseCheckoutService {
     manager: EntityManager,
     terminateDate: Date,
   ) {
-    const bills = await manager.getRepository(Bill).find({
-      order: { dueDate: 'ASC', ref: 'ASC' },
-      where: {
-        leaseId,
-        category: Not(BillCategory.DEPOSIT),
-        source: In([
-          BillSource.HISTORY,
-          BillSource.INITIAL,
-          BillSource.PERIODIC,
-          BillSource.EXTRA,
-          BillSource.WORK_ORDER,
-        ]),
-        status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
-      },
-    });
+    const bills = await checkoutReceivables(manager, leaseId);
     return bills.filter(
       (bill) =>
         !unusedAdvance(bill, terminateDate) &&

@@ -1,3 +1,4 @@
+import { lockLeaseRow } from '../../leases';
 import { recordBillAudit } from '../utils/bill-audit';
 import { dateKeyOf } from '../../../common/utils/date.util';
 import { randomUUID } from 'node:crypto';
@@ -110,10 +111,7 @@ export class SettlementBillService {
     const repo = manager.getRepository(Bill);
     const target = await repo.findOne({ where: { id: billId } });
     if (!target) return;
-    await manager.getRepository(Lease).findOne({
-      where: { id: target.leaseId },
-      lock: { mode: 'pessimistic_write' },
-    });
+    await lockLeaseRow(manager, target.leaseId);
     const bill = await repo.findOneOrFail({
       where: { id: billId },
       lock: { mode: 'pessimistic_write' },

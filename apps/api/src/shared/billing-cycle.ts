@@ -1,6 +1,6 @@
-import { CYCLE_MONTHS, RentCycle } from '../../shared/rent-cycle';
-import { dateKeyOf } from './date.util';
-import { roundMoney } from './money.util';
+import { CYCLE_MONTHS, RentCycle } from './rent-cycle';
+import { dateKeyOf } from '../common/utils/date.util';
+import { roundMoney } from '../common/utils/money.util';
 import { datedTermOn } from './dated-rates';
 
 type PeriodTerms = {

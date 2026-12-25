@@ -1,14 +1,35 @@
+import {
+  leaseHasBills,
+  importedNetworkFee,
+  LeaseChargeAgreementsService,
+} from '../../bills';
+import {
+  importedLeaseByRef,
+  allocatedLeaseRefs,
+  roomLeaseHistory,
+  LeaseLifecycleService,
+  nextLeaseRef,
+} from '../../leases';
+import {
+  sourceTenant,
+  lockImportedTenant,
+  TenantsService,
+} from '../../tenants';
+import {
+  baselineById,
+  baselineForMonth,
+  findApartmentByCode,
+  roomByNumber,
+  lockImportedRoom,
+  saveMeterReading,
+  updateImportedBaselineReading,
+  MetersService,
+} from '../../apartments';
 import { standardFeeRates } from '../billing/apartment-lease-defaults';
 import {
   readServiceAgreements,
   readCheckoutPlan,
 } from '../parsers/formal-lease-snapshot';
-import { LeaseChargeAgreementsService } from '../../bills';
-import {
-  saveMeterReading,
-  updateImportedBaselineReading,
-  MetersService,
-} from '../../apartments';
 import { firstImportedCycle } from '../billing/billing-month';
 import {
   cycleMonths,
@@ -19,7 +40,7 @@ import {
 import { mulMoney } from '../../../common/utils/money.util';
 import { IMPORT_RENT_CYCLES } from '../billing/rent-cycle';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { Not, EntityManager, Raw, In, IsNull, MoreThan } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import {
   businessToday,
   startOfDay,
@@ -33,11 +54,9 @@ import {
   Apartment,
   ApartmentStatus,
 } from '../../apartments/entities/apartment.entity';
-import { Meter, MeterType } from '../../apartments/entities/meter.entity';
+import { MeterType } from '../../apartments/entities/meter.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import { RoomLifecycleService } from '../../rental-properties';
-import { TenantsService } from '../../tenants';
-import { Tenant } from '../../tenants/entities/tenant.entity';
 import {
   Lease,
   LeaseStatus,
@@ -45,20 +64,9 @@ import {
   CYCLE_MONTHS,
 } from '../../leases/entities/lease.entity';
 import { DepositService, keyDepositBalances } from '../../deposit-accounts';
-import {
-  LeaseLifecycleService,
-  nextLeaseRef,
-  LEASE_REF_PREFIX,
-} from '../../leases';
 import { LeaseFeeCategory } from '../../leases/entities/lease-fee.entity';
 import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
-import { Bill } from '../../bills/entities/bill.entity';
-import { MeterReading } from '../../apartments/entities/meter-reading.entity';
-import {
-  networkFeeNames,
-  isNetworkFee,
-} from '../../leases/entities/network-fee';
-import { LeaseCharge } from '../../bills/entities/lease-charge.entity';
+import { isNetworkFee } from '../../leases/entities/network-fee';
 import type { ImportHandover } from '../../leases/entities/import-handover';
 import type {
   ImportBatchRow,
@@ -157,7 +165,7 @@ export class HistoryImporter {
     const today = businessToday();
     const warnings: ImportRowWarning[] = [];
     const outcomes: ImportRowOutcome[] = [];
-    const refs = new Set(await this.existingRefs(manager));
+    const refs = new Set(await allocatedLeaseRefs(manager));
     for (const row of rows) {
       if (row.leaseRef) {
         outcomes.push(await this.updateLease(manager, row));
@@ -217,11 +225,7 @@ export class HistoryImporter {
       return resolution;
     }
     if (!row.apartmentCode) return null;
-    const apartment = await manager
-      .getRepository(Apartment)
-      .createQueryBuilder('a')
-      .where('LOWER(a.code) = LOWER(:code)', { code: row.apartmentCode })
-      .getOne();
+    const apartment = await findApartmentByCode(manager, row.apartmentCode);
     if (apartment) return { apartment, operatingAssumed: false };
     errors.push(
       this.error(
@@ -247,55 +251,12 @@ export class HistoryImporter {
         );
       return resolution.apartment;
     }
-    const apartment = await manager
-      .getRepository(Apartment)
-      .createQueryBuilder('a')
-      .where('LOWER(a.code) = LOWER(:code)', { code: row.apartmentCode })
-      .getOne();
+    const apartment = await findApartmentByCode(manager, row.apartmentCode!);
     if (!apartment)
       throw new BadRequestException(
         `公寓编号「${row.apartmentCode}」不存在（第 ${row.rowNumber} 行）`,
       );
     return apartment;
-  }
-
-  /** 按系统生成的编号定位已迁入租约 */
-  private async findLeaseByRef(
-    manager: EntityManager,
-    leaseRef: string,
-    lock = false,
-  ): Promise<Lease | null> {
-    const where = {
-      ref: leaseRef,
-      importHandover: Not(IsNull()),
-    };
-    if (!lock)
-      return manager.getRepository(Lease).findOne({
-        where,
-        relations: { room: { apartment: true }, fees: true },
-      });
-    // FOR UPDATE 不能施加于外连接的可空侧（room/fees 为 LEFT JOIN）：
-    // 先锁主行，再在同一事务内按主键补关联（事务内快照一致）
-    const locked = await manager.getRepository(Lease).findOne({
-      where,
-      lock: { mode: 'pessimistic_write' },
-    });
-    if (!locked) return null;
-    return manager.getRepository(Lease).findOne({
-      where: { id: locked.id },
-      relations: { room: { apartment: true }, fees: true },
-    });
-  }
-
-  /** 已占用编号集合：租约编号列已统一承载系统与迁入编号，扫描 ZL 形态参与取号 */
-  private async existingRefs(manager: EntityManager) {
-    const leases = await manager.getRepository(Lease).find({
-      where: {
-        ref: Raw((alias) => `${alias} LIKE '${LEASE_REF_PREFIX}%'`),
-      },
-      select: { id: true, ref: true },
-    });
-    return leases.map((lease) => lease.ref);
   }
 
   /** 顺序分配编号：ZL0001 起，跳过已占用；提交持有事务级咨询锁，无并发竞争 */
@@ -313,7 +274,7 @@ export class HistoryImporter {
     today: string,
     errors: ImportRowError[],
   ) {
-    const lease = await this.findLeaseByRef(manager, row.leaseRef!);
+    const lease = await importedLeaseByRef(manager, row.leaseRef!);
     if (!lease) {
       errors.push(
         this.error(
@@ -351,7 +312,7 @@ export class HistoryImporter {
       errors.push(
         this.error(row, 'startDate', '开始日期不可修改，请保持原值或留空'),
       );
-    const hasBills = await this.hasBills(manager, lease.id);
+    const hasBills = await leaseHasBills(manager, lease.id);
     const end = row.endDate ? normalizeHistoryDate(row.endDate) : null;
     if (
       end &&
@@ -385,7 +346,11 @@ export class HistoryImporter {
         '租金与已迁入值不一致',
       );
     if (hasBills && row.networkFee !== undefined) {
-      const current = await this.importedNetworkFee(manager, lease.id);
+      const current = await importedNetworkFee(
+        manager,
+        lease.id,
+        businessToday(),
+      );
       if (
         current
           ? cents(row.networkFee / CYCLE_MONTHS[lease.rentCycle]) !==
@@ -422,9 +387,7 @@ export class HistoryImporter {
       const value = row[`${prefix}Baseline`];
       if (value === undefined) continue;
       const readingId = lease.importHandover?.[`${prefix}ReadingId`];
-      const reading = readingId
-        ? await manager.getRepository(MeterReading).findOneBy({ id: readingId })
-        : null;
+      const reading = readingId ? await baselineById(manager, readingId) : null;
       if (reading && cents(reading.value) !== cents(value))
         this.guardBillLock(
           row,
@@ -493,21 +456,6 @@ export class HistoryImporter {
       );
   }
 
-  private hasBills(manager: EntityManager, leaseId: string) {
-    return manager.getRepository(Bill).existsBy({ leaseId });
-  }
-
-  private importedNetworkFee(manager: EntityManager, leaseId: string) {
-    const where = { leaseId, name: In(networkFeeNames) };
-    return manager.getRepository(LeaseCharge).findOne({
-      where: [
-        { ...where, stopDate: IsNull() },
-        { ...where, stopDate: MoreThan(businessToday()) },
-      ],
-      order: { startDate: 'ASC', id: 'ASC' },
-    });
-  }
-
   /** 固定费金额是否与租约现值不同（留空表示保持不变，不算差异） */
   private feeDiffers(
     lease: Lease,
@@ -536,9 +484,7 @@ export class HistoryImporter {
     // 同文件未落库的占位公寓没有 DB 房间记录，房间占用/读数冲突校验无从谈起，落库时新建
     let room: Room | null = null;
     if (!inFilePending) {
-      room = await manager.getRepository(Room).findOne({
-        where: { apartmentId: apartment.id, roomNo: row.roomNo },
-      });
+      room = await roomByNumber(manager, apartment.id, row.roomNo);
       if (room) {
         if (room.status !== RoomStatus.VACANT) {
           errors.push(
@@ -572,9 +518,7 @@ export class HistoryImporter {
     today: string,
     errors: ImportRowError[],
   ) {
-    const leases = await manager
-      .getRepository(Lease)
-      .find({ where: { roomId: room.id } });
+    const leases = await roomLeaseHistory(manager, room.id);
     const start = normalizeHistoryDate(row.startDate!)!;
     // 固定期限按其结束日；无结束日或转不定期（原结束日已过）按持续占用校验
     const endKey = row.endDate ? normalizeHistoryDate(row.endDate) : null;
@@ -617,15 +561,12 @@ export class HistoryImporter {
     ] as const) {
       const value = row[`${prefix}Baseline`];
       if (value === undefined) continue;
-      const meter = await manager.getRepository(Meter).findOneBy({
-        roomId: room.id,
+      const existing = await baselineForMonth(
+        manager,
+        room.id,
         type,
-      });
-      if (!meter) continue;
-      const existing = await manager.getRepository(MeterReading).findOneBy({
-        meterId: meter.id,
-        month: parseMonthKey(baselineMonthKey),
-      });
+        parseMonthKey(baselineMonthKey),
+      );
       if (existing && cents(existing.value) !== cents(value))
         errors.push(
           this.error(
@@ -833,21 +774,14 @@ export class HistoryImporter {
     apartment: Apartment,
     batchId: string,
   ): Promise<Room> {
-    const repo = manager.getRepository(Room);
-    let room = await repo.findOneBy({
-      apartmentId: apartment.id,
-      roomNo: row.roomNo!,
-    });
+    let room = await roomByNumber(manager, apartment.id, row.roomNo!);
     if (!room)
       room = await this.roomLifecycle.createImportedRoom(manager, {
         apartmentId: apartment.id,
         roomNo: row.roomNo!,
         importBatchId: batchId,
       });
-    await repo.findOne({
-      where: { id: room.id },
-      lock: { mode: 'pessimistic_write' },
-    });
+    await lockImportedRoom(manager, room.id);
     return room;
   }
 
@@ -858,9 +792,7 @@ export class HistoryImporter {
     batchId: string,
   ) {
     if (row.sourceTenantId) {
-      const existing = await manager.findOneBy(Tenant, {
-        id: row.sourceTenantId,
-      });
+      const existing = await sourceTenant(manager, row.sourceTenantId);
       if (existing) {
         if (
           existing.name !== (row.tenantName?.trim() || null) ||
@@ -1004,7 +936,7 @@ export class HistoryImporter {
     manager: EntityManager,
     row: ImportBatchRow,
   ): Promise<ImportRowOutcome> {
-    const lease = await this.findLeaseByRef(manager, row.leaseRef!, true);
+    const lease = await importedLeaseByRef(manager, row.leaseRef!, true);
     if (!lease)
       throw new BadRequestException(
         `租约编号「${row.leaseRef}」不存在（第 ${row.rowNumber} 行）`,
@@ -1012,10 +944,7 @@ export class HistoryImporter {
     row = standardFeesForCycle(row, CYCLE_MONTHS[lease.rentCycle]);
     let changed = false;
     if (row.tenantName !== undefined || row.tenantPhone !== undefined) {
-      const tenant = await manager.getRepository(Tenant).findOneOrFail({
-        where: { id: lease.tenantId },
-        lock: { mode: 'pessimistic_write' },
-      });
+      const tenant = await lockImportedTenant(manager, lease.tenantId);
       const name = row.tenantName ?? tenant.name;
       const phone = row.tenantPhone ?? tenant.phone;
       if (name !== tenant.name || phone !== tenant.phone) {
@@ -1026,7 +955,7 @@ export class HistoryImporter {
         changed = true;
       }
     }
-    if (!(await this.hasBills(manager, lease.id))) {
+    if (!(await leaseHasBills(manager, lease.id))) {
       if (
         row.rentAmount !== undefined &&
         cents(lease.rentAmount) !== cents(row.rentAmount)
@@ -1044,7 +973,11 @@ export class HistoryImporter {
         changed = true;
       }
       if (row.networkFee !== undefined) {
-        const current = await this.importedNetworkFee(manager, lease.id);
+        const current = await importedNetworkFee(
+          manager,
+          lease.id,
+          businessToday(),
+        );
         if (current) {
           const updated = await this.charges.importNetworkFee(
             manager,
@@ -1112,9 +1045,7 @@ export class HistoryImporter {
         const value = row[`${prefix}Baseline`];
         const readingId = lease.importHandover?.[`${prefix}ReadingId`];
         if (value === undefined || !readingId) continue;
-        const reading = await manager
-          .getRepository(MeterReading)
-          .findOneBy({ id: readingId });
+        const reading = await baselineById(manager, readingId);
         if (reading && cents(reading.value) !== cents(value)) {
           await updateImportedBaselineReading(manager, reading.id, value);
           changed = true;

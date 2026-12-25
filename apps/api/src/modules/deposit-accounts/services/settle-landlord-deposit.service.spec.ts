@@ -7,7 +7,8 @@ import { LandlordDepositTransactionType } from '../entities/landlord-deposit-tra
 import { LandlordDepositService } from './landlord-deposit.service';
 import { MasterLeasesService } from '../../master-leases';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
-import { depositAvailable } from '../../../common/utils/money.util';
+import { depositAvailable } from './deposit.util';
+
 import { SettleLandlordDepositService } from './settle-landlord-deposit.service';
 
 describe('depositAvailable（押金可用额，租客/房东共用）', () => {

@@ -1,4 +1,4 @@
-import { roundMoney, subMoney } from './money.util';
+import { roundMoney, subMoney } from '../../../common/utils/money.util';
 
 /** 待分摊对象（账单/应付等）与其剩余未结清金额 */
 export type AllocationTarget = { id: string; remaining: number };
@@ -75,10 +75,3 @@ export const resolveSettlementStatus = <S>(
     : options.paidAmount >= options.totalAmount
       ? options.paidStatus
       : options.unpaidStatus;
-
-/** 就地剔除操作人上的密码散列，避免敏感字段随接口下发 */
-export const hidePasswordHash = (
-  user?: { passwordHash?: string | null } | null,
-): void => {
-  if (user) delete user.passwordHash;
-};

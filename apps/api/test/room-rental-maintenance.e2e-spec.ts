@@ -699,6 +699,15 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .query({ apartmentId: f.apartmentId, pageSize: 1 })
       .expect(200);
     expect(firstPage.body.data.total).toBe(1);
+    expect(firstPage.body.data.items).toMatchObject([
+      { id, rooms: f.rooms.map(({ id, roomNo }) => ({ id, roomNo })) },
+    ]);
+    const beyond = await f.req
+      .get(url)
+      .set(headers)
+      .query({ apartmentId: f.apartmentId, page: 2, pageSize: 1 })
+      .expect(200);
+    expect(beyond.body.data).toMatchObject({ items: [], total: 1 });
     const filtered = await f.req
       .get(url)
       .set(headers)

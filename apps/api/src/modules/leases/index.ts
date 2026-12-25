@@ -1,4 +1,15 @@
-export { LeaseQueryService } from './services/lease-query.service';
+export {
+  leaseById,
+  leaseExists,
+  requireLockedLease,
+  lockLeaseRow,
+  leaseWithBillingTerms,
+  requireLeaseLocation,
+} from './services/lease-transaction-queries';
+export {
+  LeaseQueryService,
+  managedLeaseHandover,
+} from './services/lease-query.service';
 export { LeaseLifecycleService } from './services/lease-lifecycle.service';
 export { LeaseBillingCursorService } from './services/lease-billing-cursor.service';
 export { nextLeaseRef, LEASE_REF_PREFIX } from './services/lease-ref';
@@ -44,6 +55,10 @@ export {
   resolveTerminationDate,
 } from './services/lease-checkout-plans.service';
 export {
+  keyHistory,
+  keyRecordById,
+  issuedKeyDepositIds,
+  keyImportHandover,
   recordKeyHandover,
   linkKeyBill,
   reverseKeyHandover,
@@ -54,3 +69,17 @@ export {
   LeaseAmendmentDto,
   UpdateLeaseAmendmentDto,
 } from './dto/lease-amendment.dto';
+export {
+  leasesOverlappingPeriod,
+  occupiedLeasesForExport,
+  keyRecordsForExport,
+} from './services/lease-report-queries';
+export {
+  importedLeaseByRef,
+  allocatedLeaseRefs,
+  leaseLinkCandidates,
+  leaseStatesByRef,
+  roomLeaseHistory,
+  locatedLeaseByRef,
+  locatedLeasesByRef,
+} from './services/lease-import-queries';

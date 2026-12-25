@@ -1,6 +1,6 @@
 import { EntityManager } from 'typeorm';
 import { leaseFeesOn } from '../entities/dated-lease-fees';
-import { datedTermOn } from '../../../common/utils/dated-rates';
+import { datedTermOn } from '../../../shared/dated-rates';
 import {
   Lease,
   LeaseStatus,

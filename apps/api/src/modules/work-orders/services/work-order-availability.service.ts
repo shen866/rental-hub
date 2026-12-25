@@ -20,11 +20,7 @@ export class WorkOrderAvailabilityService {
     });
   }
 
-  async blockedRoomIds(
-    _startDate?: Date,
-    _endDate?: Date,
-    manager?: EntityManager,
-  ) {
+  async blockedRoomIds(manager?: EntityManager) {
     const orders = await this.findActive(manager);
     return [
       ...new Set(orders.flatMap((order) => order.rooms.map((room) => room.id))),

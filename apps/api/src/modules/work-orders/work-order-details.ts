@@ -5,13 +5,14 @@ import { WorkOrder } from './entities/work-order.entity';
 export function toWorkOrderDto(
   order: WorkOrder,
   createdByName = '未知成员',
+  rooms = order.rooms,
 ): WorkOrderDto {
   return {
     id: order.id,
     assignments: order.assignments,
     apartmentId: order.apartmentId,
     apartment: { id: order.apartment.id, name: order.apartment.name },
-    rooms: order.rooms
+    rooms: rooms
       .map(({ id, roomNo }) => ({ id, roomNo }))
       .sort((a, b) =>
         a.roomNo.localeCompare(b.roomNo, 'zh-CN', { numeric: true }),

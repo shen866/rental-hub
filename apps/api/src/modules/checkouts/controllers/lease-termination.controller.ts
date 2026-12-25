@@ -1,8 +1,6 @@
 import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import {
   Body,
-  ForbiddenException,
-  BadRequestException,
   Controller,
   Get,
   Query,
@@ -28,11 +26,7 @@ import { CheckoutPaymentQuoteDto } from '../dto/checkout-payment-quote.dto';
 import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
-import {
-  settlementCashPermissions,
-  hasPermission,
-  PERMISSIONS,
-} from '../../identity/permissions.constants';
+import { PERMISSIONS } from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import { CheckoutService } from '../checkout.service';
 import { TerminateLeaseResultDto } from '../dto/terminate-lease-result.dto';
@@ -102,8 +96,7 @@ export class LeaseTerminationController {
     @CurrentUser() user: User,
     @Body() dto: SettleCheckoutDto,
   ) {
-    this.checkTransition(user, dto);
-    return this.checkoutService.quoteCheckoutPayment(id, dto, user.id);
+    return this.checkoutService.quoteCheckoutPayment(id, dto, user);
   }
 
   @Post(':id/checkout-plan/settle')
@@ -118,27 +111,6 @@ export class LeaseTerminationController {
     @CurrentUser() user: User,
     @Body() dto: SettleCheckoutDto,
   ) {
-    this.checkTransition(user, dto);
-    return this.checkoutService.settleCheckoutPlan(
-      id,
-      dto,
-      user.id,
-      settlementCashPermissions(user.role?.permissions),
-    );
-  }
-  /** 试算和落账采用相同的换表确认权限，普通交接不新增权限要求。 */
-  private checkTransition(user: User, dto: SettleCheckoutDto) {
-    if (!dto.waterTransition && !dto.powerTransition) return;
-    const permissions = user.role?.permissions ?? [];
-    if (
-      !hasPermission(permissions, PERMISSIONS.METER_RECORD) ||
-      !hasPermission(permissions, PERMISSIONS.METER_TRANSITION_CONFIRM)
-    )
-      throw new ForbiddenException('换表或回零须有抄表和衔接确认权限');
-    if (
-      (dto.waterTransition && dto.finalWaterReading == null) ||
-      (dto.powerTransition && dto.finalPowerReading == null)
-    )
-      throw new BadRequestException('请填写换表或回零后的终读数');
+    return this.checkoutService.settleCheckoutPlan(id, dto, user);
   }
 }

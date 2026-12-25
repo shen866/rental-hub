@@ -1,4 +1,4 @@
-import { addMoney } from './money.util';
+import { addMoney, subMoney } from '../../../common/utils/money.util';
 
 /** 押金按流水汇总后的金额快照 */
 export type DepositMoneySnapshot = {
@@ -6,6 +6,14 @@ export type DepositMoneySnapshot = {
   deductedAmount: number;
   refundedAmount: number;
 };
+
+/** 实收扣除已扣和已退（房东侧为已回收）的金额。 */
+export function depositAvailable(deposit: DepositMoneySnapshot) {
+  return subMoney(
+    subMoney(deposit.paidAmount, deposit.deductedAmount),
+    deposit.refundedAmount,
+  );
+}
 
 /** 押金状态的五个落点（租客押金与房东押金各自传入自己的枚举值） */
 export type DepositStatusOptions<S> = {

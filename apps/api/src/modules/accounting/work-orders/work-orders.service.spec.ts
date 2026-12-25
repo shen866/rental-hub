@@ -1,3 +1,5 @@
+import { MemberQueryService } from '../../identity';
+import { PropertyQueryService } from '../../apartments';
 import {
   businessContext,
   systemContext,
@@ -46,10 +48,10 @@ describe('WorkOrdersService', () => {
       update: jest.fn().mockResolvedValue({ affected: 1 }),
     };
     const userRepo = {
-      findOneBy: jest.fn().mockResolvedValue({ id: 'u2', username: '维修员' }),
+      find: jest.fn().mockResolvedValue([{ id: 'u1', username: '管家' }]),
     };
     const manager = {
-      query: jest.fn().mockResolvedValue([{}]),
+      query: jest.fn().mockResolvedValue([{ username: '维修员' }]),
       getRepository: (entity: unknown) => {
         if (entity === WorkOrder) return workOrderRepo;
         if (entity === User) return userRepo;
@@ -77,6 +79,8 @@ describe('WorkOrdersService', () => {
     const service = new WorkOrdersService(
       dataSource,
       settings as unknown as SystemSettingsService,
+      new MemberQueryService(),
+      new PropertyQueryService(),
     );
     const acceptance = new AcceptWorkOrderService(
       dataSource,

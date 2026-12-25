@@ -5,7 +5,6 @@ import {
   UseInterceptors,
   UploadedFile,
   ParseFilePipe,
-  ForbiddenException,
   Controller,
   Get,
   Param,
@@ -25,21 +24,18 @@ import {
 } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
-import { VoucherExpenseDto } from '../dto/manual-expense.dto';
-import { ExpenseAudit } from '../entities/expense-audit.entity';
 import {
+  VoucherExpenseDto,
   ManualExpenseDto,
   AdjustManualExpenseDto,
 } from '../dto/manual-expense.dto';
+import { ExpenseAudit } from '../entities/expense-audit.entity';
 import { ManualExpensesService } from '../services/manual-expenses.service';
 import { BillingAttempt } from '../../../shared/database/billing-attempt.entity';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
-import {
-  PERMISSIONS,
-  hasPermission,
-} from '../../identity/permissions.constants';
+import { PERMISSIONS } from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import { VoidExpenseResponseDto } from '../dto/expense-response.dto';
 import { ExpenseSummaryQueryDto } from '../dto/expense-summary-query.dto';
@@ -76,7 +72,11 @@ export class ExpensesController {
   @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
   @ApiCreatedResponse({ type: Expense })
   createManual(@Body() input: ManualExpenseDto, @CurrentUser() user: User) {
-    return this.register(input, user);
+    return this.manualExpenses.create(
+      input,
+      user.id,
+      user.role?.permissions ?? [],
+    );
   }
   @Post('manual/with-voucher')
   @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
@@ -92,7 +92,12 @@ export class ExpensesController {
     @CurrentUser() user: User,
     @UploadedFile(new ParseFilePipe()) file: Express.Multer.File,
   ) {
-    return this.register(input, user, file);
+    return this.manualExpenses.create(
+      input,
+      user.id,
+      user.role?.permissions ?? [],
+      file,
+    );
   }
   @Get(':id/voucher')
   @RequirePermissions(PERMISSIONS.EXPENSE_VIEW)
@@ -105,19 +110,6 @@ export class ExpensesController {
       .set('X-Content-Type-Options', 'nosniff')
       .attachment('voucher.' + data.voucherName?.split('.').pop())
       .send(data.voucherData);
-  }
-  /** 普通登记与带凭证登记共用付款权限校验。 */
-  private register(
-    input: ManualExpenseDto,
-    user: User,
-    file?: Express.Multer.File,
-  ) {
-    if (
-      input.paid !== false &&
-      !hasPermission(user.role?.permissions ?? [], PERMISSIONS.DISBURSEMENT_PAY)
-    )
-      throw new ForbiddenException('登记已付款支出需要登记付款权限');
-    return this.manualExpenses.create(input, user.id, file);
   }
 
   @Post(':id/adjust')

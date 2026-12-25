@@ -157,7 +157,7 @@ export class RoomStateService {
     if (!rows.length) return [];
     const blocked = new Set(
       days.at(-1)! >= businessDay
-        ? await this.workOrders.blockedRoomIds(undefined, undefined, manager)
+        ? await this.workOrders.blockedRoomIds(manager)
         : [],
     );
     return rows.map(

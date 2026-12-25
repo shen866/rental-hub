@@ -13,7 +13,7 @@ import { hashPassword } from '../../common/utils/password.util';
 import { secretsEqual } from '../../common/utils/secret.util';
 import { businessTables } from '../../database/business-scope';
 import { AuditService } from '../audit';
-import { User } from '../identity/entities/user.entity';
+import { hasAccounts, createInitialAdmin } from '../identity';
 import { InitializeResultDto } from './dto/initialize-result.dto';
 import { InitializeSystemDto } from './dto/initialize-system.dto';
 import { SetupStatusDto } from './dto/setup-status.dto';
@@ -114,7 +114,7 @@ export class SetupService implements OnApplicationBootstrap {
       }
 
       if (
-        (await manager.exists(User)) ||
+        (await hasAccounts(manager)) ||
         (
           await manager.query<unknown[]>(
             'SELECT 1 FROM apartment_directory LIMIT 1',
@@ -122,40 +122,33 @@ export class SetupService implements OnApplicationBootstrap {
         ).length
       )
         throw new ConflictException('请使用独立空库初始化');
-      const user = await manager.save(
-        manager.create(User, {
-          account: dto.account,
-          phone: dto.account,
-          username: dto.username,
-          passwordHash,
-        }),
-      );
-
-      await manager.query('INSERT INTO system_admin ("userId") VALUES ($1)', [
-        user.id,
-      ]);
+      const userId = await createInitialAdmin(manager, {
+        account: dto.account,
+        username: dto.username,
+        passwordHash,
+      });
       await manager.update(
         SystemState,
         { key: STATE_KEY },
         {
           initialized: true,
           initializedAt: new Date(),
-          initializedBy: user.id,
+          initializedBy: userId,
         },
       );
 
       await this.auditService.record(
         {
           action: 'system.initialize',
-          actorId: user.id,
+          actorId: userId,
           targetType: 'user',
-          targetId: user.id,
+          targetId: userId,
           scope: 'platform',
         },
         manager,
       );
       this.logger.log('系统初始化完成');
-      return { userId: user.id };
+      return { userId };
     });
   }
 }

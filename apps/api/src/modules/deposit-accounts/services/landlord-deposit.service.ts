@@ -1,10 +1,11 @@
+import { groupById } from '../../../common/utils/group-by-id';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, In, MoreThanOrEqual } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import {
   resolveDepositStatus,
   summarizeDepositTransactions,
-} from '../../../common/utils/deposit.util';
+} from './deposit.util';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { paginate } from '../../../common/utils/paginate';
 import { PaymentMethod } from '../../../shared/payment-method.enum';
@@ -51,19 +52,27 @@ export class LandlordDepositService {
   async list(
     query: ListLandlordDepositsQueryDto,
   ): Promise<PaginatedResult<LandlordDeposit>> {
-    return paginate(
+    const page = await paginate(
       this.deposits(),
       {
         where: { ...(query.status ? { status: query.status } : {}) },
         relations: {
           masterLease: { apartment: true, landlord: true },
-          transactions: true,
         },
-        order: { createdAt: 'DESC', transactions: { paidAt: 'ASC' } },
+        order: { createdAt: 'DESC', id: 'DESC' },
       },
       query.page,
       query.pageSize,
     );
+    if (!page.items.length) return page;
+    const transactions = await this.transactions().find({
+      where: { landlordDepositId: In(page.items.map((item) => item.id)) },
+      order: { paidAt: 'ASC', id: 'ASC' },
+    });
+    const grouped = groupById(transactions, (row) => row.landlordDepositId);
+    for (const item of page.items)
+      item.transactions = grouped.get(item.id) ?? [];
+    return page;
   }
 
   /** 新建押金记录（初始 UNPAID） */
@@ -251,4 +260,22 @@ export class LandlordDepositService {
       LandlordDepositTransaction,
     );
   }
+}
+
+export function landlordSettlementSince(
+  manager: EntityManager,
+  masterLeaseId: string,
+  since: Date,
+) {
+  return manager.getRepository(LandlordDepositTransaction).findOne({
+    where: {
+      landlordDeposit: { masterLeaseId },
+      type: In([
+        LandlordDepositTransactionType.DEDUCT,
+        LandlordDepositTransactionType.RECOVER,
+      ]),
+      createdAt: MoreThanOrEqual(since),
+    },
+    select: { id: true },
+  });
 }

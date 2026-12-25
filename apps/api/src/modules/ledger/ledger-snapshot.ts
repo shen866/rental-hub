@@ -1,11 +1,11 @@
 import dayjs from 'dayjs';
-import { cycleMonthsOn, cycleRentOn } from '../../common/utils/billing-cycle';
+import { cycleMonthsOn, cycleRentOn } from '../../shared/billing-cycle';
 import {
   businessToday,
   dateKeyOf,
   monthKeyOf,
 } from '../../common/utils/date.util';
-import { summarizeDepositTransactions } from '../../common/utils/deposit.util';
+import { summarizeDepositTransactions } from '../deposit-accounts';
 import { addMoney, roundMoney, subMoney } from '../../common/utils/money.util';
 import { Booking } from '../bookings/entities/booking.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';

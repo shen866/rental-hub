@@ -1,18 +1,15 @@
+import { locatedLeaseByRef } from '../../leases';
+import { activeApartmentContract } from '../../master-leases';
+import { requireApartmentByCode } from '../../apartments';
 import { openingBillChoices } from '../../../shared/opening-bill-categories';
 import { importChoices } from '../sheets/import-choices';
 import { normalizeHistoryDate } from '../validators/history-row.validator';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { Apartment } from '../../apartments/entities/apartment.entity';
 import { RoomLifecycleService } from '../../rental-properties';
 import { BillingEngineService } from '../../bills';
 import { ManualExpensesService } from '../../expenses';
 import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
-import { Lease } from '../../leases/entities/lease.entity';
-import {
-  MasterLease,
-  MasterLeaseStatus,
-} from '../../master-leases/entities/master-lease.entity';
 import type { ImportRowError } from '../types/history-row.type';
 import { MAX_ROOM_COUNT } from '../../../shared/room-layout';
 import type {
@@ -167,7 +164,10 @@ export class OperationImporter {
   ) {
     const apartmentIds = new Set<string>();
     for (const row of rooms) {
-      const apartment = await this.apartmentByCode(manager, row.apartmentCode!);
+      const apartment = await requireApartmentByCode(
+        manager,
+        normalizeApartmentCode(row.apartmentCode!),
+      );
       apartmentIds.add(apartment.id);
       const status = ROOM_IMPORT_STATUSES.get(row.status ?? '');
       if (!status) throw new BadRequestException(ROOM_IMPORT_STATUS_HINT);
@@ -212,10 +212,7 @@ export class OperationImporter {
     if (row.direction === '应收') {
       if (!row.leaseRef)
         throw new BadRequestException('历史应收未能关联在住租约，请核对房间号');
-      const lease = await manager.getRepository(Lease).findOne({
-        where: { ref: row.leaseRef },
-        relations: { room: { apartment: true } },
-      });
+      const lease = await locatedLeaseByRef(manager, row.leaseRef);
       if (!lease) throw new BadRequestException(`租约 ${row.leaseRef} 不存在`);
       if (
         !row.apartmentCode ||
@@ -243,14 +240,17 @@ export class OperationImporter {
     }
     if (!row.apartmentCode)
       throw new BadRequestException('历史应付未能关联公寓，请核对公寓台账');
-    const apartment = await this.apartmentByCode(manager, row.apartmentCode);
+    const apartment = await requireApartmentByCode(
+      manager,
+      normalizeApartmentCode(row.apartmentCode),
+    );
     const masterLease =
       apartment.currentMasterLeaseId &&
-      (await manager.findOneBy(MasterLease, {
-        id: apartment.currentMasterLeaseId,
-        apartmentId: apartment.id,
-        status: MasterLeaseStatus.ACTIVE,
-      }));
+      (await activeApartmentContract(
+        manager,
+        apartment.currentMasterLeaseId,
+        apartment.id,
+      ));
     if (!masterLease)
       throw new BadRequestException('历史应付对应拿房合同不存在');
     await this.manualExpenses.createOpeningPayable(
@@ -268,15 +268,5 @@ export class OperationImporter {
       },
       manager,
     );
-  }
-
-  private apartmentByCode(manager: EntityManager, code: string) {
-    return manager
-      .getRepository(Apartment)
-      .createQueryBuilder('a')
-      .where('LOWER(a.code) = LOWER(:code)', {
-        code: normalizeApartmentCode(code),
-      })
-      .getOneOrFail();
   }
 }

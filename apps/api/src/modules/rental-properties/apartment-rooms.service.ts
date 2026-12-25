@@ -4,14 +4,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, ILike, In, IsNull, Not } from 'typeorm';
-import { paginate } from '../../common/utils/paginate';
+import { DataSource, EntityManager } from 'typeorm';
 import {
+  PropertyQueryService,
   ApartmentsService,
   RoomRecordsService,
   PropertyRoomRecords,
 } from '../apartments';
-import { Room } from '../apartments/entities/room.entity';
 import { ApartmentSessionService, type ApartmentActor } from '../identity';
 import { PERMISSIONS } from '../identity/permissions.constants';
 import { AuditService } from '../audit';
@@ -20,20 +19,13 @@ import type {
   RoomRentsDto,
 } from './dto/apartment-room.dto';
 
-const projection = { id: true, roomNo: true, targetRent: true };
-function visibleRooms(apartmentId: string) {
-  return [
-    { apartmentId, importBatchId: IsNull() },
-    { apartmentId, managedAt: Not(IsNull()) },
-  ];
-}
-
 @Injectable()
 export class ApartmentRoomsService {
   constructor(
     private readonly db: DataSource,
     private readonly sessions: ApartmentSessionService,
     private readonly apartments: ApartmentsService,
+    private readonly properties: PropertyQueryService,
     private readonly rooms: RoomRecordsService,
     private readonly lifecycle: PropertyRoomRecords,
     private readonly audit: AuditService,
@@ -47,16 +39,7 @@ export class ApartmentRoomsService {
         actor,
         PERMISSIONS.ROOM_VIEW,
       );
-      const where = visibleRooms(apartmentId).map((condition) => ({
-        ...condition,
-        ...(query.keyword ? { roomNo: ILike('%' + query.keyword + '%') } : {}),
-      }));
-      return paginate(
-        manager.getRepository(Room),
-        { where, select: projection, order: { roomNo: 'ASC', id: 'ASC' } },
-        query.page,
-        query.pageSize,
-      );
+      return this.properties.listings(manager, apartmentId, query);
     });
   }
 
@@ -76,13 +59,7 @@ export class ApartmentRoomsService {
     apartmentId: string,
     id: string,
   ) {
-    const room = await manager.findOne(Room, {
-      select: projection,
-      where: visibleRooms(apartmentId).map((condition) => ({
-        ...condition,
-        id,
-      })),
-    });
+    const room = await this.properties.listing(manager, apartmentId, id);
     if (!room)
       throw new NotFoundException({
         code: 'RESOURCE_NOT_FOUND',
@@ -117,15 +94,11 @@ export class ApartmentRoomsService {
       await this.apartments.assertApartmentEditable(apartmentId, manager);
       // 先按固定顺序锁定同一公寓的可见房间，整批核对后才修改挂牌资料。
       const ids = dto.rooms.map(({ id }) => id);
-      const rooms = await manager.find(Room, {
-        select: { ...projection, layout: true, direction: true, area: true },
-        where: visibleRooms(apartmentId).map((condition) => ({
-          ...condition,
-          id: In(ids),
-        })),
-        order: { id: 'ASC' },
-        lock: { mode: 'pessimistic_write' },
-      });
+      const rooms = await this.properties.lockListings(
+        manager,
+        apartmentId,
+        ids,
+      );
       if (rooms.length !== ids.length)
         throw new NotFoundException('房间不存在');
       const changes = new Map(

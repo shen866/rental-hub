@@ -1,10 +1,12 @@
+import { lockMasterLeaseRow } from '../../master-leases';
 import {
   BadRequestException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { depositAvailable } from '../../../common/utils/money.util';
+import { depositAvailable } from './deposit.util';
+
 import { PaymentMethod } from '../../../shared/payment-method.enum';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
@@ -14,7 +16,6 @@ import {
 } from '../entities/landlord-deposit-transaction.entity';
 import { LandlordDeposit } from '../entities/landlord-deposit.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
-import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 
 /** 押金清算入参 */
 export type SettleLandlordDepositInput = {
@@ -54,10 +55,7 @@ export class SettleLandlordDepositService {
       );
     }
     // 可用额判断与流水写入共用父合同锁，避免并发清算/续租重复处置押金。
-    const masterLease = await manager.getRepository(MasterLease).findOne({
-      where: { id: masterLeaseId },
-      lock: { mode: 'pessimistic_write' },
-    });
+    const masterLease = await lockMasterLeaseRow(manager, masterLeaseId);
     if (!masterLease) throw new NotFoundException('拿房合同不存在');
     const deposit = await this.landlordDepositService.findByMasterLease(
       masterLeaseId,

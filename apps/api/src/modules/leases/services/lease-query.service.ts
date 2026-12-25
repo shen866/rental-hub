@@ -1,7 +1,3 @@
-import {
-  queryWindow,
-  type QueryWindow,
-} from '../../../common/utils/query-window';
 import type { EntityManager } from 'typeorm';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -10,15 +6,36 @@ import {
   ILike,
   In,
   IsNull,
+  LessThan,
   LessThanOrEqual,
   Raw,
   Repository,
 } from 'typeorm';
 import {
   Lease,
+  LegacyLeaseStage,
+  LeaseStatus,
   monthlyLeaseAmount,
   leaseRentOn,
 } from '../entities/lease.entity';
+
+/** 日常查询仅包含原生租约和已接管的迁入租约。 */
+export function managedLeaseHandover() {
+  return Raw(
+    (alias) =>
+      `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+  );
+}
+
+function autoRenewCriteria(cutoff: Date) {
+  return {
+    status: In([LeaseStatus.ACTIVE, LeaseStatus.EXPIRED]),
+    occupiesRoom: true,
+    autoRenew: true,
+    legacyStage: IsNull(),
+    endDate: LessThan(cutoff),
+  };
+}
 
 @Injectable()
 export class LeaseQueryService {
@@ -27,116 +44,17 @@ export class LeaseQueryService {
     private readonly leasesRepository: Repository<Lease>,
   ) {}
 
-  /** 预约退房优先，同组按到期日排序。计划和到期角标均只计仍占房的租约。 */
-  async window(
-    manager: EntityManager,
-    window: QueryWindow,
-    today: string,
-    view:
-      | 'ALL'
-      | 'PENDING_MOVE_IN'
-      | 'IN_EFFECT'
-      | 'ENDING_SOON'
-      | 'PENDING_CHECKOUT'
-      | 'EXPIRED'
-      | 'ENDED'
-      | 'OCCUPIED'
-      | 'EXPIRING'
-      | 'CHECKOUT'
-      | 'URGENT'
-      | 'DEPOSITS'
-      | 'HELD'
-      | 'RETURNED'
-      | 'UNCHARGED',
-    ledger = false,
-  ) {
-    const result = await queryWindow<
-      {
-        id: string;
-        ref: string;
-        roomId: string;
-        roomNo: string | null;
-        tenantName: string | null;
-        startDate: string;
-        endDate: string | null;
-        status: string;
-        occupiesRoom: boolean;
-        checkoutDate: string | null;
-        transferDate: string | null;
-        expiring: boolean;
-        expiringSoon: boolean;
-        roomBalance?: number;
-        keyBalance?: number;
-        received?: number;
-      },
-      {
-        expiring: number;
-        planned: number;
-        expiringSoon: number;
-        roomTotal?: number;
-        keyTotal?: number;
-      }
-    >(
-      manager,
-      window,
-      `
-      SELECT * FROM (
-        SELECT l.id,l.ref,l."roomId",r."roomNo",t.name AS "tenantName",l."startDate"::text,l."endDate"::text,
-          l.status,l."occupiesRoom",p."terminateDate"::text AS "checkoutDate",tr."handoverDate"::text AS "transferDate",
-          (l."occupiesRoom" AND l."endDate" BETWEEN $1::date AND $1::date+30) IS TRUE AS expiring,
-          (l."occupiesRoom" AND l."endDate" BETWEEN $1::date AND $1::date+7) IS TRUE AS "expiringSoon",
-          ${ledger ? 'balances.*,' : ''}
-          (CASE WHEN p."leaseId" IS NOT NULL THEN '0' ELSE '1' END)||':'||coalesce(l."endDate"::text,'9999-12-31')||':'||l.id AS "sortKey"
-        FROM leases l LEFT JOIN rooms r ON r.id=l."roomId" AND r."deletedAt" IS NULL
-        LEFT JOIN tenants t ON t.id=l."tenantId" AND t."deletedAt" IS NULL
-        LEFT JOIN lease_transfer_plans tr ON tr."leaseId"=l.id AND l."occupiesRoom"
-        LEFT JOIN lease_checkout_plans p ON p."leaseId"=l.id AND l."occupiesRoom"
-        ${
-          ledger
-            ? `CROSS JOIN LATERAL (
-          SELECT COALESCE(sum("paidAmount"-"refundedAmount"-"deductedAmount") FILTER (WHERE type='ROOM'),0) AS "roomBalance",
-          COALESCE(sum("paidAmount"-"refundedAmount"-"deductedAmount") FILTER (WHERE type='KEY'),0) AS "keyBalance",
-          COALESCE(sum("paidAmount") FILTER (WHERE type='ROOM'),0) AS received FROM deposits WHERE "leaseId"=l.id AND "deletedAt" IS NULL
-        ) balances`
-            : ''
-        }
-        WHERE l."deletedAt" IS NULL AND NOT EXISTS (SELECT FROM lease_import_handovers h
-          WHERE h."leaseId"=l.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED')
-        AND ($2::text IS NULL OR strpos(lower(r."roomNo"),lower($2))>0 OR strpos(lower(t.name),lower($2))>0 OR strpos(lower(l.ref),lower($2))>0)
-      ) matches WHERE $3='ALL' OR ($3='OCCUPIED' AND "occupiesRoom")
-      OR $3 = CASE
-        WHEN NOT "occupiesRoom" THEN 'ENDED'
-        WHEN "startDate"::date > $1::date THEN 'PENDING_MOVE_IN'
-        WHEN "checkoutDate" IS NOT NULL THEN 'PENDING_CHECKOUT'
-        WHEN "endDate"::date < $1::date THEN 'EXPIRED'
-        WHEN "expiringSoon" THEN 'ENDING_SOON'
-        ELSE 'IN_EFFECT'
-      END
-      OR ($3='URGENT' AND ("expiringSoon" OR "checkoutDate" IS NOT NULL))
-      ${ledger ? `OR (("occupiesRoom" OR received>0 OR "keyBalance">0) AND ($3='DEPOSITS' OR ($3='HELD' AND "roomBalance">0) OR ($3='RETURNED' AND received>0 AND "roomBalance"=0) OR ($3='UNCHARGED' AND received=0)))` : ''}
-      OR ($3='EXPIRING' AND expiring) OR ($3='CHECKOUT' AND "checkoutDate" IS NOT NULL)`,
-      [today, window.keyword ?? null, view],
-      `count(*) FILTER (WHERE expiring)::int AS expiring,count("checkoutDate")::int AS planned,count(*) FILTER (WHERE "expiringSoon")::int AS "expiringSoon"
-      ${ledger ? ',sum("roomBalance")::float AS "roomTotal", sum("keyBalance")::float AS "keyTotal"' : ''}`,
-    );
-    const leases = result.items.length
-      ? await manager.findBy(Lease, {
-          id: In(result.items.map((item) => item.id)),
-        })
+  /** 工作台只补本页月租，和分页读取共用同一公寓事务快照。 */
+  async monthlyRents(manager: EntityManager, ids: string[], today: string) {
+    const leases = ids.length
+      ? await manager.findBy(Lease, { id: In(ids) })
       : [];
-    const rents = new Map(
-      leases.map((l) => [
-        l.id,
-        monthlyLeaseAmount(l, today, leaseRentOn(l, today)),
+    return new Map(
+      leases.map((lease) => [
+        lease.id,
+        monthlyLeaseAmount(lease, today, leaseRentOn(lease, today)),
       ]),
     );
-    return {
-      ...result,
-      items: result.items.map((item) => ({
-        ...item,
-        monthlyRent: rents.get(item.id)!,
-      })),
-    };
   }
 
   findById(
@@ -146,10 +64,7 @@ export class LeaseQueryService {
     return this.leasesRepository.findOne({
       where: {
         id,
-        importHandover: Raw(
-          (alias) =>
-            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
-        ),
+        importHandover: managedLeaseHandover(),
       },
       relations,
     });
@@ -160,10 +75,7 @@ export class LeaseQueryService {
     return this.leasesRepository.find({
       where: {
         id: In(ids),
-        importHandover: Raw(
-          (alias) =>
-            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
-        ),
+        importHandover: managedLeaseHandover(),
       },
       relations: { room: { apartment: true } },
     });
@@ -176,10 +88,7 @@ export class LeaseQueryService {
       where: {
         tenantId: In(tenantIds),
         occupiesRoom: true,
-        importHandover: Raw(
-          (alias) =>
-            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
-        ),
+        importHandover: managedLeaseHandover(),
       },
       relations: { room: { apartment: true } },
       order: { startDate: 'DESC', id: 'ASC' },
@@ -200,10 +109,7 @@ export class LeaseQueryService {
         ...(Object.keys(room).length ? { room } : {}),
         occupiesRoom: true,
         legacyStage: IsNull(),
-        importHandover: Raw(
-          (alias) =>
-            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
-        ),
+        importHandover: managedLeaseHandover(),
       },
       relations,
       order: { startDate: 'DESC' },
@@ -217,11 +123,123 @@ export class LeaseQueryService {
         roomId,
         occupiesRoom: true,
         startDate: LessThanOrEqual(date),
-        importHandover: Raw(
-          (alias) =>
-            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
-        ),
+        importHandover: managedLeaseHandover(),
       },
     });
+  }
+  /** 合同状态互斥，履约计划仅统计仍占用房间的租约。 */
+  statusCounts() {
+    const query = this.leasesRepository
+      .createQueryBuilder('lease')
+      .select('lease.status', 'status')
+      .addSelect('COUNT(*)::int', 'count')
+      .addSelect(
+        'COUNT(*) FILTER (WHERE lease."occupiesRoom")::int',
+        'occupied',
+      )
+      .addSelect(
+        'COUNT(*) FILTER (WHERE lease."occupiesRoom" AND EXISTS (SELECT FROM lease_checkout_plans p WHERE p."leaseId"=lease.id))::int',
+        'planned',
+      )
+      .addSelect(
+        'COUNT(*) FILTER (WHERE lease."occupiesRoom" AND EXISTS (SELECT FROM lease_transfer_plans p WHERE p."leaseId"=lease.id))::int',
+        'transfers',
+      )
+      .where(
+        `NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED')`,
+      )
+      .groupBy('lease.status');
+    return query.getRawMany<{
+      status: LeaseStatus;
+      count: number;
+      occupied: number;
+      planned: number;
+      transfers: number;
+    }>();
+  }
+
+  pendingFirstPayments() {
+    return this.leasesRepository.find({
+      where: { legacyStage: LegacyLeaseStage.PENDING_PAYMENT },
+      select: {
+        id: true,
+        reservedUntil: true,
+        room: { id: true, roomNo: true },
+        tenant: { id: true, name: true },
+      },
+      relations: { room: true, tenant: true },
+    });
+  }
+
+  occupiedEndingBy(end: Date) {
+    return this.leasesRepository.find({
+      where: {
+        occupiesRoom: true,
+        status: In([LeaseStatus.ACTIVE, LeaseStatus.EXPIRED]),
+        endDate: LessThanOrEqual(end),
+      },
+      select: {
+        id: true,
+        endDate: true,
+        room: { id: true, roomNo: true },
+        tenant: { id: true, name: true },
+      },
+      relations: { room: true, tenant: true },
+    });
+  }
+
+  checkoutDueBy(date: string) {
+    return this.leasesRepository.find({
+      where: {
+        occupiesRoom: true,
+        checkoutPlan: Raw(
+          (column) => `(${column}) ->> 'terminateDate' <= :today`,
+          {
+            today: date,
+          },
+        ),
+      },
+      relations: { room: true, tenant: true },
+    });
+  }
+
+  occupiedInApartments(apartmentIds: string[]) {
+    return this.leasesRepository.find({
+      where: {
+        room: {
+          apartmentId: In(apartmentIds),
+        },
+        occupiesRoom: true,
+      },
+      select: {
+        id: true,
+        endDate: true,
+        room: { id: true, roomNo: true, apartmentId: true },
+        tenant: { id: true, name: true },
+      },
+      relations: { room: true, tenant: true },
+    });
+  }
+
+  autoRenewCandidates(cutoff: Date) {
+    return this.leasesRepository.find({
+      where: autoRenewCriteria(cutoff),
+      select: { id: true },
+      order: { id: 'ASC' },
+    });
+  }
+  /** 候选扫描不持锁。办理时重新核验，取得行锁后再读取最新退房和换房计划。 */
+  async lockAutoRenewCandidate(
+    manager: EntityManager,
+    id: string,
+    cutoff: Date,
+  ) {
+    const repo = manager.getRepository(Lease);
+    const locked = await repo.findOne({
+      where: { id, ...autoRenewCriteria(cutoff) },
+      select: { id: true },
+      lock: { mode: 'pessimistic_write' },
+    });
+    return locked ? repo.findOneByOrFail({ id }) : null;
   }
 }

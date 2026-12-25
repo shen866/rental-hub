@@ -174,11 +174,14 @@ export class LeaseChargeAgreementsService {
   }
 
   /** 交接时保留服务标识，按新租期重新定位游标。 */
-  async transfer(manager: EntityManager, oldLeaseId: string, lease: Lease) {
+  async transfer(
+    manager: EntityManager,
+    old: Pick<Lease, 'id' | 'startDate'>,
+    lease: Lease,
+  ) {
     const repo = manager.getRepository(LeaseCharge);
-    const charges = await repo.findBy({ leaseId: oldLeaseId });
+    const charges = await repo.findBy({ leaseId: old.id });
     if (!charges.length) return;
-    const old = await manager.findOneByOrFail(Lease, { id: oldLeaseId });
     const newStart = startOfDay(lease.startDate);
     for (const charge of charges) {
       if (

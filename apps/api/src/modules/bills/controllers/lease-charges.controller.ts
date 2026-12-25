@@ -1,4 +1,3 @@
-import { DepositTransactionType } from '../../deposit-accounts/entities/deposit-transaction.entity';
 import { RoomDepositsService } from '../services/room-deposits.service';
 import {
   RoomDepositInputDto,
@@ -8,7 +7,6 @@ import { SessionScope } from '../../../common/decorators/session-scope.decorator
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { RequireAny } from '../../../common/decorators/require-any-permissions.decorator';
 import {
-  ForbiddenException,
   Body,
   Controller,
   Delete,
@@ -28,11 +26,7 @@ import {
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { User } from '../../identity/entities/user.entity';
-import {
-  PERMISSIONS,
-  settlementCashPermissions,
-  hasPermission,
-} from '../../identity/permissions.constants';
+import { PERMISSIONS } from '../../identity/permissions.constants';
 import { KeyRecord } from '../../leases/entities/key-record.entity';
 import { LeaseCharge } from '../entities/lease-charge.entity';
 import { Bill } from '../entities/bill.entity';
@@ -58,17 +52,11 @@ export class LeaseChargesController {
   @Get('deposit')
   @RequirePermissions(PERMISSIONS.LEASE_VIEW, PERMISSIONS.BILL_VIEW)
   @ApiOkResponse({ type: RoomDepositSummaryDto })
-  async deposit(
+  deposit(
     @Param('leaseId', ParseUUIDPipe) id: string,
     @CurrentUser() user: User,
   ) {
-    const summary = await this.deposits.summary(id);
-    if (hasPermission(user.role?.permissions ?? [], PERMISSIONS.DEPOSIT_VIEW))
-      return summary;
-    return {
-      monthlyRent: summary.monthlyRent,
-      totalDueAmount: summary.totalDueAmount,
-    };
+    return this.deposits.summary(id, user.role?.permissions ?? []);
   }
   /** 按实际资金方向授权，抵扣也会减少持有押金。 */
   @Post('deposit')
@@ -83,14 +71,7 @@ export class LeaseChargesController {
     @Body() dto: RoomDepositInputDto,
     @CurrentUser() user: User,
   ) {
-    const permissions = settlementCashPermissions(user.role?.permissions);
-    if (
-      !(dto.type === DepositTransactionType.CHARGE
-        ? permissions.canCollect
-        : permissions.canRefund)
-    )
-      throw new ForbiddenException('无押金收退权限');
-    return this.deposits.post(id, dto, user.id);
+    return this.deposits.post(id, dto, user.id, user.role?.permissions ?? []);
   }
 
   @Get()
@@ -156,12 +137,12 @@ export class LeaseChargesController {
     @Body() dto: CreateIncidentalFeeDto,
     @CurrentUser() user: User,
   ) {
-    if (
-      !dto.deferred &&
-      !settlementCashPermissions(user.role?.permissions).canCollect
-    )
-      throw new ForbiddenException('无收款权限');
-    return this.service.incidental(leaseId, dto, user.id);
+    return this.service.incidental(
+      leaseId,
+      dto,
+      user.id,
+      user.role?.permissions ?? [],
+    );
   }
 
   @Post('keys')
@@ -172,12 +153,12 @@ export class LeaseChargesController {
     @Body() dto: IssueKeysDto,
     @CurrentUser() user: User,
   ) {
-    if (
-      dto.amount > 0 &&
-      !settlementCashPermissions(user.role?.permissions).canCollect
-    )
-      throw new ForbiddenException('无钥匙押金收退权限');
-    return this.service.issue(leaseId, dto, user.id);
+    return this.service.issue(
+      leaseId,
+      dto,
+      user.id,
+      user.role?.permissions ?? [],
+    );
   }
 
   @Post('keys/return')
@@ -188,11 +169,11 @@ export class LeaseChargesController {
     @Body() dto: ReturnKeysDto,
     @CurrentUser() user: User,
   ) {
-    if (
-      dto.amount > 0 &&
-      !settlementCashPermissions(user.role?.permissions).canRefund
-    )
-      throw new ForbiddenException('无钥匙押金收退权限');
-    return this.service.returnKeys(leaseId, dto, user.id);
+    return this.service.returnKeys(
+      leaseId,
+      dto,
+      user.id,
+      user.role?.permissions ?? [],
+    );
   }
 }

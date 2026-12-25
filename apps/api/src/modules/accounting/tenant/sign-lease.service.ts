@@ -41,7 +41,7 @@ export class SignLeaseService {
   /** 预览不创建租客、账单或占用，正式签约仍在事务中核验。 */
   async preview(dto: CreateLeaseDto) {
     const { room } = await this.leasesService.assertSignable(dto);
-    const lease = this.dataSource.getRepository(Lease).create({
+    const lease = Object.assign(new Lease(), {
       rentAmount: dto.rentAmount,
       rentCycle: dto.rentCycle,
       startDate: startOfDay(dto.startDate).toDate(),

@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { Apartment } from '../apartments/entities/apartment.entity';
+import { PropertyQueryService } from '../apartments';
 import { addMoney } from '../../common/utils/money.util';
 import { RoomStateService } from '../rental-properties';
-import { LeaseQueryService } from '../leases';
+import { WorkspaceLeasesService } from './workspace-leases.service';
 import { StatementDataService, StatementView } from '../bills';
 import { hasPermission, PERMISSIONS } from '../identity/permissions.constants';
 import type { User } from '../identity/entities/user.entity';
@@ -26,7 +26,8 @@ export class WorkspaceService {
   constructor(
     private readonly reader: WorkspaceReader,
     private readonly roomStates: RoomStateService,
-    private readonly leaseData: LeaseQueryService,
+    private readonly properties: PropertyQueryService,
+    private readonly leaseData: WorkspaceLeasesService,
     private readonly statementData: StatementDataService,
   ) {}
 
@@ -42,10 +43,7 @@ export class WorkspaceService {
       [ROOM_VIEW, LEASE_VIEW, BILL_VIEW],
       async ({ apartmentId, manager, window, permissions, today }) => {
         const profile = hasPermission(permissions, PERMISSIONS.APARTMENT_VIEW)
-          ? await manager.getRepository(Apartment).findOneOrFail({
-              where: { id: apartmentId },
-              select: { address: true, status: true },
-            })
+          ? await this.properties.apartmentSummary(manager, apartmentId)
           : undefined;
         const rooms = hasPermission(permissions, ROOM_VIEW)
           ? await this.roomStates.summary(manager, window.keyword, today)

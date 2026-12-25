@@ -574,6 +574,23 @@ export class BillsService {
     };
   }
 
+  /** 调用方已锁定待首款租约。初始与周期账单均未核销时才允许整批作废。 */
+  async voidInitialContractBills(manager: EntityManager, id: string) {
+    const repository = manager.getRepository(Bill);
+    const contractBills = {
+      leaseId: id,
+      source: In([BillSource.INITIAL, BillSource.PERIODIC]),
+    };
+    if (await repository.existsBy({ ...contractBills, paidAmount: Not(0) }))
+      throw new BadRequestException('已发生首款核销，请先冲正后再作废');
+    const bills = await repository.findBy({
+      ...contractBills,
+      status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
+    });
+    for (const bill of bills)
+      await this.void(bill.id, null, '管理员作废待首款租约', manager);
+  }
+
   /** 作废账单：保留原费用金额、状态置 VOID，联动删除未支付的押金记录；已有收退款流水的账单不允许作废 */
   async void(
     id: string,

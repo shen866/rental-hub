@@ -1,8 +1,5 @@
 import { LeaseLifecycleModule } from '../leases/lease-lifecycle.module';
 import { AuditModule } from '../audit/audit.module';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { LeaseCharge } from '../bills/entities/lease-charge.entity';
-import { Deposit } from '../deposit-accounts/entities/deposit.entity';
 import { LeaseAccountQueryService } from './tenant/lease-account-query.service';
 import { LeasesModule } from '../leases/leases.module';
 
@@ -25,7 +22,6 @@ import { LeaseTransferController } from './tenant/lease-transfer.controller';
 @Module({
   imports: [
     AuditModule,
-    TypeOrmModule.forFeature([LeaseCharge, Deposit]),
     LeasesModule,
     LeaseLifecycleModule,
     BillsModule,

@@ -4,9 +4,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, In, IsNull } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { resolvePagination } from '../../common/utils/paginate';
-import { Room } from '../apartments/entities/room.entity';
+import { PropertyQueryService } from '../apartments';
+import { MemberQueryService } from '../identity';
 import { User } from '../identity/entities/user.entity';
 import { SystemSettingsService } from '../setup';
 import {
@@ -28,16 +29,23 @@ export class WorkOrdersService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly settings: SystemSettingsService,
+    private readonly members: MemberQueryService,
+    private readonly properties: PropertyQueryService,
   ) {}
 
   /** 房间过滤只筛工单，结果仍带回该工单的全部关联房间。 */
   async list(filters: ListWorkOrdersQueryDto) {
     const { skip, take } = resolvePagination(filters.page, filters.pageSize);
-    const query = this.withLocations(this.dataSource.manager)
+    const manager = this.dataSource.manager;
+    const orders = manager.getRepository(WorkOrder);
+    const query = orders
+      .createQueryBuilder('workOrder')
+      .withDeleted()
+      .innerJoinAndSelect('workOrder.apartment', 'apartment')
       .orderBy('workOrder.createdAt', 'DESC')
       .addOrderBy('workOrder.id', 'DESC')
-      .skip(skip)
-      .take(take);
+      .offset(skip)
+      .limit(take);
     if (filters.status)
       query.andWhere('workOrder.status = :status', { status: filters.status });
     if (filters.scope)
@@ -59,16 +67,31 @@ export class WorkOrdersService {
           WHERE link."workOrderId" = workOrder.id AND link."roomId" = :roomId)`,
         { roomId: filters.roomId },
       );
-    const [orders, total] = await query.getManyAndCount();
-    const creators = await this.dataSource.getRepository(User).findBy({
-      id: In([...new Set(orders.map((order) => order.createdById))]),
-    });
-    const creatorNames = new Map(
-      creators.map((creator) => [creator.id, creator.username]),
+    const [page, total] = await query.getManyAndCount();
+    if (!page.length) return { items: [], total };
+    // 房间筛选只决定工单是否入选。分页完成后再批量读取全部位置，按主记录顺序映射。
+    const [locations, creatorNames] = await Promise.all([
+      orders.find({
+        select: { id: true, rooms: { id: true, roomNo: true } },
+        where: { id: In(page.map((order) => order.id)) },
+        withDeleted: true,
+        relations: { rooms: true },
+      }),
+      this.members.names(
+        manager,
+        page.map((order) => order.createdById),
+      ),
+    ]);
+    const roomsByOrder = new Map(
+      locations.map((order) => [order.id, order.rooms]),
     );
     return {
-      items: orders.map((order) =>
-        toWorkOrderDto(order, creatorNames.get(order.createdById)),
+      items: page.map((order) =>
+        toWorkOrderDto(
+          order,
+          creatorNames.get(order.createdById),
+          roomsByOrder.get(order.id) ?? [],
+        ),
       ),
       total,
     };
@@ -79,9 +102,11 @@ export class WorkOrdersService {
     const description = dto.description.trim();
     if (!description) throw new BadRequestException('请填写工单事项');
     return this.dataSource.transaction(async (manager) => {
-      const rooms = await manager.getRepository(Room).find({
-        where: { id: In(dto.roomIds), apartmentId: dto.apartmentId },
-      });
+      const rooms = await this.properties.roomsInApartment(
+        manager,
+        dto.apartmentId,
+        dto.roomIds,
+      );
       if (rooms.length !== dto.roomIds.length)
         throw new BadRequestException('所选房间不存在或不属于当前公寓');
       const order = await manager.getRepository(WorkOrder).save({
@@ -105,20 +130,13 @@ export class WorkOrdersService {
     return this.dataSource.transaction(async (manager) => {
       const current = businessContext.getStore();
       if (!current) throw new BadRequestException('请先进入公寓');
-      {
-        const active = await manager.query<unknown[]>(
-          `SELECT 1 FROM apartment_members m JOIN users u ON u.id=m."userId"
-        WHERE m."userId"=$1 AND m."apartmentId"=$2 AND m."endedAt" IS NULL AND m."disabledAt" IS NULL AND u."disabledAt" IS NULL FOR SHARE OF u`,
-          [assigneeId, current.apartmentId],
-        );
-        if (!active.length)
-          throw new BadRequestException('负责人不在本公寓或已停用');
-      }
-      const assignee = await manager.getRepository(User).findOneBy({
-        id: assigneeId,
-        disabledAt: IsNull(),
-      });
-      if (!assignee) throw new BadRequestException('负责人不存在或已停用');
+      const assignee = await this.members.activeNameForAssignment(
+        manager,
+        current.apartmentId,
+        assigneeId,
+      );
+      if (assignee == null)
+        throw new BadRequestException('负责人不在本公寓或已停用');
       const orders = manager.getRepository(WorkOrder);
       const order = await this.lockOrder(manager, id);
       if (!OPEN_STATUSES.includes(order.status))
@@ -127,10 +145,10 @@ export class WorkOrdersService {
         { id, status: order.status },
         {
           assigneeId,
-          assignee: assignee.username,
+          assignee,
           assignments: [
             ...order.assignments,
-            { at: new Date().toISOString(), name: assignee.username },
+            { at: new Date().toISOString(), name: assignee },
           ],
         },
       );
@@ -190,24 +208,13 @@ export class WorkOrdersService {
     return order;
   }
 
-  private withLocations(manager: EntityManager) {
-    return manager
-      .getRepository(WorkOrder)
-      .createQueryBuilder('workOrder')
-      .withDeleted()
-      .innerJoinAndSelect('workOrder.apartment', 'apartment')
-      .leftJoinAndSelect('workOrder.rooms', 'room');
-  }
-
   private async getById(manager: EntityManager, id: string) {
     const order = await manager.getRepository(WorkOrder).findOneOrFail({
       where: { id },
       withDeleted: true,
       relations: { apartment: true, rooms: true },
     });
-    const creator = await manager
-      .getRepository(User)
-      .findOneBy({ id: order.createdById });
-    return toWorkOrderDto(order, creator?.username);
+    const names = await this.members.names(manager, [order.createdById]);
+    return toWorkOrderDto(order, names.get(order.createdById));
   }
 }

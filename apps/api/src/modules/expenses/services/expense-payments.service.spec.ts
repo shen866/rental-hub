@@ -1,3 +1,4 @@
+import { ExpenseItem } from '../entities/expense-item.entity';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import {
   BadRequestException,
@@ -22,6 +23,7 @@ import {
 } from './expense-payments.service';
 
 type RepoMock = {
+  findAndCount: jest.Mock;
   find: jest.Mock;
   findOne: jest.Mock;
   create: jest.Mock;
@@ -30,6 +32,7 @@ type RepoMock = {
 };
 
 const createRepoMock = (): RepoMock => ({
+  findAndCount: jest.fn(),
   find: jest.fn().mockResolvedValue([]),
   findOne: jest.fn(),
   create: jest.fn((data) => data),
@@ -80,6 +83,7 @@ describe('assertExpensePaymentAllowed', () => {
 
 describe('ExpensePaymentsService', () => {
   let service: ExpensePaymentsService;
+  let itemRepo: RepoMock;
   let expensesRepo: RepoMock;
   let disbursementsRepo: RepoMock;
   let masterLeaseRepo: RepoMock;
@@ -90,6 +94,7 @@ describe('ExpensePaymentsService', () => {
   };
 
   beforeEach(async () => {
+    itemRepo = createRepoMock();
     expensesRepo = createRepoMock();
     disbursementsRepo = createRepoMock();
     masterLeaseRepo = createRepoMock();
@@ -101,6 +106,7 @@ describe('ExpensePaymentsService', () => {
 
     const repoMap = new Map<unknown, RepoMock>([
       [Expense, expensesRepo],
+      [ExpenseItem, itemRepo],
       [MasterLease, masterLeaseRepo],
       [Disbursement, disbursementsRepo],
     ]);
@@ -134,6 +140,29 @@ describe('ExpensePaymentsService', () => {
   });
 
   describe('refreshExpenseTotals', () => {
+    it('多笔付款指向相同应付时，按本页唯一应付编号批量补明细', async () => {
+      const rows = ['a', 'b', 'a'].map((id, index) => ({
+        id: String(index),
+        expense: { id },
+        paidBy: { passwordHash: 'hidden' },
+      }));
+      disbursementsRepo.findAndCount.mockResolvedValue([rows, 5]);
+      const item = { id: 'detail', expenseId: 'a' };
+      itemRepo.find.mockResolvedValue([item]);
+      const page = await service.list({ page: 1, pageSize: 3 });
+      expect(page.total).toBe(5);
+      expect(page.items.map((row) => [row.id, row.expense.items])).toEqual([
+        ['0', [item]],
+        ['1', []],
+        ['2', [item]],
+      ]);
+      expect(itemRepo.find).toHaveBeenCalledTimes(1);
+      expect(itemRepo.find.mock.calls[0][0].where.expenseId.value).toEqual([
+        'a',
+        'b',
+      ]);
+      expect(page.items[0].paidBy).not.toHaveProperty('passwordHash');
+    });
     it('期初已付与后续付款流水共同推导已付并结清', async () => {
       expensesRepo.findOne.mockResolvedValue({
         id: 'e1',

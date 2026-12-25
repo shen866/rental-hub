@@ -1,8 +1,11 @@
-import { LeaseContinuationService } from '../../accounting/lease-continuation.module';
+import { locatedLeasesByRef } from '../../leases';
+import { activeApartmentContract } from '../../master-leases';
 import {
-  MasterLease,
-  MasterLeaseStatus,
-} from '../../master-leases/entities/master-lease.entity';
+  findApartmentByCode,
+  findApartmentByName,
+  apartmentsById,
+} from '../../apartments';
+import { LeaseContinuationService } from '../../accounting/lease-continuation.module';
 import { businessToday, dateKeyOf } from '../../../common/utils/date.util';
 import { normalizeHistoryDate } from '../validators/history-row.validator';
 import {
@@ -12,7 +15,7 @@ import {
 } from '../billing/billing-month';
 import { checkSourceBillIds } from '../validators/source-bill.validator';
 import { Injectable } from '@nestjs/common';
-import { EntityManager, In } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import {
   Apartment,
   ApartmentStatus,
@@ -32,7 +35,6 @@ import {
   OPENING_BILLS_SHEET,
   ROOMS_SHEET,
 } from '../types/migration-sheet.type';
-import { Lease } from '../../leases/entities/lease.entity';
 import { OperationImporter } from './operation-importer';
 import { normalizeApartmentCode } from '../validators/migration-cross-sheet.validator';
 import { ApartmentMasterLeaseImporter } from './apartment-master-lease-importer';
@@ -164,17 +166,17 @@ export class MigrationImporter {
       (row) => row.direction === '应付' && row.apartmentCode,
     );
     if (!bills.length) return [];
-    const apartment = await this.findApartmentByCode(
+    const apartment = await findApartmentByCode(
       manager,
       bills[0].apartmentCode!,
     );
     const contract =
       apartment?.currentMasterLeaseId &&
-      (await manager.findOneBy(MasterLease, {
-        id: apartment.currentMasterLeaseId,
-        apartmentId: apartment.id,
-        status: MasterLeaseStatus.ACTIVE,
-      }));
+      (await activeApartmentContract(
+        manager,
+        apartment.currentMasterLeaseId,
+        apartment.id,
+      ));
     if (!contract)
       return bills.map((row) => ({
         sheet: 'openingBills',
@@ -225,10 +227,10 @@ export class MigrationImporter {
       (row) => row.direction === '应收' && !row.roomNo && row.leaseRef,
     );
     if (!bills.length) return missingRooms;
-    const leases = await manager.find(Lease, {
-      where: { ref: In(bills.map((row) => row.leaseRef!)) },
-      relations: { room: { apartment: true } },
-    });
+    const leases = await locatedLeasesByRef(
+      manager,
+      bills.map((row) => row.leaseRef!),
+    );
     const byRef = new Map(leases.map((lease) => [lease.ref, lease]));
     for (const bill of bills) {
       const lease = byRef.get(bill.leaseRef!);
@@ -314,13 +316,14 @@ export class MigrationImporter {
     const code = handovers[0]?.apartmentCode;
     let master = rows.apartments[0];
     if (code && !master) {
-      const apartment = await this.findApartmentByCode(manager, code);
+      const apartment = await findApartmentByCode(manager, code);
       const contract =
         apartment?.currentMasterLeaseId &&
-        (await manager.findOneBy(MasterLease, {
-          id: apartment.currentMasterLeaseId,
-          status: MasterLeaseStatus.ACTIVE,
-        }));
+        (await activeApartmentContract(
+          manager,
+          apartment.currentMasterLeaseId,
+          apartment.id,
+        ));
       if (contract)
         master = {
           rowNumber: 0,
@@ -401,7 +404,7 @@ export class MigrationImporter {
           : undefined;
         if (apartment) return { apartment, operatingAssumed: true };
         const found = row.apartmentCode
-          ? await this.findApartmentByCode(m, row.apartmentCode)
+          ? await findApartmentByCode(m, row.apartmentCode)
           : null;
         return found ? { apartment: found, operatingAssumed: false } : null;
       },
@@ -461,9 +464,9 @@ export class MigrationImporter {
     );
     if (inFileRow) {
       const existing =
-        (await this.findApartmentByCode(manager, code)) ??
+        (await findApartmentByCode(manager, code)) ??
         (inFileRow.apartmentName
-          ? await this.findApartmentByName(manager, inFileRow.apartmentName)
+          ? await findApartmentByName(manager, inFileRow.apartmentName)
           : null);
       if (existing) return { apartment: existing, operatingAssumed: true };
       return {
@@ -476,7 +479,7 @@ export class MigrationImporter {
         inFilePending: true,
       };
     }
-    const found = await this.findApartmentByCode(manager, code);
+    const found = await findApartmentByCode(manager, code);
     return found ? { apartment: found, operatingAssumed: false } : null;
   }
 
@@ -489,9 +492,10 @@ export class MigrationImporter {
     const byId = new Map(
       outcomes.map((outcome) => [outcome.rowNumber, outcome]),
     );
-    const apartments = await manager.getRepository(Apartment).findBy({
-      id: In([...byId.values()].map((outcome) => outcome.apartmentId)),
-    });
+    const apartments = await apartmentsById(
+      manager,
+      [...byId.values()].map((outcome) => outcome.apartmentId),
+    );
     const byApartmentId = new Map(
       apartments.map((apartment) => [apartment.id, apartment]),
     );
@@ -504,22 +508,5 @@ export class MigrationImporter {
         map.set(normalizeApartmentCode(row.apartmentCode), apartment);
     }
     return map;
-  }
-
-  /** 编号不区分大小写命中（apartments.code 部分唯一索引的查询口径） */
-  private findApartmentByCode(manager: EntityManager, code: string) {
-    return manager
-      .getRepository(Apartment)
-      .createQueryBuilder('a')
-      .where('LOWER(a.code) = LOWER(:code)', { code })
-      .getOne();
-  }
-
-  private findApartmentByName(manager: EntityManager, name: string) {
-    return manager
-      .getRepository(Apartment)
-      .createQueryBuilder('a')
-      .where('LOWER(a.name) = LOWER(:name)', { name })
-      .getOne();
   }
 }

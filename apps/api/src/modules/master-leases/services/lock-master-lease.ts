@@ -37,3 +37,18 @@ export async function lockRentableMasterLease(
     );
   return contract;
 }
+
+/** 只取锁定的主行，保留缺失结果，由各用例决定报错或跳过。 */
+export function lockMasterLeaseRow(manager: EntityManager, id: string) {
+  return manager
+    .getRepository(MasterLease)
+    .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+}
+
+export function holdMasterLeaseForRead(manager: EntityManager, id: string) {
+  return manager.findOneOrFail(MasterLease, {
+    where: { id },
+    select: { id: true },
+    lock: { mode: 'pessimistic_read' },
+  });
+}

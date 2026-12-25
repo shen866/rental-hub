@@ -1,8 +1,9 @@
 import {
-  Expense,
-  ExpenseBillKind,
-  ExpenseSource,
-} from '../../expenses/entities/expense.entity';
+  lockMasterLeaseRow,
+  MasterLeaseAmendmentDto,
+  UpdateMasterLeaseAmendmentDto,
+  MasterLeasesService,
+} from '../../master-leases';
 import {
   contractEndBeforeChanges,
   correctPendingRentChange,
@@ -18,7 +19,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
-import { DataSource, EntityManager, IsNull } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import {
   businessToday,
   dateKeyOf,
@@ -26,11 +27,6 @@ import {
 } from '../../../common/utils/date.util';
 import { RentChangeRevisionDto } from '../../../shared/rent-change.dto';
 import { ExpenseEngineService } from '../../expenses';
-import {
-  MasterLeaseAmendmentDto,
-  UpdateMasterLeaseAmendmentDto,
-  MasterLeasesService,
-} from '../../master-leases';
 import {
   MasterLease,
   activeMasterRentChanges,
@@ -530,16 +526,7 @@ export class MasterLeaseChangesService {
     manager: EntityManager,
     lease: MasterLease,
   ) {
-    const expenses = await manager.getRepository(Expense).find({
-      withDeleted: true,
-      select: { id: true, periodStart: true },
-      where: [ExpenseBillKind.RENT, IsNull()].map((billKind) => ({
-        masterLeaseId: lease.id,
-        source: ExpenseSource.CONTRACT,
-        adjustsExpenseId: IsNull(),
-        billKind,
-      })),
-    });
+    const expenses = await this.expenses.contractRentPeriods(manager, lease.id);
     const revised = new Map(
       correctedMasterRentPeriods(lease).map((period) => [
         period.expenseId,
@@ -657,10 +644,7 @@ export class MasterLeaseChangesService {
   }
 
   private async lock(manager: EntityManager, id: string) {
-    const lease = await manager.getRepository(MasterLease).findOne({
-      where: { id },
-      lock: { mode: 'pessimistic_write' },
-    });
+    const lease = await lockMasterLeaseRow(manager, id);
     if (!lease) throw new NotFoundException('拿房合同不存在');
     return lease;
   }

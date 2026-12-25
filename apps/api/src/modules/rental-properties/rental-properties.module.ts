@@ -1,3 +1,5 @@
+import { PropertyDataModule } from '../apartments/property-data.module';
+import { MasterLeaseDataModule } from '../master-leases/master-lease-data.module';
 import { RoomStateDataModule } from './room-state-data.module';
 import { IdentityModule } from '../identity/identity.module';
 import { ApartmentRoomsController } from './apartment-rooms.controller';
@@ -16,6 +18,8 @@ import { RoomsController } from './rooms.controller';
 import { RentalPropertiesService } from './rental-properties.service';
 @Module({
   imports: [
+    PropertyDataModule,
+    MasterLeaseDataModule,
     IdentityModule,
     RoomStateDataModule,
     ApartmentsModule,

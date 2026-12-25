@@ -1,5 +1,12 @@
+import { lockLeaseRow, isImportedLeaseManaged } from '../../leases';
 import { requestRecordId } from '../../../shared/database/request-record';
-import { requireBillAmount } from '../entities/bill.entity';
+import {
+  requireBillAmount,
+  Bill,
+  BillAdjustmentType,
+  BillSource,
+  BillStatus,
+} from '../entities/bill.entity';
 import {
   BadRequestException,
   ConflictException,
@@ -8,15 +15,8 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { addMoney } from '../../../common/utils/money.util';
-import { isImportedLeaseManaged } from '../../leases';
-import { Lease, isHandedOver } from '../../leases/entities/lease.entity';
+import { isHandedOver } from '../../leases/entities/lease.entity';
 import { CreateBillDifferenceDto } from '../dto/create-bill-difference.dto';
-import {
-  Bill,
-  BillAdjustmentType,
-  BillSource,
-  BillStatus,
-} from '../entities/bill.entity';
 import { AmountConfirmation, BillCategory } from '../entities/receivable.types';
 import { billSnapshot, recordBillAudit } from '../utils/bill-audit';
 import { PaymentsService } from './payments.service';
@@ -269,10 +269,7 @@ export class BillDifferencesService {
     const repo = manager.getRepository(Bill);
     const target = await repo.findOneBy({ id });
     if (!target) throw new NotFoundException('账单不存在');
-    await manager.getRepository(Lease).findOne({
-      where: { id: target.leaseId },
-      lock: { mode: 'pessimistic_write' },
-    });
+    await lockLeaseRow(manager, target.leaseId);
     await repo.findOneOrFail({
       where: { id },
       lock: { mode: 'pessimistic_write' },

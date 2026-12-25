@@ -1,6 +1,13 @@
+import { ManagementHandover } from '../entities/management-handover.entity';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsRelations, IsNull, Repository } from 'typeorm';
+import {
+  EntityManager,
+  FindOptionsRelations,
+  IsNull,
+  Repository,
+  LessThanOrEqual,
+} from 'typeorm';
 import {
   EFFECTIVE_MASTER_LEASE_STATUSES,
   MasterLease,
@@ -52,4 +59,54 @@ export class MasterLeaseQueryService {
       },
     });
   }
+
+  activeEndingBy(end: Date) {
+    return this.masterLeasesRepository.find({
+      where: {
+        status: MasterLeaseStatus.ACTIVE,
+        endDate: LessThanOrEqual(end),
+      },
+      relations: { apartment: true },
+    });
+  }
+
+  handover(masterLeaseId: string) {
+    return this.masterLeasesRepository.manager
+      .getRepository(ManagementHandover)
+      .findOneBy({ masterLeaseId });
+  }
+
+  landlordContact(id: string) {
+    return this.masterLeasesRepository.findOne({
+      where: { id },
+      relations: { landlord: true },
+      select: { id: true, landlord: { id: true, name: true, phone: true } },
+    });
+  }
+}
+
+export function requireMasterLease(manager: EntityManager, id: string) {
+  return manager.getRepository(MasterLease).findOneByOrFail({ id });
+}
+
+export function contractInApartment(
+  manager: EntityManager,
+  id: string,
+  apartmentId: string,
+) {
+  return manager.getRepository(MasterLease).existsBy({ id, apartmentId });
+}
+
+export function hasManagementHandover(
+  manager: EntityManager,
+  apartmentId: string,
+) {
+  return manager
+    .getRepository(ManagementHandover)
+    .createQueryBuilder('archive')
+    .innerJoin(MasterLease, 'contract', 'contract.id = archive.masterLeaseId')
+    .where('contract.apartmentId = :apartmentId', {
+      apartmentId,
+    })
+    .getExists();
 }

@@ -1,12 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { MasterLeaseQueryService } from '../master-leases';
 import { ApartmentsService } from '../apartments';
 import { RoomsService } from './rooms.service';
-import { MasterLease } from '../master-leases/entities/master-lease.entity';
 @Injectable()
 export class RentalPropertiesService {
   constructor(
-    private readonly db: DataSource,
+    private readonly masters: MasterLeaseQueryService,
     private readonly apartments: ApartmentsService,
     private readonly rooms: RoomsService,
   ) {}
@@ -14,11 +13,9 @@ export class RentalPropertiesService {
   async getApartment(id: string, includeLandlord: boolean) {
     const apartment = await this.apartments.getById(id);
     if (includeLandlord && apartment.currentMasterLeaseId) {
-      const lease = await this.db.manager.findOne(MasterLease, {
-        where: { id: apartment.currentMasterLeaseId },
-        relations: { landlord: true },
-        select: { id: true, landlord: { id: true, name: true, phone: true } },
-      });
+      const lease = await this.masters.landlordContact(
+        apartment.currentMasterLeaseId,
+      );
       if (lease?.landlord)
         apartment.landlordContact = {
           id: lease.landlord.id,

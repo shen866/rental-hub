@@ -1,10 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import {
-  addMoney,
-  depositAvailable,
-  subMoney,
-} from '../../../common/utils/money.util';
+import { depositAvailable, DepositService } from '../../deposit-accounts';
+import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { SettlementBillService, type DepositBillSnapshot } from '../../bills';
 import {
   BillCategory,
@@ -16,7 +13,6 @@ import {
   DepositType,
 } from '../../deposit-accounts/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
-import { DepositService } from '../../deposit-accounts';
 import type { DepositSettlementResult } from './checkout-settlement.types';
 
 /**

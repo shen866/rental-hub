@@ -1,7 +1,5 @@
 import { SessionScope } from '../../../common/decorators/session-scope.decorator';
-import { LeaseContractSide } from '../entities/lease-contract.entity';
 import {
-  BadRequestException,
   Controller,
   Delete,
   Get,
@@ -28,7 +26,6 @@ import type { Response } from 'express';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { User } from '../../identity/entities/user.entity';
-import { ForbiddenException } from '@nestjs/common';
 import {
   hasPermission,
   PERMISSIONS,
@@ -100,16 +97,15 @@ export class LeaseContractsController {
     @CurrentUser() user: User,
     @UploadedFile() file: Express.Multer.File,
   ) {
-    if (
-      query.side === LeaseContractSide.LANDLORD &&
-      !hasPermission(
+    return this.leaseContractsService.upload(
+      leaseId,
+      query.side,
+      hasPermission(
         user.role?.permissions ?? [],
         PERMISSIONS.MASTER_LEASE_MANAGE,
-      )
-    )
-      throw new ForbiddenException('需要拿房合同管理权限');
-    if (!file) throw new BadRequestException('请选择要上传的合同影像');
-    return this.leaseContractsService.upload(leaseId, query.side, file);
+      ),
+      file,
+    );
   }
 
   @Get(':contractId/file')

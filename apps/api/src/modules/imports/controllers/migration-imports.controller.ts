@@ -2,7 +2,6 @@ import { SessionScope } from '../../../common/decorators/session-scope.decorator
 import { SmartActionDto } from '../dto/smart-review.dto';
 import {
   Body,
-  BadRequestException,
   Controller,
   Delete,
   Get,
@@ -33,7 +32,10 @@ import {
   receivableCategoryLabels,
 } from '../../../shared/opening-bill-categories';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
-import { decodeMultipartFileName } from '../../../common/utils/file-name.util';
+import {
+  WorkbookUploadPipe,
+  type WorkbookUpload,
+} from './workbook-upload.pipe';
 import { PERMISSIONS } from '../../identity/permissions.constants';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { User } from '../../identity/entities/user.entity';
@@ -128,10 +130,9 @@ export class MigrationImportsController {
   @ApiBody({ schema: batchUpload })
   @UseInterceptors(workbookUpload)
   async createBatch(
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile(WorkbookUploadPipe) { buffer, filename }: WorkbookUpload,
     @CurrentUser() user: User,
   ): Promise<ImportBatch> {
-    const { buffer, filename } = this.readWorkbookUpload(file);
     return this.importsService.createBatch(buffer, filename, user.id);
   }
 
@@ -141,10 +142,9 @@ export class MigrationImportsController {
   @ApiBody({ schema: batchUpload })
   @UseInterceptors(workbookUpload)
   async createSmart(
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile(WorkbookUploadPipe) { buffer, filename }: WorkbookUpload,
     @CurrentUser() user: User,
   ): Promise<BatchReviewDto> {
-    const { buffer, filename } = this.readWorkbookUpload(file);
     return this.importsService.createSmart(buffer, filename, user.id);
   }
 
@@ -200,9 +200,8 @@ export class MigrationImportsController {
   @UseInterceptors(workbookUpload)
   async uploadBatchFile(
     @Param('batchId', ParseUUIDPipe) batchId: string,
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile(WorkbookUploadPipe) { buffer, filename }: WorkbookUpload,
   ): Promise<ImportBatch> {
-    const { buffer, filename } = this.readWorkbookUpload(file);
     return this.importsService.replaceBatchFile(batchId, buffer, filename);
   }
 
@@ -290,13 +289,5 @@ export class MigrationImportsController {
     res.setHeader('Content-Type', XLSX_CONTENT_TYPE);
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(buffer);
-  }
-
-  private readWorkbookUpload(file: Express.Multer.File) {
-    if (!file?.buffer) throw new BadRequestException('请选择 Excel 文件');
-    return {
-      buffer: file.buffer,
-      filename: decodeMultipartFileName(file.originalname),
-    };
   }
 }
