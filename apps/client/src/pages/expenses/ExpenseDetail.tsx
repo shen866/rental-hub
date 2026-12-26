@@ -5,32 +5,33 @@ import {
   expensesControllerGetById,
   getExpensesControllerVoucherUrl,
   readAuthenticatedFile,
-  type Expense,
 } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useScope } from '../../auth/useScope';
-import { Notice, OperationError } from '../../components/business';
+import {
+  DetailSummary,
+  Notice,
+  OperationError,
+} from '../../components/business';
 import {
   ActionGrid,
   type Action,
   Button,
   Drawer,
-  Flex,
+  Card,
+  Info,
+  Tag,
   useDrawerBusy,
 } from '../../components/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
-import { status, title } from './expenseSummary';
+import { balance, status, statusTone, title } from './expenseSummary';
 import { Manual } from './Manual';
 import { Paid } from './Paid';
 
 import { VoidExpense } from './VoidExpense';
-
-const balance = (e: Expense) =>
-  Math.round((e.totalAmount - e.paidAmount - e.settlementOffsetAmount) * 100) /
-  100;
 
 type TaskId =
   'recover' | 'pay' | 'meter' | 'adjust' | 'void' | 'payments' | 'history';
@@ -108,13 +109,6 @@ export function ExpenseDetail({
       icon: 'EditS',
       render: (close) => <Manual id={id} expense={e} done={close} />,
     });
-  if (adjust)
-    tasks.push({
-      id: 'void',
-      label: '作废应付',
-      icon: 'Cancel',
-      render: (close) => <VoidExpense id={id} close={close} item={item} />,
-    });
   tasks.push(
     {
       id: 'payments',
@@ -134,6 +128,13 @@ export function ExpenseDetail({
       render: () => <ExpenseHistory id={id} item={item} />,
     },
   );
+  if (adjust)
+    tasks.push({
+      id: 'void',
+      label: '作废应付',
+      icon: 'Cancel',
+      render: (close) => <VoidExpense id={id} close={close} item={item} />,
+    });
   const totalMeterContract =
     e.utilityContractId ??
     (e.billKind === 'UTILITY' ? e.masterLeaseId : undefined);
@@ -157,9 +158,46 @@ export function ExpenseDetail({
   );
   return (
     <>
-      <h3>
-        {title(e)} · {status[e.status]}
-      </h3>
+      <DetailSummary
+        kind="fin"
+        icon="Outgo"
+        title={title(e)}
+        tag={<Tag tone={statusTone[e.status]}>{status[e.status]}</Tag>}
+        description={label(id) + ' · ' + e.dueDate.slice(0, 10) + ' 到期'}
+      >
+        {e.status !== 'VOID' && open !== 0 && (
+          <div className="tw:mt-lg">
+            <small>{recover ? '待追回' : '剩余应付'}</small>
+            <div className="tw:text-amount tw:font-semibold tw:tabular-nums">
+              {money(Math.abs(open))}
+            </div>
+          </div>
+        )}
+        <div className="tw:flex tw:justify-between tw:flex-wrap tw:gap-sm tw:mt-md tw:tabular-nums">
+          <span>应付 {money(e.totalAmount)}</span>
+          <span>已付 {money(e.paidAmount)}</span>
+          <span>抵扣 {money(e.settlementOffsetAmount)}</span>
+        </div>
+      </DetailSummary>
+      <Card className="tw:mt-card-gap tw:wrap-anywhere" flush>
+        {(e.payee || e.masterLease?.landlord?.name) && (
+          <Info label="收款方">{e.payee || e.masterLease?.landlord?.name}</Info>
+        )}
+        {e.items.map((i) => (
+          <Info key={i.id} label={i.name}>
+            {money(i.amount)}
+            {i.periodStart && i.periodEnd && (
+              <small className="tw:block tw:tabular-nums">
+                {i.periodStart.slice(0, 10)} 至 {i.periodEnd.slice(0, 10)}
+              </small>
+            )}
+          </Info>
+        ))}
+        {e.note && <Info label="备注">{e.note}</Info>}
+        <small className="tw:block tw:py-md tw:tabular-nums">
+          应付单 {e.id}
+        </small>
+      </Card>
       {e.voucherName && (
         <Button
           appearance="link"
@@ -170,33 +208,11 @@ export function ExpenseDetail({
         </Button>
       )}
       <OperationError error={voucher.error} />
-      <small>应付单 {e.id}</small>
+
       {e.adjustsExpenseId && inspect && (
         <Button appearance="link" onClick={() => inspect(e.adjustsExpenseId)}>
           查看原应付
         </Button>
-      )}
-      <p>
-        到期 {e.dueDate.slice(0, 10)} ·{' '}
-        {e.payee ?? e.masterLease?.apartment?.name} {e.note}
-      </p>
-      {e.items.map((i) => (
-        <Flex align="center" justify="space-between" gap="sm" wrap key={i.id}>
-          <span>
-            {i.name} · {i.periodStart?.slice(0, 10)} 至{' '}
-            {i.periodEnd?.slice(0, 10)}
-          </span>
-          <strong>{money(i.amount)}</strong>
-        </Flex>
-      ))}
-      <p>
-        应付 {money(e.totalAmount)} · 已付 {money(e.paidAmount)} · 抵扣{' '}
-        {money(e.settlementOffsetAmount)}
-      </p>
-      {e.status !== 'VOID' && open !== 0 && (
-        <strong>
-          {recover ? '待追回' : '剩余应付'} {money(Math.abs(open))}
-        </strong>
       )}
       {totalMeterContract && (
         <Button appearance="link" onClick={() => setOpenTask('meter')}>
@@ -206,6 +222,7 @@ export function ExpenseDetail({
       <ActionGrid
         items={tasks.map(({ id: taskId, icon, label }) => ({
           id: taskId,
+          primary: taskId === 'pay' || taskId === 'recover',
           icon,
           label,
           onClick: () => setOpenTask(taskId),

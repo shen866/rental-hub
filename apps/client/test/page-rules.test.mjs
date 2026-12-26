@@ -1,3 +1,4 @@
+import { expenseAmount } from '../src/pages/expenses/expenseSummary.ts';
 import { businessDay } from '../src/lib/today.ts';
 import { nextLeaseTrail } from '../src/pages/leases/leaseTrail.ts';
 import { read } from '../src/lib/read.ts';
@@ -112,4 +113,30 @@ test('文本字段保留零，去掉首尾空白，文件不会被当作文本',
   assert.equal(read(form, 'value'), '0');
   assert.equal(read(form, 'missing'), '');
   assert.equal(read(form, 'file'), '');
+});
+
+test('应付列表区分未付、非现金抵扣、超付追回、实付和作废原额', () => {
+  const bill = {
+    totalAmount: 199.5,
+    paidAmount: 50,
+    settlementOffsetAmount: 0,
+    status: 'UNPAID',
+  };
+  assert.deepEqual(expenseAmount(bill), { label: '剩余应付', amount: 149.5 });
+  assert.deepEqual(expenseAmount({ ...bill, settlementOffsetAmount: 49.51 }), {
+    label: '剩余应付',
+    amount: 99.99,
+  });
+  assert.deepEqual(
+    expenseAmount({ ...bill, paidAmount: 200, status: 'REFUND_PENDING' }),
+    { label: '待追回', amount: 0.5 },
+  );
+  assert.deepEqual(
+    expenseAmount({ ...bill, settlementOffsetAmount: 149.5, status: 'PAID' }),
+    { label: '实付金额', amount: 50 },
+  );
+  assert.deepEqual(expenseAmount({ ...bill, status: 'VOID' }), {
+    label: '原应付',
+    amount: 199.5,
+  });
 });

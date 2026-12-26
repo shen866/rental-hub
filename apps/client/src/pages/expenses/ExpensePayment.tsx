@@ -1,3 +1,4 @@
+import { balance } from './expenseSummary';
 import {
   expensesControllerRecover,
   expensesControllerPay,
@@ -22,13 +23,7 @@ export function ExpensePayment({
   close: () => void;
 }) {
   const item = expense.id;
-  const open =
-    Math.round(
-      (expense.totalAmount -
-        expense.paidAmount -
-        expense.settlementOffsetAmount) *
-        100,
-    ) / 100;
+  const open = balance(expense);
   const recover = open < 0;
   return (
     <OperatingAction

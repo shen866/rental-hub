@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useScope } from '../../auth/useScope';
 import { methods, OperatingAction, Reason } from '../../components/business';
-import { ActionGrid, Drawer } from '../../components/ui';
+import { ActionGrid, Drawer, ListRow } from '../../components/ui';
 import { money } from '../../lib/money';
 import { read } from '../../lib/read';
 
@@ -15,20 +15,22 @@ export function Paid({
   id,
   row,
   detail = false,
+  inspect,
 }: {
   detail?: boolean;
+  inspect?: () => void;
   id: string;
   row: Disbursement;
 }) {
   const { can, label } = useScope();
   const [view, setView] = useState<'summary' | 'detail' | 'reverse'>('summary');
+  const date = new Date(row.paidAt).toLocaleDateString('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+  });
   const summary = (
     <section className="tw:[main_&]:divider-b tw:[main_&]:py-md tw:[main_&:last-child]:border-0">
       <strong className="tw:tabular-nums">
-        {money(row.amount)} · {methods[row.method]} ·{' '}
-        {new Date(row.paidAt).toLocaleDateString('zh-CN', {
-          timeZone: 'Asia/Shanghai',
-        })}
+        {money(row.amount)} · {methods[row.method]} · {date}
       </strong>
       <p>
         {row.note} {row.reversedAt ? '已冲正' : ''}
@@ -50,8 +52,11 @@ export function Paid({
       {row.id}
     </>
   );
-  const detailSubject =
-    row.expense?.payee ?? row.expense?.expenseType ?? '付款流水';
+  const subject =
+    row.expense?.expenseCategory || row.expense?.expenseType || '付款流水';
+  const detailSubject = [label(id), subject, row.expense?.payee]
+    .filter(Boolean)
+    .join(' · ');
   const closeDetail = () => {
     setView('summary');
   };
@@ -59,6 +64,16 @@ export function Paid({
   const content = (
     <>
       {summary}
+      {inspect && (
+        <ListRow
+          icon="Outgo"
+          title="查看原应付"
+          onClick={() => {
+            closeDetail();
+            inspect();
+          }}
+        />
+      )}
       {reversible && (
         <>
           <ActionGrid
@@ -107,16 +122,17 @@ export function Paid({
     content
   ) : (
     <>
-      {summary}
-      <ActionGrid
-        items={[
-          {
-            id: 'detail',
-            label: '付款详情',
-            icon: 'Flow',
-            onClick: () => setView('detail'),
-          },
-        ]}
+      <ListRow
+        title={subject}
+        description={[
+          date,
+          methods[row.method],
+          row.reversedAt ? '已冲正' : row.reversalOfId ? '冲正流水' : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        tail={<span className="tw:tabular-nums">{money(row.amount)}</span>}
+        onClick={() => setView('detail')}
       />
       {view !== 'summary' &&
         createPortal(

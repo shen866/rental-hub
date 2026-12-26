@@ -262,21 +262,32 @@ async function manualExpenses(d, m) {
   assert.equal(await d.field('amount').inputValue(), '88.50');
   await d.press('保存支出');
   await d.press('确认保存');
-  await d.text('走廊灯维修 · 待付', d.dialog).waitFor();
+  await d.text('应付详情', d.dialog).waitFor();
+  await d.text('走廊灯维修', d.dialog).waitFor();
+  await d.text('待付', d.dialog).waitFor();
   await d.go('/expenses');
   // 应付按到期日升序排列，早于今天的房东租金可能占满首页。
-  const expense = d.text('走廊灯维修 · 待付');
+  const expense = d.text('走廊灯维修');
   const pager = d.page.getByRole('navigation', { name: '分页' });
   const next = pager.getByRole('button', { name: '下一页' });
-  await d.text('应付详情').waitFor();
+  await d.page.getByRole('article').first().waitFor();
   for (let page = 2; !(await expense.isVisible()); page++) {
     if (!(await next.isVisible()) || !(await next.isEnabled())) break;
     await next.click();
     await pager.getByText('第 ' + page + ' 页 ·').waitFor();
   }
-  await d.text('走廊灯维修 · 待付').waitFor();
+  await expense.waitFor();
   const card = d.page.getByRole('article').filter({ has: expense });
+  await d.text('待付', card).waitFor();
   await card.getByText(/应付 ¥88\.50 · 已付 ¥0\.00/).waitFor();
+  await card.getByRole('button').click();
+  await d.text('剩余应付', d.dialog).waitFor();
+  await d.text('¥88.50', d.dialog).waitFor();
+  await m.go('/all');
+  await m.click('登记支出');
+  await m.field('category').waitFor();
+  await m.dialog.getByRole('button', { name: '关闭' }).click();
+  await m.page.waitForURL('**/all');
   await m.go('/bills?view=flows');
   await m.click('登记支出');
   await m.fill({ category: '公区保洁', amount: '68.50' });
@@ -293,6 +304,37 @@ async function manualExpenses(d, m) {
     .waitFor();
   await m.check();
 }
+async function workOrder(m) {
+  const submit = (name) =>
+    m.dialog.getByRole('button', { name, exact: true }).click();
+  await m.go('/orders');
+  await m.text('暂无工单').waitFor();
+  assert.equal(await m.text('暂无记录').count(), 0);
+  await m.click('新建报修');
+  await m.press('101');
+  await m.press('下一步');
+  await m.fill({ description: '检查门锁' });
+  await m.press('提交工单');
+  await m.text('维修 · 101').waitFor();
+  assert.equal(await m.text('删除工单').count(), 0);
+  await m.click('维修 · 101');
+  await m.text('未登记', m.dialog).waitFor();
+  await m.press('提交完工');
+  await m.fill({ amount: '0' });
+  await submit('提交完工');
+  await m.text('¥0.00', m.dialog).waitFor();
+  await m.press('验收通过');
+  await submit('验收通过');
+  await m.text('已完成').waitFor();
+  await m.page.reload();
+  await m.click('工单历史');
+  await m.click('维修 · 101');
+  await m.text('验收', m.dialog).waitFor();
+  assert.match(await m.dialog.innerText(), /创建[\s\S]*完工[\s\S]*验收/);
+  assert.equal(await m.text('删除工单', m.dialog).count(), 0);
+  await m.check();
+}
+
 await scenario(async (client) => {
   const desktop = await client(1366),
     mobile = await client(375);
@@ -315,6 +357,7 @@ await scenario(async (client) => {
   await mobile.press('应用筛选');
   await mobile.check();
   await manualExpenses(desktop, mobile);
+  await workOrder(mobile);
   const member = await client(375);
   await member.login(process.env.TEST_MEMBER, password);
   await member.go('/profile/users');

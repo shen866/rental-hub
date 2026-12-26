@@ -1,40 +1,46 @@
 import {
-  type WorkOrderDto,
   workOrderStatusLabels,
   workOrderTypeLabels,
+  type WorkOrderDto,
 } from '@rental-hub/api-client';
-import { type ReactNode } from 'react';
 import { businessDay } from '../../lib/today';
-import { betweenClasses } from '../../components/ui/styles';
-import { Card, Tag } from '../../components/ui';
+import { Card, ListRow, Tag } from '../../components/ui';
+import { blocksRental, orderTone, roomNumbers } from './orderSummary';
 
-/** 展示对象摘要，操作由调用页面根据权限提供。 */
 export function WorkOrderCard({
   order: o,
-  children,
+  open,
 }: {
   order: WorkOrderDto;
-  children: ReactNode;
+  open: () => void;
 }) {
   return (
-    <Card stack>
-      <div className={betweenClasses}>
-        <h3>
-          {workOrderTypeLabels[o.type]} ·{' '}
-          {o.rooms.map((r) => r.roomNo).join('、')}
-        </h3>
-        <Tag tone={o.status === 'COMPLETED' ? 'success' : 'error'}>
-          {workOrderStatusLabels[o.status]}
-        </Tag>
-      </div>
-      <span className="tw:whitespace-pre-wrap">{o.description}</span>
-      <small>
-        {o.assignee ?? '未指派'} · 预计 {businessDay(o.expectedCompletionAt)} ·{' '}
-        {o.affectsRental && o.status !== 'COMPLETED'
-          ? '限制出租'
-          : '不限制出租'}
-      </small>
-      {children}
+    <Card flush>
+      <ListRow
+        title={workOrderTypeLabels[o.type] + ' · ' + roomNumbers(o)}
+        description={
+          <>
+            <span className="tw:text-text tw:line-clamp-2">
+              {o.description}
+            </span>
+            <span className="tw:block tw:mt-xs tw:tabular-nums">
+              {o.assignee ?? '未指派'} ·{' '}
+              {o.completedAt
+                ? '完工 ' + businessDay(o.completedAt)
+                : '预计 ' + businessDay(o.expectedCompletionAt)}
+            </span>
+          </>
+        }
+        tail={
+          <span className="tw:grid tw:justify-items-end tw:gap-xs">
+            <Tag tone={orderTone[o.status]}>
+              {workOrderStatusLabels[o.status]}
+            </Tag>
+            {blocksRental(o) && <Tag tone="error">限制出租</Tag>}
+          </span>
+        }
+        onClick={open}
+      />
     </Card>
   );
 }

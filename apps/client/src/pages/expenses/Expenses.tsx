@@ -9,15 +9,21 @@ import {
   type ExpensesControllerListView,
 } from '@rental-hub/api-client';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { Notice, OperatingAction } from '../../components/business';
-import { Button, Card, Drawer, Flex, ListRow } from '../../components/ui';
-import { money } from '../../lib/money';
+import {
+  Button,
+  Card,
+  Drawer,
+  Flex,
+  ListRow,
+  Segments,
+} from '../../components/ui';
+import { ExpenseRow } from './ExpenseRow';
 import { PortfolioRows } from '../../components/business/PortfolioRows';
 import CashRecovery from '../bills/CashRecovery';
 import { ExpenseDetail } from './ExpenseDetail';
-import { status, title } from './expenseSummary';
 import { Manual } from './Manual';
 import { Paid } from './Paid';
 
@@ -40,9 +46,17 @@ export default function Expenses() {
   const [view, filter] = useState<ExpensesControllerListView>('ALL');
   const [tab, choose] = useState<(typeof tabs)[number]['value']>('plan');
   const members = scope.apartments.filter((a) => !apt || a.apartmentId === apt);
-  const [detail, select] = useState(
-    apt && initial && members.length ? { id: apt, item: initial } : undefined,
-  );
+  const location = useLocation();
+  const navigate = useNavigate();
+  const writable = members.filter((a) => can(a.apartmentId, 'expense:manage'));
+  const [detail, select] = useState(() => {
+    if (initial === 'new' && writable.length === 1)
+      return { id: writable[0].apartmentId, item: initial };
+    return apt && initial && members.length
+      ? { id: apt, item: initial }
+      : undefined;
+  });
+  const direct = initial === 'new';
   const [meter, setMeter] = useState('');
   const current = useRead(
     meter,
@@ -51,15 +65,19 @@ export default function Expenses() {
     !!meter && meter !== 'pick' && !contract,
   );
   const selectedContract = contract ?? current.data?.[0];
-  const canCreate = members.some((a) => can(a.apartmentId, 'expense:manage'));
+
   const register = {
     title: '登记支出',
     permission: 'expense:manage',
     open: (id: string) => select({ id, item: 'new' }),
   };
   function close() {
+    if (direct && location.key !== 'default') {
+      void navigate(-1);
+      return;
+    }
     select(undefined);
-    if (apt && initial) {
+    if (initial) {
       params.delete('item');
       set(params, { replace: true });
     }
@@ -69,32 +87,72 @@ export default function Expenses() {
       {members.map((member) => (
         <CashRecovery key={member.membershipId} member={member} />
       ))}
-      {initial === 'new' && !apt && !canCreate && (
-        <Notice message="当前公寓组合中没有可登记支出的公寓。" />
+      {direct && !detail && (
+        <Drawer title="登记支出 · 选择公寓" onClose={close}>
+          {writable.length ? (
+            writable.map(({ apartmentId: id }) => (
+              <ListRow
+                key={id}
+                title={label(id)}
+                icon="Building"
+                onClick={() => register.open(id)}
+              />
+            ))
+          ) : (
+            <Notice message="当前公寓组合中没有可登记支出的公寓。" />
+          )}
+        </Drawer>
       )}
-      <Flex align="center" justify="space-between" gap="sm" wrap>
-        {tabs.map(({ value: t, label }) => (
-          <Button
-            appearance="link"
-            key={t}
-            aria-pressed={tab === t}
-            onClick={() => choose(t)}
-          >
-            {label}
-          </Button>
-        ))}
-      </Flex>
-      {tab === 'plan' && members.length > 0 && (
-        <Button
-          appearance="link"
-          icon="Meter"
-          onClick={() =>
-            setMeter(members.length === 1 ? members[0].apartmentId : 'pick')
-          }
-        >
-          公寓总表
-        </Button>
-      )}
+      <div className="tw:grid tw:gap-sm tw:mb-md">
+        <Segments<typeof tab>
+          label="支出视图"
+          items={tabs}
+          value={tab}
+          onChange={choose}
+          className="tw:desktop:max-w-120"
+        />
+        {tab === 'plan' && (
+          <Flex align="center" justify="space-between" gap="sm" wrap>
+            <div
+              role="group"
+              aria-label="应付状态"
+              className="tw:flex tw:gap-xs"
+            >
+              {(
+                [
+                  ['ALL', '全部应付'],
+                  ['TODO', '待办'],
+                  ['PAID', '已付'],
+                  ['VOID', '已作废'],
+                ] as const
+              ).map(([value, name]) => (
+                <Button
+                  key={value}
+                  appearance="plain"
+                  className="tw:px-sm tw:text-label tw:text-secondary tw:font-medium tw:rounded-button tw:aria-pressed:bg-selected tw:aria-pressed:text-accent tw:aria-pressed:font-semibold"
+                  aria-pressed={view === value}
+                  onClick={() => filter(value)}
+                >
+                  {name}
+                </Button>
+              ))}
+            </div>
+            {members.length > 0 && (
+              <Button
+                appearance="link"
+                icon="Meter"
+                onClick={() =>
+                  setMeter(
+                    members.length === 1 ? members[0].apartmentId : 'pick',
+                  )
+                }
+              >
+                公寓总表
+              </Button>
+            )}
+          </Flex>
+        )}
+      </div>
       {meter === 'pick' ? (
         <Drawer title="选择公寓" onClose={() => setMeter('')}>
           {members.map((a) => (
@@ -144,68 +202,33 @@ export default function Expenses() {
       )}
 
       {tab === 'plan' ? (
-        <>
-          <Flex align="center" justify="space-between" gap="sm" wrap>
-            {(
-              [
-                ['ALL', '全部应付'],
-                ['TODO', '待办'],
-                ['PAID', '已付'],
-                ['VOID', '已作废'],
-              ] as const
-            ).map(([v, name]) => (
-              <Button
-                appearance="link"
-                key={v}
-                aria-pressed={view === v}
-                onClick={() => filter(v)}
-              >
-                {name}
-              </Button>
-            ))}
-          </Flex>
-          <PortfolioRows
-            apt={apt}
-            paged
-            action={register}
-            queryKey={['expenses', view, contract]}
-            load={async (r, page, pageSize) =>
-              (
-                await expensesControllerList(
-                  { page, pageSize, view, masterLeaseId: contract },
-                  r,
-                )
-              ).data
-            }
-            compare={(a, b) =>
-              expenseOrder[a.status] - expenseOrder[b.status] ||
-              a.dueDate.localeCompare(b.dueDate) ||
-              a.id.localeCompare(b.id)
-            }
-          >
-            {(id, e, apartment) => (
-              <Card stack key={e.id}>
-                <small>{apartment}</small>
-                <h3>
-                  {title(e)} · {status[e.status]}
-                </h3>
-                <span>
-                  {e.dueDate.slice(0, 10)} 到期 ·{' '}
-                  {e.payee ?? e.masterLease?.landlord?.name}
-                </span>
-                <strong>
-                  应付 {money(e.totalAmount)} · 已付 {money(e.paidAmount)}
-                </strong>
-                <Button
-                  appearance="link"
-                  onClick={() => select({ id, item: e.id })}
-                >
-                  应付详情
-                </Button>
-              </Card>
-            )}
-          </PortfolioRows>
-        </>
+        <PortfolioRows
+          apt={apt}
+          paged
+          action={register}
+          queryKey={['expenses', view, contract]}
+          load={async (r, page, pageSize) =>
+            (
+              await expensesControllerList(
+                { page, pageSize, view, masterLeaseId: contract },
+                r,
+              )
+            ).data
+          }
+          compare={(a, b) =>
+            expenseOrder[a.status] - expenseOrder[b.status] ||
+            a.dueDate.localeCompare(b.dueDate) ||
+            a.id.localeCompare(b.id)
+          }
+        >
+          {(id, e, apartment) => (
+            <ExpenseRow
+              expense={e}
+              apartment={members.length > 1 ? apartment : undefined}
+              open={() => select({ id, item: e.id })}
+            />
+          )}
+        </PortfolioRows>
       ) : tab === 'payments' ? (
         <PortfolioRows
           key="payments"
@@ -221,15 +244,15 @@ export default function Expenses() {
           }
         >
           {(id, d, apartment) => (
-            <Card key={d.id}>
-              <small>{apartment}</small>
-              <Paid id={id} row={d} />
-              <Button
-                appearance="link"
-                onClick={() => select({ id, item: d.expenseId })}
-              >
-                查看原应付
-              </Button>
+            <Card flush>
+              {members.length > 1 && (
+                <small className="tw:block tw:pt-md">{apartment}</small>
+              )}
+              <Paid
+                id={id}
+                row={d}
+                inspect={() => select({ id, item: d.expenseId })}
+              />
             </Card>
           )}
         </PortfolioRows>
@@ -263,19 +286,22 @@ export default function Expenses() {
       )}
       {detail && (
         <Drawer
-          grouped={detail.item === 'new'}
-          title={
-            detail.item === 'new'
-              ? '登记支出'
-              : label(detail.id) + ' · 应付详情'
-          }
+          grouped
+          title={detail.item === 'new' ? '登记支出' : '应付详情'}
           onClose={close}
         >
           {detail.item === 'new' ? (
             can(detail.id, 'expense:manage') ? (
               <Manual
                 id={detail.id}
-                done={(item) => select({ ...detail, item })}
+                done={(item) => {
+                  if (direct) {
+                    const next = new URLSearchParams(params);
+                    next.set('apt', detail.id);
+                    next.set('item', item);
+                    set(next, { replace: true });
+                  } else select({ ...detail, item });
+                }}
               />
             ) : (
               <Notice message="当前公寓没有登记支出权限" />

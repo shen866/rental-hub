@@ -66,6 +66,7 @@ export function NewOrder({
         required
       />
       <TextInput label="验收前限制出租" type="checkbox" name="block" />
+      <small>勾选后，所选房间在工单完成前不能出租。</small>
     </OperatingAction>
   );
 }

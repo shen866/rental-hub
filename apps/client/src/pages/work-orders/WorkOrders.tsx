@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
-import { Button, Choice, Flex } from '../../components/ui';
+import { Button, Choice, Flex, Segments } from '../../components/ui';
 import { OrderPicker } from './OrderPicker';
 import { Orders } from './Orders';
 
@@ -33,26 +33,43 @@ export default function WorkOrders({
   }
   const [view, set] = useState<'OPEN' | 'CLOSED' | 'LOG'>('OPEN');
   const [apt, filter] = useState(id ?? '');
-  const members = scope.apartments.filter(
-    (a) =>
-      can(a.apartmentId, 'work_order:view') && (!apt || a.apartmentId === apt),
+  const visible = scope.apartments.filter((a) =>
+    can(a.apartmentId, 'work_order:view'),
   );
+  const members = visible.filter((a) => !apt || a.apartmentId === apt);
   return (
-    <>
-      <Flex align="center" justify="space-between" wrap gap="sm">
-        {(!compact || view !== 'OPEN') &&
-          (['OPEN', 'CLOSED', 'LOG'] as const).map((k) => (
-            <Button
-              key={k}
-              appearance="link"
-              aria-pressed={k === view}
-              onClick={() => set(k)}
-            >
-              {{ OPEN: '待处理', CLOSED: '已验收', LOG: '工单历史' }[k]}
-            </Button>
-          ))}
-        {!roomId &&
-          scope.apartments.some((a) =>
+    <div className="tw:grid tw:gap-md">
+      {(!compact || view !== 'OPEN') && (
+        <Segments<typeof view>
+          label="工单视图"
+          value={view}
+          onChange={set}
+          items={[
+            { value: 'OPEN', label: '待处理' },
+            { value: 'CLOSED', label: '已验收' },
+            { value: 'LOG', label: '工单历史' },
+          ]}
+          className="tw:desktop:max-w-120"
+        />
+      )}
+      {!roomId && (
+        <Flex align="center" justify="space-between" wrap gap="sm">
+          {!compact && (
+            <Choice
+              autoWidth
+              label="工单公寓"
+              value={apt}
+              onChange={filter}
+              options={[
+                { value: '', label: '全部公寓' },
+                ...visible.map((a) => ({
+                  value: a.apartmentId,
+                  label: label(a.apartmentId, a.name),
+                })),
+              ]}
+            />
+          )}
+          {scope.apartments.some((a) =>
             can(a.apartmentId, 'work_order:manage'),
           ) && (
             <Button
@@ -64,29 +81,16 @@ export default function WorkOrders({
               {compact ? '创建工单' : '新建报修'}
             </Button>
           )}
-        {compact && view === 'OPEN' && (
-          <Button
-            appearance="soft"
-            className="tw:flex-1"
-            onClick={() => set('LOG')}
-          >
-            工单历史
-          </Button>
-        )}
-      </Flex>
-      {!roomId && !compact && (
-        <Choice
-          label="工单公寓"
-          value={apt}
-          onChange={filter}
-          options={[
-            { value: '', label: '全部公寓' },
-            ...scope.apartments.map((a) => ({
-              value: a.apartmentId,
-              label: label(a.apartmentId, a.name),
-            })),
-          ]}
-        />
+          {compact && view === 'OPEN' && (
+            <Button
+              appearance="soft"
+              className="tw:flex-1"
+              onClick={() => set('LOG')}
+            >
+              工单历史
+            </Button>
+          )}
+        </Flex>
       )}
       {creating && (
         <OrderPicker
@@ -98,11 +102,11 @@ export default function WorkOrders({
           }}
         />
       )}
+      {!members.length && <p>当前范围没有可查看工单的公寓。</p>}
       {members.map((a) => (
         <section key={view + a.membershipId}>
-          <h3>{label(a.apartmentId, a.name)}</h3>
+          {!apt && <h3 className="tw:mb-sm">{label(a.apartmentId, a.name)}</h3>}
           <Orders
-            compact={compact}
             id={a.apartmentId}
             roomId={roomId}
             scope={view}
@@ -110,6 +114,6 @@ export default function WorkOrders({
           />
         </section>
       ))}
-    </>
+    </div>
   );
 }
