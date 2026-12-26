@@ -22,6 +22,20 @@ export function inspectSoak(log, exitCode, now = Date.now()) {
     peakRss = 0,
     result;
   let current;
+  const metrics =
+    start.quietMs === undefined
+      ? undefined
+      : {
+          overruns: 0,
+          minRecoveryMs: null,
+          dispatched: 0,
+          dispatchMaxMs: 0,
+          worstWindowP95Ms: {},
+        };
+  if (metrics) {
+    assert.equal(start.quietMs, 10000);
+    assert.equal(start.loadBudgetMs, 20000);
+  }
   for (const entry of records) {
     assert(!result, '结果之后出现了新的样本');
     if (entry.event === 'D5_RESULT') {
@@ -68,6 +82,51 @@ export function inspectSoak(log, exitCode, now = Date.now()) {
       failures += group.failures;
       timeouts += group.timeouts;
     }
+    if (metrics) {
+      assert(entry.recoveryMs >= start.quietMs, '低谷不足 10 秒');
+      assert.equal(
+        entry.overrunMs,
+        Math.max(0, entry.loadMs - start.loadBudgetMs),
+      );
+      metrics.minRecoveryMs = Math.min(
+        metrics.minRecoveryMs ?? Infinity,
+        entry.recoveryMs,
+      );
+      if (entry.overrunMs > 0) metrics.overruns++;
+      assert(Number.isInteger(entry.dispatched) && entry.dispatched >= 0);
+      if (entry.dispatched)
+        assert(
+          entry.dispatchP95Ms >= 0 &&
+            entry.dispatchMaxMs >= entry.dispatchP95Ms &&
+            Number.isFinite(entry.dispatchP95Ms) &&
+            Number.isFinite(entry.dispatchMaxMs),
+        );
+      metrics.dispatched += entry.dispatched;
+      metrics.dispatchMaxMs = Math.max(
+        metrics.dispatchMaxMs,
+        entry.dispatchMaxMs ?? 0,
+      );
+      for (const [path, count] of Object.entries({
+        rooms: 30,
+        leases: 20,
+        bills: 20,
+        'expenses/manual': 20,
+        'ledger/overview': 10,
+      })) {
+        const route = entry.routes[path];
+        assert.equal(route.requests, count, path);
+        assert(
+          route.p50Ms >= 0 &&
+            route.p50Ms <= route.p95Ms &&
+            route.p95Ms <= route.maxMs,
+          path,
+        );
+        metrics.worstWindowP95Ms[path] = Math.max(
+          metrics.worstWindowP95Ms[path] ?? 0,
+          route.p95Ms,
+        );
+      }
+    }
     writes += entry.window.write.requests - entry.window.write.failures;
     peakRss = Math.max(peakRss, entry.rssMiB);
     assert(
@@ -85,6 +144,7 @@ export function inspectSoak(log, exitCode, now = Date.now()) {
     failures,
     timeouts,
     peakRss,
+    metrics,
     days,
     current,
     writes,
@@ -98,6 +158,15 @@ export function inspectSoak(log, exitCode, now = Date.now()) {
   assert.equal(result.rollovers, days.length - 1);
   assert.equal(result.requests, summary.requests);
   assert.equal(result.failures, failures);
+  if (metrics) {
+    assert.equal(
+      metrics.dispatched,
+      days.reduce((sum, day) => sum + day.writes, 0),
+    );
+    assert.equal(metrics.dispatched, result.dispatched);
+    assert.equal(metrics.dispatchMaxMs, result.dispatchMaxMs);
+    assert.equal(metrics.overruns, result.overruns);
+  }
   assert(
     last - Date.parse(start.at) >= start.seconds * 1000 &&
       result.durationSeconds >= start.seconds,

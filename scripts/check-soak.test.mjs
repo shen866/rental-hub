@@ -71,3 +71,42 @@ test('完整合成日志跨三天，末日错一笔即拒绝', () => {
   lines[lines.length - 2] = line({ ...JSON.parse(lines.at(-2)), correct: 1 });
   assert.throws(() => inspectSoak(lines.join(''), '0'), /correct/);
 });
+test('慢轮单独记录超时长，低谷不足及接口缺样会被拒绝', () => {
+  const route = (requests) => ({
+    ...group(requests),
+    p50Ms: 23,
+    p95Ms: 100,
+    maxMs: 110,
+  });
+  const inspect = (changes) =>
+    inspectSoak(
+      line({ ...start, loadBudgetMs: 20000, quietMs: 10000 }) +
+        line({
+          ...sample(1),
+          at: at(1.5),
+          loadMs: 32000,
+          overrunMs: 12000,
+          recoveryMs: 10000,
+          dispatched: 20,
+          dispatchP95Ms: 2000,
+          dispatchMaxMs: 2100,
+          routes: {
+            rooms: route(30),
+            leases: route(20),
+            bills: route(20),
+            'expenses/manual': route(20),
+            'ledger/overview': route(10),
+          },
+          ...changes,
+        }),
+      undefined,
+      Date.parse(at(2)),
+    );
+  const { metrics } = inspect({});
+  assert.equal(metrics.overruns, 1);
+  assert.equal(metrics.worstWindowP95Ms['ledger/overview'], 100);
+  assert.equal(metrics.dispatched, 20);
+  assert.throws(() => inspect({ recoveryMs: 9999 }), /低谷/);
+  assert.throws(() => inspect({ routes: { rooms: route(29) } }), /rooms/);
+  assert.throws(() => inspect({ dispatchP95Ms: 2200 }));
+});

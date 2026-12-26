@@ -106,3 +106,37 @@ export async function seedScale(db: DataSource, userId: string, scale: Scale) {
     await owner.end();
   }
 }
+
+/** 在本套件的独立库中追加每笔一元的同月支出与实付。 */
+export async function appendPaidExpenses(
+  db: DataSource,
+  apartmentId: string,
+  userId: string,
+  count: number,
+  day: string,
+) {
+  const [current] = await db.query('SELECT current_database() AS name');
+  if (current.name !== databaseName) throw new Error('需要独立测试库');
+  await db.query(
+    `
+    WITH added AS (
+      INSERT INTO expenses("apartmentId",source,"expenseCategory","occurredDate","billingDate","dueDate","periodStart","totalAmount","paidAmount",status,"recordedById")
+      SELECT $1,'MANUAL','维修费',$4::date,$4::date,$4::date,$4::date,1,1,'PAID',$2
+      FROM generate_series(1,$3::int)
+      RETURNING id,"periodStart"
+    ), items AS (
+      INSERT INTO expense_items("expenseId",category,name,amount,"periodStart","periodEnd")
+      SELECT id,'OTHER','维修费',1,"periodStart","periodStart" FROM added
+    )
+    INSERT INTO disbursements("expenseId","paidById",amount,"paidAt",method)
+    SELECT id,$2,1,"periodStart"+interval '12 hours','CASH' FROM added`,
+    [apartmentId, userId, count, day],
+  );
+  const owner = new Client({ connectionString: databaseUrl(databaseName) });
+  await owner.connect();
+  try {
+    await owner.query('ANALYZE expenses, expense_items, disbursements');
+  } finally {
+    await owner.end();
+  }
+}

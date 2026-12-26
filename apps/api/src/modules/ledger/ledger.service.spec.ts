@@ -6,8 +6,6 @@ import { BillCategory } from '../bills/entities/receivable.types';
 import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
 import { DepositTransactionType } from '../deposit-accounts/entities/deposit-transaction.entity';
 import { LeaseStatus, RentCycle, Lease } from '../leases/entities/lease.entity';
-import { ExpenseCategory } from '../expenses/entities/expense-item.entity';
-import { Expense } from '../expenses/entities/expense.entity';
 import { LandlordDepositTransactionType } from '../deposit-accounts/entities/landlord-deposit-transaction.entity';
 import { LandlordDeposit } from '../deposit-accounts/entities/landlord-deposit.entity';
 import {
@@ -56,6 +54,9 @@ describe('LedgerService historical snapshots', () => {
     ]);
     const service = new LedgerService(
       {
+        transaction(_level: string, read: (manager: unknown) => unknown) {
+          return read(this);
+        },
         getRepository: (entity: unknown) => ({
           findOne: () => Promise.resolve(room),
           find: () => Promise.resolve(rows.get(entity) ?? []),
@@ -137,19 +138,6 @@ describe('LedgerService historical snapshots', () => {
       rentCycle: RentCycle.YEARLY,
       rentAmount: 12000,
     };
-    const expense = {
-      masterLeaseId: 'ml1',
-      billingDate: utc('2025-02-01'),
-      totalAmount: 500,
-      items: [
-        {
-          category: ExpenseCategory.UTILITY,
-          amount: 80,
-          periodStart: utc('2025-01-01'),
-          periodEnd: utc('2025-01-31'),
-        },
-      ],
-    };
     const tenantTransactions = [
       { type: DepositTransactionType.CHARGE, amount: 1000 },
       { type: DepositTransactionType.REFUND, amount: 100 },
@@ -221,7 +209,6 @@ describe('LedgerService historical snapshots', () => {
           ]),
         },
       ],
-      [Expense, { find: jest.fn().mockResolvedValue([expense]) }],
       [
         LandlordDeposit,
         { find: jest.fn().mockResolvedValue([landlordDeposit]) },
@@ -229,7 +216,14 @@ describe('LedgerService historical snapshots', () => {
     ]);
     const service = new LedgerService(
       {
+        transaction(_level: string, read: (manager: unknown) => unknown) {
+          return read(this);
+        },
         query: jest.fn((sql: string) => {
+          if (sql.includes('FROM expense_items'))
+            return [
+              { apartmentId: 'a1', payable: '80', utility: '80', rents: [] },
+            ];
           if (sql.includes('FROM deposit_transactions'))
             return tenantTransactions.map((t) => ({ ...t, apartmentId: 'a1' }));
           if (sql.includes('room_operating_history'))

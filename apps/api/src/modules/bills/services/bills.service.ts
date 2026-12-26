@@ -1,3 +1,4 @@
+import { reportingApartments } from '../../apartments';
 import {
   visibleFees,
   statementAmounts,
@@ -140,6 +141,7 @@ export class BillsService {
     const bills = await this.baseBillQuery()
       .andWhere('bill.id IN (:...ids)', { ids })
       .getMany();
+    await this.loadBillApartments(bills);
     const byId = new Map(bills.map((bill) => [bill.id, bill]));
     return {
       items: ids
@@ -281,6 +283,7 @@ export class BillsService {
           .addOrderBy('bill.ref', 'ASC')
           .getMany()
       : [];
+    await this.loadBillApartments(details);
     const byStatement = new Map<string, Bill[]>();
     for (const bill of details) {
       const items = byStatement.get(bill.statementId!) ?? [];
@@ -750,7 +753,22 @@ export class BillsService {
       .andWhere('s."dueDate" < :today', { today: businessToday() });
   }
 
-  /** 列表/分组共用的关联加载（含房间所属公寓，供展示与筛选） */
+  /** 只为当页房间批量补公寓，避免租约与账单嵌套循环反复执行公寓视图。 */
+  private async loadBillApartments(bills: Bill[]) {
+    const rooms = bills.flatMap((bill) =>
+      bill.lease?.room ? [bill.lease.room] : [],
+    );
+    if (!rooms.length) return;
+    const ids = [...new Set(rooms.map((room) => room.apartmentId))];
+    const apartments = await reportingApartments(this.dataSource, ids);
+    const byId = new Map(apartments.map((a) => [a.id, a]));
+    for (const room of rooms) {
+      const apartment = byId.get(room.apartmentId);
+      if (apartment) room.apartment = apartment;
+    }
+  }
+
+  /** 列表和整单共用的关联加载。 */
   private baseBillQuery() {
     return this.bills()
       .createQueryBuilder('bill')
@@ -758,7 +776,6 @@ export class BillsService {
       .leftJoinAndSelect('issuance.statement', 'statement')
       .leftJoinAndSelect('bill.lease', 'lease')
       .leftJoinAndSelect('lease.room', 'room')
-      .leftJoinAndSelect('room.apartment', 'apartment')
       .leftJoinAndSelect('lease.tenant', 'tenant')
       .leftJoinAndSelect('bill.payments', 'payments')
       .where(

@@ -3,7 +3,8 @@ import { issuedPeriodBillIds, operatingReceiptEntriesSql } from '../bills';
 
 // 汇总和脱敏明细共用现金口径。仅使用经营金额，不读取姓名、联系方式、备注或凭证。
 // 三个入口均以 $2、$3 传入现金时间区间。先限定当期再物化，避免统计滞后时按每间房重复扫描收款和分摊。
-export const operatingCashSql = `
+// 复合外键保证实付与应付的 scopeId 一致。原单作废仍保留已发生的收付及冲正。
+export const receiptsAndExitCashSql = `
  WITH period_receipts AS MATERIALIZED (
    SELECT * FROM (${operatingReceiptEntriesSql}) receipts
    WHERE receipts."occurredAt">=$2 AND receipts."occurredAt"<$3
@@ -12,16 +13,18 @@ export const operatingCashSql = `
  CASE WHEN cash."paymentId" IS NULL THEN 'booking' ELSE 'payment' END AS kind
  FROM period_receipts cash JOIN rooms r ON r.id=cash."roomId"
  UNION ALL
- SELECT COALESCE(e."apartmentId",m."apartmentId"),d."paidAt",false,d.amount,d.id,e.id,'expense'
- FROM disbursements d JOIN expenses e ON e.id=d."expenseId" LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
- WHERE e.source <> 'DEPOSIT'
- UNION ALL
  SELECT "apartmentId","terminatedAt",true,"exitIncome",id,id,'master' FROM master_leases
  UNION ALL
  SELECT "apartmentId","terminatedAt",false,"exitExpense",id,id,'master' FROM master_leases`;
 
+export const operatingCashSql = `${receiptsAndExitCashSql}
+UNION ALL
+ SELECT d."scopeId",d."paidAt",false,d.amount,d.id,d."expenseId",'expense'
+ FROM disbursements d
+ WHERE NOT EXISTS (SELECT FROM expenses e WHERE e.source='DEPOSIT' AND e.id=d."expenseId")`;
+
 // 月结与工作台共用到期日、抵扣及减免口径。
-export const progressSql = `WITH tenant_leases AS (
+export const receivableProgressSql = `WITH tenant_leases AS (
         SELECT l.id,r."apartmentId" FROM leases l JOIN rooms r ON r.id=l."roomId" WHERE r."apartmentId"=ANY($1::uuid[]) AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=l.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))
       ), period_bills AS (
         SELECT l."apartmentId",b.id, COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") AS day, b.status, b."confirmedAmount", b."paidAmount", b."settlementOffsetAmount"
@@ -39,10 +42,12 @@ export const progressSql = `WITH tenant_leases AS (
             SELECT SUM(a."discountAmount") FROM payment_allocations a WHERE a."billId"=b.id
           ),0) AS due
         FROM period_bills b
-      ), expense_amounts AS (
- SELECT COALESCE(e."apartmentId",m."apartmentId") AS "apartmentId",e.id,e."dueDate" AS day,e."totalAmount"-e."settlementOffsetAmount" AS due, e."paidAmount"
- FROM expenses e LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
-        WHERE COALESCE(e."apartmentId",m."apartmentId")=ANY($1) AND e.source <> 'DEPOSIT'
+      )`;
+
+export const progressSql = `${receivableProgressSql}, expense_amounts AS (
+ SELECT e."scopeId" AS "apartmentId",e.id,e."dueDate" AS day,e."totalAmount"-e."settlementOffsetAmount" AS due, e."paidAmount"
+ FROM expenses e
+        WHERE e."scopeId"=ANY($1) AND e.source <> 'DEPOSIT'
           AND e."deletedAt" IS NULL AND e.status <> 'VOID' AND e."totalAmount">0 AND e."dueDate">=$4 AND e."dueDate"<$5
         )`;
 

@@ -38,8 +38,11 @@ export function reportingApartment(
 
 export function reportingApartments(
   manager: Pick<EntityManager, 'getRepository'>,
+  ids?: string[],
 ) {
-  return manager.getRepository(Apartment).find();
+  return manager
+    .getRepository(Apartment)
+    .find(ids ? { where: { id: In(ids) } } : undefined);
 }
 
 export function requireApartment(manager: EntityManager, id: string) {

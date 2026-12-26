@@ -136,6 +136,13 @@ describe('受限账号逐寓经营', () => {
     const due = (await get('bills/statements?view=COLLECTIBLE').expect(200))
       .body.data;
     expect(due.total).toBeGreaterThan(0);
+    const page = (await get('bills?pageSize=1').expect(200)).body.data;
+    const expectedRoom = {
+      id: room.id,
+      apartment: { id: apartmentId, name: '同名' },
+    };
+    expect(page.items[0].lease.room).toMatchObject(expectedRoom);
+    expect(due.items[0].fees[0].lease.room).toMatchObject(expectedRoom);
     expect(before).toMatchObject({
       apartmentId,
       rooms: 1,

@@ -66,6 +66,7 @@ export async function prepareApartmentRuntime(
  GRANT SELECT,INSERT,UPDATE ON system_admin TO ${user};
  GRANT SELECT ON apartment_directory,apartment_overview,apartment_management TO ${user};
  GRANT SELECT,INSERT,UPDATE,DELETE ON ${businessTables.filter((t) => t !== 'apartments').join(',')} TO ${user};
+ GRANT SELECT ON ledger_expense_months,ledger_expense_exclusions TO ${user};
  GRANT SELECT ON apartment_fee_defaults,lease_import_details,primary_payment_bills TO ${user};
  GRANT UPDATE (name,address,code,"defaultWaterUnitPrice","defaultPowerUnitPrice","updatedAt") ON apartment_overview TO ${user};
  GRANT USAGE ON SEQUENCE bill_statement_numbers,payment_allocation_order TO ${user};

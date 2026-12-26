@@ -91,6 +91,8 @@ it('误录删除只清理隔离库内目标公寓，保留人员、审计及同�
       'leasing_visits',
       'lease_move_ins',
       'apartment_request_records',
+      'ledger_expense_months',
+      'ledger_expense_exclusions',
     ]) {
       const [row] = await admin.query<{ count: number }[]>(
         `SELECT count(*)::int AS count FROM ${table} WHERE "scopeId"=$1`,

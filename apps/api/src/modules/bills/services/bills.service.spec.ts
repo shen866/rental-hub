@@ -1,7 +1,8 @@
+import { Apartment } from '../../apartments/entities/apartment.entity';
 import { BillAudit } from '../entities/bill-audit.entity';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { DepositStatus } from '../../deposit-accounts/entities/deposit.entity';
 import { DepositService } from '../../deposit-accounts';
 import { LeaseBillingCursorService } from '../../leases';
@@ -70,6 +71,7 @@ const createQbMock = () => {
 describe('BillsService', () => {
   let service: BillsService;
   let billsRepo: RepoMock;
+  let apartmentsRepo: RepoMock;
   let paymentsRepo: RepoMock;
   let paymentRefundsRepo: RepoMock;
   let depositService: { listByBillId: jest.Mock; remove: jest.Mock };
@@ -77,6 +79,7 @@ describe('BillsService', () => {
 
   beforeEach(async () => {
     billsRepo = createRepoMock();
+    apartmentsRepo = createRepoMock();
     paymentsRepo = createRepoMock();
     paymentRefundsRepo = createRepoMock();
     paymentRefundsRepo.find.mockResolvedValue([]);
@@ -90,6 +93,7 @@ describe('BillsService', () => {
     const repoMap = new Map<unknown, RepoMock>([
       [BillAudit, createRepoMock()],
       [Bill, billsRepo],
+      [Apartment, apartmentsRepo],
 
       [PaymentAllocation, paymentsRepo],
       [PaymentRefund, paymentRefundsRepo],
@@ -133,6 +137,39 @@ describe('BillsService', () => {
       expect(result.items).toHaveLength(1);
       expect(result.total).toBe(1);
       expect(result.items[0]).toMatchObject({ id: 'b1', isOverdue: false });
+    });
+
+    it('当页按公寓去重补齐一次，保留账单分页顺序', async () => {
+      const rows = ['a', 'b', 'a'].map((apartmentId, i) => ({
+        id: 'b' + i,
+        status: BillStatus.UNPAID,
+        paidAmount: 0,
+        totalAmount: 10,
+        lease: { room: { apartmentId } },
+      }));
+      qb.getCount.mockResolvedValue(3);
+      qb.getRawMany.mockResolvedValue([
+        { id: 'b1' },
+        { id: 'b0' },
+        { id: 'b2' },
+      ]);
+      qb.getMany.mockResolvedValue(rows);
+      apartmentsRepo.find.mockResolvedValue([
+        { id: 'b', name: '乙' },
+        { id: 'a', name: '甲' },
+      ]);
+      const { items } = await service.list({});
+      expect(apartmentsRepo.find).toHaveBeenCalledTimes(1);
+      expect(apartmentsRepo.find).toHaveBeenCalledWith({
+        where: { id: In(['a', 'b']) },
+      });
+      expect(
+        items.map((bill) => [bill.id, bill.lease.room.apartment.name]),
+      ).toEqual([
+        ['b1', '乙'],
+        ['b0', '甲'],
+        ['b2', '甲'],
+      ]);
     });
 
     it('按状态过滤', async () => {

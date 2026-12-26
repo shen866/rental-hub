@@ -43,11 +43,9 @@ await scenario(async (client) => {
   await staff.page
     .getByText(/验收维修水管/)
     .first()
-    .waitFor();
-  await staff.page
-    .getByText(/成本 ¥/)
-    .first()
-    .waitFor();
+    .click();
+  await staff.text('维修成本', staff.dialog).waitFor();
+  await staff.text('未登记', staff.dialog).waitFor();
   assert.equal(await staff.text('删除工单').count(), 0);
   await staff.go('/recruit?view=bookings');
   await staff.click('删除验收公寓 · 102');

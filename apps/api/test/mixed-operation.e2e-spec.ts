@@ -1,7 +1,19 @@
+import { expenseMonthAuditSql } from './expense-month-audit';
+import {
+  latency,
+  endpoints,
+  eventMonitor,
+  loadBudgetMs,
+  quietMs,
+  sampleDeadline,
+  waves,
+  waveIntervalMs,
+} from './operation-metrics';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import request from 'supertest';
 import { useApartmentRuntime } from './postgres.setup';
+import { appendPaidExpenses } from './scale-fixture';
 import { DataSource } from 'typeorm';
 import { businessToday, startOfDay } from '../src/common/utils/date.util';
 import { DailyBillingJob } from '../src/daily-billing/daily-billing.job';
@@ -15,11 +27,20 @@ import {
 } from './helpers';
 
 const seconds = Number(process.env.RENTAL_MIX_SECONDS ?? 0);
+const prepaid = Number(process.env.RENTAL_MIX_EXPENSES ?? 0);
+if (!Number.isInteger(prepaid) || prepaid < 0 || prepaid > 172800)
+  throw new Error('RENTAL_MIX_EXPENSES 需为 0 至 172800 的整数');
 const fullDuration = 72 * 3600;
 if (!Number.isInteger(seconds) || seconds < 0 || seconds > fullDuration)
   throw new Error('RENTAL_MIX_SECONDS 必须为 0 到 259200 的整数');
 if (seconds && !global.gc) throw new Error('长稳采样需要 --expose-gc');
-const windowMs = 30000;
+const paths = {
+  write: 'expenses/manual',
+  ledger: 'ledger/overview',
+  rooms: 'rooms',
+  leases: 'leases',
+  bills: 'bills',
+} as const;
 const base = '/api/v1/staff/';
 const profile = [
   'rooms',
@@ -48,27 +69,11 @@ const sample = (event: string, data: object) =>
     JSON.stringify({ event, at: new Date().toISOString(), ...data }) + '\n',
   );
 
-// 按毫秒统计全程分布，长稳运行时不保留每次请求对象。
-function latency() {
-  const histogram = new Uint32Array(10002);
-  let size = 0;
-  return {
-    add(ms: number) {
-      histogram[Math.min(Math.ceil(ms), histogram.length - 1)]++;
-      size++;
-    },
-    p95() {
-      let left = Math.ceil(size * 0.95);
-      return histogram.findIndex((n) => (left -= n) <= 0);
-    },
-  };
-}
-
 async function prepare() {
   await useApartmentRuntime(undefined, seconds);
   const app = await createTestApp();
   try {
-    const { headers } = await createUser(app, 'owner');
+    const { headers, userId } = await createUser(app, 'owner');
     const apartmentId = enterFixture(app, headers);
     const api = request(app.getHttpServer());
     const day = businessToday();
@@ -105,6 +110,14 @@ async function prepare() {
     const staff: Awaited<ReturnType<typeof createMember>>[] = [];
     for (let n = 0; n < 5; n++)
       staff.push(await createMember(app, headers, 'administrator'));
+    if (prepaid)
+      await appendPaidExpenses(
+        app.get(DataSource),
+        apartmentId,
+        userId,
+        prepaid,
+        day,
+      );
     await app.get(DailyBillingJob).run();
     return { app, api, headers, apartmentId, staff };
   } catch (e) {
@@ -162,6 +175,9 @@ it(
       );
       sample('D5_START', {
         seconds,
+        prepaid,
+        loadBudgetMs,
+        quietMs,
         postgres,
         poolMax: pool.options.max,
         node: process.version,
@@ -170,6 +186,11 @@ it(
       });
       const total = counters();
       const overall = latency();
+      const allRoutes = endpoints();
+      const readEvents = eventMonitor(db);
+      let overruns = 0,
+        dispatched = 0,
+        dispatchMaxMs = 0;
       const firstDay = businessToday();
       let day = firstDay,
         dailyWrites = 0,
@@ -180,6 +201,8 @@ it(
       let busyWindows = 0;
       const started = performance.now();
       let last = started;
+      const hourMs = 3600000;
+      let nextHour = started + hourMs;
       do {
         const current = businessToday();
         if (current !== day) {
@@ -194,11 +217,12 @@ it(
         const period = day.slice(0, 7);
         const window = counters();
         const distribution = latency();
+        const routes = endpoints();
         const ids: string[] = [];
         const errors = new Set<string>();
         const start = performance.now();
         // 每批五名员工各发一条，逐批轮换岗位。留出低谷，让连接归还和事件投递有可观测窗口。
-        for (let wave = 0; wave < 20; wave++) {
+        for (let wave = 0; wave < waves; wave++) {
           await Promise.all(
             staff.map(async (actor, user) => {
               const route =
@@ -212,11 +236,14 @@ it(
               const count = window[kind];
               count.requests++;
               const id = route === 'write' ? randomUUID() : '';
+              const path = paths[route];
+              let failed = false,
+                timeout = false;
               const begin = performance.now();
               try {
                 const call =
                   route === 'write'
-                    ? api.post(base + 'expenses/manual').send({
+                    ? api.post(base + path).send({
                         apartmentId,
                         requestId: id,
                         note: id,
@@ -228,8 +255,8 @@ it(
                         method: 'CASH',
                       })
                     : route === 'ledger'
-                      ? api.get(base + 'ledger/overview').query({ period })
-                      : api.get(base + route).query({ pageSize: 20 });
+                      ? api.get(base + path).query({ period })
+                      : api.get(base + path).query({ pageSize: 20 });
                 const res = await call.set(actor.headers).timeout(10000);
                 if (res.status !== (id ? 201 : 200))
                   throw new Error(route + ' HTTP ' + res.status);
@@ -250,21 +277,31 @@ it(
                   throw new Error(route + ' 数据异常');
               } catch (error) {
                 count.failures++;
-                if (error instanceof Error && /timeout/i.test(error.message))
-                  count.timeouts++;
+                failed = true;
+                timeout =
+                  error instanceof Error && /timeout/i.test(error.message);
+                if (timeout) count.timeouts++;
                 errors.add(error instanceof Error ? error.message : '请求失败');
               } finally {
                 const elapsed = performance.now() - begin;
                 overall.add(elapsed);
                 distribution.add(elapsed);
+                routes.observe(path, elapsed, failed, timeout);
+                allRoutes.observe(path, elapsed, failed, timeout);
               }
             }),
           );
-          if (seconds)
+          if (seconds && wave + 1 < waves)
             await wait(
-              Math.max(0, start + (wave + 1) * 1000 - performance.now()),
+              Math.max(
+                0,
+                start + (wave + 1) * waveIntervalMs - performance.now(),
+              ),
             );
         }
+        const finished = performance.now();
+        const loadMs = Math.ceil(finished - start);
+        if (loadMs > loadBudgetMs) overruns++;
         for (const key of ['query', 'write', 'report'] as const) {
           for (const metric of ['requests', 'failures', 'timeouts'] as const)
             total[key][metric] += window[key][metric];
@@ -276,16 +313,15 @@ it(
           [ids],
         );
         expect(matching.map((r) => r.id).sort()).toEqual(ids.sort());
-        if (seconds)
-          await wait(Math.max(0, start + windowMs - performance.now()));
-        const [tasks] = await db.query(
-          `SELECT
- (SELECT count(*)::int FROM outbox_events WHERE status='FAILED' OR (status='PENDING' AND "createdAt"<now()-interval '5 minutes')) AS stalled,
- (SELECT count(*)::int FROM outbox_events WHERE status='PENDING') AS pending,
- (SELECT count(*)::int FROM apartment_jobs WHERE day=$1 AND "finishedAt" IS NOT NULL) AS finished,
- (SELECT count(*)::int FROM apartment_jobs WHERE day=$1 AND attempts>1) AS retries`,
-          [day],
-        );
+        if (seconds) {
+          const deadline = sampleDeadline(start, finished);
+          while (performance.now() < deadline)
+            await wait(Math.ceil(deadline - performance.now()));
+        }
+        const recoveryMs = Math.floor(performance.now() - finished);
+        const tasks = await readEvents(day);
+        dispatched += tasks.dispatched;
+        dispatchMaxMs = Math.max(dispatchMaxMs, tasks.dispatchMaxMs ?? 0);
         global.gc?.();
         const mem = process.memoryUsage();
         const heap = mib(mem.heapUsed);
@@ -294,6 +330,10 @@ it(
         sample('D5_SAMPLE', {
           day,
           windows,
+          loadMs,
+          recoveryMs,
+          overrunMs: Math.max(0, loadMs - loadBudgetMs),
+          routes: routes.summary(),
           window,
           errors: [...errors],
           p95Ms: distribution.p95(),
@@ -304,6 +344,9 @@ it(
           waiting: pool.waitingCount,
           ...tasks,
         });
+        expect(
+          Object.values(routes.summary()).reduce((n, v) => n + v.requests, 0),
+        ).toBe(100);
         expect(now - last).toBeLessThanOrEqual(60000);
         last = now;
         expect(pool.waitingCount).toBe(0);
@@ -316,6 +359,7 @@ it(
           expect(tasks.finished).toBe(4);
         expect(tasks.retries).toBe(0);
         if (seconds) {
+          expect(recoveryMs).toBeGreaterThanOrEqual(quietMs);
           busyWindows =
             tasks.pending > 0 || pool.idleCount !== pool.totalCount
               ? busyWindows + 1
@@ -323,7 +367,8 @@ it(
           expect(busyWindows).toBeLessThan(10);
           lowHeap = Math.min(lowHeap, heap);
         }
-        if (seconds && windows % 120 === 0) {
+        if (seconds && now >= nextHour) {
+          nextHour += hourMs;
           lowHeaps.push(lowHeap);
           lowHeap = Infinity;
           const recent = lowHeaps.slice(-6);
@@ -343,6 +388,10 @@ it(
       sample('D5_RESULT', {
         durationSeconds: Math.round((performance.now() - started) / 1000),
         requests,
+        routes: allRoutes.summary(),
+        overruns,
+        dispatched,
+        dispatchMaxMs,
         total,
         p95Ms: overall.p95(),
         failures,
@@ -356,6 +405,17 @@ it(
       ]).toEqual([windows * 70, windows * 20, windows * 10]);
       expect(failures / requests).toBeLessThan(0.001);
       expect(overall.p95()).toBeLessThanOrEqual(2000);
+      if (seconds) {
+        const [events] =
+          await db.query(`SELECT count(*)::int AS recorded, count(*) FILTER (WHERE status='DISPATCHED' AND "dispatchedAt" IS NOT NULL)::int AS delivered
+          FROM outbox_events WHERE "eventType"='disbursement.recorded'`);
+        expect(events.recorded).toBe(
+          total.write.requests - total.write.failures,
+        );
+        expect(events.delivered).toBe(events.recorded);
+        expect(dispatched).toBe(events.delivered);
+      }
+      expect(await db.query(expenseMonthAuditSql)).toEqual([]);
       if (seconds === fullDuration) expect(rollovers).toBeGreaterThanOrEqual(3);
     } finally {
       await app.close();

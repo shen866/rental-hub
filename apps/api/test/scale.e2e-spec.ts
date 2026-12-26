@@ -1,3 +1,4 @@
+import { expenseMonthAuditSql } from './expense-month-audit';
 import {
   createApartment,
   createTestApp,
@@ -9,7 +10,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { OutboxDispatcher } from '../src/modules/events/outbox-dispatcher.service';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
-import { scales, seedScale, Scale } from './scale-fixture';
+import { scales, seedScale, Scale, appendPaidExpenses } from './scale-fixture';
 
 const scaleName = process.env.RENTAL_SCALE ?? 'small';
 const benchmark = process.env.RENTAL_SCALE !== undefined;
@@ -292,3 +293,55 @@ it('多年经营数据的账单、实收、押金和利润与独立核算一致'
     await app.close();
   }
 }, 300000);
+
+if (process.env.RENTAL_EXPENSE_SCALE === '1')
+  it('同月费用增长时台账仍按明细归期并保持固定查询预算', async () => {
+    const app = await createTestApp();
+    try {
+      for (const job of app.get(SchedulerRegistry).getCronJobs().values())
+        await job.stop();
+      await app.get(OutboxDispatcher).onApplicationShutdown();
+      const db = app.get(DataSource);
+      const { userId, headers } = await createUser(app, 'owner');
+      const apartmentId = enterFixture(app, headers);
+      await seedScale(db, userId, { rooms: 100, occupied: 80, years: 1 });
+      const api = request(app.getHttpServer());
+      const path = 'ledger/overview?period=2025-12';
+      let previous = 0;
+      for (const count of [0, 1000, 5800, 13340, 172800]) {
+        if (count)
+          await appendPaidExpenses(
+            db,
+            apartmentId,
+            userId,
+            count - previous,
+            '2025-12-05',
+          );
+        previous = count;
+        const paid = 100 + count;
+        await measure(
+          path + ' +' + count,
+          async () =>
+            (
+              await api
+                .get('/api/v1/staff/' + path)
+                .set(headers)
+                .expect(200)
+            ).body.data,
+          {
+            apartmentCount: 1,
+            receivable: 99200,
+            paid,
+            payable: 60000 + paid,
+            grossProfit: 99200 - 60000 - paid,
+            utilityDiff: 3200,
+            billProgress: { payable: paid, paid },
+          },
+          db,
+        );
+        expect(await db.query(expenseMonthAuditSql)).toEqual([]);
+      }
+    } finally {
+      await app.close();
+    }
+  }, 300000);

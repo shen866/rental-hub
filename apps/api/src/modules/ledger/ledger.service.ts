@@ -1,7 +1,12 @@
 import { monthlyBills, operatingReceiptEntriesSql } from '../bills';
 import { landlordDepositHistory } from '../deposit-accounts';
-import { operatingExpenses, ExpenseEngineService } from '../expenses';
+import {
+  monthlyExpenseProgressSql,
+  operatingExpenses,
+  ExpenseEngineService,
+} from '../expenses';
 import { retainedBookingDeposits } from '../bookings';
+import { correctedMasterRentPeriods } from '../master-leases/entities/master-lease.entity';
 import { contractsByApartment } from '../master-leases';
 import { leasesOverlappingPeriod, isImportedLeaseManaged } from '../leases';
 import {
@@ -31,7 +36,13 @@ import type {
 } from './dto/ledger-response.dto';
 import { calculateSnapshot } from './ledger-snapshot';
 import { resolvePeriod, overlapsPeriod } from './ledger-period';
-import { vacancyRows, operatingCashSql, progressSql } from './ledger-queries';
+import {
+  receiptsAndExitCashSql,
+  receivableProgressSql,
+  vacancyRows,
+  operatingCashSql,
+  progressSql,
+} from './ledger-queries';
 
 /** 只归集属于本次查询公寓范围的经营记录。 */
 function groupByApartment<T>(
@@ -61,23 +72,32 @@ export class LedgerService {
   }
   /** 毛利按经营费用归期，收付进度按到期单据归期，现金流水按上海发生月归期。 */
   async apartmentPeriod(apartmentId: string, period: string) {
-    const apartment = await reportingApartment(this.dataSource, apartmentId);
-    if (!apartment) throw new NotFoundException('公寓不存在');
-    const [row] = await this.apartmentRows([apartment], period);
-    return row;
+    return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
+      const apartment = await reportingApartment(manager, apartmentId);
+      if (!apartment) throw new NotFoundException('公寓不存在');
+      const [row] = await this.apartmentRows([apartment], period, manager);
+      return row;
+    });
   }
 
   /** 单元级经营下钻；上游费用按房间分摊比例计算。 */
   async roomPeriod(roomId: string, period: string) {
-    const room = await reportingRoom(this.dataSource, roomId);
-    if (!room) throw new NotFoundException('房间不存在');
-    const [snapshot] = await this.snapshots([room.apartmentId], period, roomId);
-    const { cashStart, cashEnd } = resolvePeriod(period);
-    const [cash] = await this.dataSource.query<{ received: string }[]>(
-      `SELECT COALESCE(SUM(amount),0) AS received FROM (${operatingReceiptEntriesSql}) receipts WHERE "roomId"=$1 AND "occurredAt">=$2 AND "occurredAt"<$3`,
-      [roomId, cashStart, cashEnd],
-    );
-    return { ...snapshot, received: Number(cash.received) };
+    return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
+      const room = await reportingRoom(manager, roomId);
+      if (!room) throw new NotFoundException('房间不存在');
+      const [snapshot] = await this.snapshots(
+        [room.apartmentId],
+        period,
+        roomId,
+        manager,
+      );
+      const { cashStart, cashEnd } = resolvePeriod(period);
+      const [cash] = await manager.query<{ received: string }[]>(
+        `SELECT COALESCE(SUM(amount),0) AS received FROM (${operatingReceiptEntriesSql}) receipts WHERE "roomId"=$1 AND "occurredAt">=$2 AND "occurredAt"<$3`,
+        [roomId, cashStart, cashEnd],
+      );
+      return { ...snapshot, received: Number(cash.received) };
+    });
   }
 
   /** 仅支持已绑定的公寓身份。同一快照内分页并计数，相同时间、方向及金额的流水展示内容相同。 */
@@ -123,8 +143,13 @@ export class LedgerService {
 
   /** 批量核算各公寓，再按相同的金额精度汇总。 */
   async overview(period: string) {
-    const apartments = await reportingApartments(this.dataSource);
-    const rows = await this.apartmentRows(apartments, period);
+    const rows = await this.dataSource.transaction(
+      'REPEATABLE READ',
+      async (manager) => {
+        const apartments = await reportingApartments(manager);
+        return this.apartmentRows(apartments, period, manager);
+      },
+    );
     return {
       period,
       apartmentCount: rows.length,
@@ -220,7 +245,7 @@ export class LedgerService {
   private async apartmentRows(
     apartments: Apartment[],
     period: string,
-    manager: Pick<DataSource, 'query' | 'getRepository'> = this.dataSource,
+    manager: Pick<DataSource, 'query' | 'getRepository'>,
   ) {
     if (!apartments.length) return [];
     const ids = apartments.map((a) => a.id);
@@ -238,21 +263,20 @@ export class LedgerService {
         billPaid: string;
       }>
     >(
-      `${progressSql}, progress AS (
+      `${receivableProgressSql}, progress AS (
         SELECT "apartmentId",
           SUM(GREATEST(balance,0)) FILTER (WHERE status IN ('UNPAID','PARTIAL','PENDING')) AS remaining,
           SUM(due) AS "billReceivable", SUM(due-GREATEST(balance,0)) AS "billReceived"
         FROM bill_amounts GROUP BY 1
       ), payables AS (
-        SELECT "apartmentId",SUM(due) AS "billPayable",SUM(LEAST("paidAmount",due)) AS "billPaid"
- FROM expense_amounts GROUP BY 1
+        ${monthlyExpenseProgressSql}
       ), cash_totals AS (
         SELECT "apartmentId",SUM(amount) FILTER (WHERE incoming) AS received,
           SUM(amount) FILTER (WHERE NOT incoming) AS paid
-        FROM (${operatingCashSql}) entries
+        FROM (${receiptsAndExitCashSql}) entries
         WHERE "apartmentId"=ANY($1) AND "occurredAt">=$2 AND "occurredAt"<$3 GROUP BY 1
       )
-      SELECT "apartmentId", COALESCE(received,0) AS received, COALESCE(paid,0) AS paid,
+      SELECT "apartmentId", COALESCE(received,0) AS received, COALESCE(paid,0)+COALESCE(disbursed,0) AS paid,
         COALESCE(remaining,0) AS remaining, COALESCE("billReceivable",0) AS "billReceivable",
         COALESCE("billReceived",0) AS "billReceived",COALESCE("billPayable",0) AS "billPayable",COALESCE("billPaid",0) AS "billPaid"
       FROM unnest($1::uuid[]) AS a("apartmentId")
@@ -283,8 +307,8 @@ export class LedgerService {
   private async snapshots(
     ids: string[],
     period: string,
-    roomId?: string,
-    manager: Pick<DataSource, 'query' | 'getRepository'> = this.dataSource,
+    roomId: string | undefined,
+    manager: Pick<DataSource, 'query' | 'getRepository'>,
   ) {
     const { start, end, cashEnd } = resolvePeriod(period);
     const today = businessDateStart();
@@ -323,7 +347,15 @@ export class LedgerService {
           businessToday(),
         )
       : [];
-    const expenses = await operatingExpenses(manager, ids);
+    const expenses = await operatingExpenses(
+      manager,
+      ids,
+      start,
+      end,
+      masterLeases.flatMap((master) =>
+        correctedMasterRentPeriods(master).map((p) => p.expenseId),
+      ),
+    );
     const landlordDeposits = await landlordDepositHistory(manager, ids);
     const vacancies = masterLeases.length
       ? await vacancyRows(ids, roomId, start, end, today, manager)
@@ -361,10 +393,6 @@ export class LedgerService {
       deposits: groupByApartment(retainedDeposits, (b) =>
         roomOwner.get(b.roomId!),
       ),
-      expenses: groupByApartment(
-        expenses,
-        (e) => e.apartmentId ?? masterOwner.get(e.masterLeaseId!),
-      ),
       landlord: groupByApartment(landlordDeposits, byMaster),
       tenant: groupByApartment(transactions, (t) => t.apartmentId),
       vacancies: groupByApartment(vacancies, (v) => v.apartmentId),
@@ -383,7 +411,7 @@ export class LedgerService {
         masterLeases: groups.masters.get(id) ?? [],
         bills: groups.bills.get(id) ?? [],
         retainedDeposits: groups.deposits.get(id) ?? [],
-        expenses: groups.expenses.get(id) ?? [],
+        expenses: expenses.get(id),
         landlordDeposits: groups.landlord.get(id) ?? [],
         tenantTransactions: groups.tenant.get(id) ?? [],
         vacancies: groups.vacancies.get(id) ?? [],

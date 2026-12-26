@@ -22,13 +22,8 @@ import {
   leaseRentOn,
   rentChangesForVersion,
 } from '../leases/entities/lease.entity';
-import { ExpenseCategory } from '../expenses/entities/expense-item.entity';
-import {
-  Expense,
-  ExpenseBillKind,
-  ExpenseSource,
-} from '../expenses/entities/expense.entity';
-import { ExpenseEngineService } from '../expenses';
+import { ExpenseBillKind } from '../expenses/entities/expense.entity';
+import { ExpenseEngineService, type MonthlyExpenses } from '../expenses';
 import { LandlordDepositTransactionType } from '../deposit-accounts/entities/landlord-deposit-transaction.entity';
 import { LandlordDeposit } from '../deposit-accounts/entities/landlord-deposit.entity';
 import {
@@ -63,7 +58,7 @@ export function calculateSnapshot(
     masterLeases: MasterLease[];
     bills: Bill[];
     retainedDeposits: Booking[];
-    expenses: Expense[];
+    expenses?: MonthlyExpenses;
     landlordDeposits: LandlordDeposit[];
     tenantTransactions: { type: DepositTransactionType; amount: number }[];
     vacancies: VacancyDay[];
@@ -121,16 +116,11 @@ export function calculateSnapshot(
   );
   const writeOffLoss = addMoney(...periodBills.map(recoverableAmount));
 
-  const periodExpenseItems = expenses.flatMap((expense) =>
-    expense.items.filter((item) => inPeriod(item.periodStart, start, end)),
-  );
-  const actualPayable = addMoney(
-    ...periodExpenseItems.map((item) => item.amount),
-  );
+  const actualPayable = Number(expenses?.payable ?? 0);
   const expectedPayable = expectedMasterRent(
     expenseEngine,
     masterLeases,
-    expenses,
+    expenses?.rents ?? [],
     start,
     end,
   );
@@ -142,9 +132,7 @@ export function calculateSnapshot(
           .filter((bill) => bill.category === BillCategory.UTILITY)
           .map(requireBillAmount),
       ),
-      periodExpenseItems
-        .filter((item) => item.category === ExpenseCategory.UTILITY)
-        .reduce((sum, item) => addMoney(sum, item.amount), 0) * costRatio,
+      Number(expenses?.utility ?? 0) * costRatio,
     ),
   );
 
@@ -259,7 +247,7 @@ export function calculateSnapshot(
 function expectedMasterRent(
   expenseEngine: RentCalculator,
   masters: MasterLease[],
-  expenses: Expense[],
+  rents: MonthlyExpenses['rents'],
   start: Date,
   end: Date,
 ) {
@@ -281,13 +269,8 @@ function expectedMasterRent(
       cursor.isBefore(end, 'day') &&
       !cursor.isAfter(dayjs.utc(master.endDate), 'day')
     ) {
-      const exists = expenses.some((expense) => {
-        if (
-          expense.masterLeaseId !== master.id ||
-          expense.source !== ExpenseSource.CONTRACT ||
-          expense.adjustsExpenseId
-        )
-          return false;
+      const exists = rents.some((expense) => {
+        if (expense.masterLeaseId !== master.id) return false;
         const revised = revisedPeriods.get(expense.id);
         return revised
           ? revised.start === dateKeyOf(cursor.toDate())

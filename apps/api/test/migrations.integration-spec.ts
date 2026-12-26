@@ -1,3 +1,4 @@
+import { LedgerReadPaths1797638400027 } from '../src/database/migrations/1797638400027-LedgerReadPaths';
 import { AllocationOrder1797638400026 } from '../src/database/migrations/1797638400026-AllocationOrder';
 import { ApartmentGroups1797638400017 } from '../src/database/migrations/1797638400017-ApartmentGroups';
 import { ApartmentPaymentReferences1797638400012 } from '../src/database/migrations/1797638400012-ApartmentPaymentReferences';
@@ -69,6 +70,27 @@ describe('首次安装和重复迁移', () => {
       ]);
       await migration.up(runner);
       expect(await schema()).toEqual(installed);
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
+
+  it('台账月报部分索引可以回滚并重建', async () => {
+    const runner = AppDataSource.createQueryRunner();
+    await runner.startTransaction();
+    try {
+      const migration = new LedgerReadPaths1797638400027();
+      const indexes = () =>
+        runner.query(
+          "SELECT indexname,indexdef FROM pg_indexes WHERE schemaname=current_schema() AND indexname IN ('ledger_deposits','ledger_base_rents') ORDER BY indexname",
+        );
+      const installed = await indexes();
+      expect(installed).toHaveLength(2);
+      await migration.down(runner);
+      expect(await indexes()).toEqual([]);
+      await migration.up(runner);
+      expect(await indexes()).toEqual(installed);
     } finally {
       await runner.rollbackTransaction();
       await runner.release();

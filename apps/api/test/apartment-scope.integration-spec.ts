@@ -49,7 +49,11 @@ describe('转换后公寓运行账号', () => {
     expect(rows.map((row) => row.name).sort()).toEqual(
       [
         ...businessTables,
+        'lease_move_ins',
+        'leasing_visits',
         'apartment_request_records',
+        'ledger_expense_months',
+        'ledger_expense_exclusions',
         'apartment_dispatch_claims',
       ].sort(),
     );

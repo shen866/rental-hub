@@ -5,6 +5,8 @@ export { ManualExpensesService } from './services/manual-expenses.service';
 export { ManualExpenseType } from './dto/manual-expense.dto';
 export { masterPaymentSince } from './services/expense-payments.service';
 export {
+  type MonthlyExpenses,
   operatingExpenses,
+  monthlyExpenseProgressSql,
   expensesForExport,
 } from './services/expense-report-queries';
