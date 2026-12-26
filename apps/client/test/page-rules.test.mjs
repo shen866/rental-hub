@@ -10,7 +10,12 @@ import {
   dial,
   estimateDials,
 } from '../src/pages/expenses/utilityReadings.ts';
-import { agrees, matches, sum } from '../src/pages/ledger/journalMetrics.ts';
+import {
+  agrees,
+  matches,
+  sum,
+  reconciled,
+} from '../src/pages/ledger/journalMetrics.ts';
 import { usage } from '../src/pages/meter-readings/meterUsage.ts';
 import { monthlyRents, roomSpec } from '../src/pages/rooms/roomFacts.ts';
 
@@ -139,4 +144,41 @@ test('应付列表区分未付、非现金抵扣、超付追回、实付和作�
     label: '原应付',
     amount: 199.5,
   });
+});
+
+test('经营月报分别核对账期毛利和到期明细，拒绝跨栋、跨月或缺数快照', () => {
+  const totals = {
+    apartmentId: 'a',
+    period: '2026-12',
+    receivable: 0.3,
+    expectedReceivable: 0.2,
+    payable: 0.5,
+    expectedPayable: 0.5,
+    writeOffLoss: 0.01,
+    grossProfit: -0.21,
+    utilityDiff: 0,
+    vacancyCost: null,
+    billProgress: { receivable: 0.1, payable: 0 },
+    received: 0,
+    paid: 0,
+    tenantDepositNet: 0,
+    landlordDepositNet: 0,
+  };
+  const entries = [{ category: '到期应收', amount: 0.1 }];
+  const valid = (changes) =>
+    reconciled({ totals: { ...totals, ...changes }, entries }, 'a', '2026-12');
+  assert.equal(valid({}), true);
+  for (const change of [
+    { apartmentId: 'b' },
+    { period: '2026-11' },
+    { grossProfit: -0.2 },
+    { payable: null },
+    { utilityDiff: NaN },
+    { received: 0.1 },
+  ])
+    assert.equal(valid(change), false);
+  assert.equal(
+    sum([totals], (r) => r.vacancyCost),
+    null,
+  );
 });

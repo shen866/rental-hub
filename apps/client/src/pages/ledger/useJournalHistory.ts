@@ -7,12 +7,11 @@ const historyMonths = 3;
 export function useJournalHistory(
   period: string,
   apt: string,
-  past: boolean,
   apartments: { apartmentId: string }[],
 ) {
   const { scope } = useScope();
   const months: string[] = [];
-  if (past && /^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
     for (let i = 0; i < historyMonths; i++)
       months.push(shiftDay((months.at(-1) ?? period) + '-01', -1).slice(0, 7));
   }

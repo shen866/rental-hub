@@ -62,3 +62,29 @@ export function matches(filter: string, category: string) {
     (filter === '现金流水' && ['经营实收', '经营实付'].includes(category))
   );
 }
+
+/** 先确认归属和毛利等式，再按明细复算。未来月份的空置损失允许为空。 */
+export function reconciled(
+  journal: MonthlyJournalDto,
+  id: string,
+  period: string,
+) {
+  const t = journal?.totals;
+  return (
+    t?.apartmentId === id &&
+    t.period === period &&
+    [
+      t.receivable,
+      t.payable,
+      t.expectedReceivable,
+      t.expectedPayable,
+      t.writeOffLoss,
+      t.grossProfit,
+      t.utilityDiff,
+    ].every(Number.isFinite) &&
+    (t.vacancyCost === null || Number.isFinite(t.vacancyCost)) &&
+    cents(t.receivable) - cents(t.payable) - cents(t.writeOffLoss) ===
+      cents(t.grossProfit) &&
+    agrees(journal)
+  );
+}

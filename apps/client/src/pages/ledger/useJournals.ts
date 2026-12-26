@@ -4,17 +4,18 @@ import {
 } from '@rental-hub/api-client';
 import { useMutation, useQueries } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
-import { agrees, matches } from './journalMetrics';
+import { reconciled, matches } from './journalMetrics';
 import { downloadJournal } from './journalExport';
 
 /** 对账与导出均限定在所选公寓，导出前重新读取并核对快照。 */
 export function useJournals(period: string, apt: string, category: string) {
   const { scope, label, can } = useScope();
+  const validPeriod = /^\d{4}-(0[1-9]|1[0-2])$/.test(period);
   const apartments = scope.apartments.filter(
     (a) => !apt || apt === a.apartmentId,
   );
   const queries = useQueries({
-    queries: apartments.map((a) => ({
+    queries: (validPeriod ? apartments : []).map((a) => ({
       queryKey: [...scope.queryKey, a.apartmentId, 'journal', period],
       retry: false,
       queryFn: async ({ signal }: { signal: AbortSignal }) =>
@@ -26,19 +27,21 @@ export function useJournals(period: string, apt: string, category: string) {
         ).data,
     })),
   });
+  const checked = queries.map((q, i) =>
+    q.data && !q.error && reconciled(q.data, apartments[i].apartmentId, period)
+      ? q.data
+      : null,
+  );
   const missing = queries.flatMap((q, i) =>
-    q.isError || (q.data && !agrees(q.data))
+    q.isError || (q.isSuccess && !checked[i])
       ? [label(apartments[i].apartmentId, apartments[i].name)]
       : [],
   );
-  const journals = queries.flatMap((q) =>
-    q.data && !q.error && agrees(q.data) ? [q.data] : [],
-  );
+  const journals = checked.filter((j) => j !== null);
   const totals = journals.map((j) => j.totals);
-  const ready =
-    !!apartments.length &&
-    journals.length === apartments.length &&
-    !queries.some((q) => q.isFetching);
+  const complete =
+    apartments.length > 0 && journals.length === apartments.length;
+  const ready = complete && !queries.some((q) => q.isFetching);
   const entries = journals
     .flatMap((j) =>
       j.entries.map((e) => ({
@@ -64,12 +67,24 @@ export function useJournals(period: string, apt: string, category: string) {
         ),
       );
       if (
-        !fresh.every(agrees) ||
+        !fresh.every((j, i) =>
+          reconciled(j, apartments[i].apartmentId, period),
+        ) ||
         JSON.stringify(journals) !== JSON.stringify(fresh)
       )
         throw Error('经营数据有变，请刷新后核对');
       downloadJournal(period, fresh, category);
     },
   });
-  return { apartments, missing, totals, ready, entries, allowed, exporting };
+  return {
+    validPeriod,
+    apartments,
+    missing,
+    totals,
+    ready,
+    complete,
+    entries,
+    allowed,
+    exporting,
+  };
 }
