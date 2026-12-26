@@ -8,18 +8,15 @@ import { Card, Drawer, ListRow, LoadingState } from '../components/ui';
 
 /** 先按操作权限列出可管理的公寓，进入目标页面后再校验所选公寓。 */
 export default function ManagementApartmentPicker({
-  title,
-  permission,
   onSelect,
   onClose,
   onBack,
 }: {
-  title: string;
-  permission: 'user:manage' | 'settings:manage';
   onSelect: (id: string) => void;
   onClose: () => void;
   onBack?: () => void;
 }) {
+  const permission = 'user:manage';
   const choices = useAccountAccessControllerChoices();
   const query = useQuery({
     queryKey: ['operating', 'management-picker', 'ALL', permission],
@@ -36,7 +33,7 @@ export default function ManagementApartmentPicker({
     choices.data?.data.map((item) => [item.apartmentId, item.address]),
   );
   return (
-    <Drawer title={title} onBack={onBack} onClose={onClose}>
+    <Drawer title="成员与岗位" onBack={onBack} onClose={onClose}>
       <h3>选择公寓</h3>
       {query.error ? (
         <Notice

@@ -16,44 +16,55 @@ export function ApartmentPage({
   const [params, set] = useSearchParams();
   const busy = useIsMutating() > 0;
   const view = params.get('view');
-  const id = params.get('apt') ?? '';
+  const only = scope.apartments.length === 1 ? scope.apartments[0] : undefined;
+  const id = params.get('apt') ?? only?.apartmentId ?? '';
   const member = scope.apartments.find((a) => a.apartmentId === id);
   if (!scope.apartments.length)
     return <Notice message="当前公寓组合没有可操作的公寓" />;
   return (
-    <Flex direction="column" gap="card-gap">
-      <FormItem label="办理公寓">
-        <Choice
-          label="办理公寓"
-          value={member ? id : ''}
-          disabled={busy}
-          onChange={(next) =>
-            set(
-              view
-                ? { apt: next, view }
-                : params.get('item') === 'new'
-                  ? { apt: next, item: 'new' }
-                  : { apt: next },
-              { replace: true },
-            )
-          }
-          options={[
-            ...(!member
-              ? [
-                  {
-                    value: '',
-                    label: id ? '请重新选择公寓' : '请选择公寓',
-                    disabled: true,
-                  },
-                ]
-              : []),
-            ...scope.apartments.map((a) => ({
-              value: a.apartmentId,
-              label: label(a.apartmentId, a.name),
-            })),
-          ]}
-        />
-      </FormItem>
+    <Flex
+      direction="column"
+      gap="card-gap"
+      className="tw:w-full tw:max-w-3xl tw:mx-auto"
+    >
+      {only && member ? (
+        <strong className="tw:wrap-anywhere">
+          办理公寓 · {label(id, member.name)}
+        </strong>
+      ) : (
+        <FormItem label="办理公寓">
+          <Choice
+            label="办理公寓"
+            value={member ? id : ''}
+            disabled={busy}
+            onChange={(next) =>
+              set(
+                view
+                  ? { apt: next, view }
+                  : params.get('item') === 'new'
+                    ? { apt: next, item: 'new' }
+                    : { apt: next },
+                { replace: true },
+              )
+            }
+            options={[
+              ...(!member
+                ? [
+                    {
+                      value: '',
+                      label: id ? '请重新选择公寓' : '请选择公寓',
+                      disabled: true,
+                    },
+                  ]
+                : []),
+              ...scope.apartments.map((a) => ({
+                value: a.apartmentId,
+                label: label(a.apartmentId, a.name),
+              })),
+            ]}
+          />
+        </FormItem>
+      )}
       {member ? (
         <Flex direction="column" gap="card-gap" key={id}>
           <CashRecovery member={member} />

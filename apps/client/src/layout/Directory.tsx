@@ -86,10 +86,7 @@ export default function Directory({ onNavigate }: { onNavigate?: () => void }) {
                 </>
               );
               const handleSelect =
-                target === 'create' ||
-                target === 'join' ||
-                target === 'team' ||
-                target === 'fees'
+                target === 'create' || target === 'join' || target === 'team'
                   ? () => open(target)
                   : undefined;
               return handleSelect ? (

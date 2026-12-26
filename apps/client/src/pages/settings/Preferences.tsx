@@ -67,11 +67,15 @@ export default function Preferences({
           defaultValue={d.meterReadingReminderDays}
         />
         <TextInput
-          label="维修完成后跳过工单验收"
+          label="零成本维修完工后跳过验收"
           name="skipWorkOrderAcceptance"
           type="checkbox"
           defaultChecked={d.skipWorkOrderAcceptance}
         />
+        <small>
+          开启后，维修成本为 0
+          元的工单在登记完工时直接完成。有费用的工单仍需验收，已进入待验收的工单不受影响。
+        </small>
       </OperatingAction>
     </Card>
   );

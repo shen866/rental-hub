@@ -257,9 +257,27 @@ async function verifyUtilities(d, m) {
   assert(await button.isEnabled());
   await m.check();
 }
+async function verifySingleApartmentSettings(m) {
+  for (const [path, action] of [
+    ['/fees', '添加费用类型'],
+    ['/preferences', '保存经营设置'],
+  ]) {
+    await m.go(path);
+    await m.text('办理公寓 · 青松验收公寓').waitFor();
+    await m.text(action).waitFor();
+    assert.equal(await m.text('请选择公寓').count(), 0);
+    await m.check();
+  }
+}
+
 /** 在履租约退出预览可返回，收支复核不改变经营状态。 */
 async function verifyExit(m) {
   await m.go('/contracts');
+  await m.text('验收房东 · 经营中').waitFor();
+  assert.equal(
+    await m.page.getByText('青松验收公寓', { exact: true }).count(),
+    1,
+  );
   await m.click('青松验收公寓');
   await m.press('退出经营');
   await m.press('在履租约');
@@ -368,6 +386,7 @@ await scenario(async (client) => {
   await prepare(desktop);
   await mobile.login(process.env.TEST_ACCOUNT, password);
   await verifyUtilities(desktop, mobile);
+  await verifySingleApartmentSettings(mobile);
   await verifyExit(mobile);
   await checkout(desktop, mobile);
   await desktop.page.getByText(/3,600/).last().click();

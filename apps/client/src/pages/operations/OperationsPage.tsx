@@ -15,11 +15,15 @@ export default function OperationsPage() {
   const apt = new URLSearchParams(search).get('apt');
   if (pathname === '/expenses') return <Expenses key={search} />;
   if (pathname === '/owners') return <Owners key={search} />;
-  if (pathname === '/fees') return apt ? <Fees key={apt} id={apt} /> : null;
   if (pathname === '/orders') return <WorkOrders id={apt ?? undefined} />;
   if (pathname === '/ledger') return <Ledger />;
   if (pathname === '/contracts' && !apt) return <ContractBoard />;
-  const Page = pathname === '/contracts' ? Contracts : Preferences;
+  const Page =
+    pathname === '/contracts'
+      ? Contracts
+      : pathname === '/fees'
+        ? Fees
+        : Preferences;
   return (
     <ApartmentPage key={pathname}>{(id) => <Page id={id} />}</ApartmentPage>
   );

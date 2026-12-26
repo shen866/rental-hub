@@ -46,7 +46,7 @@ export default function Profile({ logout }: { logout: () => void }) {
   };
   return (
     <>
-      <Grid>
+      <Grid columns={1} className="tw:mx-auto tw:w-full tw:max-w-3xl">
         <Card>
           <h2>个人账号</h2>
           <ListRow
@@ -144,11 +144,6 @@ export default function Profile({ logout }: { logout: () => void }) {
               拥有 {user.owned} 栋公寓 · 加入 {user.joined} 栋公寓
             </small>
           </Submit>
-          <ListRow
-            title="新建公寓"
-            icon="NewBuilding"
-            onClick={() => open('create')}
-          />
         </Drawer>
       ) : section === 'roles' || section === 'apartments' ? (
         <Drawer

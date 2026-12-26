@@ -3,7 +3,17 @@ import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { Notice } from '../../components/business';
-import { Card, Drawer, Flex, ListRow, LoadingState } from '../../components/ui';
+import {
+  Button,
+  Card,
+  Drawer,
+  Flex,
+  ListRow,
+  LoadingState,
+  Tag,
+} from '../../components/ui';
+import { today } from '../../lib/today';
+import { contractExpiry, reminderDays } from './contractExpiry';
 import { allPages } from '../../lib/allPages';
 import { adminDrawerClasses } from '../../styles/drawerLayouts';
 import { ContractDetail } from './ContractDetail';
@@ -24,23 +34,49 @@ export function ContractBoard() {
       },
     })),
   });
+  const day = today();
   const rows = scope.apartments
-    .map((a, i) => ({
-      id: a.apartmentId,
-      name: label(a.apartmentId, a.name),
-      query: results[i],
-      lease: results[i].data?.find((m) => m.performanceStatus !== 'ENDED'),
-    }))
-    .sort((a, b) =>
-      (a.lease?.endDate ?? '~').localeCompare(b.lease?.endDate ?? '~'),
+    .map((a, i) => {
+      const query = results[i];
+      const lease = query.isSuccess
+        ? query.data.find((m) => m.performanceStatus !== 'ENDED')
+        : undefined;
+      const expiry =
+        lease?.status === 'EXPIRED'
+          ? '已过期'
+          : contractExpiry(lease?.endDate, day);
+      return {
+        id: a.apartmentId,
+        name: label(a.apartmentId, a.name),
+        query,
+        lease,
+        expiry,
+      };
+    })
+    .sort(
+      (a, b) =>
+        Number(!!b.expiry) - Number(!!a.expiry) ||
+        (a.lease?.endDate ?? '9999').localeCompare(b.lease?.endDate ?? '9999'),
     );
   if (!rows.length)
     return <Notice message="当前公寓组合没有可查看的拿房合同" />;
+  const due = rows.filter((row) => row.expiry).length;
   return (
-    <Flex direction="column" gap="card-gap">
+    <Flex
+      direction="column"
+      gap="card-gap"
+      className="tw:mx-auto tw:max-w-4xl tw:w-full"
+    >
       <Card>
-        <h2>到期看板</h2>
-        {rows.map(({ id, name, query, lease }) =>
+        <h2>合同档案与接管</h2>
+        <small>
+          {results.some((q) => q.isError)
+            ? '部分公寓读取失败，到期统计不完整'
+            : results.some((q) => q.isPending)
+              ? '正在统计到期合同…'
+              : `已过期或 ${reminderDays} 天内到期 · ${due} 份`}
+        </small>
+        {rows.map(({ id, name, query, lease, expiry }) =>
           query.error ? (
             <Notice
               key={id}
@@ -51,35 +87,60 @@ export function ContractBoard() {
           ) : query.isPending ? (
             <LoadingState key={id}>正在读取{name}…</LoadingState>
           ) : (
-            <ListRow
+            <div
               key={id}
-              title={name}
-              icon="Landlord"
-              description={
-                lease
-                  ? (lease.status === 'EXPIRED' ? '已过期 ' : '到期 ') +
-                    (lease.endDate?.slice(0, 10) ?? '未设置') +
-                    (lease.performanceStatus === 'AWAITING_TAKEOVER'
-                      ? ' · 待接管'
-                      : '')
-                  : '暂无在履合同'
-              }
-              tail={lease ? '详情' : '办理'}
-              onClick={() => select({ id, item: lease?.id })}
-            />
+              className="tw:flex tw:items-center tw:gap-sm tw:not-first:divider-t"
+            >
+              <ListRow
+                title={name}
+                description={
+                  lease ? (
+                    <>
+                      <span className="tw:block">
+                        {lease.landlord?.name || '房东未登记'} ·{' '}
+                        {lease.performanceStatus === 'AWAITING_TAKEOVER'
+                          ? '待接管'
+                          : '经营中'}
+                      </span>
+                      <span className="tw:block tw:tabular-nums">
+                        <span className="tw:whitespace-nowrap">
+                          {lease.startDate.slice(0, 10)}
+                        </span>{' '}
+                        至{' '}
+                        <span className="tw:whitespace-nowrap">
+                          {lease.endDate?.slice(0, 10) || '未设到期日'}
+                        </span>
+                      </span>
+                      {expiry && (
+                        <span className="tw:block tw:mt-xs">
+                          <Tag tone={expiry === '已过期' ? 'error' : 'warning'}>
+                            {expiry}
+                          </Tag>
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    '暂无在履合同'
+                  )
+                }
+                tail={lease ? undefined : '查看档案'}
+                onClick={() => select({ id, item: lease?.id })}
+              />
+              {lease && (
+                <Button
+                  appearance="link"
+                  className="tw:shrink-0"
+                  aria-label={name + ' · 档案与接管'}
+                  onClick={() => select({ id })}
+                >
+                  {lease.performanceStatus === 'AWAITING_TAKEOVER'
+                    ? '接管'
+                    : '档案'}
+                </Button>
+              )}
+            </div>
           ),
         )}
-      </Card>
-      <Card>
-        <h3>合同档案与接管</h3>
-        {rows.map(({ id, name }) => (
-          <ListRow
-            key={id}
-            title={name}
-            icon="File"
-            onClick={() => select({ id })}
-          />
-        ))}
       </Card>
       {target && (
         <Drawer

@@ -171,12 +171,11 @@ export default function Team({
                 : '授予成员管理';
               return (
                 <MemberRow key={id} member={m} title={who}>
-                  {' '}
                   {m.manageable && id !== apartment.membershipId && (
                     <FieldStack
                       variant="plain"
                       disabled={busy}
-                      className={actionRowClasses}
+                      className={actionRowClasses + ' tw:items-start'}
                     >
                       <Button
                         appearance="link"
@@ -184,51 +183,61 @@ export default function Team({
                       >
                         调整岗位
                       </Button>
-                      <Button
-                        appearance="link"
-                        onClick={() =>
-                          confirm(toggle + ' ' + who + '？', () =>
-                            status(id, { disabled: !m.disabled }, request),
-                          )
-                        }
+                      <Disclosure
+                        summary="更多操作"
+                        className="tw:flex-1 tw:min-w-fit"
                       >
-                        {toggle}
-                      </Button>
-                      {owner && (m.canTakeOwnership || m.canManageMembers) && (
-                        <Button
-                          appearance="link"
-                          onClick={() =>
-                            confirm(grant + ' · ' + who + '？', () =>
-                              delegate(
-                                id,
-                                { enabled: !m.canManageMembers },
-                                request,
-                              ),
-                            )
-                          }
-                        >
-                          {grant}
-                        </Button>
-                      )}
-                      {owner && m.canTakeOwnership && (
-                        <Button
-                          appearance="link"
-                          onClick={() => open({ kind: 'transfer', member: m })}
-                        >
-                          交接所有权
-                        </Button>
-                      )}
-                      <Button
-                        appearance="plain"
-                        tone="danger"
-                        onClick={() =>
-                          confirm('将 ' + who + ' 移出本公寓？', () =>
-                            remove(id, request),
-                          )
-                        }
-                      >
-                        移出本公寓
-                      </Button>
+                        <div className={actionRowClasses}>
+                          <Button
+                            appearance="link"
+                            onClick={() =>
+                              confirm(toggle + ' ' + who + '？', () =>
+                                status(id, { disabled: !m.disabled }, request),
+                              )
+                            }
+                          >
+                            {toggle}
+                          </Button>
+                          {owner &&
+                            (m.canTakeOwnership || m.canManageMembers) && (
+                              <Button
+                                appearance="link"
+                                onClick={() =>
+                                  confirm(grant + ' · ' + who + '？', () =>
+                                    delegate(
+                                      id,
+                                      { enabled: !m.canManageMembers },
+                                      request,
+                                    ),
+                                  )
+                                }
+                              >
+                                {grant}
+                              </Button>
+                            )}
+                          {owner && m.canTakeOwnership && (
+                            <Button
+                              appearance="link"
+                              onClick={() =>
+                                open({ kind: 'transfer', member: m })
+                              }
+                            >
+                              交接所有权
+                            </Button>
+                          )}
+                          <Button
+                            appearance="plain"
+                            tone="danger"
+                            onClick={() =>
+                              confirm('将 ' + who + ' 移出本公寓？', () =>
+                                remove(id, request),
+                              )
+                            }
+                          >
+                            移出本公寓
+                          </Button>
+                        </div>
+                      </Disclosure>
                     </FieldStack>
                   )}
                 </MemberRow>

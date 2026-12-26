@@ -29,6 +29,7 @@ export function Fees({ id: apt }: { id: string }) {
     <>
       <PortfolioRows
         apt={apt}
+        apartmentShown
         queryKey={['fees']}
         load={async (request) => {
           const { data } = await feeTypesControllerManagement(request);
@@ -43,16 +44,16 @@ export function Fees({ id: apt }: { id: string }) {
           open: create,
         }}
       >
-        {(id, t, apartment) => (
+        {(id, t) => (
           <Card stack key={t.id}>
-            <small>{apartment}</small>
             <strong>
               {t.name} · {t.enabled ? '已启用' : '已停用'}
             </strong>
             <span>
               {t.cycle === 'MONTHLY' ? '每月' : '按次'} ·{' '}
-              {t.defaultPrice == null ? '未设单价' : t.defaultPrice + ' 元'}/
-              {t.unit}
+              {t.defaultPrice == null
+                ? '未设单价（按' + t.unit + '计）'
+                : t.defaultPrice + ' 元/' + t.unit}
             </span>
             {can(id, 'settings:manage') && (
               <Disclosure summary="管理费用">

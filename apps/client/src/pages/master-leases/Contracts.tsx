@@ -17,8 +17,11 @@ export function Contracts({ id }: { id: string }) {
   const { can } = useScope();
   const [page, go] = useState(1);
   const [params, setParams] = useSearchParams();
-  const item = params.get('item');
+  const [localItem, setLocalItem] = useState('');
+  const standalone = params.get('apt') === id;
+  const item = standalone ? params.get('item') : localItem;
   function choose(value: string) {
+    if (!standalone) return setLocalItem(value);
     if (value) params.set('item', value);
     else params.delete('item');
     setParams(params, { replace: true });

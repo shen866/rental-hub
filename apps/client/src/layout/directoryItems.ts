@@ -4,7 +4,7 @@ import type { IconName } from '../components/ui';
 type Item = readonly [
   string,
   IconName,
-  Extract<Panel, 'create' | 'join' | 'team' | 'fees'> | `/${string}`,
+  Extract<Panel, 'create' | 'join' | 'team'> | `/${string}`,
   aliases?: readonly string[],
 ];
 export const groups: readonly [string, string, readonly Item[]][] = [
@@ -25,7 +25,7 @@ export const groups: readonly [string, string, readonly Item[]][] = [
       ['账单收款', 'Bill', '/bills', ['收租', '收款登记']],
       ['水电抄表', 'Meter', '/all?view=read'],
       ['临时收费', 'Charge', '/bills?view=charge', ['加收']],
-      ['费用类型', 'Tag', 'fees'],
+      ['费用类型', 'Tag', '/fees'],
     ],
   ],
   [

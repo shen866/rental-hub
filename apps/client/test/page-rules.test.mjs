@@ -1,3 +1,4 @@
+import { contractExpiry } from '../src/pages/master-leases/contractExpiry.ts';
 import { expenseAmount } from '../src/pages/expenses/expenseSummary.ts';
 import { businessDay } from '../src/lib/today.ts';
 import { nextLeaseTrail } from '../src/pages/leases/leaseTrail.ts';
@@ -181,4 +182,13 @@ test('经营月报分别核对账期毛利和到期明细，拒绝跨栋、跨�
     sum([totals], (r) => r.vacancyCost),
     null,
   );
+});
+
+test('拿房合同按业务日区分过期、当天和未来 30 天，远期与无期限不提醒', () => {
+  const day = '2028-02-01';
+  assert.equal(contractExpiry('2028-01-31', day), '已过期');
+  assert.equal(contractExpiry(day, day), '今天到期');
+  assert.equal(contractExpiry('2028-03-02', day), '30 天后到期');
+  assert.equal(contractExpiry('2028-03-03', day), undefined);
+  assert.equal(contractExpiry(undefined, day), undefined);
 });

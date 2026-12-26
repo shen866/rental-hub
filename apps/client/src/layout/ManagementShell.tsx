@@ -87,13 +87,10 @@ export default function ManagementShell({
   const managingApartments = useMatch('/apartments');
   const teamApartmentId = useMatch('/apartments/:apartmentId/team')?.params
     .apartmentId;
-  const feeApartmentId = pathname === '/fees' ? params.get('apt') : null;
-  const pickingFees = pathname === '/fees' && !feeApartmentId;
   const personal = pathname === '/profile' || pathname.startsWith('/profile/');
 
   const apartmentFilter =
     teamApartmentId ??
-    feeApartmentId ??
     detailApartmentId ??
     (pathname === '/bills' || pathname === '/leases'
       ? params.get('apt')
@@ -169,7 +166,7 @@ export default function ManagementShell({
       selection={
         managingApartments ||
         teamApartmentId ||
-        feeApartmentId ||
+        pathname === '/fees' ||
         detailApartmentId
           ? all
           : selection
@@ -232,25 +229,7 @@ export default function ManagementShell({
       state: { fromTeamPicker: true },
     });
   }
-  function selectFees(id: string) {
-    close();
-    void navigate('/fees?apt=' + encodeURIComponent(id), {
-      state: { fromFeePicker: !pickingFees },
-    });
-  }
-  function closePicker() {
-    if (pickingFees) void navigate('/all', { replace: true });
-    else close();
-  }
   function back() {
-    if (
-      feeApartmentId &&
-      (location.state as { fromFeePicker?: boolean } | null)?.fromFeePicker
-    ) {
-      void navigate(-1);
-      setPanel('fees');
-      return;
-    }
     if (teamApartmentId) {
       const state = location.state as {
         fromApartmentDetail?: boolean;
@@ -370,9 +349,7 @@ export default function ManagementShell({
             </PageHeader>
 
             {accountStatus ??
-              (pickingFees ? (
-                <Directory />
-              ) : managingGroups ? (
+              (managingGroups ? (
                 <Outlet context={{ current: selection, selectScope }} />
               ) : personal ? (
                 <Outlet context={selectScope} />
@@ -383,18 +360,13 @@ export default function ManagementShell({
               ))}
           </div>
         </main>
-        {!accountStatus &&
-          !teamApartmentId &&
-          !feeApartmentId &&
-          (panel === 'team' || panel === 'fees' || pickingFees) && (
-            <ManagementApartmentPicker
-              title={panel === 'team' ? '成员与岗位' : '费用类型'}
-              permission={panel === 'team' ? 'user:manage' : 'settings:manage'}
-              onSelect={panel === 'team' ? selectTeam : selectFees}
-              onClose={closePicker}
-              onBack={primary ? () => setPanel('directory') : undefined}
-            />
-          )}
+        {!accountStatus && !teamApartmentId && panel === 'team' && (
+          <ManagementApartmentPicker
+            onSelect={selectTeam}
+            onClose={close}
+            onBack={primary ? () => setPanel('directory') : undefined}
+          />
+        )}
         {primary && panel === 'directory' && (
           <Drawer
             grouped

@@ -1,13 +1,6 @@
 import { createContext, useContext } from 'react';
 export type Panel =
-  | 'team'
-  | 'fees'
-  | 'directory'
-  | 'scope'
-  | 'create'
-  | 'join'
-  | 'password'
-  | 'bind';
+  'team' | 'directory' | 'scope' | 'create' | 'join' | 'password' | 'bind';
 export const Entry = createContext<((panel: Panel) => void) | null>(null);
 
 export function useEntry() {

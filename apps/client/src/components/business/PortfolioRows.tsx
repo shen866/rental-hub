@@ -8,6 +8,7 @@ const pageSize = 20;
 
 type Props<T> = {
   apt?: string | null;
+  apartmentShown?: boolean;
   queryKey: readonly unknown[];
   load: (
     request: RequestInit,
@@ -23,6 +24,7 @@ type Props<T> = {
 /** 单栋接口的顺序必须和 compare 一致。第 n 页只需各栋前 n 页，已读取的页由查询缓存复用。 */
 export function PortfolioRows<T extends { id: string }>({
   apt,
+  apartmentShown = false,
   queryKey,
   load,
   compare,
@@ -115,7 +117,7 @@ export function PortfolioRows<T extends { id: string }>({
               })),
             ]}
           />
-        ) : (
+        ) : apartmentShown && apt ? null : (
           <strong>{label(members[0].apartmentId)}</strong>
         )}
         {action && writable.length > 0 && (
@@ -132,7 +134,7 @@ export function PortfolioRows<T extends { id: string }>({
         )}
       </Flex>
       <small aria-live="polite">
-        {selection.name} · {members.length} 栋 ·{' '}
+        {!apt && `${selection.name} · ${members.length} 栋 · `}
         {failed.length
           ? '汇总不完整'
           : loading

@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 
-import { Button, Card, SearchField } from '../../components/ui';
+import { Button, Card, Flex, SearchField } from '../../components/ui';
 import { PortfolioRows } from '../../components/business/PortfolioRows';
 import { OwnerEditor } from './OwnerEditor';
 
@@ -34,7 +34,11 @@ export function Owners() {
     ).data;
   }
   return (
-    <>
+    <Flex
+      direction="column"
+      gap="card-gap"
+      className="tw:mx-auto tw:max-w-4xl tw:w-full"
+    >
       <SearchField
         aria-label="搜索房东"
         placeholder="搜索房东"
@@ -56,18 +60,30 @@ export function Owners() {
         }}
       >
         {(id, o, apartment) => (
-          <Card stack key={o.id}>
-            <small>{apartment}</small>
-            <h3>
-              {o.name} · {o.phone}
-            </h3>
-            <span>
-              {o.bankName} {o.bankAccount} {o.note}
-            </span>
-            {can(id, 'landlord:manage') && (
-              <Button appearance="link" onClick={() => edit({ id, owner: o })}>
-                编辑档案
-              </Button>
+          <Card key={o.id}>
+            <div className="tw:flex tw:gap-sm tw:items-center tw:justify-between">
+              <div className="tw:min-w-0 tw:wrap-anywhere">
+                <h3>{o.name}</h3>
+                <small>
+                  {[o.phone, apartment].filter(Boolean).join(' · ')}
+                </small>
+              </div>
+              {can(id, 'landlord:manage') && (
+                <Button
+                  className="tw:shrink-0"
+                  appearance="link"
+                  onClick={() => edit({ id, owner: o })}
+                >
+                  编辑档案
+                </Button>
+              )}
+            </div>
+            {(o.bankName || o.bankAccount || o.note) && (
+              <p className="tw:wrap-anywhere">
+                {[o.bankName, o.bankAccount, o.note]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
             )}
           </Card>
         )}
@@ -79,6 +95,6 @@ export function Owners() {
           done={() => edit(undefined)}
         />
       )}
-    </>
+    </Flex>
   );
 }
