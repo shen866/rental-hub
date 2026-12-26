@@ -15,7 +15,9 @@ await scenario(async (client) => {
     await user.check();
   }
   assert.equal(await staff.text('删除租约').count(), 0);
-  await staff.dialog.getByRole('button', { name: '查看租约' }).click();
+  await staff.dialog
+    .getByRole('button', { name: '合同信息', exact: true })
+    .click();
   await staff.press('租客档案');
   await staff.text('姓名', staff.dialog).waitFor();
   assert.equal(await staff.text('删除租客').count(), 0);
@@ -95,7 +97,9 @@ await scenario(async (client) => {
   await owner.dialog.getByText(/无法恢复/).waitFor();
   await owner.press('取消');
   await owner.text('删除租约', owner.dialog).waitFor();
-  await owner.dialog.getByRole('button', { name: '查看租约' }).click();
+  await owner.dialog
+    .getByRole('button', { name: '合同信息', exact: true })
+    .click();
   await owner.press('租客档案');
   await owner.press('删除租客');
   await owner.dialog.getByText(/全部租约/).waitFor();

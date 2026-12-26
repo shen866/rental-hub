@@ -21,7 +21,13 @@ await scenario(async (client) => {
   await idle();
   await page.goBack();
   await click('查看任务');
-  await text('1 笔待收').waitFor();
+  await text('查看任务', dialog).waitFor();
+  await text('1 笔待收', dialog).waitFor();
+  const rows = await dialog.locator('[data-list-row]').allInnerTexts();
+  const payment = rows.findIndex((row) => row.includes('账单收款'));
+  assert(
+    payment >= 0 && payment < rows.findIndex((row) => row.includes('工单处理')),
+  );
   await click('账单收款');
   await page.waitForURL('**/bills');
   await page.getByRole('button', { name: '登记收款' }).click();

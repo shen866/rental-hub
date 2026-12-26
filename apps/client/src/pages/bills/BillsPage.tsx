@@ -256,7 +256,7 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
                   retry={refresh}
                 />
               )}
-              <Grid gap="md">
+              <Grid gap="md" className="tw:desktop:grid-cols-1">
                 {rows.map((row) => {
                   const due = row.collectibleAmount > 0;
                   return (

@@ -110,12 +110,12 @@ export function InventoryView({
           {rows.length} 间 · 在租 {rows.filter((r) => r.occupied).length} · 空置{' '}
           {free}
         </div>
-        {choose ? (
+        {choose && apartments.size > 1 ? (
           <Choice
             compact
-            label="选择公寓"
+            label="筛选公寓"
             options={[
-              { label: '全部公寓', value: 'all' },
+              { label: '不限公寓', value: 'all' },
               ...Array.from(apartments.keys(), (id) => ({
                 label: apartments.get(id),
                 value: String(id),
@@ -124,11 +124,11 @@ export function InventoryView({
             value={apt}
             onChange={choose}
           />
-        ) : (
+        ) : !choose ? (
           <strong className="tw:text-caption tw:text-right tw:wrap-anywhere">
             {apartments.get(apt)}
           </strong>
-        )}
+        ) : null}
       </div>
       <StickyToolbar
         padded={false}

@@ -127,7 +127,7 @@ export default function LeasesPage() {
             value={apartmentId}
             onChange={setApartment}
             options={[
-              { value: '', label: '全部公寓' },
+              { value: '', label: '不限公寓' },
               ...apartments.map((a) => ({
                 value: a.apartmentId,
                 label: label(a.apartmentId),
@@ -143,11 +143,13 @@ export default function LeasesPage() {
           options={statusOptions}
         />
       </StickyToolbar>
-      <LeaseReminder
-        expiring={page?.expiringSoon}
-        checkouts={page?.plannedCheckouts}
-        open={() => change('URGENT')}
-      />
+      {page && !page.partial && !query.error && (
+        <LeaseReminder
+          expiring={page?.expiringSoon}
+          checkouts={page?.plannedCheckouts}
+          open={() => change('URGENT')}
+        />
+      )}
       {scope.apartments.map((member) => (
         <CashRecovery key={member.membershipId} member={member} />
       ))}

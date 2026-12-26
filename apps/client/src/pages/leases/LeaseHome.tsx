@@ -7,12 +7,14 @@ import {
 } from '@rental-hub/api-client';
 import { useNavigate } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
+import { DetailSummary, LeaseAmounts } from '../../components/business';
 import {
-  SummaryActions,
-  DetailSummary,
-  LeaseAmounts,
-} from '../../components/business';
-import { ActionGrid, Flex, Tag, type Action } from '../../components/ui';
+  Button,
+  ActionGrid,
+  Flex,
+  Tag,
+  type Action,
+} from '../../components/ui';
 import { money } from '../../lib/money';
 
 /** 仅展示本公寓可用的办理入口。预约换房和预约退房相互排斥。 */
@@ -174,7 +176,15 @@ export default function LeaseHome({
   return (
     <div>
       <DetailSummary
-        actions={<SummaryActions name="租约" view={() => go('contract')} />}
+        actions={
+          <Button
+            appearance="plain"
+            className="tw:shrink-0 tw:text-inverse tw:bg-inverse/15 tw:rounded-control tw:text-caption tw:px-sm tw:min-h-hit"
+            onClick={() => go('contract')}
+          >
+            {panelTitles.contract}
+          </Button>
+        }
         kind="lease"
         title={lease.tenant.name}
         description={title}

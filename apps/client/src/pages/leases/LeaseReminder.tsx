@@ -10,6 +10,11 @@ export function LeaseReminder({
   checkouts?: number;
   open: () => void;
 }) {
+  if (expiring == null || checkouts == null) return null;
+  if (!expiring && !checkouts)
+    return (
+      <small className="tw:block tw:mt-sm">7 天内无到期租约 · 暂无待退房</small>
+    );
   return (
     <Button
       appearance="soft"
@@ -17,8 +22,8 @@ export function LeaseReminder({
       onClick={open}
     >
       <span className="tw:flex tw:items-center tw:gap-1.75 tw:text-left">
-        <Icon name="Bell" size={18} />7 天内到期 {expiring ?? '—'} 份 · 待退房{' '}
-        {checkouts ?? '—'} 份
+        <Icon name="Bell" size={18} />7 天内到期 {expiring} 份 · 待退房{' '}
+        {checkouts} 份
         <Icon
           name="Right"
           size={15}

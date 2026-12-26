@@ -8,7 +8,10 @@ export const panelClasses = clsx(
 );
 export function DashboardPanel({ children }: { children: ReactNode }) {
   return (
-    <div data-drawer-surface="" className={panelClasses}>
+    <div
+      data-drawer-surface=""
+      className={clsx(panelClasses, 'tw:max-desktop:hidden')}
+    >
       {children}
     </div>
   );

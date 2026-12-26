@@ -105,6 +105,18 @@ async function checkout(d, m) {
   for (const label of ['生效', '在租中', '登记收款', '临时收费', '相关信息'])
     await d.text(label, d.dialog).waitFor();
   assert.equal(await d.dialog.getByText('终止租约').count(), 0);
+  await d.press('合同信息');
+  await d.press('协商变更');
+  assert.equal(await d.dialog.locator('input[name=date]').count(), 0);
+  await d.fill({ rent: '1900', reason: '核对月租生效日' });
+  await d.dialog.getByRole('button', { name: '试算变更', exact: true }).click();
+  await d.text('月租生效日期', d.dialog).waitFor();
+  await d.press('返回修改');
+  assert.equal(await d.field('reason').inputValue(), '核对月租生效日');
+  for (const title of ['合同信息', '租约详情']) {
+    await d.dialog.getByRole('button', { name: '返回', exact: true }).click();
+    await d.text(title, d.dialog).waitFor();
+  }
   await d.press('预约退房');
   await d.press('确认预约');
   for (const label of ['生效', '在租中', '待退房', '取消预约'])

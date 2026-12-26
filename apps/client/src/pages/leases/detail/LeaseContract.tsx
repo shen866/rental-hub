@@ -68,12 +68,32 @@ export function LeaseContract({
   const [openTask, setOpenTask] = useState<TaskId>();
   const write = useLeaseWrite(apartmentId, changed);
   const busy = write.isPending || loading;
-  const cycle = { MONTHLY: '月付', QUARTERLY: '季付', YEARLY: '年付' }[
-    lease.rentCycle
-  ];
+  const cycles = { MONTHLY: '月付', QUARTERLY: '季付', YEARLY: '年付' };
+  const cycle = cycles[lease.rentCycle];
+  // 服务端返回当前合同版本可调整的待生效记录，排除旧合同和已撤销的变更。
+  const pending =
+    active &&
+    lease.rentChanges?.find((change) =>
+      lease.editableRentChangeIds?.includes(change.id),
+    );
   const terms = [
     ['联系电话', tenant.phone || '待补充'],
     ['租期', period],
+    ...(pending
+      ? [
+          [
+            '待生效变更',
+            pending.effectiveDate +
+              ' 起' +
+              (pending.rentAmount != null
+                ? ' · ' +
+                  cycles[pending.rentCycle ?? lease.rentCycle] +
+                  ' ' +
+                  money(pending.rentAmount)
+                : ' · 详见办理记录'),
+          ],
+        ]
+      : []),
     [
       '租金支付',
       `${cycle} ${money(lease.rentAmount)} · ${lease.paymentDay} 日付`,
@@ -129,6 +149,7 @@ export function LeaseContract({
       id: 'change',
       icon: 'EditS',
       label: '协商变更',
+      disabled: busy || !!pending,
       onClick: () => go('amend'),
     });
   }

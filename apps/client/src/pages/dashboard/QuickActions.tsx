@@ -11,7 +11,7 @@ export function QuickActions({ items }: { items: Action[] }) {
       className={clsx(
         surfaceClasses,
         'tw:grid tw:py-md tw:px-xs tw:self-start tw:max-desktop:w-full',
-        'tw:desktop:col-start-2 tw:desktop:row-start-1 tw:max-desktop:mt-card-gap',
+        'tw:max-desktop:mt-card-gap',
         columns[items.length - 1] ?? 'tw:grid-cols-4',
       )}
     >

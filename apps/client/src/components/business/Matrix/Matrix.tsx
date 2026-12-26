@@ -42,6 +42,7 @@ export function Matrix({
   const columns =
     positions.length ||
     Math.max(1, ...Array.from(floors.values(), (row) => row.length));
+  const desktopCellLimit = 112;
   const width = Math.max(45, ...visible.map((u) => u.no.length * 9 + 8));
   return (
     <div
@@ -54,8 +55,12 @@ export function Matrix({
       )}
     >
       <div
-        className={clsx(roomsStyle, 'tw:m-0 tw:min-w-full')}
+        className={clsx(
+          roomsStyle,
+          'tw:m-0 tw:max-desktop:min-w-full tw:desktop:min-w-[min(100%,var(--room-grid-limit))]',
+        )}
         style={{
+          ...{ '--room-grid-limit': 35 + columns * desktopCellLimit + 'px' },
           width: 35 + columns * (width + 8),
           gridTemplateColumns:
             '35px repeat(' + columns + ',minmax(' + width + 'px,1fr))',

@@ -24,10 +24,13 @@ export function PortfolioSwitch({
         'tw:max-phone-wide:text-caption',
       )}
       disabled={disabled}
+      title="经营范围"
+      aria-description="切换经营范围"
       aria-haspopup="dialog"
       onClick={onClick}
     >
       <Icon className="tw:flex-none" name="Layers" size={18} />
+      <span className="tw:max-desktop:hidden">经营范围</span>
       <span
         className={clsx(
           'tw:overflow-hidden',

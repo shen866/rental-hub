@@ -38,7 +38,7 @@ export function LeaseList({
       <h3 className="tw:mt-3.5 tw:mb-2.5">
         {title} · {page.total}
       </h3>
-      <Grid gap="md">
+      <Grid columns={1} gap="md" className="tw:@container">
         {rows.map((r) => (
           <LeaseCard
             key={r.apartmentId + r.id}

@@ -150,7 +150,9 @@ await scenario(async (client) => {
     const path = '/rooms?apt=' + profile.apt + '&room=' + profile.room;
     await go(path);
     await user.press('租约详情');
-    await user.dialog.getByRole('button', { name: '查看租约' }).click();
+    await user.dialog
+      .getByRole('button', { name: '合同信息', exact: true })
+      .click();
     await user.press('租客档案');
     await text(profile.phone, user.dialog).waitFor();
     assert.equal(await text(profiles[1 - i].phone, user.dialog).count(), 0);

@@ -81,14 +81,17 @@ export function Statement({
     icon: Action['icon'],
     onClick = () => set(task),
   ) {
-    actions.push({ id: task, label: operationTitles[task], icon, onClick });
+    actions.push({
+      id: task,
+      label: operationTitles[task],
+      icon,
+      primary: task === 'collect',
+      onClick,
+    });
   }
   if (b.collectibleAmount > 0) {
     if (collect && can(id, 'payment:collect'))
       add('collect', 'Charge', () => collect());
-    if (can(id, 'bill:write_off')) add('writeOff', 'Receipt');
-
-    if (can(id, 'bill:void')) add('void', 'Cancel');
   }
   if (b.recoverableAmount > 0 && can(id, 'bill:write_off'))
     add('restore', 'Reset');
@@ -101,6 +104,10 @@ export function Statement({
   });
   if (copies.data?.length || copies.error) add('copies', 'History');
   add('history', 'History');
+  if (b.collectibleAmount > 0) {
+    if (can(id, 'bill:write_off')) add('writeOff', 'Receipt');
+    if (can(id, 'bill:void')) add('void', 'Cancel');
+  }
   const start =
     b.fees.find((f) => f.periodStart)?.periodStart?.slice(0, 10) ?? b.dueDate;
   const fees = b.fees.filter(

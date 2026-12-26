@@ -65,8 +65,6 @@ export default function DashboardPage() {
   const orders = count('orders');
   const combined =
     orders == null ? undefined : orders + (data.plannedCheckouts ?? 0);
-  const tail = (key: Parameters<typeof count>[0], unit: string) =>
-    count(key) == null ? '—' : count(key) + unit;
   const go = (to: string) => () => {
     void navigate(to);
   };
@@ -101,60 +99,80 @@ export default function DashboardPage() {
         ? '覆盖 ' + m.count + ' 栋'
         : undefined,
   }));
-  const todo = (
-    <>
+  const todo = [
+    {
+      id: 'meters',
+      icon: 'Meter',
+      title: '水电抄表',
+      description: '待录入读数',
+      amount: count('meters'),
+      unit: ' 间',
+      onClick: () => show('read'),
+    },
+    {
+      id: 'visits',
+      icon: 'Visit',
+      title: '带看安排',
+      description: '待跟进',
+      amount: count('visits'),
+      unit: ' 项',
+      onClick: () => show('visits'),
+    },
+    {
+      id: 'bills',
+      icon: 'Bill',
+      title: '账单收款',
+      description:
+        data.billScopeCount && data.collectibleCount != null
+          ? data.collectibleCount + ' 笔待收'
+          : undefined,
+      amount: data.billScopeCount ? data.collectibleCount : undefined,
+      unit: ' 笔',
+      onClick: go('/bills'),
+    },
+    {
+      id: 'orders',
+      icon: 'Wrench',
+      title: '工单处理',
+      description: '维修与跟进',
+      amount: orders,
+      unit: ' 项',
+      onClick: () => show('orders'),
+    },
+    {
+      id: 'checkouts',
+      icon: 'Receipt',
+      title: '退房结算',
+      description: '计划退房',
+      amount: data.leaseScopeCount ? data.plannedCheckouts : undefined,
+      unit: ' 项',
+      onClick: go('/leases?view=CHECKOUT'),
+    },
+    {
+      id: 'bookings',
+      icon: 'Book',
+      title: '意向签约',
+      description: '已预订待签约',
+      amount: count('bookings'),
+      unit: ' 笔',
+      onClick: () => show('bookings'),
+    },
+  ] as const;
+  const taskRows = todo
+    .toSorted((a, b) => Number(!!b.amount) - Number(!!a.amount))
+    .map(({ id, amount, unit, ...row }) => (
       <ListRow
-        icon="Meter"
-        title="水电抄表"
-        tail={tail('meters', ' 间')}
-        description="待录入读数"
-        onClick={() => show('read')}
-      />
-      <ListRow
-        icon="Visit"
-        title="带看安排"
-        tail={tail('visits', ' 项')}
-        description="待跟进"
-        onClick={() => show('visits')}
-      />
-      <ListRow
-        icon="Bill"
-        title="账单收款"
-        description={
-          data.billScopeCount && data.collectibleCount !== undefined
-            ? data.collectibleCount + ' 笔待收'
-            : undefined
-        }
-        tail={metrics[1].value}
-        onClick={go('/bills')}
-      />
-      <ListRow
-        icon="Wrench"
-        title="工单处理"
-        tail={tail('orders', ' 项')}
-        description="维修与跟进"
-        onClick={() => show('orders')}
-      />
-      <ListRow
-        icon="Receipt"
-        title="退房结算"
-        description="计划退房"
+        key={id}
+        {...row}
         tail={
-          data.leaseScopeCount && data.plannedCheckouts !== undefined
-            ? data.plannedCheckouts + ' 项'
-            : '—'
+          id === 'bills'
+            ? metrics[1].value
+            : amount == null
+              ? '—'
+              : amount + unit
         }
-        onClick={go('/leases?view=CHECKOUT')}
       />
-      <ListRow
-        icon="Book"
-        title="意向签约"
-        tail={tail('bookings', ' 笔')}
-        description="已预订待签约"
-        onClick={() => show('bookings')}
-      />
-    </>
-  );
+    ));
   return (
     <>
       {data.partial && (
@@ -188,124 +206,127 @@ export default function DashboardPage() {
         </Card>
       )}
       <DashboardLayout>
-        <Overview date={data.businessDay} metrics={metrics} onTasks={tasks} />
-        <QuickActions
-          items={[
-            {
-              id: 'Charge',
-              icon: 'Charge',
-              label: '登记收款',
-              count: data.billScopeCount ? data.collectibleCount : undefined,
-              onClick: () => show('collect'),
-            },
-            {
-              id: 'Sign',
-              icon: 'Sign',
-              label: '创建租约',
-              count: count('bookings'),
-              onClick: () => show('sign'),
-            },
-            {
-              id: 'Meter',
-              icon: 'Meter',
-              label: '水电抄表',
-              count: count('meters'),
-              onClick: () => show('read'),
-            },
-            {
-              id: 'Tasks',
-              icon: 'Tasks',
-              label: '工单与退房',
-              count: combined,
-              onClick: tasks,
-            },
-          ]}
-        />
-        <div className="tw:min-w-0 tw:desktop:[grid-column:1] tw:desktop:[grid-row:2]">
-          <StickyGroup
-            headingClassName="tw:z-4 tw:mb-2.5 tw:max-desktop:mb-1.75 tw:max-desktop:mt-2.25"
-            header={
-              <ApartmentHeading
-                actions={{
-                  manage: () => void navigate('/apartment-groups'),
-                  create: () => open('create'),
-                }}
-              >
-                {data.apartments.length} 栋
-                {data.roomScopeCount === data.apartments.length
-                  ? ' · ' + data.rooms + ' 间 · ' + data.vacant + ' 空'
-                  : ''}
-              </ApartmentHeading>
-            }
-          >
-            {(rooms.error || rooms.last?.partial) && (
-              <Notice message="房态加载不完整" retry={refresh} />
-            )}
-            <ApartmentGrid>
-              {data.apartments.map((a) => {
-                const items = rooms.byApartment.get(a.apartmentId);
-                const add =
-                  a.status !== 'CLOSED' &&
-                  a.rooms === 0 &&
-                  scope.apartments.some(
-                    (m) =>
-                      m.apartmentId === a.apartmentId &&
-                      m.permissions.some(
-                        (p) => p === '*' || p === 'room:manage',
-                      ),
+        <div className="tw:max-desktop:contents tw:min-w-0 tw:desktop:grid tw:desktop:gap-[var(--group-gap)]">
+          <Overview date={data.businessDay} metrics={metrics} onTasks={tasks} />
+          <div className="tw:min-w-0 tw:max-desktop:order-last tw:max-desktop:w-full">
+            <StickyGroup
+              headingClassName="tw:z-4 tw:mb-2.5 tw:max-desktop:mb-1.75 tw:max-desktop:mt-2.25"
+              header={
+                <ApartmentHeading
+                  actions={{
+                    manage: () => void navigate('/apartment-groups'),
+                    create: () => open('create'),
+                  }}
+                >
+                  {data.apartments.length} 栋
+                  {data.roomScopeCount === data.apartments.length
+                    ? ' · ' + data.rooms + ' 间 · ' + data.vacant + ' 空'
+                    : ''}
+                </ApartmentHeading>
+              }
+            >
+              {(rooms.error || rooms.last?.partial) && (
+                <Notice message="房态加载不完整" retry={refresh} />
+              )}
+              <ApartmentGrid>
+                {data.apartments.map((a) => {
+                  const items = rooms.byApartment.get(a.apartmentId);
+                  const add =
+                    a.status !== 'CLOSED' &&
+                    a.rooms === 0 &&
+                    scope.apartments.some(
+                      (m) =>
+                        m.apartmentId === a.apartmentId &&
+                        m.permissions.some(
+                          (p) => p === '*' || p === 'room:manage',
+                        ),
+                    );
+                  return (
+                    <ApartmentCard
+                      key={a.apartmentId}
+                      title={label(a.apartmentId, a.apartmentName)}
+                      address={a.address}
+                      occupied={a.occupiedRooms}
+                      total={a.rooms}
+                      vacant={a.vacant}
+                      status={
+                        a.status === 'CLOSED'
+                          ? '已退出'
+                          : a.rooms === 0
+                            ? '待建房'
+                            : a.status === 'PREPARING'
+                              ? '筹备中'
+                              : a.status === 'OPERATING'
+                                ? '在营'
+                                : undefined
+                      }
+                      onOpen={() => show(a.apartmentId)}
+                      preview={
+                        items && (
+                          <MiniMatrix
+                            units={items.map((r) => ({
+                              id: r.roomId,
+                              no: r.roomNo,
+                              floor: r.floor,
+                              tone: status(r.days[0]),
+                            }))}
+                          />
+                        )
+                      }
+                      onRooms={
+                        items
+                          ? go('/rooms#apt-' + a.apartmentId)
+                          : add
+                            ? go('/rooms?view=new&apt=' + a.apartmentId)
+                            : undefined
+                      }
+                    />
                   );
-                return (
-                  <ApartmentCard
-                    key={a.apartmentId}
-                    title={label(a.apartmentId, a.apartmentName)}
-                    address={a.address}
-                    occupied={a.occupiedRooms}
-                    total={a.rooms}
-                    vacant={a.vacant}
-                    status={
-                      a.status === 'CLOSED'
-                        ? '已退出'
-                        : a.rooms === 0
-                          ? '待建房'
-                          : a.status === 'PREPARING'
-                            ? '筹备中'
-                            : a.status === 'OPERATING'
-                              ? '在营'
-                              : undefined
-                    }
-                    onOpen={() => show(a.apartmentId)}
-                    preview={
-                      items && (
-                        <MiniMatrix
-                          units={items.map((r) => ({
-                            id: r.roomId,
-                            no: r.roomNo,
-                            floor: r.floor,
-                            tone: status(r.days[0]),
-                          }))}
-                        />
-                      )
-                    }
-                    onRooms={
-                      items
-                        ? go('/rooms#apt-' + a.apartmentId)
-                        : add
-                          ? go('/rooms?view=new&apt=' + a.apartmentId)
-                          : undefined
-                    }
-                  />
-                );
-              })}
-            </ApartmentGrid>
-          </StickyGroup>
-          {rooms.loading && !rooms.error && (
-            <small role="status">正在加载房态…</small>
-          )}
+                })}
+              </ApartmentGrid>
+            </StickyGroup>
+            {rooms.loading && !rooms.error && (
+              <small role="status">正在加载房态…</small>
+            )}
+          </div>
         </div>
         <DashboardAside>
+          <QuickActions
+            items={[
+              {
+                id: 'Charge',
+                icon: 'Charge',
+                label: '登记收款',
+                count: data.billScopeCount ? data.collectibleCount : undefined,
+                onClick: () => show('collect'),
+              },
+              {
+                id: 'Sign',
+                icon: 'Sign',
+                label: '创建租约',
+                count: count('bookings'),
+                onClick: () => show('sign'),
+              },
+              {
+                id: 'Meter',
+                icon: 'Meter',
+                label: '水电抄表',
+                count: count('meters'),
+                onClick: () => show('read'),
+              },
+              {
+                id: 'Tasks',
+                icon: 'Tasks',
+                label: '工单与退房',
+                count: combined,
+                onClick: tasks,
+              },
+            ]}
+          />
+
           <DashboardPanel>
             <h2>待办事务</h2>
-            {todo}
+            {taskRows}
           </DashboardPanel>
           <DashboardPanel>
             <h2>房源</h2>
@@ -341,11 +362,10 @@ export default function DashboardPage() {
         </Drawer>
       )}
       {task === 'tasks' && (
-        <Drawer title="更多办理" grouped onClose={() => show('')}>
-          <Grid columns={2}>
-            <Button appearance="soft" onClick={() => show('orders')}>
-              工单处理
-            </Button>
+        <Drawer title="查看任务" grouped onClose={() => show('')}>
+          <Card>{taskRows}</Card>
+          <h3>快捷办理</h3>
+          <Grid columns={3}>
             <Button appearance="soft" onClick={go('/recruit?view=reserve')}>
               新增预订
             </Button>
@@ -356,8 +376,6 @@ export default function DashboardPage() {
               登记支出
             </Button>
           </Grid>
-          <h3>待办事务</h3>
-          <Card>{todo}</Card>
         </Drawer>
       )}
       {(task === 'visits' || task === 'bookings' || task === 'sign') && (
