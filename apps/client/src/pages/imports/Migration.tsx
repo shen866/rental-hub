@@ -23,11 +23,16 @@ export default function Migration() {
     can(a.apartmentId, 'import:manage'),
   );
   const apt = available.find((a) => a.apartmentId === params.get('apt'));
+  const fromDetail = params.get('from') === 'apartment';
   const batch = params.get('batch');
   const id = apt?.apartmentId;
   const [mapping, show] = useState(false);
   const back = () => {
     if (mapping) show(false);
+    else if (id && batch && fromDetail) {
+      params.delete('batch');
+      set(params, { replace: true });
+    } else if (id && fromDetail) void nav(-1);
     else if (id) set(batch ? { apt: id } : {});
     else void nav('/');
   };
@@ -91,7 +96,8 @@ export default function Migration() {
               id={id}
               open={(b) => {
                 show(false);
-                set({ apt: id, batch: b });
+                params.set('batch', b);
+                set(params, { replace: fromDetail });
               }}
             />
           )}

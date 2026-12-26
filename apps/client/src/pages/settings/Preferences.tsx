@@ -8,7 +8,13 @@ import { read } from '../../lib/read';
 import { useRead } from '../../auth/useRead';
 
 /** 经营参数只应用于当前公寓，切换时重新读取。 */
-export default function Preferences({ id }: { id: string }) {
+export default function Preferences({
+  id,
+  onSaved,
+}: {
+  id: string;
+  onSaved?: () => void;
+}) {
   const q = useRead(id, ['settings'], (r) =>
     apartmentAdminControllerSettings(r),
   );
@@ -28,6 +34,7 @@ export default function Preferences({ id }: { id: string }) {
       <OperatingAction
         id={id}
         title="保存经营设置"
+        done={onSaved}
         run={(f, r) =>
           apartmentAdminControllerUpdateSettings(
             {

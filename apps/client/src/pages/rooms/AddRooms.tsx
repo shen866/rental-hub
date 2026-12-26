@@ -1,7 +1,6 @@
 import {
   apartmentsControllerBatchCreateRooms,
   useAccountAccessControllerChoices,
-  type WorkspaceRoomDto,
 } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
@@ -33,7 +32,7 @@ export default function AddRooms({
   id: string;
   initialize?: boolean;
   saved: (message: string) => Promise<void>;
-  rooms: WorkspaceRoomDto[];
+  rooms: readonly { roomNo: string }[];
 }) {
   const { scope, refresh } = useScope();
   const [batch, setBatch] = useState(!!initialize);

@@ -56,7 +56,9 @@ await scenario(async (client) => {
   );
   await staff.go('/apartments');
   await staff.click('跨端测试公寓');
-  await staff.click('编辑档案');
+  await staff.page
+    .getByRole('button', { name: '编辑档案', exact: true })
+    .click();
   assert.equal(await staff.field('water').inputValue(), '4.5');
   assert.equal(await staff.field('power').inputValue(), '1.2');
   await staff.fill({ water: '4.8' });

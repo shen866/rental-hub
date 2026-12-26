@@ -41,7 +41,7 @@ export function InventoryView({
   mode: number;
   select: (mode: number) => void;
   apt: string;
-  choose: (id: string) => void;
+  choose?: (id: string) => void;
   onlyVacant: boolean;
   pick: (id: string) => void;
   openApartment: (id: string) => void;
@@ -110,19 +110,25 @@ export function InventoryView({
           {rows.length} 间 · 在租 {rows.filter((r) => r.occupied).length} · 空置{' '}
           {free}
         </div>
-        <Choice
-          compact
-          label="选择公寓"
-          options={[
-            { label: '全部公寓', value: 'all' },
-            ...Array.from(apartments.keys(), (id) => ({
-              label: apartments.get(id),
-              value: String(id),
-            })),
-          ]}
-          value={apt}
-          onChange={choose}
-        />
+        {choose ? (
+          <Choice
+            compact
+            label="选择公寓"
+            options={[
+              { label: '全部公寓', value: 'all' },
+              ...Array.from(apartments.keys(), (id) => ({
+                label: apartments.get(id),
+                value: String(id),
+              })),
+            ]}
+            value={apt}
+            onChange={choose}
+          />
+        ) : (
+          <strong className="tw:text-caption tw:text-right tw:wrap-anywhere">
+            {apartments.get(apt)}
+          </strong>
+        )}
       </div>
       <StickyToolbar
         padded={false}

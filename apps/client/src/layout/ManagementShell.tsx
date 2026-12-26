@@ -68,7 +68,14 @@ export default function ManagementShell({
   const params = new URLSearchParams(search);
   const view = params.get('view');
   const homeTitle = primaryPages.find(([path]) => path === pathname)?.[1];
+  // 从全量公寓档案办理单栋业务，沿用目标公寓的授权，保留原组合供返回后使用。
+  const detailApartmentId =
+    params.get('from') === 'apartment' &&
+    ['/rooms', '/imports', '/contracts'].includes(pathname)
+      ? params.get('apt')
+      : null;
   const primary =
+    !detailApartmentId &&
     !!homeTitle &&
     (!view ||
       (pathname === '/rooms' && ['calendar', 'list'].includes(view)) ||
@@ -87,6 +94,7 @@ export default function ManagementShell({
   const apartmentFilter =
     teamApartmentId ??
     feeApartmentId ??
+    detailApartmentId ??
     (pathname === '/bills' || pathname === '/leases'
       ? params.get('apt')
       : null);
@@ -159,7 +167,10 @@ export default function ManagementShell({
       apartmentFilter={apartmentFilter}
       permission={permission}
       selection={
-        managingApartments || teamApartmentId || feeApartmentId
+        managingApartments ||
+        teamApartmentId ||
+        feeApartmentId ||
+        detailApartmentId
           ? all
           : selection
       }

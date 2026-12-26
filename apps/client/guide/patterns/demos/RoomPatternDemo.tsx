@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import * as B from '../../../src/components/business';
 import * as U from '../../../src/components/ui';
-import { ApartmentSummary } from '../../../src/pages/rooms/ApartmentSummary';
+import { ApartmentSummary } from '../../../src/pages/apartments/ApartmentSummary';
 import { RoomOptions } from '../../../src/pages/rooms/RoomOptions';
 
 const units: B.Unit[] = Array.from({ length: 12 }, (_, i) => {
@@ -52,7 +52,8 @@ export default function RoomPatternDemo() {
   return (
     <div className="pattern-capability-demo">
       <ApartmentSummary
-        place="青禾公寓"
+        name="青禾公寓"
+        status="OPERATING"
         floors={3}
         total={12}
         vacant={3}

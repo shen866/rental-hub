@@ -11,7 +11,7 @@ import { Notice, TaskDrawer } from '../../components/business';
 import { Card, ListRow, LoadingState, useSuccess } from '../../components/ui';
 import { adminDrawerClasses } from '../../styles/drawerLayouts';
 import AddRooms from './AddRooms';
-import { ApartmentPanel } from './ApartmentPanel';
+import { ApartmentDetail } from '../apartments/ApartmentDetail';
 import Calendar from './Calendar';
 import { InventoryView } from './InventoryView';
 import ManageRooms from './ManageRooms';
@@ -43,12 +43,14 @@ export default function RoomsPage() {
         : '';
   const mode = view === 'calendar' ? 1 : view === 'list' ? 2 : 0;
   const apt = params.get('apt') || 'all';
+  const fromDetail = apt !== 'all' && params.get('from') === 'apartment';
   /** 将视图和所选公寓同步到地址，清除上一视图的专用筛选。 */
   function changeMode(next: number, building = apt) {
     const search = new URLSearchParams();
     if (next === 1) search.set('view', 'calendar');
     if (next === 2) search.set('view', 'list');
     if (building !== 'all') search.set('apt', building);
+    if (fromDetail) search.set('from', 'apartment');
     if (next === 2 && mode === 2 && params.has('tone'))
       search.set('tone', params.get('tone'));
     void navigate({ search: search.toString() }, { replace: true });
@@ -117,7 +119,7 @@ export default function RoomsPage() {
         mode={mode}
         select={changeMode}
         apt={apt}
-        choose={(id) => changeMode(mode, id)}
+        choose={fromDetail ? undefined : (id) => changeMode(mode, id)}
         onlyVacant={params.get('tone') === 'vacant'}
         pick={(id) => pick(byId.get(id))}
         openApartment={(id) => {
@@ -152,10 +154,9 @@ export default function RoomsPage() {
       {loading && <small role="status">正在加载更多房间…</small>}
       {!loading && !rows.length && mode !== 2 && <Notice message="暂无房间" />}
       {task === 'apartment' && (
-        <ApartmentPanel
+        <ApartmentDetail
           id={target}
           name={apartments.get(target)}
-          rooms={byApartment.get(target) ?? []}
           close={closeTask}
           manage={() => setTask('manage')}
           overview={() => {

@@ -59,7 +59,18 @@ await scenario(async (client) => {
     .getByText(/^水费（元\/吨）/)
     .first()
     .waitFor();
-  assert.equal(await viewer.text('公寓数据管理').count(), 0);
+  for (const label of [
+    '公寓数据管理',
+    '数据管理',
+    '总房间',
+    '待收金额',
+    '业务办理',
+  ])
+    assert.equal(await viewer.text(label).count(), 0);
+  assert.equal(
+    await viewer.page.getByRole('button', { name: '编辑档案' }).count(),
+    0,
+  );
   await viewer.go('/profile/security');
   await viewer.press('退出登录');
   const loggedOut = async () => {

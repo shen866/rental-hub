@@ -1,7 +1,8 @@
 const sources = import.meta.glob<string>(
   [
     '../../src/components/{ui,business}/**/*.tsx',
-    '../../src/pages/rooms/{ApartmentSummary,RoomOptions}.tsx',
+    '../../src/pages/rooms/RoomOptions.tsx',
+    '../../src/pages/apartments/ApartmentSummary.tsx',
     '../../src/pages/leases/RangeField.tsx',
     '../../src/pages/bills/CashRecovery.tsx',
   ],

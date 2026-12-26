@@ -39,7 +39,8 @@ async function prepare(d) {
   const { page, go, press, fill, click, idle, dialog } = d;
   await go('/apartments');
   await click('青松验收公寓');
-  await click('签拿房合同并接管');
+  await d.text('筹备中').waitFor();
+  await click('签约接管');
   await fill({ rent: '5000' });
   await press('新增房东');
   await fill({ name: '验收房东', phone: '123' });
@@ -63,7 +64,9 @@ async function prepare(d) {
   await press('确认执行');
   await page.getByText('签约并确认接管').waitFor({ state: 'hidden' });
   await idle();
-  await go('/rooms?view=new');
+  await d.text('运营中').waitFor();
+  if (process.env.TEST_ENTRY === 'leases') await click('新增房间');
+  else await go('/rooms?view=new');
   await dialog.getByLabel('房号', { exact: true }).fill('101');
   await fill({ targetRent: '1950' });
   await press('确认新增 1 间');
@@ -222,7 +225,17 @@ async function verifyUtilities(d, m) {
   await m.check();
   await m.go('/apartments');
   await m.click('青松验收公寓');
-  await m.click('公寓数据管理');
+  await m.text('总房间').waitFor();
+  await m.text('拿房租期').waitFor();
+  await m.click('房间速览');
+  await m.page.getByText(/101/).first().waitFor();
+  await m.page
+    .getByRole('button', { name: '返回', exact: true })
+    .first()
+    .click();
+  await m.text('公寓详情').waitFor();
+  await m.click('数据管理');
+  await m.text('公寓数据管理', m.dialog).waitFor();
   await m.press('误录删除');
   const button = m.dialog.getByRole('button', { name: '永久删除公寓' });
   assert(await button.isDisabled());

@@ -27,10 +27,12 @@ export function ApartmentEditor({
   id,
   apartment: a,
   utilitiesOnly = false,
+  onSaved,
 }: {
   id: string;
   apartment: Apartment;
   utilitiesOnly?: boolean;
+  onSaved: () => void;
 }) {
   const { scope, rename } = useScope();
   const client = useQueryClient();
@@ -42,6 +44,7 @@ export function ApartmentEditor({
       if (utilitiesOnly) {
         void client.invalidateQueries({ queryKey: scope.queryKey });
         success('已保存水电单价');
+        onSaved();
         return;
       }
       for (const queryKey of [
@@ -49,6 +52,8 @@ export function ApartmentEditor({
         getApartmentGroupsControllerListQueryKey(),
       ])
         void client.invalidateQueries({ queryKey });
+      success('已保存公寓档案');
+      onSaved();
       rename(id, input.name ?? a.name);
     },
   });

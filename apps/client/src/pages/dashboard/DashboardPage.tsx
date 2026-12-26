@@ -5,7 +5,7 @@ import WorkOrders from '../work-orders/WorkOrders';
 import RecruitPage from '../leases/RecruitPage';
 import { Welcome } from './Welcome';
 import { useTaskCounts } from './useTaskCounts';
-import { ApartmentPanel } from '../rooms/ApartmentPanel';
+import { ApartmentDetail } from '../apartments/ApartmentDetail';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -17,7 +17,6 @@ import {
   Button,
   Card,
   Drawer,
-  Info,
   ListRow,
   LoadingState,
   StickyGroup,
@@ -367,27 +366,12 @@ export default function DashboardPage() {
         />
       )}
       {selected && (
-        <ApartmentPanel
+        <ApartmentDetail
           id={task}
           name={label(task, selected.apartmentName)}
-          rooms={rooms.byApartment.get(task) ?? []}
           summary={selected}
-          manage={go('/rooms?view=manage&apt=' + task)}
-          overview={go('/rooms?apt=' + task)}
           close={() => show('')}
-        >
-          {(selected.collectibleAmount !== undefined ||
-            selected.expiring !== undefined) && (
-            <div>
-              {selected.collectibleAmount !== undefined && (
-                <Info label="待收">{money(selected.collectibleAmount)}</Info>
-              )}
-              {selected.expiring !== undefined && (
-                <Info label="30 天内到期">{selected.expiring} 份</Info>
-              )}
-            </div>
-          )}
-        </ApartmentPanel>
+        />
       )}
     </>
   );
