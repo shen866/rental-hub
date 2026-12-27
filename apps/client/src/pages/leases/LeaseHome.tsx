@@ -1,3 +1,4 @@
+import { canStartCheckout } from './directoryRules';
 import { type LeasePanel, panelTitles } from './leasePanels';
 import { leasesControllerRemove } from '@rental-hub/api-client';
 import { DeleteRecord } from '../../components/business';
@@ -110,7 +111,7 @@ export default function LeaseHome({
     add('collect', 'Charge');
   if (lease.canSettle && allow('bill:manage')) add('incidental', 'Extra');
   if (deposit) add('deposit', 'Bankcard');
-  if (manage && !move && !pending) add('checkout', 'Receipt', true);
+  if (canStartCheckout(lease, today, manage)) add('checkout', 'Receipt', true);
   if (moveIn) add('moveIn', 'Key');
   if (renew) add('renew', 'Loop');
   if (transfer) add(move ? 'handover' : 'transfer', 'Swap');

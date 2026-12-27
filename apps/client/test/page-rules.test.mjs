@@ -2,6 +2,10 @@ import { contractExpiry } from '../src/pages/master-leases/contractExpiry.ts';
 import { expenseAmount } from '../src/pages/expenses/expenseSummary.ts';
 import { businessDay } from '../src/lib/today.ts';
 import { nextLeaseTrail } from '../src/pages/leases/leaseTrail.ts';
+import {
+  canStartCheckout,
+  bookingSubject,
+} from '../src/pages/leases/directoryRules.ts';
 import { read } from '../src/lib/read.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -191,4 +195,35 @@ test('拿房合同按业务日区分过期、当天和未来 30 天，远期与�
   assert.equal(contractExpiry('2028-03-02', day), '30 天后到期');
   assert.equal(contractExpiry('2028-03-03', day), undefined);
   assert.equal(contractExpiry(undefined, day), undefined);
+});
+
+test('退房列表与租约详情使用同一办理条件', () => {
+  const today = '2026-12-27';
+  const lease = {
+    canSettle: true,
+    startDate: today,
+    plannedTransferDate: null,
+    plannedTransferRoomId: null,
+  };
+  assert.equal(canStartCheckout(lease, today, true), true);
+  assert.equal(canStartCheckout(lease, today, false), false);
+  for (const change of [
+    { canSettle: false },
+    { startDate: '2026-12-28' },
+    { plannedTransferDate: '2026-12-29' },
+    { plannedTransferRoomId: '201' },
+  ]) {
+    assert.equal(canStartCheckout({ ...lease, ...change }, today, true), false);
+  }
+});
+
+test('办理记录只去除预订房号中完整重复的公寓名前缀', () => {
+  assert.equal(
+    bookingSubject('青松 · 北区', '青松', '青松 · 101', '张三'),
+    '青松 · 北区 · 101 · 张三',
+  );
+  assert.equal(
+    bookingSubject('青松', '青松', '青松阁 · 101', null),
+    '青松 · 青松阁 · 101',
+  );
 });

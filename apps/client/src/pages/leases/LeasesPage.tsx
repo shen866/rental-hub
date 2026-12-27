@@ -181,7 +181,8 @@ export default function LeasesPage() {
           }
           onClose={() => {
             close();
-            change('OCCUPIED');
+            if (directory !== 'archive' && directory !== 'CHECKOUT')
+              change('OCCUPIED');
           }}
         >
           <LeaseDetails

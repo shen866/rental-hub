@@ -117,6 +117,10 @@ async function checkout(d, m) {
     await d.dialog.getByRole('button', { name: '返回', exact: true }).click();
     await d.text(title, d.dialog).waitFor();
   }
+  await m.go('/leases?view=CHECKOUT');
+  await m.press('从在租租约办理退房');
+  await m.press('101');
+  await m.field('water').waitFor();
   await d.press('预约退房');
   await d.press('确认预约');
   for (const label of ['生效', '在租中', '待退房', '取消预约'])
@@ -142,6 +146,17 @@ async function checkout(d, m) {
   assert.equal(await collect.count(), 0);
   await d.go('/bills?view=ALL');
   await d.text('已结清').waitFor();
+  await m.go('/leases?view=CHECKOUT');
+  await m.press('在租直退');
+  await m.text('暂无可直接退房的租约', m.dialog).waitFor();
+  await m.go('/leases?view=archive');
+  await m.press('签约');
+  await m.press('查看合同信息');
+  await m.text('合同信息', m.dialog).waitFor();
+  await m.go('/leases?view=archive');
+  await m.press('收款');
+  await m.text('原单编号', m.dialog).waitFor();
+  await m.dialog.getByText(/3,600/).first().waitFor();
   if (process.env.TEST_ENTRY === 'rooms') {
     await m.go('/rooms');
     await m.page.getByRole('button', { name: /101/ }).first().click();
@@ -192,6 +207,11 @@ async function checkout(d, m) {
   assert.equal(await m.text('确认已退款 ¥1,655.00').count(), 0);
   await d.go('/leases?view=handoverLog');
   await d.dialog.getByText(/1,655/).first().waitFor();
+  await d.dialog.getByText(/1,655/).first().click();
+  await d.dialog
+    .getByText(/结算净额/)
+    .first()
+    .waitFor();
   await d.go('/bills?view=flows');
   for (const amount of [/1,655/, /3,600/])
     await d.page.getByText(amount).first().waitFor();
