@@ -7,11 +7,11 @@ import { localTime, type ProspectProps } from './prospectData';
 
 /** 仅读取当前预订的办理事件。 */
 export function BookingHistory({
-  room,
+  apartmentId,
   booking,
-}: Pick<ProspectProps, 'room' | 'booking'>) {
+}: Pick<ProspectProps, 'booking'> & { apartmentId: string }) {
   const history = useRead(
-    room.apartmentId,
+    apartmentId,
     ['booking-history', booking?.id],
     (r) => bookingsControllerHistory(booking.id, r),
     !!booking,

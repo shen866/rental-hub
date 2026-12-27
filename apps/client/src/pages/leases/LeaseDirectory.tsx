@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { OriginalRecord, type RecordSelection } from './OriginalRecord';
+import { CheckoutQueue } from './CheckoutQueue';
 import { type LeasePanel } from './leasePanels';
 import { useQueries } from '@tanstack/react-query';
 import { readDirectory } from './readDirectory';
@@ -12,9 +15,8 @@ import {
   Flex,
   ListRow,
   LoadingState,
-  Note,
   SearchField,
-  Segments,
+  Card,
   shiftDay,
 } from '../../components/ui';
 
@@ -32,6 +34,8 @@ export type DirectoryKey = keyof typeof directories;
 export type DirectoryFilter = {
   apt: string;
   keyword: string;
+  direct?: boolean;
+  category?: string;
   range: 'all' | 'today' | 'tomorrow' | 'week';
 };
 /** 只请求当前入口有权读取的公寓和业务，合并前保留各条记录的归属。 */
@@ -48,6 +52,7 @@ export function LeaseDirectory({
   today: string;
   select: (row: LeaseSelection, panel?: LeasePanel) => void;
 }) {
+  const [record, inspect] = useState<RecordSelection>();
   const { can, scope, label } = useScope();
   const navigate = useNavigate();
   const { apt, keyword, range } = filter;
@@ -65,15 +70,35 @@ export function LeaseDirectory({
         (people && can(id, 'landlord:view')) ||
         (view === 'handoverLog' && can(id, 'master_lease:view')),
   );
+  const selected = apartments.filter((a) => !apt || a.apartmentId === apt);
+  const manage = selected.some((a) => can(a.apartmentId, 'lease:manage'));
+  const direct = checkout && manage && !!filter.direct;
+  const archive = view === 'archive';
   const results = useQueries({
-    queries: apartments
-      .filter((a) => !apt || apt === a.apartmentId)
+    queries: selected
+      .filter((a) => !direct || can(a.apartmentId, 'lease:manage'))
       .map(({ apartmentId: id, name }) => ({
-        queryKey: [...scope.queryKey, 'lease-directory', view, id, today],
+        queryKey: [
+          ...scope.queryKey,
+          'lease-directory',
+          view,
+          id,
+          today,
+          direct,
+        ],
         queryFn: async ({ signal }: { signal: AbortSignal }) => {
           const request = { ...(await scope.enter(id)).request, signal };
           const apartment = label(id, name);
-          return readDirectory({ view, can, id, apartment, request, today });
+          return readDirectory({
+            view,
+            can,
+            id,
+            apartment,
+            name,
+            request,
+            today,
+            direct,
+          });
         },
       })),
   });
@@ -83,10 +108,25 @@ export function LeaseDirectory({
     .filter(
       (r) =>
         (!item || r.checkoutId === item) &&
-        [r.title, r.detail, r.date, r.apartment]
+        (!archive ||
+          !filter.category ||
+          (r.original?.kind ?? 'lease') === filter.category ||
+          (filter.category === 'payment' && r.original?.kind === 'refund')) &&
+        [
+          r.title,
+          r.detail,
+          r.date,
+          r.apartment,
+          r.ref,
+          r.original?.row.id,
+          r.original && r.original.kind !== 'checkout'
+            ? r.original.row.note
+            : undefined,
+        ]
           .join(' ')
           .includes(keyword.trim()) &&
         (!checkout ||
+          direct ||
           range === 'all' ||
           (range === 'week'
             ? r.date >= today && r.date <= shiftDay(today, 6)
@@ -100,7 +140,7 @@ export function LeaseDirectory({
         : b.date.localeCompare(a.date),
   );
   return (
-    <>
+    <Flex direction="column" gap="card-gap">
       {item && (
         <Button
           appearance="soft"
@@ -112,11 +152,36 @@ export function LeaseDirectory({
           查看全部交接单
         </Button>
       )}
+      {checkout && (
+        <CheckoutQueue filter={filter} manage={manage} update={update} />
+      )}
+      {archive && (
+        <Choice
+          label="记录类型"
+          value={filter.category ?? ''}
+          onChange={(category) => update({ ...filter, category })}
+          options={[
+            { value: '', label: '全部办理记录' },
+            { value: 'lease', label: '合同与交接计划' },
+            { value: 'payment', label: '收款与退款' },
+            { value: 'booking', label: '预订与定金' },
+            { value: 'visit', label: '带看' },
+            { value: 'deposit', label: '押金变动' },
+            { value: 'checkout', label: '交接结算' },
+          ]}
+        />
+      )}
       <Flex align="center" gap="sm">
         <SearchField
           className="tw:flex-1"
           placeholder={
-            people ? '搜索姓名、电话、公寓或房号' : '搜索公寓、姓名、房号或日期'
+            people
+              ? '搜索姓名、电话、公寓或房号'
+              : archive
+                ? '搜索对象、日期或编号'
+                : direct
+                  ? '搜索公寓、姓名或房号'
+                  : '搜索公寓、姓名、房号或日期'
           }
           value={keyword}
           onChange={(value) => update({ ...filter, keyword: value })}
@@ -125,7 +190,13 @@ export function LeaseDirectory({
           compact
           label="公寓"
           value={apt}
-          onChange={(apt) => update({ ...filter, apt })}
+          onChange={(apt) =>
+            update({
+              ...filter,
+              apt,
+              direct: direct && (!apt || can(apt, 'lease:manage')),
+            })
+          }
           options={[
             { value: '', label: '全部公寓' },
             ...apartments.map((a) => ({
@@ -135,21 +206,8 @@ export function LeaseDirectory({
           ]}
         />
       </Flex>
-      {checkout && (
-        <>
-          <Segments
-            label="计划退房日期"
-            value={range}
-            items={[
-              { value: 'all', label: '全部' },
-              { value: 'today', label: '今天' },
-              { value: 'tomorrow', label: '明天' },
-              { value: 'week', label: '近7天' },
-            ]}
-            onChange={(range) => update({ ...filter, range })}
-          />
-          <Note>可选租约 · {rows.length} 份</Note>
-        </>
+      {record && (
+        <OriginalRecord record={record} back={() => inspect(undefined)} />
       )}
       {results.some((q) => q.isPending) && (
         <LoadingState>正在读取…</LoadingState>
@@ -166,7 +224,31 @@ export function LeaseDirectory({
           ),
       )}
       {!rows.length && results.every((q) => q.isSuccess) && (
-        <Empty>{view === 'archive' ? '暂无办理记录' : '暂无记录'}</Empty>
+        <>
+          <Empty>
+            {!selected.length
+              ? '当前范围没有可查看的公寓'
+              : keyword.trim()
+                ? '没有匹配的记录'
+                : archive
+                  ? '暂无办理记录'
+                  : !checkout
+                    ? '暂无记录'
+                    : direct
+                      ? '暂无可直接退房的租约'
+                      : range === 'all'
+                        ? '暂无退房预约'
+                        : '所选日期没有退房预约'}
+          </Empty>
+          {checkout && !direct && manage && (
+            <Button
+              appearance="soft"
+              onClick={() => update({ ...filter, direct: true, range: 'all' })}
+            >
+              从在租租约办理退房
+            </Button>
+          )}
+        </>
       )}
       {Array.from(
         Map.groupBy(rows, (r) =>
@@ -181,28 +263,63 @@ export function LeaseDirectory({
                 : r.date.slice(0, 10),
         ),
         ([heading, group]) => (
-          <div key={heading}>
+          <Flex key={heading} direction="column" gap="sm">
             {heading && (
               <h3>
                 {heading} · {group.length} {checkout ? '份' : '条'}
               </h3>
             )}
-            {group.map((r, i) => (
-              <ListRow
-                key={i}
-                title={r.title}
-                description={r.detail}
-                tail={checkout ? '退房 ' + r.date : r.tail}
-                onClick={() => {
-                  if (r.lease && can(r.id, 'lease:view'))
-                    select({ id: r.lease, apartmentId: r.id }, r.panel);
-                  else if (r.path) void navigate(r.path);
-                }}
-              />
-            ))}
-          </div>
+            <Card flush>
+              {group.map((r, i) => (
+                <ListRow
+                  key={i}
+                  title={r.title}
+                  description={
+                    <>
+                      {archive && r.date.length > 10 && (
+                        <span className="tw:tabular-nums">
+                          {r.date.slice(11, 16)} ·{' '}
+                        </span>
+                      )}
+                      {r.detail}
+                    </>
+                  }
+                  tail={
+                    checkout ? (
+                      direct ? (
+                        '办理退房'
+                      ) : (
+                        <span className="tw:tabular-nums">
+                          {r.date}
+                          <small className="tw:block">
+                            {r.panel ? '可结算' : '查看租约'}
+                          </small>
+                        </span>
+                      )
+                    ) : (
+                      r.tail
+                    )
+                  }
+                  onClick={() => {
+                    if (r.original) inspect({ ...r, original: r.original });
+                    else if (r.lease && can(r.id, 'lease:view'))
+                      select(
+                        {
+                          id: r.lease,
+                          apartmentId: r.id,
+                          eventAt:
+                            r.panel === 'history' ? r.instant : undefined,
+                        },
+                        r.panel,
+                      );
+                    else if (r.path) void navigate(r.path);
+                  }}
+                />
+              ))}
+            </Card>
+          </Flex>
         ),
       )}
-    </>
+    </Flex>
   );
 }

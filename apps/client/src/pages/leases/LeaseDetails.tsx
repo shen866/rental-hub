@@ -1,3 +1,4 @@
+import { canStartCheckout } from './directoryRules';
 import { type LeasePanel } from './leasePanels';
 import {
   checkoutsControllerList,
@@ -42,7 +43,9 @@ import Recurring from './Recurring';
 import Renewal from './Renewal';
 import Transfer from './Transfer';
 
-export type LeaseSelection = Pick<LeaseRowDto, 'id' | 'apartmentId'>;
+export type LeaseSelection = Pick<LeaseRowDto, 'id' | 'apartmentId'> & {
+  eventAt?: string;
+};
 
 /** 租客、合同与交接记录始终来自同一个公寓和租约。每次写入后重新取详情。 */
 export default function LeaseDetails({
@@ -259,7 +262,11 @@ export default function LeaseDetails({
           <CheckoutRecord record={completed} />
         </Card>
       )}
-      {(tab === 'schedule' || tab === 'checkout') && active && manage && (
+      {tab === 'checkout' && !canStartCheckout(lease, today, manage) && (
+        <Notice message="租约状态或权限已变化，当前无法办理退房。请返回租约详情核对。" />
+      )}
+      {((tab === 'schedule' && active && manage) ||
+        (tab === 'checkout' && canStartCheckout(lease, today, manage))) && (
         <Checkout
           mode={tab}
           checkoutBack={checkoutBack}
@@ -315,6 +322,8 @@ export default function LeaseDetails({
           title={title}
           period={period}
           moves={moves}
+          eventAt={row.eventAt}
+          openContract={() => go('contract')}
           records={records}
           apartmentId={apartmentId}
         />

@@ -1,3 +1,13 @@
+import { bookingSubject, canStartCheckout } from './directoryRules';
+import type {
+  Booking,
+  VisitDto,
+  PaymentListItemDto,
+  PaymentRefund,
+  CheckoutDetailDto,
+  DepositTransaction,
+  LandlordDepositTransaction,
+} from '@rental-hub/api-client';
 import { type LeasePanel } from './leasePanels';
 import {
   paymentsControllerList,
@@ -12,7 +22,16 @@ import {
 import { allPages } from '../../lib/allPages';
 import { money } from '../../lib/money';
 import type { DirectoryKey } from './LeaseDirectory';
+export type Original =
+  | { kind: 'payment'; row: PaymentListItemDto }
+  | { kind: 'refund'; row: PaymentRefund; payment: PaymentListItemDto }
+  | { kind: 'booking'; row: Booking }
+  | { kind: 'visit'; row: VisitDto }
+  | { kind: 'checkout'; row: CheckoutDetailDto }
+  | { kind: 'deposit'; row: DepositTransaction | LandlordDepositTransaction };
 type Entry = {
+  original?: Original;
+  ref?: string;
   checkoutId?: string;
   title: string;
   detail: string;
@@ -30,6 +49,8 @@ type Source = {
   id: string;
   apartment: string;
   view: DirectoryKey;
+  direct: boolean;
+  name: string;
   today: string;
   can: (id: string, permission: string) => boolean;
 };
@@ -41,6 +62,7 @@ async function readContracts({
   can,
   view,
   today,
+  direct,
 }: Source) {
   const entries: Entry[] = [];
   const checkout = view === 'CHECKOUT',
@@ -66,7 +88,11 @@ async function readContracts({
           page,
           pageSize,
           includeHistory: archive ? 'true' : undefined,
-          ...(checkout ? { activity: 'CHECKOUT_PLANNED' } : {}),
+          activity: checkout
+            ? direct
+              ? 'OCCUPIED'
+              : 'CHECKOUT_PLANNED'
+            : undefined,
         },
         request,
       ),
@@ -77,20 +103,21 @@ async function readContracts({
       const tenant = l.tenant?.name ?? '未登记';
       const room = l.room?.roomNo ?? l.ref;
       const detail = [apartment, room, tenant].join(' · ');
-      if (checkout && l.checkoutPlan)
+      if (checkout) {
+        const planned = l.checkoutPlan?.terminateDate;
+        const eligible = canStartCheckout(l, today, can(id, 'lease:manage'));
+        if (direct ? !!planned || !eligible : !planned) continue;
         entries.push({
           title: room,
           detail: tenant,
-          date: l.checkoutPlan.terminateDate,
+          ref: l.ref,
+          date: planned ?? '',
           lease,
           floor: l.room?.floor ?? undefined,
           panel:
-            l.canSettle &&
-            can(id, 'lease:manage') &&
-            l.checkoutPlan.terminateDate <= today
-              ? 'checkout'
-              : undefined,
+            eligible && (!planned || planned <= today) ? 'checkout' : undefined,
         });
+      }
       if (people && !seen.has(l.tenantId)) {
         seen.add(l.tenantId);
         entries.push({
@@ -106,19 +133,29 @@ async function readContracts({
       }
       if (archive) {
         for (const event of l.history ?? [])
-          entries.push({ ...event, detail, lease, panel: 'history' });
+          entries.push({
+            ...event,
+            detail,
+            lease,
+            ref: l.ref,
+            panel: 'history',
+          });
         if (l.checkoutPlan)
           entries.push({
-            title: 'schedule',
+            title: '预约退房',
+            ref: l.ref,
             detail,
             date: l.checkoutPlan.terminateDate,
+            panel: 'history',
             lease,
           });
         if (l.plannedTransferDate)
           entries.push({
             title: '预约换房',
+            ref: l.ref,
             detail,
             date: l.plannedTransferDate,
+            panel: 'history',
             lease,
           });
       }
@@ -128,20 +165,20 @@ async function readContracts({
   return entries;
 }
 /** 只从具备对应查看权限的公寓加载招租和收付款。 */
-async function readActivity({ request, apartment, id, can }: Source) {
+async function readActivity({ request, apartment, name, id, can }: Source) {
   const entries: Entry[] = [];
 
-  const visits = await allPages((page, pageSize) =>
-    visitsControllerList({ page, pageSize }, request),
-  );
+  const visits = can(id, 'room:view')
+    ? await allPages((page, pageSize) =>
+        visitsControllerList({ page, pageSize }, request),
+      )
+    : [];
   for (const v of visits)
     entries.push({
       title: v.closedAt ? '已结束带看' : '安排带看',
-      detail: [apartment, v.roomNo, v.contactName, v.note]
-        .filter(Boolean)
-        .join(' · '),
+      detail: [apartment, v.roomNo, v.contactName].filter(Boolean).join(' · '),
       date: v.closedAt ?? v.startsAt,
-      path: '/recruit?view=visits',
+      original: { kind: 'visit', row: v },
     });
   const bookings = await allPages((page, pageSize) =>
     bookingsControllerList({ page, pageSize }, request),
@@ -150,51 +187,50 @@ async function readActivity({ request, apartment, id, can }: Source) {
     const payments = await allPages((page, pageSize) =>
       paymentsControllerList({ page, pageSize }, request),
     );
-    for (const pay of payments)
+    for (const pay of payments) {
+      const detail = [
+        apartment,
+        pay.lease?.room?.roomNo,
+        pay.lease?.tenant?.name,
+      ]
+        .filter(Boolean)
+        .join(' · ');
       entries.push({
         title: pay.reversalOfId ? '冲正' : pay.amount < 0 ? '退款' : '收款',
-        detail: [
-          apartment,
-          pay.lease?.room?.roomNo,
-          pay.lease?.tenant?.name,
-          pay.note,
-        ]
-          .filter(Boolean)
-          .join(' · '),
+        detail,
         date: pay.paidAt,
         tail: money(pay.amount),
-        path: '/bills?view=flows&apt=' + id,
+        original: { kind: 'payment', row: pay },
       });
+      for (const refund of pay.refunds)
+        entries.push({
+          title: '退款',
+          detail,
+          date: refund.refundedAt,
+          tail: money(-refund.amount),
+          original: { kind: 'refund', row: refund, payment: pay },
+        });
+    }
   }
   for (const b of bookings) {
+    const original = { kind: 'booking', row: b } as const;
+    const detail = bookingSubject(apartment, name, b.roomLabel, b.contactName);
+    const tail = b.depositAmount == null ? '无定金' : money(b.depositAmount);
     if (b.refundedAt)
       entries.push({
         title: '退还定金',
-        detail: [apartment, b.roomLabel, b.contactName]
-          .filter(Boolean)
-          .join(' · '),
+        detail,
         date: b.refundedAt,
-        tail: money(b.depositAmount ?? 0),
-        path: '/bills?view=flows&apt=' + id,
+        tail,
+        original,
       });
-    entries.push({
-      title: '预订',
-      detail: [apartment, b.roomLabel, b.contactName]
-        .filter(Boolean)
-        .join(' · '),
-      date: b.createdAt,
-      path: '/recruit?view=bookings',
-      tail: money(b.depositAmount ?? 0),
-    });
+    entries.push({ title: '预订', detail, date: b.createdAt, tail, original });
   }
-
   return entries;
 }
 /** 交接双方与净额来自结算快照，作废记录保留原金额。 */
-async function readHandovers({ request, apartment, id }: Source) {
+async function readHandovers({ request, apartment }: Source) {
   const entries: Entry[] = [];
-  const contracts = '/contracts?apt=' + id;
-
   const list = await allPages((page, pageSize) =>
     checkoutsControllerList({ page, pageSize }, request),
   );
@@ -218,11 +254,7 @@ async function readHandovers({ request, apartment, id }: Source) {
         .filter(Boolean)
         .join(' · '),
       tail: s ? money(s.settlementNetAmount) : undefined,
-      lease: c.leaseId ?? undefined,
-      panel: 'history',
-      path: c.masterLeaseId
-        ? contracts + '&item=' + c.masterLeaseId
-        : contracts,
+      original: { kind: 'checkout', row: c },
     });
   }
 
@@ -255,7 +287,8 @@ async function readDeposits({ request, apartment, id, can, view }: Source) {
       else
         for (const t of d.transactions ?? [])
           entries.push({
-            ...link,
+            detail,
+            original: { kind: 'deposit', row: t },
             title:
               (d.type === 'ROOM' ? '房租押金' : '钥匙押金') +
               { CHARGE: '收取', REFUND: '退还', DEDUCT: '抵扣' }[t.type],
@@ -298,7 +331,7 @@ async function readDeposits({ request, apartment, id, can, view }: Source) {
             detail,
             date: t.paidAt,
             tail: money(t.amount),
-            path: contracts,
+            original: { kind: 'deposit', row: t },
           });
     }
   }
@@ -318,6 +351,7 @@ export async function readDirectory(source: Source) {
     entries.push(...(await readDeposits(source)));
   return entries.map((e) => ({
     ...e,
+    instant: e.date,
     id,
     apartment,
     date:

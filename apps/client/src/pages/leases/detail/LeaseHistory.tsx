@@ -5,7 +5,7 @@ import type {
   MoveInDto,
 } from '@rental-hub/api-client';
 import { useScope } from '../../../auth/useScope';
-import { Card, Icon, Flex, Note } from '../../../components/ui';
+import { Button, Card, Icon, Flex, Note } from '../../../components/ui';
 import { money } from '../../../lib/money';
 import { CheckoutRecord } from './CheckoutRecord';
 /** 办理记录页签使用当前租约的详情快照。 */
@@ -15,6 +15,8 @@ export function LeaseHistory({
   period,
   moves,
   records,
+  eventAt,
+  openContract,
   apartmentId,
 }: {
   lease: LeaseDetailResponseDto;
@@ -22,10 +24,29 @@ export function LeaseHistory({
   period: string;
   moves: MoveInDto[];
   records: CheckoutDetailDto[];
+  eventAt?: string;
+  openContract: () => void;
   apartmentId: string;
 }) {
   const { can } = useScope();
   const events = [
+    {
+      date: lease.createdAt,
+      heading: lease.transferFromLeaseId
+        ? '换房签入'
+        : lease.renewedFromLeaseId
+          ? '续签'
+          : '签约',
+      icon: <Icon name="File" size={18} />,
+      body: (
+        <Flex direction="column" align="flex-start" gap="xs">
+          <span>合同编号 {lease.ref}</span>
+          <Button appearance="link" onClick={openContract}>
+            查看合同信息
+          </Button>
+        </Flex>
+      ),
+    },
     ...moves.map((m) => ({
       date: m.receivedAt,
       heading: '入住交接',
@@ -46,9 +67,9 @@ export function LeaseHistory({
         )
       : []),
     ...(lease.rentChanges ?? []).map((change) => ({
-      heading: '协商变更',
+      heading: change.cancelledAt ? '撤销变更' : '变更合同',
       icon: <Icon name="EditS" size={18} />,
-      date: change.recordedAt ?? change.effectiveDate,
+      date: change.cancelledAt ?? change.recordedAt ?? change.effectiveDate,
       body: (
         <div key={change.id}>
           生效日 {change.effectiveDate} · {change.reason}{' '}
@@ -123,57 +144,68 @@ export function LeaseHistory({
       {lease.checkoutPlan && (
         <Note>预约退房 · {lease.checkoutPlan.terminateDate}</Note>
       )}
-      {events.length ? (
-        <Card>
-          <ol className="tw:m-0 tw:p-0 tw:list-none">
-            {events.map((event, i) => (
-              <li
-                key={event.date + event.heading + i}
-                className="tw:flex tw:gap-md"
+      <small>
+        此处展示合同、入住、押金与交接记录。
+        {can(apartmentId, 'bill:view') &&
+          '收款与退款可在“全部功能 → 办理记录”查看。'}
+      </small>
+      <Card>
+        <ol className="tw:m-0 tw:p-0 tw:list-none">
+          {events.map((event, i) => (
+            <li
+              key={event.date + event.heading + i}
+              ref={
+                eventAt && event.date === eventAt
+                  ? (node) => {
+                      node?.scrollIntoView({ block: 'nearest' });
+                    }
+                  : undefined
+              }
+              aria-current={
+                eventAt && event.date === eventAt ? 'true' : undefined
+              }
+              className="tw:flex tw:gap-md tw:aria-[current=true]:bg-selected tw:rounded-control"
+            >
+              <div className="tw:flex tw:flex-col tw:items-center tw:shrink-0">
+                <span className="tw:grid tw:place-items-center tw:size-9 tw:rounded-full tw:bg-selected tw:text-accent">
+                  {event.icon}
+                </span>
+                {i < events.length - 1 && (
+                  <span className="tw:w-px tw:bg-divider tw:grow" />
+                )}
+              </div>
+              <div
+                className={clsx(
+                  'tw:min-w-0 tw:flex-1 tw:wrap-anywhere tw:tabular-nums',
+                  i < events.length - 1 && 'tw:pb-xl',
+                )}
               >
-                <div className="tw:flex tw:flex-col tw:items-center tw:shrink-0">
-                  <span className="tw:grid tw:place-items-center tw:size-9 tw:rounded-full tw:bg-selected tw:text-accent">
-                    {event.icon}
-                  </span>
-                  {i < events.length - 1 && (
-                    <span className="tw:w-px tw:bg-divider tw:grow" />
+                <Flex justify="space-between" align="center" gap="xs" wrap>
+                  <strong>{event.heading}</strong>
+                  {'amount' in event && typeof event.amount === 'string' && (
+                    <strong>{event.amount}</strong>
                   )}
-                </div>
-                <div
-                  className={clsx(
-                    'tw:min-w-0 tw:flex-1 tw:wrap-anywhere tw:tabular-nums',
-                    i < events.length - 1 && 'tw:pb-xl',
-                  )}
+                </Flex>
+                <time
+                  dateTime={event.date}
+                  className="tw:text-caption tw:text-secondary"
                 >
-                  <Flex justify="space-between" align="center" gap="xs" wrap>
-                    <strong>{event.heading}</strong>
-                    {'amount' in event && typeof event.amount === 'string' && (
-                      <strong>{event.amount}</strong>
-                    )}
-                  </Flex>
-                  <time
-                    dateTime={event.date}
-                    className="tw:text-caption tw:text-secondary"
-                  >
-                    {event.date.length === 10
-                      ? event.date
-                      : new Date(event.date).toLocaleString('zh-CN', {
-                          timeZone: 'Asia/Shanghai',
-                        })}
-                  </time>
-                  {event.body && (
-                    <div className="tw:mt-sm tw:text-caption tw:whitespace-pre-wrap">
-                      {event.body}
-                    </div>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ol>
-        </Card>
-      ) : (
-        <Note>暂无办理记录</Note>
-      )}
+                  {event.date.length === 10
+                    ? event.date
+                    : new Date(event.date).toLocaleString('zh-CN', {
+                        timeZone: 'Asia/Shanghai',
+                      })}
+                </time>
+                {event.body && (
+                  <div className="tw:mt-sm tw:text-caption tw:whitespace-pre-wrap">
+                    {event.body}
+                  </div>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </Card>
     </Flex>
   );
 }

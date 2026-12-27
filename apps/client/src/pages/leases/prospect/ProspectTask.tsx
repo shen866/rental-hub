@@ -76,6 +76,8 @@ export function ProspectTask({
         />
       );
     case 'bookingHistory':
-      return <BookingHistory room={room} booking={booking} />;
+      return (
+        <BookingHistory apartmentId={room.apartmentId} booking={booking} />
+      );
   }
 }
