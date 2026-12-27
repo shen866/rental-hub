@@ -2,6 +2,8 @@ import {
   lockMasterLeaseRow,
   MasterLeaseLifecycleService,
   MasterLeaseQueryService,
+  activeMasterRentChanges,
+  correctedMasterRentPeriods,
 } from '../../master-leases';
 import { LandlordDepositService } from '../../deposit-accounts';
 import { cycleMonthsOn, cycleRentOn } from '../../../shared/billing-cycle';
@@ -36,9 +38,7 @@ import {
   EFFECTIVE_MASTER_LEASE_STATUSES,
   EscalationType,
   MasterLease,
-  activeMasterRentChanges,
   type MasterLeaseRentChangeRecord,
-  correctedMasterRentPeriods,
   type MasterLeaseEscalation,
   type MasterLeaseRentPeriod,
 } from '../../master-leases/entities/master-lease.entity';

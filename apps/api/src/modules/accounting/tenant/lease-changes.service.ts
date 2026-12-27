@@ -14,6 +14,11 @@ import {
   UpdateLeaseAmendmentDto,
   LeasesService,
   LeaseCheckoutPlansService,
+  nextLeaseBillingDate,
+  nextRentAmendmentDate,
+  leaseDepositOn,
+  leaseRentOn,
+  rentChangesForVersion,
 } from '../../leases';
 import {
   lastContractCycle,
@@ -27,10 +32,6 @@ import {
   BillingEngineService,
   ContractDepositBillsService,
 } from '../../bills';
-import {
-  nextLeaseBillingDate,
-  nextRentAmendmentDate,
-} from '../../leases/entities/rental-month';
 import {
   contractEndBeforeChanges,
   correctPendingRentChange,
@@ -53,10 +54,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import {
   LeaseStatus,
   RentCycle,
-  leaseDepositOn,
-  leaseRentOn,
   Lease,
-  rentChangesForVersion,
   type LeaseRentChangeRecord,
 } from '../../leases/entities/lease.entity';
 @Injectable()

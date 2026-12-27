@@ -1,3 +1,6 @@
+import { cashRoomsSql } from '../../apartments';
+import { cashLeasesSql, managedCashLeasesSql } from '../../leases';
+import { flowTenantNamesSql } from '../../tenants';
 import { LeaseCharge } from '../entities/lease-charge.entity';
 import dayjs from 'dayjs';
 import { Any, Between, EntityManager, In, IsNull, Not, Raw } from 'typeorm';
@@ -7,7 +10,7 @@ function issuedInPeriod(start: string, end: string) {
   return `SELECT i."billId" FROM bill_statements s JOIN bill_statement_items i ON i."statementId"=s.id WHERE s."dueDate">=${start} AND s."dueDate"<${end}`;
 }
 
-export const issuedPeriodBillIds = issuedInPeriod('$4', '$5');
+const issuedPeriodBillIds = issuedInPeriod('$4', '$5');
 /** 预计应收按费用周期去重，收入按整单交租日归期。跨月时任一命中都必须保留。 */
 export function monthlyBills(
   roomIds: string[],
@@ -90,3 +93,33 @@ export function serviceChargesForExport(
     leaseId: In(leaseIds),
   });
 }
+
+export const receiptFlowsSql = `
+ SELECT p.id,'payment' AS source,p."leaseId" AS reference,p."paidAt" AS at,p.amount,
+ CASE WHEN p."reversalOfId" IS NOT NULL THEN '收款冲正' WHEN p.amount<0 THEN '退款' ELSE '收款' END AS kind,
+ p.method::text,concat_ws(' · ',r."roomNo",t.name) AS title,p.note,p."reversalOfId" AS original
+ FROM payments p JOIN (${cashLeasesSql}) l ON l.id=p."leaseId" JOIN (${cashRoomsSql}) r ON r.id=l."roomId" LEFT JOIN (${flowTenantNamesSql}) t ON t.id=l."tenantId"
+ UNION ALL
+ SELECT f.id,'refund',p."leaseId",f."refundedAt",-f.amount,'原款退款',f.method::text,concat_ws(' · ',r."roomNo",t.name),f.note,p.id
+ FROM payment_refunds f JOIN payments p ON p.id=f."paymentId" JOIN (${cashLeasesSql}) l ON l.id=p."leaseId" JOIN (${cashRoomsSql}) r ON r.id=l."roomId" LEFT JOIN (${flowTenantNamesSql}) t ON t.id=l."tenantId"`;
+
+// 月结与工作台共用到期日、抵扣及减免口径。
+export const receivableProgressSql = `WITH tenant_leases AS (
+        SELECT l.id,r."apartmentId" FROM (${managedCashLeasesSql}) l JOIN (${cashRoomsSql}) r ON r.id=l."roomId" WHERE r."apartmentId"=ANY($1::uuid[])
+      ), period_bills AS (
+        SELECT l."apartmentId",b.id, COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") AS day, b.status, b."confirmedAmount", b."paidAmount", b."settlementOffsetAmount"
+        FROM bills b JOIN tenant_leases l ON l.id=b."leaseId"
+        LEFT JOIN bill_statement_items i ON i."billId"=b.id
+        LEFT JOIN bill_statements s ON s.id=i."statementId"
+        WHERE b.category <> 'DEPOSIT' AND b."deletedAt" IS NULL AND b.status NOT IN ('VOID','UNVERIFIED') AND b."confirmedAmount" > 0
+          AND ((COALESCE(b."dueDate",b."billingCycleStart") >= $4 AND COALESCE(b."dueDate",b."billingCycleStart") < $5)
+               OR b.id IN (${issuedPeriodBillIds}))
+          AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") >= $4
+          AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") < $5
+      ), bill_amounts AS (
+        SELECT b."apartmentId",b.id,b.day,b.status, b."confirmedAmount"-b."paidAmount" AS balance,
+          b."confirmedAmount" - b."settlementOffsetAmount" - COALESCE((
+            SELECT SUM(a."discountAmount") FROM payment_allocations a WHERE a."billId"=b.id
+          ),0) AS due
+        FROM period_bills b
+      )`;

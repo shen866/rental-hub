@@ -12,10 +12,10 @@ import {
   lockLeaseRow,
   requireLeaseLocation,
   isImportedLeaseManaged,
+  rentalMonthIndex,
 } from '../../leases';
 import { requestRecordId } from '../../../shared/database/request-record';
 import { AuditService } from '../../audit';
-import { rentalMonthIndex } from '../../leases/entities/rental-month';
 import { randomUUID } from 'node:crypto';
 import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
 import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';

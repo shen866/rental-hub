@@ -20,13 +20,14 @@ import {
   DepositType,
 } from '../../deposit-accounts/entities/deposit.entity';
 import { DepositTransactionType as Operation } from '../../deposit-accounts/entities/deposit-transaction.entity';
-import { isImportedLeaseManaged, lockLeaseRow, leaseById } from '../../leases';
 import {
-  canSettleLease,
-  Lease,
+  isImportedLeaseManaged,
+  lockLeaseRow,
+  leaseById,
   leaseRentOn,
   monthlyLeaseAmount,
-} from '../../leases/entities/lease.entity';
+} from '../../leases';
+import { canSettleLease, Lease } from '../../leases/entities/lease.entity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
 import { BillCategory } from '../entities/receivable.types';

@@ -1,9 +1,9 @@
 import { addMoney, roundMoney } from '../../../common/utils/money.util';
-import { leaseById, lockTransferLease } from '../../leases';
+import { leaseById, lockTransferLease, leaseDepositOn } from '../../leases';
 import { settlementCashPermissions } from '../../identity/permissions.constants';
 import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
-import { Lease, leaseDepositOn } from '../../leases/entities/lease.entity';
+import { Lease } from '../../leases/entities/lease.entity';
 import { LeaseChargesService } from '../../bills';
 import {
   BadRequestException,

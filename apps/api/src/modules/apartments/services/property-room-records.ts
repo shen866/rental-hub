@@ -108,30 +108,28 @@ export class PropertyRoomRecords {
   async saveManualEdit(
     room: Room,
     { status, furnishings, ...details }: Partial<Room>,
-    transaction?: EntityManager,
+    manager: EntityManager,
   ): Promise<void> {
     if (status !== undefined && status !== room.status) {
       throw new BadRequestException('房态由业务流程更新，不能手动修改');
     }
     if (furnishings === undefined) {
       if (Object.keys(details).length)
-        await this.roomRepo(transaction).update(room.id, details);
+        await this.roomRepo(manager).update(room.id, details);
       return;
     }
-    await this.roomsRepository.manager.transaction(async (manager) => {
-      await manager
-        .getRepository(Room)
-        .update(room.id, { ...details, updatedAt: () => 'CURRENT_TIMESTAMP' });
-      await manager.query('DELETE FROM room_furnishings WHERE "roomId"=$1', [
-        room.id,
-      ]);
-      if (furnishings?.length)
-        await manager.query(
-          `INSERT INTO room_furnishings ("roomId",position,name)
+    await manager
+      .getRepository(Room)
+      .update(room.id, { ...details, updatedAt: () => 'CURRENT_TIMESTAMP' });
+    await manager.query('DELETE FROM room_furnishings WHERE "roomId"=$1', [
+      room.id,
+    ]);
+    if (furnishings.length)
+      await manager.query(
+        `INSERT INTO room_furnishings ("roomId",position,name)
           SELECT $1,position,name FROM unnest($2::text[]) WITH ORDINALITY f(name,position)`,
-          [room.id, furnishings],
-        );
-    });
+        [room.id, furnishings],
+      );
   }
 
   /** 按当前房源的房间数平均分摊上游成本。 */

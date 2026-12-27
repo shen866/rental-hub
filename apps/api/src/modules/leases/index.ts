@@ -20,6 +20,12 @@ export {
   rentalMonthIndex,
   billingCycleIndex,
   firstBillingMonthIndex,
+  checkoutRentPeriod,
+  nextLeaseBillingDate,
+  nextRentAmendmentDate,
+  billingMonthsOn,
+  pendingLeaseBillingDay,
+  previousLeaseBillingDate,
 } from './entities/rental-month';
 export { LeasesService } from './services/leases.service';
 export {
@@ -73,6 +79,8 @@ export {
   leasesOverlappingPeriod,
   occupiedLeasesForExport,
   keyRecordsForExport,
+  cashLeasesSql,
+  managedCashLeasesSql,
 } from './services/lease-report-queries';
 export {
   importedLeaseByRef,
@@ -83,3 +91,10 @@ export {
   locatedLeaseByRef,
   locatedLeasesByRef,
 } from './services/lease-import-queries';
+export {
+  leaseDepositOn,
+  leaseRentOn,
+  rentChangesForVersion,
+  monthlyLeaseAmount,
+} from './entities/lease.entity';
+export { leaseFeesOn } from './entities/dated-lease-fees';

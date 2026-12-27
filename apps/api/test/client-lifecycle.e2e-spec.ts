@@ -1,3 +1,4 @@
+import { PropertyRoomRecords } from '../src/modules/apartments';
 import { LegacyLeaseStage } from '../src/modules/leases/entities/lease.entity';
 import { Booking } from '../src/modules/bookings/entities/booking.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
@@ -108,7 +109,19 @@ it('同房带看并发、跟进版本、公寓隔离、实收重试和多周期�
       depositMethod: 'CASH',
       checkInDate: today,
     };
-    const id = (await post('bookings', booking).expect(201)).body.data.id;
+    const created = (await post('bookings', booking).expect(201)).body.data;
+    expect(created).not.toHaveProperty('sourceVisitId');
+    const id = created.id;
+    const otherVisit = visits.items.find(
+      (v: { id: string }) => v.id !== row.id,
+    );
+    await post('bookings', { ...booking, visitId: otherVisit.id }).expect(409);
+    await post('bookings', { ...booking, visitId: undefined }).expect(409);
+    expect(
+      (await get('visits')).items.find(
+        (v: { id: string }) => v.id === otherVisit.id,
+      ).closedAt,
+    ).toBeFalsy();
     expect((await post('bookings', booking).expect(201)).body.data.id).toBe(id);
     expect(
       (await get('visits')).items.find(
@@ -282,6 +295,62 @@ it('无定金意向可取消，作废仅适用于未核销的存量草稿或待�
           .status,
       ).toBe('VACANT');
     });
+  } finally {
+    await app.close();
+  }
+});
+
+it('房间资料区分省略、空值和清空，并发改为同号只提交一批资料', async () => {
+  const { app, a, b, api, rooms, db } = await setup();
+  try {
+    const path = (i: number) => base + 'rooms/' + rooms[i].id;
+    const edit = (i: number, data: object) =>
+      api.patch(path(i)).set(a.headers).send(data);
+    const detail = async (i: number) =>
+      (await api.get(path(i)).set(a.headers).expect(200)).body.data;
+    await api
+      .patch(path(0))
+      .set(b.headers)
+      .send({ roomNo: '不可见' })
+      .expect(404);
+    await edit(0, { furnishings: ['桌子'] }).expect(200);
+    for (const field of ['roomNo', 'status', 'furnishings'])
+      await edit(0, { [field]: null }).expect(400);
+    await edit(0, { floor: 0 }).expect(200);
+    expect(await detail(0)).toMatchObject({ furnishings: ['桌子'], floor: 0 });
+    await edit(0, { furnishings: [] }).expect(200);
+    expect((await detail(0)).furnishings).toEqual([]);
+    const records = app.get(PropertyRoomRecords);
+    await expect(
+      a.run(() =>
+        db.transaction(async (manager) => {
+          const locked = await records.lockRoom(manager, rooms[0].id);
+          await records.saveManualEdit(
+            locked,
+            { floor: 7, furnishings: ['床'] },
+            manager,
+          );
+          expect(
+            await manager.findOneByOrFail(Room, { id: locked.id }),
+          ).toMatchObject({ floor: 7, furnishings: ['床'] });
+          throw new Error('模拟后续步骤失败');
+        }),
+      ),
+    ).rejects.toThrow('模拟后续步骤失败');
+    expect(await detail(0)).toMatchObject({ floor: 0, furnishings: [] });
+    const results = await Promise.all(
+      rooms.map((room, i) =>
+        edit(i, { roomNo: '103', furnishings: [room.roomNo] }),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    for (const [i, result] of results.entries()) {
+      const won = result.status === 200;
+      expect(await detail(i)).toMatchObject({
+        roomNo: won ? '103' : rooms[i].roomNo,
+        furnishings: won ? [rooms[i].roomNo] : [],
+      });
+    }
   } finally {
     await app.close();
   }

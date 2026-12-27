@@ -12,10 +12,8 @@ import {
   LeaseStatus,
 } from '../../leases/entities/lease.entity';
 import { isNetworkFee } from '../../leases/entities/network-fee';
-import {
-  rentalMonthIndex,
-  rentMonthStart,
-} from '../../leases/entities/rental-month';
+import { rentMonthStart } from '../../leases/entities/rental-month';
+import { rentalMonthIndex } from '../../leases';
 @Injectable()
 export class LeaseChargeAgreementsService {
   /** 已核对的服务快照随新增租约落地，保留覆盖日和下一期，不触发出账。 */

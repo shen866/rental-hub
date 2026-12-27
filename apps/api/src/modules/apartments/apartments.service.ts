@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
+import { lockApartmentForRead } from './services/property-transaction-queries';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
 import {
   Apartment,
@@ -73,9 +74,9 @@ export class ApartmentsService {
     apartmentId: string,
     manager?: EntityManager,
   ): Promise<Apartment> {
-    const apartment = await this.apartmentRepo(manager).findOne({
-      where: { id: apartmentId },
-    });
+    const apartment = manager
+      ? await lockApartmentForRead(manager, apartmentId)
+      : await this.apartmentsRepository.findOne({ where: { id: apartmentId } });
     if (!apartment) throw new NotFoundException('公寓不存在');
     if (!EDITABLE_APARTMENT_STATUSES.includes(apartment.status)) {
       throw new BadRequestException('当前公寓状态不允许维护房间');

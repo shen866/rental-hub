@@ -5,24 +5,22 @@ import {
   firstBillingMonthIndex,
   LeaseBillingCursorService,
   LeaseQueryService,
-} from '../../leases';
-import { ContractDepositBillsService } from './contract-deposit-bills.service';
-import {
   billingMonthsOn,
   nextLeaseBillingDate,
   pendingLeaseBillingDay,
   previousLeaseBillingDate,
-} from '../../leases/entities/rental-month';
-import {
   leaseRentOn,
-  CYCLE_MONTHS,
   rentChangesForVersion,
+  leaseFeesOn,
+} from '../../leases';
+import { ContractDepositBillsService } from './contract-deposit-bills.service';
+import {
+  CYCLE_MONTHS,
   Lease,
   LegacyLeaseStage,
   TRANSFER_OUT_STAGES,
   LeaseStatus,
 } from '../../leases/entities/lease.entity';
-import { leaseFeesOn } from '../../leases/entities/dated-lease-fees';
 import { datedTermOn } from '../../../shared/dated-rates';
 import {
   dateKeyOf,

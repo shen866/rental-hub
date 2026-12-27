@@ -4,17 +4,17 @@ import {
   createTransferContract,
   RenewLeaseDto,
   LeasesService,
+  rentChangesForVersion,
+  monthlyLeaseAmount,
+  leaseRentOn,
+  leaseDepositOn,
 } from '../../leases';
 import { lockMasterLeaseRow } from '../../master-leases';
 import { datedTermOn } from '../../../shared/dated-rates';
 import {
-  rentChangesForVersion,
   Lease,
   LeaseStatus,
   RentCycle,
-  monthlyLeaseAmount,
-  leaseRentOn,
-  leaseDepositOn,
 } from '../../leases/entities/lease.entity';
 import { MetersService } from '../../apartments';
 import { BadRequestException, Injectable } from '@nestjs/common';

@@ -11,8 +11,8 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { addMoney } from '../../../common/utils/money.util';
 import { resolvePagination } from '../../../common/utils/paginate';
-import { correctedMasterRentPeriods } from '../../master-leases/entities/master-lease.entity';
 import {
+  correctedMasterRentPeriods,
   requireMasterLease,
   MasterLeaseLifecycleService,
 } from '../../master-leases';

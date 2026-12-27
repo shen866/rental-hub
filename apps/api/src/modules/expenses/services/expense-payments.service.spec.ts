@@ -9,7 +9,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { PaymentMethod } from '../../../shared/payment-method.enum';
 import { LandlordDepositService } from '../../deposit-accounts';
-import { MasterLeaseQueryService } from '../../master-leases';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { Disbursement } from '../entities/disbursement.entity';
 import {
@@ -87,7 +86,6 @@ describe('ExpensePaymentsService', () => {
   let expensesRepo: RepoMock;
   let disbursementsRepo: RepoMock;
   let masterLeaseRepo: RepoMock;
-  let masterLeaseQueries: { findById: jest.Mock };
   let landlordDepositService: {
     syncPayFromExpense: jest.Mock;
     assertReversibleByMasterLease: jest.Mock;
@@ -98,7 +96,6 @@ describe('ExpensePaymentsService', () => {
     expensesRepo = createRepoMock();
     disbursementsRepo = createRepoMock();
     masterLeaseRepo = createRepoMock();
-    masterLeaseQueries = { findById: jest.fn() };
     landlordDepositService = {
       syncPayFromExpense: jest.fn(),
       assertReversibleByMasterLease: jest.fn(),
@@ -129,7 +126,6 @@ describe('ExpensePaymentsService', () => {
         },
         ExpensePaymentsService,
         { provide: DataSource, useValue: dataSource },
-        { provide: MasterLeaseQueryService, useValue: masterLeaseQueries },
         {
           provide: LandlordDepositService,
           useValue: landlordDepositService,
@@ -247,17 +243,22 @@ describe('ExpensePaymentsService', () => {
 
   describe('recordMasterLeasePayment（合同级分摊）', () => {
     it('拿房合同不存在时抛出 404', async () => {
-      masterLeaseQueries.findById.mockResolvedValue(null);
+      masterLeaseRepo.findOne.mockResolvedValue(null);
       await expect(
         service.recordMasterLeasePayment('ml9', 'u1', {
           amount: 100,
           method: PaymentMethod.CASH,
         }),
       ).rejects.toThrow(NotFoundException);
+      expect(masterLeaseRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 'ml9' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      expect(disbursementsRepo.save).not.toHaveBeenCalled();
     });
 
     it('同一 requestId 重放整个付款组，不重新分摊或新增流水', async () => {
-      masterLeaseQueries.findById.mockResolvedValue({ id: 'ml1' });
+      masterLeaseRepo.findOne.mockResolvedValue({ id: 'ml1' });
       const previous = [
         {
           id: 'd1',
@@ -292,7 +293,7 @@ describe('ExpensePaymentsService', () => {
     });
 
     it('同一 requestId 更改合同级付款金额时返回 409', async () => {
-      masterLeaseQueries.findById.mockResolvedValue({ id: 'ml1' });
+      masterLeaseRepo.findOne.mockResolvedValue({ id: 'ml1' });
       disbursementsRepo.find.mockResolvedValue([
         {
           id: 'd1',
@@ -315,7 +316,7 @@ describe('ExpensePaymentsService', () => {
     });
 
     it('付款金额超过剩余应付合计时抛出 400', async () => {
-      masterLeaseQueries.findById.mockResolvedValue({ id: 'ml1' });
+      masterLeaseRepo.findOne.mockResolvedValue({ id: 'ml1' });
       expensesRepo.find.mockResolvedValue([
         { id: 'e1', totalAmount: 1000, paidAmount: 900 },
       ]);
@@ -328,7 +329,7 @@ describe('ExpensePaymentsService', () => {
     });
 
     it('按账期从旧到新分摊，优先填满旧应付', async () => {
-      masterLeaseQueries.findById.mockResolvedValue({ id: 'ml1' });
+      masterLeaseRepo.findOne.mockResolvedValue({ id: 'ml1' });
       expensesRepo.find.mockResolvedValue([
         {
           id: 'e1',

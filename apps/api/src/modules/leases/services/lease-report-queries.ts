@@ -44,3 +44,8 @@ export function keyRecordsForExport(
 ) {
   return manager.findBy(KeyRecord, { leaseId: In(leaseIds) });
 }
+
+export const cashLeasesSql = `SELECT id,"roomId","tenantId","deletedAt" FROM leases`;
+
+export const managedCashLeasesSql = `SELECT l.id,l."roomId" FROM leases l
+ WHERE NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=l.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED')`;

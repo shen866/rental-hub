@@ -1,12 +1,9 @@
 import { MeterTransitionKind } from '../../apartments';
 import type { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
 import { datedTermOn } from '../../../shared/dated-rates';
+import { Lease } from '../../leases/entities/lease.entity';
 import {
   rentChangesForVersion,
-  Lease,
-} from '../../leases/entities/lease.entity';
-import { recordInspection, settleInspection } from '../../inspections';
-import {
   assertEarlyTerminationReason,
   isEarlyTermination,
   terminationLiabilityEndDate,
@@ -14,6 +11,7 @@ import {
   resolveTerminationDate,
   LeaseLifecycleService,
 } from '../../leases';
+import { recordInspection, settleInspection } from '../../inspections';
 import type { CheckoutPaymentQuoteDto } from '../dto/checkout-payment-quote.dto';
 import { settlementCashPermissions } from '../../identity/permissions.constants';
 import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
@@ -32,12 +30,9 @@ import {
   startOfDay,
 } from '../../../common/utils/date.util';
 import { RoomLifecycleService } from '../../rental-properties';
+import { Bill, BillStatus } from '../../bills/entities/bill.entity';
 import {
-  Bill,
-  BillStatus,
   requireBillAmount,
-} from '../../bills/entities/bill.entity';
-import {
   checkoutReceivables,
   requireSettlementBills,
   unusedAdvance,

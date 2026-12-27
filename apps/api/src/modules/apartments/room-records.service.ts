@@ -64,14 +64,10 @@ export class RoomRecordsService {
     apartmentId: string,
     rooms: Array<Partial<Room>>,
   ): Promise<Room[]> {
+    await this.lockRoomNumbers(manager, apartmentId);
     const apartment = await this.apartmentsService.assertApartmentEditable(
       apartmentId,
       manager,
-    );
-    // 同一公寓的单间和批量建房共用事务锁，避免并发查重和重算分摊。
-    await manager.query(
-      'SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))',
-      ['create-rooms:' + apartment.id],
     );
     const deduped = rooms.filter(
       (room, index) =>
@@ -124,16 +120,46 @@ export class RoomRecordsService {
     return saved;
   }
 
+  /** 建房和更改房号共用公寓级锁，先于公寓及房间行锁获取。 */
+  private async lockRoomNumbers(manager: EntityManager, apartmentId: string) {
+    await manager.query(
+      'SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))',
+      ['create-rooms:' + apartmentId.toLowerCase()],
+    );
+  }
+
   async update(roomId: string, data: Partial<Room>): Promise<void> {
-    const room = await this.getById(roomId);
-    await this.apartmentsService.assertApartmentEditable(room.apartmentId);
-    if (data.roomNo && data.roomNo !== room.roomNo) {
-      const duplicates = await this.roomsRepository.count({
-        where: { apartmentId: room.apartmentId, roomNo: data.roomNo },
+    await this.dataSource.transaction(async (manager) => {
+      const rooms = manager.getRepository(Room);
+      // 首次读取只定位公寓，持锁后再验证归属、接管状态及房态。
+      const target = await rooms.findOne({
+        where: { id: roomId },
+        select: { apartmentId: true },
       });
-      if (duplicates > 0) throw new ConflictException('房间号已存在');
-    }
-    await this.roomLifecycle.saveManualEdit(room, data);
+      if (!target) throw new NotFoundException('房间不存在');
+      const { apartmentId } = target;
+      if (data.roomNo !== undefined)
+        await this.lockRoomNumbers(manager, apartmentId);
+      await this.apartmentsService.assertApartmentEditable(
+        apartmentId,
+        manager,
+      );
+      const room = await rooms.findOne({
+        where: [
+          { id: roomId, apartmentId, importBatchId: IsNull() },
+          { id: roomId, apartmentId, managedAt: Not(IsNull()) },
+        ],
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!room) throw new NotFoundException('房间不存在');
+      if (data.roomNo !== undefined && data.roomNo !== room.roomNo) {
+        const duplicates = await rooms.count({
+          where: { apartmentId, roomNo: data.roomNo },
+        });
+        if (duplicates > 0) throw new ConflictException('房间号已存在');
+      }
+      await this.roomLifecycle.saveManualEdit(room, data, manager);
+    });
   }
 
   protected managedRoomsPage(

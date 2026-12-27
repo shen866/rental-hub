@@ -3,6 +3,8 @@ import {
   MasterLeaseAmendmentDto,
   UpdateMasterLeaseAmendmentDto,
   MasterLeasesService,
+  activeMasterRentChanges,
+  correctedMasterRentPeriods,
 } from '../../master-leases';
 import {
   contractEndBeforeChanges,
@@ -29,8 +31,6 @@ import { RentChangeRevisionDto } from '../../../shared/rent-change.dto';
 import { ExpenseEngineService } from '../../expenses';
 import {
   MasterLease,
-  activeMasterRentChanges,
-  correctedMasterRentPeriods,
   MasterLeaseStatus,
   type MasterLeaseRentChangeRecord,
 } from '../../master-leases/entities/master-lease.entity';

@@ -1,3 +1,4 @@
+import { BookingSourceVisit1797638400029 } from '../src/database/migrations/1797638400029-BookingSourceVisit';
 import { LedgerReadPaths1797638400027 } from '../src/database/migrations/1797638400027-LedgerReadPaths';
 import { AllocationOrder1797638400026 } from '../src/database/migrations/1797638400026-AllocationOrder';
 import { ApartmentGroups1797638400017 } from '../src/database/migrations/1797638400017-ApartmentGroups';
@@ -12,6 +13,26 @@ import { AppDataSource } from '../src/database/data-source';
 describe('首次安装和重复迁移', () => {
   beforeAll(() => AppDataSource.initialize());
   afterAll(() => AppDataSource.destroy());
+
+  it('预订来源扩展保留历史记录并支持回滚', async () => {
+    const runner = AppDataSource.createQueryRunner();
+    await runner.startTransaction();
+    try {
+      await runner.query(
+        'CREATE TEMP TABLE bookings (id integer); INSERT INTO bookings VALUES (1)',
+      );
+      const migration = new BookingSourceVisit1797638400029();
+      await migration.up(runner);
+      expect(await runner.query('SELECT * FROM bookings')).toEqual([
+        { id: 1, sourceVisitId: null },
+      ]);
+      await migration.down(runner);
+      expect(await runner.query('SELECT * FROM bookings')).toEqual([{ id: 1 }]);
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
 
   it('核销顺序迁移不回填旧账，同一事务内新分摊按写入顺序编号', async () => {
     const runner = AppDataSource.createQueryRunner();

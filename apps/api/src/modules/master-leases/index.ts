@@ -25,8 +25,15 @@ export {
 export {
   contractsByApartment,
   activeContractsForExport,
+  reportContractsSql,
+  exitCashSql,
+  exitFlowsSql,
 } from './services/contract-report-queries';
 export {
   activeApartmentContract,
   occupyingContract,
 } from './services/contract-import-queries';
+export {
+  activeMasterRentChanges,
+  correctedMasterRentPeriods,
+} from './entities/master-lease.entity';

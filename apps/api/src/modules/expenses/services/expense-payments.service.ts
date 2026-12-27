@@ -1,7 +1,4 @@
-import {
-  lockMasterLeaseRow,
-  MasterLeaseQueryService,
-} from '../../master-leases';
+import { lockMasterLeaseRow } from '../../master-leases';
 import { hidePasswordHash } from '../../identity';
 import { ExpenseItem } from '../entities/expense-item.entity';
 import { groupById } from '../../../common/utils/group-by-id';
@@ -109,7 +106,7 @@ export const assertDisbursementReversible = (
 export class ExpensePaymentsService {
   constructor(
     private readonly dataSource: DataSource,
-    private readonly masterLeaseQueries: MasterLeaseQueryService,
+
     private readonly outbox: OutboxPublisher,
     private readonly landlordDepositService: LandlordDepositService,
   ) {}
@@ -412,9 +409,8 @@ export class ExpensePaymentsService {
         return replay;
       }
     }
-    const masterLease = await this.masterLeaseQueries.findById(masterLeaseId);
+    const masterLease = await lockMasterLeaseRow(manager, masterLeaseId);
     if (!masterLease) throw new NotFoundException('拿房合同不存在');
-    await lockMasterLeaseRow(manager, masterLeaseId);
     const replay = await this.replayRequest(
       request.requestId,
       request,

@@ -1,9 +1,10 @@
-import { leaseById } from '../../leases';
-import { leaseDepositOn, Lease } from '../../leases/entities/lease.entity';
 import {
+  leaseById,
+  leaseDepositOn,
   billingMonthsOn,
   checkoutRentPeriod,
-} from '../../leases/entities/rental-month';
+} from '../../leases';
+import { Lease } from '../../leases/entities/lease.entity';
 import { rentBillAmount } from './rent-bill-amount';
 import {
   BadRequestException,

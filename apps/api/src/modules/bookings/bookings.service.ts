@@ -132,9 +132,15 @@ export class BookingsService {
         'SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))',
         [recordId],
       );
-      const existing = await bookings.findOneBy({ id: recordId });
+      const sourceVisitId = dto.visitId?.toLowerCase() ?? null;
+      const existing = await bookings
+        .createQueryBuilder('booking')
+        .addSelect('booking.sourceVisitId')
+        .where('booking.id = :recordId', { recordId })
+        .getOne();
       if (existing) {
         if (
+          existing.sourceVisitId !== sourceVisitId ||
           existing.roomId !== dto.roomId ||
           existing.contactName !== dto.contactName ||
           existing.phone !== dto.phone ||
@@ -145,6 +151,7 @@ export class BookingsService {
           existing.note !== note
         )
           throw new ConflictException('该收款编号已用于其他预订信息');
+        delete existing.sourceVisitId;
         return existing;
       }
       await this.roomLifecycle.lockRoom(manager, dto.roomId);
@@ -165,9 +172,10 @@ export class BookingsService {
         throw new BadRequestException('该房间当前不可预订，请重新选择空房');
       if (dto.visitId)
         await this.finishVisit(manager, dto.visitId, dto.roomId, dto.phone);
-      return bookings.save(
+      const saved = await bookings.save(
         bookings.create({
           id: recordId,
+          sourceVisitId,
           contactName: dto.contactName,
           phone: dto.phone,
           roomId: room.id,
@@ -183,6 +191,8 @@ export class BookingsService {
           paymentId: null,
         }),
       );
+      delete saved.sourceVisitId;
+      return saved;
     });
   }
 

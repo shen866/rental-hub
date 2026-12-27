@@ -54,6 +54,9 @@ export {
   requireApartment,
   roomsForExport,
   latestReadingsForExport,
+  vacancyRows,
+  type VacancyDay,
+  cashRoomsSql,
 } from './services/property-report-queries';
 export {
   findApartmentByCode,

@@ -1,12 +1,16 @@
 import { businessToday } from '../../../common/utils/date.util';
-import { checkoutRentPeriod } from '../../leases/entities/rental-month';
+import {
+  checkoutRentPeriod,
+  presentLease,
+  LeasesService,
+  ListLeasesQueryDto,
+} from '../../leases';
 import { LeaseContractSide } from '../../leases/entities/lease-contract.entity';
 import {
   hasPermission,
   PERMISSIONS,
 } from '../../identity/permissions.constants';
 import { LeaseChangesService } from './lease-changes.service';
-import { presentLease, LeasesService, ListLeasesQueryDto } from '../../leases';
 import { canSettleLease } from '../../leases/entities/lease.entity';
 import { DepositService } from '../../deposit-accounts';
 import { LeaseChargesService } from '../../bills';

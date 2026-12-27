@@ -1,3 +1,4 @@
+import { reportContractsSql } from '../../master-leases';
 import { EntityManager, In, IsNull } from 'typeorm';
 import { dateKeyOf } from '../../../common/utils/date.util';
 import {
@@ -35,7 +36,7 @@ export async function operatingExpenses(
     WITH excluded AS MATERIALIZED (
       SELECT "scopeId","expenseId" FROM ledger_expense_exclusions WHERE "scopeId"=ANY($1::uuid[])
       UNION
-      SELECT m."apartmentId",e.id FROM master_leases m JOIN expenses e ON e."masterLeaseId"=m.id
+      SELECT m."apartmentId",e.id FROM (${reportContractsSql}) m JOIN expenses e ON e."masterLeaseId"=m.id
       WHERE m."apartmentId"=ANY($1) AND m."deletedAt" IS NOT NULL
     ), deductions AS (
       SELECT x."scopeId",SUM(i.items) AS items,SUM(i.payable) AS payable,SUM(i.utility) AS utility
@@ -51,7 +52,7 @@ export async function operatingExpenses(
     ), rents AS (
       SELECT m."apartmentId", jsonb_agg(jsonb_build_object('id',e.id,'masterLeaseId',m.id,
         'billKind',e."billKind",'periodStart',e."periodStart")) AS rents
-      FROM expenses e JOIN master_leases m ON m.id=e."masterLeaseId"
+      FROM expenses e JOIN (${reportContractsSql}) m ON m.id=e."masterLeaseId"
       WHERE e."scopeId"=ANY($1) AND m."apartmentId"=ANY($1) AND m."deletedAt" IS NULL AND e."deletedAt" IS NULL
         AND e.status<>'VOID' AND e.source='CONTRACT' AND e."adjustsExpenseId" IS NULL
         AND ((e."billKind"='RENT' AND e."periodStart">=$2 AND e."periodStart"<$3) OR e.id=ANY($4::uuid[]))
@@ -100,3 +101,20 @@ export function expensesForExport(
     order: { id: 'ASC' },
   });
 }
+
+export const operatingDisbursementsSql = ` SELECT d."scopeId",d."paidAt",false,d.amount,d.id,d."expenseId",'expense','disbursement'
+ FROM disbursements d
+ WHERE NOT EXISTS (SELECT FROM expenses e WHERE e.source='DEPOSIT' AND e.id=d."expenseId")`;
+
+export const dueExpensesSql = `
+ SELECT e."scopeId" AS "apartmentId",e.id,e."dueDate" AS day,e."totalAmount"-e."settlementOffsetAmount" AS due, e."paidAmount"
+ FROM expenses e
+        WHERE e."scopeId"=ANY($1) AND e.source <> 'DEPOSIT'
+          AND e."deletedAt" IS NULL AND e.status <> 'VOID' AND e."totalAmount">0 AND e."dueDate">=$4 AND e."dueDate"<$5
+`;
+
+export const disbursementFlowsSql = `
+ SELECT d.id,'expense',d."expenseId",d."paidAt",-d.amount,
+ CASE WHEN d."reversalOfId" IS NOT NULL THEN '付款冲正' WHEN d.amount<0 THEN '追回' ELSE '付款' END,
+ d.method::text,concat_ws(' · ',e."expenseCategory",e.payee),d.note,d."reversalOfId"
+ FROM disbursements d JOIN expenses e ON e.id=d."expenseId"`;

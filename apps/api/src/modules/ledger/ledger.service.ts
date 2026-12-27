@@ -1,15 +1,26 @@
-import { monthlyBills, operatingReceiptEntriesSql } from '../bills';
-import { landlordDepositHistory } from '../deposit-accounts';
+import {
+  receivableProgressSql,
+  monthlyBills,
+  operatingReceiptEntriesSql,
+} from '../bills';
+import {
+  depositMovementsSql,
+  tenantDepositTotals,
+  landlordDepositHistory,
+} from '../deposit-accounts';
 import {
   monthlyExpenseProgressSql,
   operatingExpenses,
   ExpenseEngineService,
 } from '../expenses';
 import { retainedBookingDeposits } from '../bookings';
-import { correctedMasterRentPeriods } from '../master-leases/entities/master-lease.entity';
-import { contractsByApartment } from '../master-leases';
+import {
+  correctedMasterRentPeriods,
+  contractsByApartment,
+} from '../master-leases';
 import { leasesOverlappingPeriod, isImportedLeaseManaged } from '../leases';
 import {
+  vacancyRows,
   reportingRooms,
   reportingRoom,
   reportingApartment,
@@ -25,7 +36,7 @@ import type { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { businessToday, businessDateStart } from '../../common/utils/date.util';
 import { addMoney } from '../../common/utils/money.util';
 import { Apartment } from '../apartments/entities/apartment.entity';
-import { DepositTransactionType } from '../deposit-accounts/entities/deposit-transaction.entity';
+
 import { LegacyLeaseStage } from '../leases/entities/lease.entity';
 import { readFlows } from './flows';
 import type { FlowQueryDto } from './dto/flow.dto';
@@ -38,8 +49,6 @@ import { calculateSnapshot } from './ledger-snapshot';
 import { resolvePeriod, overlapsPeriod } from './ledger-period';
 import {
   receiptsAndExitCashSql,
-  receivableProgressSql,
-  vacancyRows,
   operatingCashSql,
   progressSql,
 } from './ledger-queries';
@@ -100,7 +109,7 @@ export class LedgerService {
     });
   }
 
-  /** 仅支持已绑定的公寓身份。同一快照内分页并计数，相同时间、方向及金额的流水展示内容相同。 */
+  /** 仅支持已绑定的公寓身份。同一快照内分页并计数，按流水来源和编号稳定排序。 */
   async cash(query: OperatingCashQueryDto) {
     const { skip, take } = resolvePagination(query.page, query.pageSize);
     return this.cashEntries(query.period, take, skip);
@@ -129,12 +138,12 @@ export class LedgerService {
     >(
       `
       WITH entries AS (
-        SELECT "occurredAt",incoming,amount FROM (${operatingCashSql}) cash
+        SELECT "occurredAt",incoming,amount,origin,"transactionId" FROM (${operatingCashSql}) cash
         WHERE "apartmentId"=$1 AND "occurredAt">=$2 AND "occurredAt"<$3 AND amount<>0
       )
       SELECT count(*)::int AS total, COALESCE((SELECT json_agg(page) FROM (
         SELECT to_char("occurredAt" AT TIME ZONE 'Asia/Shanghai','YYYY-MM-DD') AS day,incoming,amount
-        FROM entries ORDER BY "occurredAt" DESC,incoming,amount LIMIT $4 OFFSET $5
+        FROM entries ORDER BY "occurredAt" DESC,incoming,amount,origin,"transactionId" LIMIT $4 OFFSET $5
       ) page),'[]') AS items FROM entries`,
       [scope.apartmentId, cashStart, cashEnd, take, skip],
     );
@@ -200,17 +209,7 @@ export class LedgerService {
       const [totals] = await this.apartmentRows([apt], period, manager);
       const entries = await manager.query<JournalEntryDto[]>(
         `
- ${progressSql}, movements AS (
- SELECT '租客押金' AS category,t."createdAt"::timestamptz AS at,t.id,
- CASE WHEN t.type='CHARGE' THEN t.amount ELSE -t.amount END AS amount,l.id AS source,'lease' AS kind
- FROM deposit_transactions t JOIN deposits d ON d.id=t."depositId" AND d."deletedAt" IS NULL
- JOIN leases l ON l.id=d."leaseId" AND l."deletedAt" IS NULL JOIN rooms r ON r.id=l."roomId" AND r."deletedAt" IS NULL
- WHERE r."apartmentId"=ANY($1) AND t."createdAt"<$3::timestamptz::timestamp
- UNION ALL
- SELECT '房东押金',t."paidAt",t.id,CASE WHEN t.type='PAY' THEN t.amount ELSE -t.amount END,m.id,'master'
- FROM landlord_deposit_transactions t JOIN landlord_deposits d ON d.id=t."landlordDepositId"
- JOIN master_leases m ON m.id=d."masterLeaseId" WHERE m."apartmentId"=ANY($1) AND t."paidAt"<$3
- ), lines AS (
+ ${progressSql}, movements AS (${depositMovementsSql} ), lines AS (
  SELECT day::date::text AS day,'到期应收' AS category,due AS amount,id AS "sourceId",'bill' AS "sourceType",id AS "transactionId" FROM bill_amounts
  UNION ALL SELECT day::date::text,'到期应付',due,id,'expense',id FROM expense_amounts
  UNION ALL SELECT to_char("occurredAt" AT TIME ZONE 'Asia/Shanghai','YYYY-MM-DD'),CASE WHEN incoming THEN '经营实收' ELSE '经营实付' END,
@@ -360,21 +359,11 @@ export class LedgerService {
     const vacancies = masterLeases.length
       ? await vacancyRows(ids, roomId, start, end, today, manager)
       : [];
-    // 无时区的流水时间按数据库时区解释，按公寓和流水类型合计后再核算净额。
-    const transactions = await manager.query<
-      Array<{
-        apartmentId: string;
-        type: DepositTransactionType;
-        amount: number;
-      }>
-    >(
-      `SELECT r."apartmentId",t.type,SUM(t.amount)::float8 AS amount FROM deposit_transactions t
-       JOIN deposits d ON d.id=t."depositId" AND d."deletedAt" IS NULL
-       JOIN leases l ON l.id=d."leaseId" AND l."deletedAt" IS NULL
-       JOIN rooms r ON r.id=l."roomId" AND r."deletedAt" IS NULL
-       WHERE r."apartmentId"=ANY($1::uuid[]) AND ($2::uuid IS NULL OR r.id=$2)
-         AND t."createdAt"<CAST($3 AS timestamptz)::timestamp GROUP BY 1,2`,
-      [ids, roomId ?? null, cashEnd],
+    const transactions = await tenantDepositTotals(
+      manager,
+      ids,
+      roomId,
+      cashEnd,
     );
     const roomOwner = new Map(
       allRooms.map((room) => [room.id, room.apartmentId]),

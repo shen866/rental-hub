@@ -8,6 +8,7 @@ import {
   IsNotEmpty,
   IsNumber,
   IsOptional,
+  ValidateIf,
   IsString,
 } from 'class-validator';
 import { RoomStatus } from '../entities/room.entity';
@@ -29,7 +30,7 @@ export class UpdateRoomDto extends RoomCountsDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   direction?: string | null;
 
-  @IsOptional()
+  @ValidateIf((_, value: unknown) => value !== undefined)
   @IsString()
   @IsNotEmpty()
   roomNo?: string;
@@ -44,7 +45,7 @@ export class UpdateRoomDto extends RoomCountsDto {
   @IsInt()
   floor?: number | null;
 
-  @IsOptional()
+  @ValidateIf((_, value: unknown) => value !== undefined)
   @IsArray()
   @IsString({ each: true })
   furnishings?: string[];
@@ -55,7 +56,7 @@ export class UpdateRoomDto extends RoomCountsDto {
   @ApiPropertyOptional({ type: Number, nullable: true })
   targetRent?: number | null;
 
-  @IsOptional()
+  @ValidateIf((_, value: unknown) => value !== undefined)
   @IsEnum(RoomStatus)
   status?: RoomStatus;
 }
