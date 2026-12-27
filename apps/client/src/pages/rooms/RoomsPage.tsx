@@ -1,3 +1,4 @@
+import { useDirectoryReturn } from '../../hooks/useDirectoryReturn';
 import { clsx } from 'clsx';
 import {
   useAccountAccessControllerChoices,
@@ -28,6 +29,7 @@ const taskTitles = {
 
 /** 每次路由进入时读取快捷操作，页内切换视图保留当前公寓与筛选。 */
 export default function RoomsPage() {
+  const returnToDirectory = useDirectoryReturn();
   const { scope, can, refresh, label } = useScope();
   const client = useQueryClient();
   const success = useSuccess();
@@ -88,6 +90,7 @@ export default function RoomsPage() {
   });
   /** 关闭目录快捷任务时清理地址，页内任务只清理本地状态。 */
   function closeTask() {
+    if (entry && returnToDirectory) return returnToDirectory();
     if (entry) {
       params.delete('view');
       void navigate({ search: params.toString() }, { replace: true });
@@ -235,7 +238,7 @@ export default function RoomsPage() {
                 ))}
               </Card>
             ) : !id ? (
-              <Notice message="当前公寓组合中没有可管理房间的公寓" />
+              <Notice message="当前范围没有房间管理权限，请切换公寓或联系管理员。" />
             ) : task === 'create' ? (
               <>
                 {view === 'initialize' && (

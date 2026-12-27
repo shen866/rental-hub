@@ -52,10 +52,12 @@ export function useTaskCounts() {
             ? bookingsControllerList({ status: 'OPEN', pageSize: 1 }, r)
             : undefined,
         ]);
+        const rooms = meters
+          ? new Set(meters.map((t) => t.roomId)).size
+          : undefined;
         return {
-          meters: meters
-            ? new Set(meters.map((t) => t.roomId)).size
-            : undefined,
+          meters: rooms,
+          recordable: can(id, 'meter:record') ? rooms : undefined,
           visits: visits?.filter((v) => !v.closedAt).length,
           orders: orders?.data.total,
           bookings: bookings?.data.total,
@@ -63,7 +65,9 @@ export function useTaskCounts() {
       },
     })),
   });
-  function count(key: 'meters' | 'visits' | 'orders' | 'bookings') {
+  function count(
+    key: 'meters' | 'recordable' | 'visits' | 'orders' | 'bookings',
+  ) {
     const values = results.map((result) => result.data?.[key]);
     if (
       results.some((r) => r.error || !r.data) ||

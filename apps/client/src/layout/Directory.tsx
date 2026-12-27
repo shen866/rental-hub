@@ -1,7 +1,13 @@
 import { clsx } from 'clsx';
-import { useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { MeterPicker } from '../pages/meter-readings/MeterPicker';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useOutletContext,
+} from 'react-router-dom';
+import { useDirectoryReturn } from '../hooks/useDirectoryReturn';
 import { useEntry } from '../auth/entry';
 import { surfaceClasses } from '../components/ui/styles';
 import {
@@ -13,23 +19,47 @@ import {
 } from '../components/ui';
 import { directorySections } from './directoryItems';
 
+export type DirectoryPosition = { keyword: string; scrollTop: number };
+export type DirectoryNavigation = {
+  position?: DirectoryPosition;
+  leave: (position?: DirectoryPosition) => void;
+};
+
 /** 按业务模块分组，只暴露已有真实办理流程的操作。 */
-export default function Directory({ onNavigate }: { onNavigate?: () => void }) {
+export default function Directory({
+  navigation,
+}: {
+  navigation?: DirectoryNavigation;
+}) {
+  const page = useOutletContext<{ directory?: DirectoryNavigation }>();
+  const source = navigation ?? page?.directory;
+  const returnToDirectory = useDirectoryReturn();
+  const root = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const open = useEntry();
-  const [keyword, setKeyword] = useState('');
+  const [keyword, setKeyword] = useState(source?.position?.keyword ?? '');
+  const scroller = () =>
+    root.current?.closest<HTMLElement>(
+      '[data-drawer-body], [data-page-scroll]',
+    );
+  useLayoutEffect(() => {
+    const top = source?.position?.scrollTop;
+    if (top) {
+      const frame = requestAnimationFrame(() => scroller()?.scrollTo(0, top));
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [source?.position?.scrollTop]);
   const sections = directorySections(keyword);
   const reading =
     location.pathname === '/all' &&
     new URLSearchParams(location.search).get('view') === 'read';
   function closeReading() {
-    if ((location.state as { fromDirectory?: boolean } | null)?.fromDirectory)
-      void navigate(-1);
+    if (returnToDirectory) returnToDirectory();
     else void navigate('/all', { replace: true });
   }
   return (
-    <div className="tw:flex tw:flex-col">
+    <div ref={root} className="tw:flex tw:flex-col">
       {reading && <MeterPicker close={closeReading} />}
       <SearchField
         aria-label="搜索功能"
@@ -52,7 +82,7 @@ export default function Directory({ onNavigate }: { onNavigate?: () => void }) {
       </div>
       {sections.map(({ title, tone, items }, index) => (
         <StickyGroup
-          sticky={!!onNavigate}
+          sticky={!!navigation}
           key={tone}
           style={{ '--module-color': 'var(--' + tone + ')' } as CSSProperties}
           header={<h3 className="tw:m-0 tw:text-body-size">{title}</h3>}
@@ -104,11 +134,21 @@ export default function Directory({ onNavigate }: { onNavigate?: () => void }) {
                   className={directoryItemClasses}
                   to={target}
                   state={
-                    target === '/all?view=read'
-                      ? { fromDirectory: true }
-                      : undefined
+                    target.includes('?') ? { fromDirectory: true } : undefined
                   }
-                  onClick={target === '/all?view=read' ? undefined : onNavigate}
+                  onClick={(event) => {
+                    if (
+                      !event.metaKey &&
+                      !event.ctrlKey &&
+                      !event.shiftKey &&
+                      !event.altKey
+                    )
+                      source?.leave(
+                        target.includes('?')
+                          ? { keyword, scrollTop: scroller()?.scrollTop ?? 0 }
+                          : undefined,
+                      );
+                  }}
                 >
                   {body}
                 </Link>

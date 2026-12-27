@@ -1,3 +1,4 @@
+import { useDirectoryReturn } from '../../hooks/useDirectoryReturn';
 import { panelTitles } from './leasePanels';
 import type { WorkspaceLeasesQueryDtoView } from '@rental-hub/api-client';
 import { useState } from 'react';
@@ -37,6 +38,7 @@ const statusOptions = [
 
 /** 列表只承担定位。房源和台账也通过同一详情抽屉办理业务。 */
 export default function LeasesPage() {
+  const returnToDirectory = useDirectoryReturn();
   const { scope, can, label } = useScope();
 
   const [params, setParams] = useSearchParams();
@@ -211,7 +213,7 @@ export default function LeasesPage() {
                   ? '押金台账'
                   : views[view as keyof typeof views]
             }
-            onClose={() => change('OCCUPIED')}
+            onClose={returnToDirectory ?? (() => change('OCCUPIED'))}
             onBack={
               records
                 ? () => {

@@ -26,7 +26,10 @@ import {
 import { Button, Drawer, Icon } from '../components/ui';
 import { operations } from '../pages/operations/routes';
 import ManagementApartmentPicker from './ManagementApartmentPicker';
-import Directory from './Directory';
+import Directory, {
+  type DirectoryPosition,
+  type DirectoryNavigation,
+} from './Directory';
 import { viewTitles } from './directoryItems';
 import { PageHeader } from './PageHeader';
 import { PortfolioSwitch } from './PortfolioSwitch';
@@ -120,6 +123,23 @@ export default function ManagementShell({
         (k) => pathname === '/profile/' + k,
       ) ?? null,
   );
+  const [origin, setOrigin] = useState<{
+    key: string;
+    position: DirectoryPosition;
+  }>();
+  const position = origin?.key === location.key ? origin.position : undefined;
+  const directory: DirectoryNavigation = {
+    position,
+    leave(snapshot) {
+      setOrigin(
+        snapshot ? { key: location.key, position: snapshot } : undefined,
+      );
+      setPanel(null);
+    },
+  };
+  useLayoutEffect(() => {
+    if (primary && position) setPanel('directory');
+  }, [primary, position]);
   const [chosen, setSelection] = useState<Selection>();
   const [version, refresh] = useReducer((n: number) => n + 1, 0);
   const profile = useAuthControllerGetProfile<
@@ -140,6 +160,7 @@ export default function ManagementShell({
     refresh();
   }
   const close = () => {
+    if (panel === 'directory') setOrigin(undefined);
     setPanel(null);
     if (personal && pathname === '/profile/' + panel)
       void navigate('/profile', { replace: true });
@@ -354,7 +375,7 @@ export default function ManagementShell({
               ) : personal ? (
                 <Outlet context={selectScope} />
               ) : pathname === '/all' && !reading ? (
-                <Outlet />
+                <Outlet context={{ directory }} />
               ) : (
                 operatingView
               ))}
@@ -375,7 +396,7 @@ export default function ManagementShell({
             bodyClassName="tw:p-0"
           >
             <div className={drawerBodyPadding}>
-              <Directory onNavigate={close} />
+              <Directory navigation={directory} />
             </div>
           </Drawer>
         )}

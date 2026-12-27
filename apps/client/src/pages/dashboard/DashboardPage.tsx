@@ -3,6 +3,8 @@ import { MeterPicker } from '../meter-readings/MeterPicker';
 import { FailureList } from '../meter-readings/FailureList';
 import WorkOrders from '../work-orders/WorkOrders';
 import RecruitPage from '../leases/RecruitPage';
+import { quickAccess } from './quickAccess';
+import { canCharge } from '../bills/ChargeFlow';
 import { Welcome } from './Welcome';
 import { useTaskCounts } from './useTaskCounts';
 import { ApartmentDetail } from '../apartments/ApartmentDetail';
@@ -38,7 +40,7 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const [task, show] = useState('');
   const open = useEntry();
-  const { scope, selection, refresh, label } = useScope();
+  const { scope, selection, refresh, label, can } = useScope();
   const summary = useQuery({
     queryKey: [...scope.queryKey, 'summary'],
     queryFn: async ({ signal }) =>
@@ -62,9 +64,12 @@ export default function DashboardPage() {
   const data = summary.data;
   if (!data) return <LoadingState>正在加载工作台…</LoadingState>;
   if (!data.scopeCount) return <Welcome group={selection.type === 'GROUP'} />;
+  const access = quickAccess(data.apartments, can);
   const orders = count('orders');
   const combined =
-    orders == null ? undefined : orders + (data.plannedCheckouts ?? 0);
+    access.orders && orders == null
+      ? undefined
+      : (orders ?? 0) + (data.plannedCheckouts ?? 0);
   const go = (to: string) => () => {
     void navigate(to);
   };
@@ -99,9 +104,13 @@ export default function DashboardPage() {
         ? '覆盖 ' + m.count + ' 栋'
         : undefined,
   }));
+  const charge = scope.apartments.some(
+    ({ apartmentId: id }) => can(id, 'bill:view') && canCharge(can, id),
+  );
   const todo = [
     {
       id: 'meters',
+      visible: access.bills,
       icon: 'Meter',
       title: '水电抄表',
       description: '待录入读数',
@@ -111,6 +120,7 @@ export default function DashboardPage() {
     },
     {
       id: 'visits',
+      visible: access.prospects,
       icon: 'Visit',
       title: '带看安排',
       description: '待跟进',
@@ -120,11 +130,18 @@ export default function DashboardPage() {
     },
     {
       id: 'bills',
+      visible: access.bills,
       icon: 'Bill',
-      title: '账单收款',
+      title: access.collect ? '账单收款' : '查看账单',
       description:
         data.billScopeCount && data.collectibleCount != null
-          ? data.collectibleCount + ' 笔待收'
+          ? data.collectibleCount +
+            ' 笔待收' +
+            (!access.collect
+              ? ' · 只读'
+              : access.count != null && access.count !== data.collectibleCount
+                ? ' · 可登记 ' + access.count + ' 笔'
+                : '')
           : undefined,
       amount: data.billScopeCount ? data.collectibleCount : undefined,
       unit: ' 笔',
@@ -132,6 +149,7 @@ export default function DashboardPage() {
     },
     {
       id: 'orders',
+      visible: access.orders,
       icon: 'Wrench',
       title: '工单处理',
       description: '维修与跟进',
@@ -141,6 +159,7 @@ export default function DashboardPage() {
     },
     {
       id: 'checkouts',
+      visible: access.leases,
       icon: 'Receipt',
       title: '退房结算',
       description: '计划退房',
@@ -150,6 +169,7 @@ export default function DashboardPage() {
     },
     {
       id: 'bookings',
+      visible: access.prospects,
       icon: 'Book',
       title: '意向签约',
       description: '已预订待签约',
@@ -159,6 +179,7 @@ export default function DashboardPage() {
     },
   ] as const;
   const taskRows = todo
+    .filter((row) => row.visible)
     .toSorted((a, b) => Number(!!b.amount) - Number(!!a.amount))
     .map(({ id, amount, unit, ...row }) => (
       <ListRow
@@ -296,28 +317,31 @@ export default function DashboardPage() {
               {
                 id: 'Charge',
                 icon: 'Charge',
-                label: '登记收款',
-                count: data.billScopeCount ? data.collectibleCount : undefined,
-                onClick: () => show('collect'),
+                label: access.collect ? '登记收款' : '查看账单',
+                disabled: !access.bills,
+                count: data.partial ? undefined : access.count,
+                onClick: access.collect ? () => show('collect') : go('/bills'),
               },
               {
                 id: 'Sign',
                 icon: 'Sign',
-                label: '创建租约',
-                count: count('bookings'),
-                onClick: () => show('sign'),
+                label: access.sign ? '创建租约' : '查看租约',
+                disabled: !access.sign && !access.leases,
+                onClick: access.sign ? () => show('sign') : go('/leases'),
               },
               {
                 id: 'Meter',
                 icon: 'Meter',
-                label: '水电抄表',
-                count: count('meters'),
+                label: access.meter ? '水电抄表' : '查看抄表',
+                disabled: !access.bills,
+                count: count('recordable'),
                 onClick: () => show('read'),
               },
               {
                 id: 'Tasks',
                 icon: 'Tasks',
-                label: '工单与退房',
+                label:
+                  access.orders && access.leases ? '工单与退房' : '查看待办',
                 count: combined,
                 onClick: tasks,
               },
@@ -363,19 +387,36 @@ export default function DashboardPage() {
       )}
       {task === 'tasks' && (
         <Drawer title="查看任务" grouped onClose={() => show('')}>
-          <Card>{taskRows}</Card>
-          <h3>快捷办理</h3>
-          <Grid columns={3}>
-            <Button appearance="soft" onClick={go('/recruit?view=reserve')}>
-              新增预订
-            </Button>
-            <Button appearance="soft" onClick={go('/bills?view=charge')}>
-              临时收费
-            </Button>
-            <Button appearance="soft" onClick={go('/expenses?item=new')}>
-              登记支出
-            </Button>
-          </Grid>
+          {taskRows.length ? (
+            <Card>{taskRows}</Card>
+          ) : (
+            <small>当前范围没有可查看的待办</small>
+          )}
+          {(access.sign || charge || access.expenses) && (
+            <>
+              <h3>快捷办理</h3>
+              <Grid columns={3}>
+                {access.sign && (
+                  <Button
+                    appearance="soft"
+                    onClick={go('/recruit?view=reserve')}
+                  >
+                    新增预订
+                  </Button>
+                )}
+                {charge && (
+                  <Button appearance="soft" onClick={go('/bills?view=charge')}>
+                    临时收费
+                  </Button>
+                )}
+                {access.expenses && (
+                  <Button appearance="soft" onClick={go('/expenses?item=new')}>
+                    登记支出
+                  </Button>
+                )}
+              </Grid>
+            </>
+          )}
         </Drawer>
       )}
       {(task === 'visits' || task === 'bookings' || task === 'sign') && (

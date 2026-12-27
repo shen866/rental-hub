@@ -1,3 +1,4 @@
+import { useDirectoryReturn } from '../../hooks/useDirectoryReturn';
 import {
   WorkspaceStatementsQueryDtoView,
   feeTypesControllerList,
@@ -34,6 +35,7 @@ type Filter = Pick<
 
 /** 从签约或退房进入时仅查原租约。常规列表按组合游标读取，默认只看未收。 */
 export default function BillsPage({ quick }: { quick?: () => void }) {
+  const returnToDirectory = useDirectoryReturn();
   const navigate = useNavigate();
   const from = useLocation().state as Filter | null;
   const { scope, refresh, can, label } = useScope();
@@ -84,6 +86,7 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
   const charge = params.get('view') === 'charge';
   const permitted = scope.apartments.some((a) => canCharge(can, a.apartmentId));
   function openCharge(open: boolean) {
+    if (!open && returnToDirectory) return returnToDirectory();
     const next = new URLSearchParams(params);
     if (open) next.set('view', 'charge');
     else next.delete('view');
@@ -124,6 +127,11 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
       .map((a) => a.apartmentId),
   );
   const rows = query.data?.pages.flatMap((p) => p.items) ?? [];
+  const collectible = quick
+    ? rows.filter(
+        (r) => r.collectibleAmount > 0 && can(r.apartmentId, 'payment:collect'),
+      )
+    : [];
   const today = query.data?.pages[0].businessDay ?? businessToday();
   if (flows) return <Receipts today={today} />;
   return (
@@ -150,34 +158,31 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
                 {query.data.pages.some((p) => p.partial) && (
                   <Notice message="部分账单未加载" retry={refresh} />
                 )}
-                {rows
-                  .filter(
-                    (r) =>
-                      r.collectibleAmount > 0 &&
-                      can(r.apartmentId, 'payment:collect'),
-                  )
-                  .map((r) => (
-                    <ListRow
-                      key={r.apartmentId + r.id}
-                      title={
-                        label(r.apartmentId, r.apartmentName) + ' · ' + r.roomNo
-                      }
-                      description={
-                        r.tenantName + ' · ' + r.dueDate.slice(0, 10)
-                      }
-                      tail={
-                        blocked.has(r.apartmentId)
-                          ? '待核对'
-                          : money(r.collectibleAmount)
-                      }
-                      onClick={() => {
-                        if (!blocked.has(r.apartmentId)) setSelected(r);
-                      }}
-                    />
-                  ))}
-                {!rows.some((r) => can(r.apartmentId, 'payment:collect')) && (
-                  <p>暂无可登记账单</p>
-                )}
+                {collectible.map((r) => (
+                  <ListRow
+                    key={r.apartmentId + r.id}
+                    title={
+                      label(r.apartmentId, r.apartmentName) + ' · ' + r.roomNo
+                    }
+                    description={r.tenantName + ' · ' + r.dueDate.slice(0, 10)}
+                    tail={
+                      blocked.has(r.apartmentId)
+                        ? '待核对'
+                        : money(r.collectibleAmount)
+                    }
+                    onClick={() => {
+                      if (!blocked.has(r.apartmentId)) setSelected(r);
+                    }}
+                  />
+                ))}
+                {!collectible.length &&
+                  !query.data.pages.some((p) => p.partial) && (
+                    <p>
+                      {query.hasNextPage
+                        ? '本页没有可登记账单，请加载更多。'
+                        : '有收款权限的公寓暂无待收账单'}
+                    </p>
+                  )}
                 {query.hasNextPage && (
                   <Button
                     disabled={query.isFetching}
@@ -231,7 +236,9 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
             (permitted ? (
               <ChargeFlow onClose={() => openCharge(false)} />
             ) : (
-              <Notice message="当前公寓组合中没有可临时收费的公寓，请返回账单首页切换公寓组合" />
+              <TaskDrawer title="临时收费" onClose={() => openCharge(false)}>
+                <Notice message="当前范围无法临时收费，需要同一公寓的租约查看和账单管理权限。" />
+              </TaskDrawer>
             ))}
           {scope.apartments.map((member) => (
             <CashRecovery key={member.membershipId} member={member} />

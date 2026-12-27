@@ -1,3 +1,4 @@
+import { quickAccess } from '../src/pages/dashboard/quickAccess.ts';
 import { contractExpiry } from '../src/pages/master-leases/contractExpiry.ts';
 import { expenseAmount } from '../src/pages/expenses/expenseSummary.ts';
 import { businessDay } from '../src/lib/today.ts';
@@ -226,4 +227,34 @@ test('办理记录只去除预订房号中完整重复的公寓名前缀', () =>
     bookingSubject('青松', '青松', '青松阁 · 101', null),
     '青松 · 青松阁 · 101',
   );
+});
+
+test('工作台仅累加可登记公寓的待收笔数，缺失数据不补零', () => {
+  const cards = [
+    { apartmentId: 'a', collectibleCount: 2 },
+    { apartmentId: 'b', collectibleCount: 5 },
+  ];
+  const can = (id, key) =>
+    key === 'bill:view' || (id === 'a' && key === 'payment:collect');
+  const access = quickAccess(cards, can);
+  assert.equal(access.collect, true);
+  assert.equal(access.count, 2);
+  assert.equal(quickAccess([{ apartmentId: 'a' }], can).count, undefined);
+  const view = quickAccess(
+    cards,
+    (_, key) => key === 'bill:view' || key === 'lease:view',
+  );
+  assert.equal(view.bills, true);
+  assert.equal(view.leases, true);
+  assert.equal(view.collect, false);
+  assert.equal(view.count, undefined);
+  assert.equal(view.sign, false);
+});
+test('工作台不跨公寓合并查看与办理权限', () => {
+  const access = quickAccess(
+    [{ apartmentId: 'a' }, { apartmentId: 'b' }],
+    (id, p) => (id === 'a' ? p.endsWith(':view') : !p.endsWith(':view')),
+  );
+  for (const key of ['collect', 'meter', 'expenses', 'sign'])
+    assert.equal(access[key], false);
 });

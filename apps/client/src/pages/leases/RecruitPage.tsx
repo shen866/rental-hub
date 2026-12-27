@@ -1,3 +1,4 @@
+import { useDirectoryReturn } from '../../hooks/useDirectoryReturn';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -56,6 +57,7 @@ export default function RecruitPage({
     close: () => void;
   };
 }) {
+  const returnToDirectory = useDirectoryReturn();
   const { scope, can, refresh } = useScope();
   const location = useLocation();
   const navigate = useNavigate();
@@ -107,14 +109,16 @@ export default function RecruitPage({
   const close = () => {
     setTrail([]);
     if (task?.view === 'sign') task.close();
+    else if (intents[intent] && returnToDirectory) returnToDirectory();
     else if (intents[intent]) void navigate('/recruit', { replace: true });
   };
   const back = () =>
     task?.view === 'sign' && trail.length === 1
       ? close()
       : setTrail((t) => t.slice(0, -1));
-  const manage = scope.apartments.some((a) =>
-    can(a.apartmentId, 'lease:manage'),
+  const manage = scope.apartments.some(
+    (a) =>
+      can(a.apartmentId, 'room:view') && can(a.apartmentId, 'lease:manage'),
   );
   function finish(message: string) {
     success(message);
@@ -262,7 +266,8 @@ export default function RecruitPage({
             className={signing ? signDrawerClasses : undefined}
             footerClassName={signing ? signFooterClasses : undefined}
             footer={
-              signing && <small>仅显示可签约房间，点选后填写租客信息。</small>
+              signing &&
+              manage && <small>仅显示可签约房间，点选后填写租客信息。</small>
             }
             title={taskTitles[current.tab]}
             grouped={
@@ -276,11 +281,15 @@ export default function RecruitPage({
               task || trail.length > 1 ? back : signing ? close : undefined
             }
             progress={
-              labels ? { steps: labels, current: row ? 1 : 0 } : undefined
+              labels && manage
+                ? { steps: labels, current: row ? 1 : 0 }
+                : undefined
             }
           >
-            {signing && <Steps items={signingSteps} current={0} />}
-            {!row ? (
+            {signing && manage && <Steps items={signingSteps} current={0} />}
+            {!manage && !row ? (
+              <Notice message="当前公寓范围仅可查看房源，安排带看、预订和签约需要租约管理权限。" />
+            ) : !row ? (
               picker === 'visit' ? (
                 <ViewingPicker {...roomSelection(current.tab)} />
               ) : (

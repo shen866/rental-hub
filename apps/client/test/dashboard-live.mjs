@@ -4,6 +4,30 @@ await scenario(async (client) => {
   const user = await client(390);
   const { page, click, text, press, dialog, idle } = user;
   await user.login(process.env.TEST_ACCOUNT, 'e2e-pass-123456');
+  // 从独立目录及工作台目录退出时保留原入口和搜索条件。
+  for (const [path, name, query] of [
+    ['/all', '直接签约', '签约'],
+    ['/', '临时收费', '收费'],
+  ]) {
+    await user.go(path);
+    if (path === '/')
+      await page.getByRole('link', { name: '全部', exact: true }).click();
+    const input = page.getByPlaceholder('搜索功能或分类');
+    await input.fill(query);
+    await click(name);
+    await page.waitForURL(
+      path === '/' ? '**/bills?view=charge' : '**/recruit?view=sign',
+    );
+    await dialog
+      .getByRole('button', { name: '关闭', exact: true })
+      .first()
+      .click();
+    await input.waitFor();
+    assert.equal(new URL(page.url()).pathname, path);
+    assert.equal(await input.inputValue(), query);
+  }
+  await page.keyboard.press('Escape');
+  await idle();
   const group = async (from, to, count) => {
     await click(from);
     await press(to);
