@@ -2,11 +2,11 @@ import { clsx } from 'clsx';
 import {
   floorLabelClasses,
   floorUnitsClasses,
-  walkFloorStyle,
 } from '../../components/business/styles';
 
-import { surfaceClasses } from '../../components/ui/styles';
+import { flatButtonClasses, surfaceClasses } from '../../components/ui/styles';
 
+import { floorName } from './roomSelection';
 import { type Candidate } from './viewing';
 
 /** 宽屏工作区并排展示楼层，选择面板保留单列。 */
@@ -36,7 +36,9 @@ export function RentalMatrix<T extends Candidate>({
             expanded
               ? 'tw:max-desktop:not-first:mt-sm tw:min-w-0'
               : 'tw:not-first:mt-sm tw:min-w-0',
-            walkFloorStyle,
+            flatButtonClasses,
+            'tw:grid tw:gap-sm tw:items-start',
+            'tw:grid-cols-[--spacing(10)_minmax(0,1fr)]',
           )}
           key={f}
         >
@@ -46,7 +48,7 @@ export function RentalMatrix<T extends Candidate>({
               expanded && 'tw:desktop:leading-18',
             )}
           >
-            {f === '其他' ? f : f + 'F'}
+            {floorName(f)}
           </small>
           <div
             className={clsx(

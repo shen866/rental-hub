@@ -13,6 +13,7 @@ import {
   shiftDay,
   useDrawerBusy,
 } from '../../../components/ui';
+import { SelectedRoom } from '../SelectedRoom';
 import { read } from '../../../lib/read';
 import {
   localTime,
@@ -24,6 +25,7 @@ import {
 /** 安排或调整带看，展示同房间的其他预约。 */
 export function VisitForm({
   room,
+  changeRoom,
   profile,
   visits = [],
   visit,
@@ -32,7 +34,7 @@ export function VisitForm({
 }: Pick<
   ProspectProps,
   'room' | 'profile' | 'visits' | 'visit' | 'today' | 'finish'
->) {
+> & { changeRoom?: () => void }) {
   const { scope } = useScope();
   const { title } = useProspectRoom(room, profile);
   const free = room.days[0].signing === 'DIRECT';
@@ -65,10 +67,8 @@ export function VisitForm({
           save.mutate(new FormData(e.currentTarget));
         }}
       >
-        <Note>
-          {title}
-          {!free && ' · 在租，请与在租租客确认时间。'}
-        </Note>
+        <SelectedRoom change={changeRoom} title={title} profile={profile} />
+        {!free && <Note>在租，请与在租租客确认时间。</Note>}
         {!!others.length && (
           <Note>
             已约时段 ·{' '}

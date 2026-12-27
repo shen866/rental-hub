@@ -1,3 +1,4 @@
+import { roomCaption } from './roomSelection';
 import { Grid, Tag, StickyGroup } from '../../components/ui';
 import { LeaseCard } from './LeaseCard';
 import type { ProspectRow } from './prospect/prospectData';
@@ -36,10 +37,10 @@ export function RecruitSchedule({
                 {group.map(({ row, u, person, date, time }) => (
                   <LeaseCard
                     key={u.id + person.id}
-                    title={u.apartment + ' · ' + u.no}
+                    title={roomCaption(u.apartment, u.room)}
                     person={person.contactName}
                     term={date + ' ' + time}
-                    rent={u.price}
+                    rent={u.rent == null ? undefined : u.price}
                     tag={
                       <Tag compact tone={visit ? 'info' : 'purple'}>
                         {visit ? '待带看' : '已预订'}

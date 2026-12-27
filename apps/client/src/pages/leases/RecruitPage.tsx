@@ -1,3 +1,5 @@
+import { roomCaption } from './roomSelection';
+import { clsx } from 'clsx';
 import { useDirectoryReturn } from '../../hooks/useDirectoryReturn';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -10,7 +12,6 @@ import {
   Drawer,
   ListRow,
   LoadingState,
-  Steps,
   type StepDefinition,
   useSuccess,
 } from '../../components/ui';
@@ -20,10 +21,9 @@ import type { ProspectTarget, ProspectRow } from './prospect/prospectData';
 import { ProspectTask } from './prospect/ProspectTask';
 import { taskTitles } from './prospect/prospectViews';
 import { RecruitView, type RecruitTab } from './RecruitView';
-import { RentalPicker } from './RentalPicker';
+import { RecruitRooms, type RoomSelection } from './RecruitRooms';
 import { signingSteps } from './signingTerms';
-import SignLease, { signDrawerClasses, signFooterClasses } from './SignLease';
-import { ViewingPicker } from './ViewingPicker';
+import SignLease, { signDrawerClasses } from './SignLease';
 import { useRecruitment } from './useRecruitment';
 import { availableForViewing, buildSchedule } from './recruitmentRules';
 import { RecruitSchedule } from './RecruitSchedule';
@@ -68,6 +68,7 @@ export default function RecruitPage({
     intent === 'visits' || intent === 'bookings' ? intent : 'available',
   );
   const [byApt, setByApartment] = useState(false);
+  const [previous, remember] = useState<RoomSelection>();
   const [trail, setTrail] = useState<Entry[]>(() =>
     intents[intent] ? [{ tab: intents[intent] }] : [],
   );
@@ -107,6 +108,7 @@ export default function RecruitPage({
   const push = (tab: Entry['tab'], row?: ProspectRow) =>
     setTrail((t) => [...t, { tab, row }]);
   const close = () => {
+    remember(undefined);
     setTrail([]);
     if (task?.view === 'sign') task.close();
     else if (intents[intent] && returnToDirectory) returnToDirectory();
@@ -138,23 +140,6 @@ export default function RecruitPage({
       : current?.tab === 'newBooking'
         ? 'reserve'
         : 'sign';
-  /** 打开选房面板时才计算可办理的候选集合。 */
-  function roomSelection(tab: Entry['tab']) {
-    return {
-      today,
-      selected: [],
-      items: pool.filter(
-        (u) =>
-          can(u.apartmentId, 'lease:manage') &&
-          (picker === 'visit' || u.vacant),
-      ),
-      onSelect: ([id]: string[]) =>
-        push(
-          tab,
-          pool.find((r) => r.id === id),
-        ),
-    };
-  }
   const requested = new URLSearchParams(location.search).get('room');
   const row: ProspectRow | undefined =
     current?.row ??
@@ -195,7 +180,7 @@ export default function RecruitPage({
                   <ListRow
                     key={u.id + person.id}
                     icon={visit ? 'Visit' : 'Book'}
-                    title={u.apartment + ' · ' + u.no}
+                    title={roomCaption(u.apartment, u.room)}
                     description={person.contactName + ' · ' + date + ' ' + time}
                     tail={visit ? '带看' : '预订'}
                     onClick={() => openProspect(row)}
@@ -208,16 +193,10 @@ export default function RecruitPage({
       ) : (
         <>
           <RecruitView
-            today={today}
             tab={tab}
             select={selectTab}
             pool={pool}
-            pick={(id) =>
-              push(
-                'viewingRoom',
-                pool.find((r) => r.id === id),
-              )
-            }
+            pick={(unit) => push('viewingRoom', unit)}
             sign={manage ? () => push('directSign') : undefined}
             schedule={
               <RecruitSchedule
@@ -263,12 +242,10 @@ export default function RecruitPage({
           />
         ) : (
           <TaskDrawer
-            className={signing ? signDrawerClasses : undefined}
-            footerClassName={signing ? signFooterClasses : undefined}
-            footer={
-              signing &&
-              manage && <small>仅显示可签约房间，点选后填写租客信息。</small>
-            }
+            className={clsx(
+              signing && signDrawerClasses,
+              !row && 'tw:short:max-h-dvh',
+            )}
             title={taskTitles[current.tab]}
             grouped={
               signing ||
@@ -281,25 +258,39 @@ export default function RecruitPage({
               task || trail.length > 1 ? back : signing ? close : undefined
             }
             progress={
-              labels && manage
-                ? { steps: labels, current: row ? 1 : 0 }
-                : undefined
+              signing && manage
+                ? { steps: signingSteps, current: 0 }
+                : labels && manage
+                  ? { steps: labels, current: row ? 1 : 0 }
+                  : undefined
             }
           >
-            {signing && manage && <Steps items={signingSteps} current={0} />}
             {!manage && !row ? (
               <Notice message="当前公寓范围仅可查看房源，安排带看、预订和签约需要租约管理权限。" />
             ) : !row ? (
-              picker === 'visit' ? (
-                <ViewingPicker {...roomSelection(current.tab)} />
-              ) : (
-                <RentalPicker key={picker} {...roomSelection(current.tab)} />
-              )
+              <RecruitRooms
+                mode={picker}
+                previous={previous}
+                items={pool.filter(
+                  (u) =>
+                    can(u.apartmentId, 'lease:manage') &&
+                    (picker === 'visit' || u.vacant),
+                )}
+                pick={(unit, value) => {
+                  remember(value);
+                  push(current.tab, unit);
+                }}
+              />
             ) : (
               current.tab !== 'directSign' &&
               current.tab !== 'bookingSign' && (
                 <ProspectTask
                   view={current.tab}
+                  changeRoom={
+                    trail.at(-2)?.tab === current.tab && !trail.at(-2)?.row
+                      ? back
+                      : undefined
+                  }
                   key={current.tab}
                   {...row}
                   today={today}

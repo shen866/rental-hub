@@ -6,6 +6,7 @@ import styles from './RentalCell.module.css';
 /** 可带看矩阵区分空置和计划退租的日期。 */
 export function RentalCell({
   r,
+  selected,
   open,
 }: {
   r: {
@@ -15,11 +16,13 @@ export function RentalCell({
     checkout?: string;
     expires?: string;
   };
+  selected: boolean;
   open: () => void;
 }) {
   return (
     <Button
       appearance="plain"
+      aria-pressed={selected}
       className={clsx(
         floorButtonClasses,
         styles.room,
@@ -34,7 +37,8 @@ export function RentalCell({
       <span className="tw:text-micro tw:tabular-nums">{r.price}</span>
       {!r.vacant && (
         <span className={clsx(styles.expiry, 'tw:text-fine tw:tabular-nums')}>
-          {(r.checkout ?? r.expires)?.slice(5)} {r.checkout ? '退房' : '到期'}
+          {(r.checkout ?? r.expires)?.slice(5, 10)}{' '}
+          {r.checkout ? '退房' : '到期'}
         </span>
       )}
     </Button>

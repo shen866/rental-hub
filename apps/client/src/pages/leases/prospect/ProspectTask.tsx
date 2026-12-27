@@ -13,6 +13,7 @@ export type ProspectView = Exclude<
 >;
 export function ProspectTask({
   view,
+  changeRoom,
   room,
   profile,
   visit,
@@ -22,7 +23,7 @@ export function ProspectTask({
   go,
   finish,
   close,
-}: ProspectProps & { view: ProspectView }) {
+}: ProspectProps & { view: ProspectView; changeRoom?: () => void }) {
   switch (view) {
     case 'viewingRoom':
       return (
@@ -42,6 +43,7 @@ export function ProspectTask({
     case 'editVisit':
       return (
         <VisitForm
+          changeRoom={changeRoom}
           room={room}
           profile={profile}
           visits={visits}
@@ -67,6 +69,7 @@ export function ProspectTask({
     case 'editBooking':
       return (
         <BookingForm
+          changeRoom={changeRoom}
           room={room}
           profile={profile}
           booking={booking}

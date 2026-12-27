@@ -10,9 +10,10 @@ export function toggle(values: string[], value: string) {
 export function usePickerSearch<T extends PickerItem>(
   items: T[],
   initialQuery = '',
+  initialApartment = '',
 ) {
   const [query, search] = useState(initialQuery);
-  const [requested, choose] = useState('');
+  const [requested, choose] = useState(initialApartment);
   const apt = items.some((r) => r.apartmentId === requested) ? requested : '';
   const body = useRef<HTMLDivElement>(null);
   const scoped = items.filter((r) => !apt || r.apartmentId === apt);

@@ -45,7 +45,7 @@ export function recruitUnit(
     profile,
     apartmentId: id,
     apartment,
-    floor: String(room.floor ?? '其他'),
+    floor: String(room.floor ?? '未分层'),
     planned,
     vacant,
     checkout,

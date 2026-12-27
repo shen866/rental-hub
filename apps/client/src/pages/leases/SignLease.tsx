@@ -36,11 +36,11 @@ import {
   TextInput,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { roomSpec } from '../rooms/roomFacts';
 import { MonthlyFees } from './MonthlyFees';
 import { SignBody } from './SignBody';
 import { signingSteps, termEnd } from './signingTerms';
-import { SignRoom } from './SignRoom';
+import { roomCaption } from './roomSelection';
+import { SelectedRoom } from './SelectedRoom';
 
 /** 以选中房间所属公寓签约。核对阶段固定提交快照，保留表单供返回修改。 */
 export default function SignLease({
@@ -65,6 +65,10 @@ export default function SignLease({
   onSigned: () => void;
 }) {
   const { scope, can, label } = useScope();
+  const selectedRoom = roomCaption(
+    label(room.apartmentId, room.apartmentName),
+    room,
+  );
   const [cycle, setCycle] = useState<CreateLeaseDto['rentCycle']>('MONTHLY');
   const periods = { MONTHLY: '月付', QUARTERLY: '季付', YEARLY: '年付' };
   const months = { MONTHLY: 1, QUARTERLY: 3, YEARLY: 12 }[cycle];
@@ -273,13 +277,9 @@ export default function SignLease({
             onSubmit={review}
           >
             <SignBody ref={scroll}>
-              <SignRoom
-                title={
-                  label(room.apartmentId, room.apartmentName) +
-                  ' · ' +
-                  room.roomNo
-                }
-                description={roomSpec(detail.data)}
+              <SelectedRoom
+                title={selectedRoom}
+                profile={detail.data}
                 change={canChangeRoom ? onBack : undefined}
               />
               <FieldStack hidden={fees}>
@@ -417,6 +417,7 @@ export default function SignLease({
           </FormStack>
           {draft && (
             <SignBody>
+              <SelectedRoom title={selectedRoom} profile={detail.data} />
               <Card as="section" stack>
                 <h3>
                   {draft.tenant.name} · {draft.tenant.phone}

@@ -1,19 +1,8 @@
 import { clsx } from 'clsx';
 import { useState, type ReactNode } from 'react';
-import { RoomStatusTag } from '../../components/business';
-import {
-  Button,
-  Segments,
-  Tag,
-  StickyGroup,
-  StickyToolbar,
-} from '../../components/ui';
-import { FilterTrigger } from './FilterTrigger';
-import { RentalMatrix } from './RentalMatrix';
-import { ViewingFilter } from './ViewingFilter';
-import { initial, matchesViewing, type Candidate } from './viewing';
-import { RentalCell } from './RentalCell';
-
+import { Button, Segments, StickyToolbar } from '../../components/ui';
+import { RecruitRooms, type RoomSelection } from './RecruitRooms';
+import type { RecruitUnit } from './recruitmentRules';
 export type RecruitTab = 'available' | 'visits' | 'bookings';
 const tabs: { value: RecruitTab; label: string }[] = [
   { value: 'available', label: '可带看' },
@@ -23,33 +12,20 @@ const tabs: { value: RecruitTab; label: string }[] = [
 /** 统一可带看房间矩阵、状态统计和多条件筛选。 */
 export function RecruitView({
   pool,
-  today,
   tab,
   select,
   sign,
   pick,
   schedule,
 }: {
-  pool: (Candidate & { vacant: boolean; price: string })[];
-  today: string;
+  pool: RecruitUnit[];
   tab: RecruitTab;
   select: (tab: RecruitTab) => void;
   sign?: () => void;
-  pick: (id: string) => void;
+  pick: (unit: RecruitUnit) => void;
   schedule: ReactNode;
 }) {
-  const [filtering, edit] = useState(false);
-  const [filter, setFilter] = useState(initial);
-  const units = pool.filter((r) => matchesViewing(r, filter, today));
-  const count = [
-    filter.status !== '全部',
-    filter.floor.length,
-    filter.layout.length,
-    filter.direction.length,
-    filter.rent.some(Boolean),
-    filter.area.some(Boolean),
-  ].filter(Boolean).length;
-  const free = units.filter((r) => r.vacant).length;
+  const [last, setLast] = useState<RoomSelection>();
   return (
     <>
       <StickyToolbar
@@ -78,53 +54,18 @@ export function RecruitView({
           </Button>
         )}
       </StickyToolbar>
-      {tab !== 'available' ? (
-        schedule
-      ) : (
-        <>
-          <div className="tw:gap-md tw:min-h-hit tw:flex tw:items-center tw:justify-between">
-            <div className="tw:flex tw:gap-md tw:text-caption tw:flex-wrap tw:max-compact:gap-1.5 tw:max-compact:text-micro">
-              <RoomStatusTag tone="vacant">
-                可出租 <b>{free}</b> 间
-              </RoomStatusTag>
-              <Tag tone="purple">
-                即将退租 <b>{units.length - free}</b> 间
-              </Tag>
-            </div>
-            <FilterTrigger count={count} open={() => edit(true)} />
-          </div>
-          {Array.from(
-            Map.groupBy(units, (r) => r.apartmentId),
-            ([id, rows]) => (
-              <StickyGroup
-                headingClassName="tw:[--group-top:var(--viewbar-height)]"
-                key={id}
-                title={rows[0].apartment}
-                count={rows.length + ' 间'}
-              >
-                <div className="tw:mb-card-gap tw:min-w-0">
-                  <RentalMatrix
-                    expanded
-                    groups={Array.from(Map.groupBy(rows, (r) => r.floor))}
-                    cell={(r) => (
-                      <RentalCell key={r.id} r={r} open={() => pick(r.id)} />
-                    )}
-                  />
-                </div>
-              </StickyGroup>
-            ),
-          )}
-          {filtering && (
-            <ViewingFilter
-              today={today}
-              criteria={filter}
-              items={pool}
-              apply={setFilter}
-              close={() => edit(false)}
-            />
-          )}
-        </>
-      )}
+      <div hidden={tab !== 'available'}>
+        <RecruitRooms
+          mode="browse"
+          items={pool}
+          previous={last}
+          pick={(unit, value) => {
+            setLast(value);
+            pick(unit);
+          }}
+        />
+      </div>
+      {tab !== 'available' && schedule}
     </>
   );
 }

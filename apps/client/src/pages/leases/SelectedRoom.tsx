@@ -1,15 +1,18 @@
 import { clsx } from 'clsx';
-import { type ReactNode } from 'react';
+
+import type { Room } from '@rental-hub/api-client';
+import { money } from '../../lib/money';
+import { roomSpec } from '../rooms/roomFacts';
 import { Button, Card } from '../../components/ui';
 
 /** 从选房流程进入时允许更换房间，预订和房间详情绑定原房间。 */
-export function SignRoom({
+export function SelectedRoom({
   title,
-  description,
+  profile,
   change,
 }: {
   title: string;
-  description: ReactNode;
+  profile?: Room;
   change?: () => void;
 }) {
   return (
@@ -21,10 +24,19 @@ export function SignRoom({
     >
       <div className="tw:grow tw:wrap-anywhere">
         <b>{title}</b>
-        <small className="tw:block">{description}</small>
+        <small className="tw:block">
+          {[
+            roomSpec(profile),
+            profile?.targetRent == null
+              ? '待定价'
+              : '挂牌月租 ' + money(profile.targetRent),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </small>
       </div>
       {change && (
-        <Button appearance="link" onClick={change}>
+        <Button type="button" appearance="link" onClick={change}>
           更换房间
         </Button>
       )}

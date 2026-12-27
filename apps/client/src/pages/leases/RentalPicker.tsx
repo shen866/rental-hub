@@ -1,5 +1,5 @@
 import { Picker, type PickerProps } from '../../components/business';
-/** 签约、预订和换房按楼层查找房间，换房不显示缺失的参考价。 */
+/** 换房按楼层查找房间，不显示缺失的参考价。 */
 export function RentalPicker({
   onSelect,
   ...props

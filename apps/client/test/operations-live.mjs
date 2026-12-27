@@ -76,6 +76,15 @@ async function prepare(d) {
     .waitFor();
   await idle();
   await go('/recruit?view=sign');
+  const search = dialog.getByPlaceholder('搜房号');
+  await search.fill('101');
+  await press('101');
+  await press('更换房间');
+  assert.equal(await search.inputValue(), '101');
+  await dialog
+    .locator('button[aria-pressed=true]')
+    .filter({ hasText: '101' })
+    .waitFor();
   await press('101');
   await fill({ name: '测试租客', phone: '13900004002' });
   await press('下一步');

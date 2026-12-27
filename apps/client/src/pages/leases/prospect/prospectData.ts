@@ -5,6 +5,7 @@ import {
   type VisitDto,
   type WorkspaceRoomDto,
 } from '@rental-hub/api-client';
+import { roomCaption } from '../roomSelection';
 import { useScope } from '../../../auth/useScope';
 import type { Action } from '../../../components/ui';
 import { money } from '../../../lib/money';
@@ -53,13 +54,13 @@ export function prospectAction(
 /** 招租入口共用同一房间标识、户型和挂牌价格。 */
 export function useProspectRoom(room: WorkspaceRoomDto, profile?: Room) {
   const { label } = useScope();
-  const { apartmentId: id, roomNo } = room;
+  const { apartmentId: id } = room;
   const roomDescription = [
     roomLayout(profile) || '户型待补充',
     profile?.area == null ? '面积待补充' : profile.area + '㎡',
     profile?.direction ? '朝' + profile.direction : '朝向待补充',
   ].join(' · ');
-  const title = label(id, room.apartmentName) + ' · ' + roomNo;
+  const title = roomCaption(label(id, room.apartmentName), room);
   const rent =
     profile?.targetRent == null ? '待定价' : money(profile.targetRent);
 

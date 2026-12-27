@@ -1,3 +1,8 @@
+import {
+  compareFloors,
+  roomCaption,
+} from '../src/pages/leases/roomSelection.ts';
+import { initial, matchesViewing } from '../src/pages/leases/viewing.ts';
 import { quickAccess } from '../src/pages/dashboard/quickAccess.ts';
 import { contractExpiry } from '../src/pages/master-leases/contractExpiry.ts';
 import { expenseAmount } from '../src/pages/expenses/expenseSummary.ts';
@@ -257,4 +262,30 @@ test('工作台不跨公寓合并查看与办理权限', () => {
   );
   for (const key of ['collect', 'meter', 'expenses', 'sign'])
     assert.equal(access[key], false);
+});
+
+test('选房按数值倒序排楼层，未分层始终在末尾，同房号回显所属公寓', () => {
+  assert.deepEqual(['未分层', '2', '-1', '10', '0'].sort(compareFloors), [
+    '10',
+    '2',
+    '0',
+    '-1',
+    '未分层',
+  ]);
+  assert.equal(
+    roomCaption('青松', { floor: null, roomNo: '102' }),
+    '青松 · 未分层 · 102',
+  );
+  assert.equal(
+    roomCaption('云杉', { floor: 1, roomNo: '102' }),
+    '云杉 · 1 层 · 102',
+  );
+});
+test('带看状态与房源一致，租金范围包含边界并排除缺少报价的房间', () => {
+  const filter = { ...initial, status: '即将退租', rent: ['1500', '2000'] };
+  assert.equal(matchesViewing({ planned: true, rent: 1500 }, filter), true);
+  assert.equal(matchesViewing({ planned: true, rent: 2000 }, filter), true);
+  assert.equal(matchesViewing({ planned: true, rent: 2100 }, filter), false);
+  assert.equal(matchesViewing({ planned: false, rent: 1800 }, filter), false);
+  assert.equal(matchesViewing({ planned: true }, filter), false);
 });

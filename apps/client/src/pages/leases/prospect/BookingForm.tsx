@@ -26,14 +26,14 @@ import {
 } from '../../../components/ui';
 import { money } from '../../../lib/money';
 import { read } from '../../../lib/read';
-import { roomSpec } from '../../rooms/roomFacts';
-import { InfoPanel } from '../InfoPanel';
+import { SelectedRoom } from '../SelectedRoom';
 import { RoomBrief } from '../RoomBrief';
 import { type ProspectProps, useProspectRoom } from './prospectData';
 
 /** 新增预订需核对定金，修改时使用原预订版本。 */
 export function BookingForm({
   room,
+  changeRoom,
   profile,
   booking,
   visit,
@@ -42,7 +42,7 @@ export function BookingForm({
 }: Pick<
   ProspectProps,
   'room' | 'profile' | 'booking' | 'visit' | 'today' | 'finish'
->) {
+> & { changeRoom?: () => void }) {
   const { scope, can } = useScope();
   const { roomId, apartmentId: id } = room;
   const { title, roomDescription, rent } = useProspectRoom(room, profile);
@@ -99,11 +99,7 @@ export function BookingForm({
           else save.mutate(data);
         }}
       >
-        <InfoPanel>
-          <h3>{title}</h3>
-          <Info label="房型">{roomSpec(profile)}</Info>
-          <Info label="挂牌月租">{rent}</Info>
-        </InfoPanel>
+        <SelectedRoom change={changeRoom} title={title} profile={profile} />
         <ContactFields
           label="联系人"
           name={person?.contactName}
