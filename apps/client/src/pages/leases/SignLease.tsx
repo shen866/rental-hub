@@ -1,3 +1,4 @@
+import type { RoomReselection } from './useRecruitSelection';
 import { read } from '../../lib/read';
 import { clsx } from 'clsx';
 import {
@@ -49,7 +50,8 @@ export default function SignLease({
   onSigned,
   onClose,
   onBack,
-  canChangeRoom,
+  reselect,
+  onEdit,
   booking,
   contact,
   visitId,
@@ -57,7 +59,8 @@ export default function SignLease({
   room: WorkspaceRoomDto;
   onClose: () => void;
   onBack: () => void;
-  canChangeRoom?: boolean;
+  reselect?: RoomReselection;
+  onEdit: () => void;
   booking?: Booking;
   visitId?: string;
   contact?: Pick<Booking, 'contactName' | 'phone'>;
@@ -212,11 +215,15 @@ export default function SignLease({
       bodyClassName="tw:flex tw:flex-col tw:flex-1"
       title="创建租约"
       className={signDrawerClasses}
+      headerExtra={
+        <Steps items={signingSteps} current={reselect?.picker ? 0 : step} />
+      }
       footerClassName={signFooterClasses}
       grouped
-      onBack={previous}
+      onBack={reselect?.picker ? onBack : previous}
       onClose={onClose}
       footer={
+        !reselect?.picker &&
         !detail.isLoading &&
         (draft ? (
           <>
@@ -264,7 +271,7 @@ export default function SignLease({
         ))
       }
     >
-      <Steps items={signingSteps} current={step} />
+      {reselect?.picker}
       {detail.isLoading ? (
         <small role="status">正在读取房间报价…</small>
       ) : (
@@ -272,7 +279,9 @@ export default function SignLease({
           <FormStack
             id={formId}
             onValidityChange={setValid}
-            hidden={!!draft}
+            onEdit={onEdit}
+            onChange={reselect?.update}
+            hidden={!!draft || !!reselect?.picker}
             className="tw:flex tw:flex-col tw:min-h-0 tw:flex-1 tw:when-hidden:hidden"
             onSubmit={review}
           >
@@ -280,15 +289,17 @@ export default function SignLease({
               <SelectedRoom
                 title={selectedRoom}
                 profile={detail.data}
-                change={canChangeRoom ? onBack : undefined}
+                change={reselect?.change}
               />
               <FieldStack hidden={fees}>
                 <Card as="section" stack>
                   <h3>租客信息</h3>
                   <ContactFields
                     label="租客姓名"
-                    name={contact?.contactName}
-                    phone={contact?.phone}
+                    name={
+                      contact?.contactName ?? reselect?.contact?.contactName
+                    }
+                    phone={contact?.phone ?? reselect?.contact?.phone}
                     maxLength={32}
                     pattern="1[3-9][0-9]{9}"
                   />
@@ -381,9 +392,10 @@ export default function SignLease({
                     amountField: 'amount-' + key,
                   }))}
                   options={types.data ?? []}
-                  remove={(key) =>
-                    changeExtras(extras.filter((v) => v !== key))
-                  }
+                  remove={(key) => {
+                    onEdit();
+                    changeExtras(extras.filter((v) => v !== key));
+                  }}
                   hint="合同内附加费按月填写，选择月度费用后带入默认单价，可修改金额。"
                 >
                   <OperationError error={types.error} />
@@ -394,9 +406,10 @@ export default function SignLease({
                       !types.data?.length ||
                       extras.length >= Math.min(20, types.data.length)
                     }
-                    onClick={() =>
-                      changeExtras([...extras, crypto.randomUUID()])
-                    }
+                    onClick={() => {
+                      onEdit();
+                      changeExtras([...extras, crypto.randomUUID()]);
+                    }}
                   >
                     添加费用
                   </Button>

@@ -1,3 +1,4 @@
+import { useTaskDraft } from '../../components/business/useTaskDraft';
 import { roomsControllerListOptions } from '@rental-hub/api-client';
 import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -16,6 +17,7 @@ export function OrderPicker({
   done: (id: string) => void;
 }) {
   const { scope, label, can, refresh } = useScope();
+  const draft = useTaskDraft();
   const [ids, select] = useState<string[]>([]);
   const [draftApartment, setDraftApartment] = useState<string>();
   const [next, proceed] = useState(false);
@@ -60,7 +62,7 @@ export function OrderPicker({
         ],
         current: writing ? 1 : 0,
       }}
-      onClose={close}
+      onClose={() => draft.leave(close)}
       onBack={writing ? () => proceed(false) : undefined}
     >
       {queries.some((q) => q.error) && (
@@ -71,6 +73,7 @@ export function OrderPicker({
       )}
       {draftApartment && (
         <NewOrder
+          onEdit={draft.edit}
           key={draftApartment}
           hidden={!writing}
           id={draftApartment}
@@ -108,8 +111,18 @@ export function OrderPicker({
             <Button
               disabled={!chosen.length || chosen.length !== ids.length}
               onClick={() => {
-                setDraftApartment(apt.apartmentId);
-                proceed(true);
+                const open = () => {
+                  setDraftApartment(apt.apartmentId);
+                  proceed(true);
+                };
+                if (draftApartment && draftApartment !== apt.apartmentId)
+                  draft.discard(
+                    open,
+                    '切换公寓？',
+                    '将清空原公寓的工单内容，请为新公寓重新填写。',
+                    '切换公寓',
+                  );
+                else open();
               }}
             >
               下一步

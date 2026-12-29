@@ -11,11 +11,13 @@ export function PaymentMethodField({
   name = 'method',
   options = allMethods,
   defaultValue,
+  onChange,
 }: {
   label?: string;
   name?: string;
   options?: readonly PaymentMethod[];
   defaultValue?: PaymentMethod;
+  onChange?: (method: PaymentMethod) => void;
 }) {
   const choices = options.map((value) => ({ value, label: methods[value] }));
   return (
@@ -23,6 +25,9 @@ export function PaymentMethodField({
       <Choice
         label={label}
         name={name}
+        onChange={(method) => {
+          if (isPaymentMethod(method)) onChange?.(method);
+        }}
         required
         defaultValue={defaultValue ?? ''}
         options={

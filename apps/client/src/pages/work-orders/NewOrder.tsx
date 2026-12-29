@@ -13,9 +13,11 @@ export function NewOrder({
   done,
   rooms,
   hidden,
+  onEdit,
 }: {
   id: string;
   hidden?: boolean;
+  onEdit: () => void;
   done: () => void;
   rooms: { roomId: string; roomNo: string }[];
 }) {
@@ -24,6 +26,7 @@ export function NewOrder({
       id={id}
       title="提交工单"
       hidden={hidden}
+      onChange={onEdit}
       disabled={!rooms.length}
       done={done}
       run={(f, r) =>
@@ -58,7 +61,6 @@ export function NewOrder({
           label="预计完工日"
           name="date"
           required
-
           defaultValue={today()}
         />
       </FormItem>

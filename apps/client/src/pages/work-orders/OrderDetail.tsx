@@ -1,3 +1,4 @@
+import { useTaskDraft } from '../../components/business/useTaskDraft';
 import {
   workOrdersControllerRemove,
   workOrderStatusLabels,
@@ -42,6 +43,7 @@ export function OrderDetail({
 }) {
   const { can, label } = useScope();
   const [view, set] = useState<View>(historyOnly ? 'history' : 'detail');
+  const draft = useTaskDraft(view);
   const back = () => set('detail');
   const subject = roomNumbers(o) + ' · ' + o.description;
   const manage = can(id, 'work_order:manage') && o.status !== 'COMPLETED';
@@ -73,13 +75,19 @@ export function OrderDetail({
   const task = actions.find((a) => a.id === view);
   if (task && !historyOnly)
     return (
-      <Drawer key={view} title={task.label} onBack={back} onClose={close}>
+      <Drawer
+        key={view}
+        title={task.label}
+        onBack={() => draft.leave(back)}
+        onClose={() => draft.leave(close)}
+      >
         <div className="tw:grid tw:gap-md tw:wrap-anywhere">
           <div className="tw:text-caption tw:text-secondary">
             {label(id)} · {subject}
           </div>
           {view === 'assign' && (
             <AssignOrder
+              onEdit={draft.edit}
               id={id}
               orderId={o.id}
               assigneeId={o.assigneeId ?? null}
@@ -87,7 +95,12 @@ export function OrderDetail({
             />
           )}
           {view === 'complete' && (
-            <CompleteOrder id={id} orderId={o.id} close={back} />
+            <CompleteOrder
+              onEdit={draft.edit}
+              id={id}
+              orderId={o.id}
+              close={back}
+            />
           )}
           {view === 'accept' && (
             <>

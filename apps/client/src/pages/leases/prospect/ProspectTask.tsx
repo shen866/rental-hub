@@ -1,3 +1,5 @@
+import type { RoomReselection } from '../useRecruitSelection';
+import type { useTaskDraft } from '../../../components/business/useTaskDraft';
 import type { ProspectProps, ProspectTarget } from './prospectData';
 import { BookingDetails } from './BookingDetails';
 import { BookingForm } from './BookingForm';
@@ -13,7 +15,8 @@ export type ProspectView = Exclude<
 >;
 export function ProspectTask({
   view,
-  changeRoom,
+  reselect,
+  draft,
   room,
   profile,
   visit,
@@ -23,7 +26,11 @@ export function ProspectTask({
   go,
   finish,
   close,
-}: ProspectProps & { view: ProspectView; changeRoom?: () => void }) {
+}: ProspectProps & {
+  view: ProspectView;
+  reselect?: RoomReselection;
+  draft: ReturnType<typeof useTaskDraft>;
+}) {
   switch (view) {
     case 'viewingRoom':
       return (
@@ -43,7 +50,8 @@ export function ProspectTask({
     case 'editVisit':
       return (
         <VisitForm
-          changeRoom={changeRoom}
+          reselect={reselect}
+          onEdit={draft.edit}
           room={room}
           profile={profile}
           visits={visits}
@@ -53,7 +61,14 @@ export function ProspectTask({
         />
       );
     case 'followUp':
-      return <VisitFollowUp room={room} visit={visit} finish={finish} />;
+      return (
+        <VisitFollowUp
+          onEdit={draft.edit}
+          room={room}
+          visit={visit}
+          finish={finish}
+        />
+      );
     case 'bookingDetails':
       return (
         <BookingDetails
@@ -69,7 +84,8 @@ export function ProspectTask({
     case 'editBooking':
       return (
         <BookingForm
-          changeRoom={changeRoom}
+          reselect={reselect}
+          taskDraft={draft}
           room={room}
           profile={profile}
           booking={booking}

@@ -1,3 +1,4 @@
+import type { RoomReselection } from '../useRecruitSelection';
 import { visitsControllerCreate } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
 import { ContactFields } from '../../../components/business/ContactFields';
@@ -25,7 +26,8 @@ import {
 /** 安排或调整带看，展示同房间的其他预约。 */
 export function VisitForm({
   room,
-  changeRoom,
+  reselect,
+  onEdit,
   profile,
   visits = [],
   visit,
@@ -34,7 +36,10 @@ export function VisitForm({
 }: Pick<
   ProspectProps,
   'room' | 'profile' | 'visits' | 'visit' | 'today' | 'finish'
-> & { changeRoom?: () => void }) {
+> & {
+  reselect?: RoomReselection;
+  onEdit: () => void;
+}) {
   const { scope } = useScope();
   const { title } = useProspectRoom(room, profile);
   const free = room.days[0].signing === 'DIRECT';
@@ -60,14 +65,22 @@ export function VisitForm({
   const others = visits.filter((v) => v.id !== visit?.id);
   return (
     <>
+      {reselect?.picker}
       <FormStack
+        onEdit={onEdit}
+        onChange={reselect?.update}
+        hidden={!!reselect?.picker}
         step
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate(new FormData(e.currentTarget));
         }}
       >
-        <SelectedRoom change={changeRoom} title={title} profile={profile} />
+        <SelectedRoom
+          change={reselect?.change}
+          title={title}
+          profile={profile}
+        />
         {!free && <Note>在租，请与在租租客确认时间。</Note>}
         {!!others.length && (
           <Note>
@@ -79,8 +92,8 @@ export function VisitForm({
         )}
         <ContactFields
           label="意向租客"
-          name={visit?.contactName}
-          phone={visit?.phone}
+          name={visit?.contactName ?? reselect?.contact?.contactName}
+          phone={visit?.phone ?? reselect?.contact?.phone}
         />
         <FormItem label="带看时间">
           <DateField
@@ -104,7 +117,7 @@ export function VisitForm({
           </Button>
         </DrawerFooter>
       </FormStack>
-      <OperationError error={save.error} />
+      {!reselect?.picker && <OperationError error={save.error} />}
     </>
   );
 }

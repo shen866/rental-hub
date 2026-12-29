@@ -1,3 +1,4 @@
+import { useTaskDraft } from '../../components/business/useTaskDraft';
 import { type LeasePanel } from '../leases/leasePanels';
 import type { VisitDto, WorkspaceRoomDto } from '@rental-hub/api-client';
 import { useQueryClient } from '@tanstack/react-query';
@@ -49,6 +50,12 @@ export default function RoomDetails({
         ? 'editRoom'
         : 'roomDetails',
   }));
+  const draft = useTaskDraft(task.kind === 'view' ? task.view : task.kind);
+  const exit = () => draft.leave(close);
+  function previous() {
+    if (draft.previous.current) return draft.previous.current();
+    draft.leave(back);
+  }
   const data = useRoomDetails(room, visitId);
   const back = initialEdit ? close : () => go('roomDetails');
   function go(name: RoomView, visit?: VisitDto) {
@@ -100,8 +107,9 @@ export default function RoomDetails({
         contact={booking ?? visit}
         booking={booking}
         visitId={visit?.id}
-        onClose={close}
-        onBack={back}
+        onEdit={draft.edit}
+        onClose={exit}
+        onBack={previous}
         onSigned={() => void finish('签约成功')}
       />
     );
@@ -124,6 +132,7 @@ export default function RoomDetails({
       case 'repair':
         return (
           <NewOrder
+            onEdit={draft.edit}
             id={room.apartmentId}
             rooms={[room]}
             done={() => void finish('已创建工单')}
@@ -148,6 +157,7 @@ export default function RoomDetails({
       default:
         return (
           <ProspectTask
+            draft={draft}
             key={name}
             view={name}
             room={room}
@@ -168,8 +178,8 @@ export default function RoomDetails({
       title={roomTitles[view]}
       grouped={view === 'roomDetails' || view === 'meterReading'}
       progress={view === 'newBooking' ? bookingProgress : undefined}
-      onClose={close}
-      onBack={view === 'roomDetails' ? undefined : back}
+      onClose={exit}
+      onBack={view === 'roomDetails' ? undefined : previous}
     >
       {failed && (
         <Notice

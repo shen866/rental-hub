@@ -1,4 +1,10 @@
-import { FormOwner, CheckStep, StepInvalid, Stepped } from './formControl';
+import {
+  FieldChange,
+  FormOwner,
+  CheckStep,
+  StepInvalid,
+  Stepped,
+} from './formControl';
 import {
   useCallback,
   useId,
@@ -24,12 +30,16 @@ import { stackClasses } from './layoutStyles';
 export function FormStack({
   className = stackClasses,
   step,
+  onEdit,
   onValidityChange,
   ...props
 }: ComponentProps<'form'> & {
   step?: boolean;
+  /** 同时跟踪原生输入和日期、选择等组合控件。 */
+  onEdit?: () => void;
   onValidityChange?: (valid: boolean) => void;
 }) {
+  const inherited = useContext(FieldChange);
   const stepped = useContext(Stepped);
   const active = stepped || step || !!onValidityChange;
   const form = useRef<HTMLFormElement>(null);
@@ -45,13 +55,17 @@ export function FormStack({
     if (active) check();
   });
   const id = props.id ?? generatedId;
-  const fields = (
+  const element = (
     <form
       className={className}
+      onChangeCapture={onEdit}
       {...props}
       id={id}
       ref={active ? form : props.ref}
     />
+  );
+  const fields = (
+    <FieldChange value={onEdit ?? inherited}>{element}</FieldChange>
   );
   return (
     <FormOwner value={props.hidden ? null : id}>

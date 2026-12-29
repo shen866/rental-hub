@@ -1,11 +1,14 @@
+import type { RoomReselection } from '../useRecruitSelection';
+import type { useTaskDraft } from '../../../components/business/useTaskDraft';
 import { paymentMethod } from '../../../components/business/payment';
 import {
   bookingsControllerChange,
   bookingsControllerReserve,
   pendingCash,
+  type PaymentMethod,
 } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { ContactFields } from '../../../components/business/ContactFields';
 import { useScope } from '../../../auth/useScope';
 import {
@@ -33,7 +36,8 @@ import { type ProspectProps, useProspectRoom } from './prospectData';
 /** 新增预订需核对定金，修改时使用原预订版本。 */
 export function BookingForm({
   room,
-  changeRoom,
+  reselect,
+  taskDraft,
   profile,
   booking,
   visit,
@@ -42,14 +46,27 @@ export function BookingForm({
 }: Pick<
   ProspectProps,
   'room' | 'profile' | 'booking' | 'visit' | 'today' | 'finish'
-> & { changeRoom?: () => void }) {
+> & {
+  reselect?: RoomReselection;
+  taskDraft: ReturnType<typeof useTaskDraft>;
+}) {
   const { scope, can } = useScope();
   const { roomId, apartmentId: id } = room;
   const { title, roomDescription, rent } = useProspectRoom(room, profile);
   const member = scope.apartments.find((a) => a.apartmentId === id);
   const [requestId] = useState(() => crypto.randomUUID());
   const [draft, review] = useState<FormData>();
+  const [method, setMethod] = useState<PaymentMethod>();
   const person = booking ?? visit;
+  const initial = person ?? reselect?.contact;
+  const { previous } = taskDraft;
+  useLayoutEffect(() => {
+    if (!draft) return;
+    previous.current = () => review(undefined);
+    return () => {
+      previous.current = null;
+    };
+  }, [draft, previous]);
   useDrawerStep(draft ? 'last' : undefined);
   const save = useMutation({
     mutationFn: async (f: FormData) => {
@@ -89,9 +106,12 @@ export function BookingForm({
   useDrawerBusy(save.isPending);
   return (
     <>
+      {reselect?.picker}
       <FormStack
+        onEdit={taskDraft.edit}
+        onChange={reselect?.update}
+        hidden={!!reselect?.picker || !!draft}
         step
-        hidden={!!draft}
         onSubmit={(e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
@@ -99,11 +119,15 @@ export function BookingForm({
           else save.mutate(data);
         }}
       >
-        <SelectedRoom change={changeRoom} title={title} profile={profile} />
+        <SelectedRoom
+          change={reselect?.change}
+          title={title}
+          profile={profile}
+        />
         <ContactFields
           label="联系人"
-          name={person?.contactName}
-          phone={person?.phone}
+          name={initial?.contactName}
+          phone={initial?.phone}
         />
         <FormItem label="预计入住">
           <DateField
@@ -120,6 +144,7 @@ export function BookingForm({
           <TextInput
             label="应收定金（元）"
             name="amount"
+            onChange={() => setMethod(undefined)}
             required
             type="number"
             min="0"
@@ -169,7 +194,11 @@ export function BookingForm({
             <Info label="应收定金">{money(Number(draft.get('amount')))}</Info>
           </div>
           {Number(draft.get('amount')) > 0 && (
-            <PaymentMethodField label="收款方式" />
+            <PaymentMethodField
+              label="收款方式"
+              defaultValue={method}
+              onChange={setMethod}
+            />
           )}
           <DrawerFooter>
             <Button
@@ -188,7 +217,7 @@ export function BookingForm({
           </DrawerFooter>
         </FormStack>
       )}
-      <OperationError error={save.error} />
+      {!reselect?.picker && <OperationError error={save.error} />}
     </>
   );
 }

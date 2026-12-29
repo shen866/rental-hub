@@ -10,11 +10,13 @@ import { useRead } from '../../auth/useRead';
 export function AssignOrder({
   id,
   close,
+  onEdit,
   orderId,
   assigneeId,
 }: {
   id: string;
   close: () => void;
+  onEdit: () => void;
   orderId: string;
   assigneeId: string | null;
 }) {
@@ -26,6 +28,7 @@ export function AssignOrder({
   return (
     <OperatingAction
       done={close}
+      onChange={onEdit}
       id={id}
       title="确认派工"
       run={(f, r) =>

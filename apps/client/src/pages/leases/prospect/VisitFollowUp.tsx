@@ -23,7 +23,8 @@ export function VisitFollowUp({
   room,
   visit,
   finish,
-}: Pick<ProspectProps, 'room' | 'visit' | 'finish'>) {
+  onEdit,
+}: Pick<ProspectProps, 'room' | 'visit' | 'finish'> & { onEdit: () => void }) {
   const { scope } = useScope();
   const { title } = useProspectRoom(room);
   const save = useMutation({
@@ -41,6 +42,7 @@ export function VisitFollowUp({
   return (
     <>
       <FormStack
+        onEdit={onEdit}
         step
         onSubmit={(e) => {
           e.preventDefault();

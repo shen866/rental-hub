@@ -26,6 +26,7 @@ export function OperatingAction({
 }: OperatingWrite &
   Pick<
     ActionProps,
+    | 'onChange'
     | 'inline'
     | 'hidden'
     | 'title'
@@ -54,7 +55,10 @@ export function OperatingAction({
       {...form}
       busy={write.isPending}
       onSubmit={write.mutate}
-      onChange={write.reset}
+      onChange={() => {
+        write.reset();
+        form.onChange?.();
+      }}
       error={<OperationError error={write.error} />}
     />
   );

@@ -34,6 +34,44 @@ async function sameRow(client, left, right) {
   );
 }
 
+async function checkRecruitDrafts(d) {
+  const { dialog, go, press, field } = d;
+  const back = () =>
+    dialog.getByRole('button', { name: '返回', exact: true }).click();
+  for (const view of ['visit', 'reserve']) {
+    await go('/recruit?view=' + view);
+    await press('101');
+    await d.fill({ name: '意向租客', phone: '13900004003' });
+    if (view === 'reserve') {
+      await d.fill({ amount: '200', note: '预订测试' });
+      await dialog
+        .getByRole('button', { name: '核对预订', exact: true })
+        .click();
+      await press('请选择实际方式');
+      await press('现金');
+      await back();
+      assert.equal(await field('amount').inputValue(), '200');
+    }
+    await back();
+    await press('101');
+    assert.equal(await field('name').inputValue(), '意向租客');
+    assert.equal(await field('phone').inputValue(), '13900004003');
+    if (view === 'reserve') {
+      assert.equal(await field('note').inputValue(), '预订测试');
+      await dialog
+        .getByRole('button', { name: '核对预订', exact: true })
+        .click();
+      assert.equal(
+        await dialog.locator('select[name=method]').inputValue(),
+        'CASH',
+      );
+    }
+    await dialog.getByRole('button', { name: '关闭', exact: true }).click();
+    await d.click('放弃草稿');
+    await dialog.waitFor({ state: 'hidden' });
+  }
+}
+
 /** 桌面完成拿房、新增房间和签约。 */
 async function prepare(d) {
   const { page, go, press, fill, click, idle, dialog } = d;
@@ -75,10 +113,13 @@ async function prepare(d) {
     .first()
     .waitFor();
   await idle();
+  if (process.env.TEST_ENTRY === 'leases') await checkRecruitDrafts(d);
   await go('/recruit?view=sign');
   const search = dialog.getByPlaceholder('搜房号');
   await search.fill('101');
   await press('101');
+  const tenant = { name: '测试租客', phone: '13900004002' };
+  await fill(tenant);
   await press('更换房间');
   assert.equal(await search.inputValue(), '101');
   await dialog
@@ -86,7 +127,8 @@ async function prepare(d) {
     .filter({ hasText: '101' })
     .waitFor();
   await press('101');
-  await fill({ name: '测试租客', phone: '13900004002' });
+  assert.equal(await d.field('name').inputValue(), tenant.name);
+  assert.equal(await d.field('phone').inputValue(), tenant.phone);
   await press('下一步');
   await fill({
     rent: '1800',
@@ -419,6 +461,10 @@ async function workOrder(m) {
   assert.equal(await m.field('description').count(), 0);
   assert.equal(await m.text('提交工单', m.dialog).count(), 0);
   await m.press('下一步');
+  assert.equal(await m.field('description').inputValue(), '检查门锁');
+  assert(await m.field('block').isChecked());
+  await m.dialog.getByRole('button', { name: '关闭', exact: true }).click();
+  await m.press('取消');
   assert.equal(await m.field('description').inputValue(), '检查门锁');
   assert(await m.field('block').isChecked());
   await m.field('block').uncheck();

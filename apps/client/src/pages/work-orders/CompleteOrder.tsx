@@ -4,15 +4,18 @@ import { read } from '../../lib/read';
 export function CompleteOrder({
   id,
   close,
+  onEdit,
   orderId,
 }: {
   id: string;
   close: () => void;
+  onEdit: () => void;
   orderId: string;
 }) {
   return (
     <OperatingAction
       done={close}
+      onChange={onEdit}
       id={id}
       title="提交完工"
       run={(f, r) =>

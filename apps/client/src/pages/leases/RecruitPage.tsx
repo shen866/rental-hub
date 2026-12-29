@@ -21,7 +21,9 @@ import type { ProspectTarget, ProspectRow } from './prospect/prospectData';
 import { ProspectTask } from './prospect/ProspectTask';
 import { taskTitles } from './prospect/prospectViews';
 import { RecruitView, type RecruitTab } from './RecruitView';
-import { RecruitRooms, type RoomSelection } from './RecruitRooms';
+import { useTaskDraft } from '../../components/business/useTaskDraft';
+import { useRecruitSelection } from './useRecruitSelection';
+import { RecruitRooms } from './RecruitRooms';
 import { signingSteps } from './signingTerms';
 import SignLease, { signDrawerClasses } from './SignLease';
 import { useRecruitment } from './useRecruitment';
@@ -68,11 +70,13 @@ export default function RecruitPage({
     intent === 'visits' || intent === 'bookings' ? intent : 'available',
   );
   const [byApt, setByApartment] = useState(false);
-  const [previous, remember] = useState<RoomSelection>();
+
   const [trail, setTrail] = useState<Entry[]>(() =>
     intents[intent] ? [{ tab: intents[intent] }] : [],
   );
   const current = trail.at(-1);
+  const draft = useTaskDraft(current?.tab);
+  const selection = useRecruitSelection(draft);
   const recruitment = useRecruitment();
   if (recruitment.status === 'waiting') {
     const { incomplete, error } = recruitment;
@@ -108,16 +112,12 @@ export default function RecruitPage({
   const push = (tab: Entry['tab'], row?: ProspectRow) =>
     setTrail((t) => [...t, { tab, row }]);
   const close = () => {
-    remember(undefined);
+    selection.reset();
     setTrail([]);
     if (task?.view === 'sign') task.close();
     else if (intents[intent] && returnToDirectory) returnToDirectory();
     else if (intents[intent]) void navigate('/recruit', { replace: true });
   };
-  const back = () =>
-    task?.view === 'sign' && trail.length === 1
-      ? close()
-      : setTrail((t) => t.slice(0, -1));
   const manage = scope.apartments.some(
     (a) =>
       can(a.apartmentId, 'room:view') && can(a.apartmentId, 'lease:manage'),
@@ -152,6 +152,51 @@ export default function RecruitPage({
         )
       : undefined);
 
+  const canChange =
+    !!row && trail.at(-2)?.tab === current?.tab && !trail.at(-2)?.row;
+  const choosing = !row || selection.choosing;
+  const roomPicker =
+    current && manage && choosing ? (
+      <RecruitRooms
+        mode={picker}
+        previous={selection.previous}
+        items={pool.filter(
+          (u) =>
+            can(u.apartmentId, 'lease:manage') &&
+            (picker === 'visit' || u.vacant),
+        )}
+        pick={(unit, value) =>
+          selection.pick(row, unit, value, () => {
+            if (row)
+              setTrail((t) => [
+                ...t.slice(0, -1),
+                { tab: current.tab, row: unit },
+              ]);
+            else push(current.tab, unit);
+          })
+        }
+      />
+    ) : null;
+  const reselect = canChange
+    ? {
+        picker: roomPicker,
+        change: () => selection.choose(true),
+        contact: selection.contact,
+        update: selection.update,
+      }
+    : undefined;
+  function back() {
+    if (draft.previous.current) return draft.previous.current();
+    if (selection.choosing) return selection.choose(false);
+    if (reselect) return reselect.change();
+    if (trail.length === 1 && intents[intent]) draft.leave(close);
+    else draft.leave(() => setTrail((t) => t.slice(0, -1)));
+  }
+  const exit = () => draft.leave(close);
+  const formKey =
+    current && row
+      ? [current.tab, row.room.apartmentId, row.room.roomId].join(':')
+      : undefined;
   const signing = ['directSign', 'bookingSign'].includes(current?.tab);
   const labels =
     row && trail.at(-2)?.tab !== current?.tab ? undefined : steps[current?.tab];
@@ -228,23 +273,23 @@ export default function RecruitPage({
         ) : (current.tab === 'directSign' || current.tab === 'bookingSign') &&
           row ? (
           <SignLease
-            canChangeRoom={
-              current.tab === 'directSign' && trail.at(-2)?.tab === 'directSign'
-            }
+            key={formKey}
+            onEdit={draft.edit}
+            reselect={reselect}
             room={row.room}
             today={today}
             booking={row.booking}
             contact={row.booking ?? row.visit}
             visitId={row.visit?.id}
             onBack={back}
-            onClose={close}
+            onClose={exit}
             onSigned={() => finish('签约成功')}
           />
         ) : (
           <TaskDrawer
             className={clsx(
               signing && signDrawerClasses,
-              !row && 'tw:short:max-h-dvh',
+              choosing && 'tw:short:max-h-dvh',
             )}
             title={taskTitles[current.tab]}
             grouped={
@@ -253,45 +298,30 @@ export default function RecruitPage({
                 current.tab,
               )
             }
-            onClose={close}
+            onClose={exit}
             onBack={
-              task || trail.length > 1 ? back : signing ? close : undefined
+              task || trail.length > 1 ? back : signing ? exit : undefined
             }
             progress={
               signing && manage
                 ? { steps: signingSteps, current: 0 }
                 : labels && manage
-                  ? { steps: labels, current: row ? 1 : 0 }
+                  ? { steps: labels, current: choosing ? 0 : 1 }
                   : undefined
             }
           >
             {!manage && !row ? (
               <Notice message="当前公寓范围仅可查看房源，安排带看、预订和签约需要租约管理权限。" />
             ) : !row ? (
-              <RecruitRooms
-                mode={picker}
-                previous={previous}
-                items={pool.filter(
-                  (u) =>
-                    can(u.apartmentId, 'lease:manage') &&
-                    (picker === 'visit' || u.vacant),
-                )}
-                pick={(unit, value) => {
-                  remember(value);
-                  push(current.tab, unit);
-                }}
-              />
+              roomPicker
             ) : (
               current.tab !== 'directSign' &&
               current.tab !== 'bookingSign' && (
                 <ProspectTask
                   view={current.tab}
-                  changeRoom={
-                    trail.at(-2)?.tab === current.tab && !trail.at(-2)?.row
-                      ? back
-                      : undefined
-                  }
-                  key={current.tab}
+                  draft={draft}
+                  reselect={reselect}
+                  key={formKey}
                   {...row}
                   today={today}
                   go={(name, visit) =>

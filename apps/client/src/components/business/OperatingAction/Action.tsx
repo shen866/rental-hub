@@ -1,4 +1,3 @@
-import { FieldChange } from '../../ui/formControl';
 import {
   Fragment,
   useRef,
@@ -81,14 +80,10 @@ export function Action({
       aria-disabled={hidden || disabled}
       data-submit-disabled={submitDisabled}
       onSubmit={(e) => void submit(e)}
-      onChange={() => {
-        if (!pending) onChange?.();
-      }}
+      onEdit={pending ? undefined : onChange}
     >
       <FieldStack disabled={hidden || pending || disabled}>
-        <FieldChange value={pending ? undefined : onChange}>
-          {children}
-        </FieldChange>
+        {children}
         <Actions>
           <Button
             type="submit"
