@@ -20,6 +20,7 @@ await scenario(async (client) => {
   await press('测试连接');
   await press('确认执行');
   await page.getByText('测试连接成功').waitFor();
+  assert.equal(await field('apiKey').inputValue(), 'secret-value');
   await field('probe').uncheck();
   await fill({ apiKey: 'secret-value' });
   await press('保存模型');

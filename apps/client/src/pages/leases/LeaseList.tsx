@@ -25,6 +25,10 @@ export function LeaseList({
         retry={() => void query.refetch()}
       />
     );
+  if (page && !page.scopeCount)
+    return (
+      <Notice message="当前组合没有可查看租约的公寓，请核对组合或岗位权限。" />
+    );
   if (!page) return <LoadingState>正在加载租约…</LoadingState>;
   return (
     <>
@@ -74,7 +78,7 @@ export function LeaseList({
                         ? '已到期'
                         : r.expiringSoon
                           ? '即将到期'
-                          : '履约中'}
+                          : '在租中'}
               </Tag>
             }
             onClick={() => select(r)}

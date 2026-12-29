@@ -67,11 +67,7 @@ export default function LeaseHome({
       : lease.hasExpired || lease.status === 'EXPIRED'
         ? 'expired'
         : 'active';
-  const stage = !lease.occupiesRoom
-    ? '履约已结束'
-    : pending
-      ? '待入住'
-      : '在租中';
+  const stage = !lease.occupiesRoom ? '已结束' : pending ? '待入住' : '在租中';
   const reminders: string[] = [];
   if (lease.occupiesRoom) {
     if (checkout)
@@ -201,9 +197,18 @@ export default function LeaseHome({
                   : 'neutral'
             }
           >
-            {{ active: '生效', expired: '到期', terminated: '终止' }[contract]}
+            合同 ·{' '}
+            <span>
+              {
+                { active: '生效', expired: '到期', terminated: '终止' }[
+                  contract
+                ]
+              }
+            </span>
           </Tag>
-          <Tag tone={lease.occupiesRoom ? 'info' : 'neutral'}>{stage}</Tag>
+          <Tag tone={lease.occupiesRoom ? 'info' : 'neutral'}>
+            入住 · <span>{stage}</span>
+          </Tag>
           {checkout && <Tag tone="error">待退房</Tag>}
           {move && <Tag tone="purple">待换房</Tag>}
         </Flex>

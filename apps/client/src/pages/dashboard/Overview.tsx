@@ -8,6 +8,7 @@ type Metric = {
   label: string;
   value: string;
   coverage?: string;
+  hint?: string;
   onClick: () => void;
 };
 export function Overview({
@@ -56,6 +57,11 @@ export function Overview({
             >
               {m.value}
             </strong>
+            {m.hint && (
+              <small className="tw:text-on-dashboard tw:text-caption">
+                {m.hint}
+              </small>
+            )}
             {m.coverage && (
               <small className="tw:text-on-dashboard tw:text-label">
                 {m.coverage}

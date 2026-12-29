@@ -267,7 +267,12 @@ export class ApiError extends Error {
     /** 后端错误响应的完整 body，部分错误（如拿房合同终止被阻塞）会在 extra 字段携带明细 */
     public readonly body: unknown,
   ) {
-    super(message);
+    // 限流中间件可能返回英文异常名，保留业务接口给出的中文等待时间。
+    super(
+      status === 429 && !/[一-鿿]/.test(message)
+        ? '请求过于频繁，请稍后重试'
+        : message,
+    );
     this.name = 'ApiError';
   }
 }

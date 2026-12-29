@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import * as api from '@rental-hub/api-client';
-import { Choice, Disclosure, TextInput } from '../../components/ui';
+import {
+  Choice,
+  Disclosure,
+  TextInput,
+  FormItem,
+  FieldStack,
+} from '../../components/ui';
 import { read } from '../../lib/read';
 import { Submit } from '../access/Submit';
 
@@ -28,13 +34,17 @@ function options(f: FormData, id?: number): api.SaveImportModelDto {
 export function ModelForm({
   d,
   probe,
+  saved,
 }: {
   d?: api.ImportModelViewDto;
   probe: boolean;
+  saved?: () => void;
 }) {
   const [testing, setTesting] = useState(false);
   return (
     <Submit
+      preserveDraft={testing}
+      done={testing ? undefined : saved}
       confirm={
         testing ? '仅测试连接，将向该地址发起真实请求。确认？' : undefined
       }
@@ -50,16 +60,18 @@ export function ModelForm({
       }}
     >
       <TextInput label="名称" name="name" defaultValue={d?.name} />
-      <Choice
-        label="协议"
-        name="format"
-        defaultValue={d?.format ?? 'chat'}
-        options={[
-          ...['chat', 'responses', 'anthropic', 'gemini', 'custom'].map(
-            (m) => ({ value: m, label: m }),
-          ),
-        ]}
-      />
+      <FormItem label="协议">
+        <Choice
+          label="协议"
+          name="format"
+          defaultValue={d?.format ?? 'chat'}
+          options={[
+            ...['chat', 'responses', 'anthropic', 'gemini', 'custom'].map(
+              (m) => ({ value: m, label: m }),
+            ),
+          ]}
+        />
+      </FormItem>
       <TextInput label="HTTPS 接口" name="url" defaultValue={d?.url} required />
       <TextInput
         label="模型 ID"
@@ -68,7 +80,7 @@ export function ModelForm({
         required
       />
       <TextInput
-        label={d?.hasKey ? '密钥 · 留空保留' : '密钥'}
+        label={d?.hasKey ? '密钥 · 同协议、同接口留空保留' : '密钥'}
         type="password"
         name="apiKey"
         autoComplete="new-password"
@@ -76,57 +88,71 @@ export function ModelForm({
       {d?.hasKey && (
         <TextInput name="clearKey" label="清除已有密钥" type="checkbox" />
       )}
-      <TextInput
-        type="number"
-        label="上下文长度"
-        name="contextWindow"
-        defaultValue={d?.contextWindow ?? 32768}
-        required
-      />
-      <TextInput
-        type="number"
-        label="输出上限"
-        name="maxOutputTokens"
-        defaultValue={d?.maxOutputTokens ?? 4096}
-        required
-      />
-      <TextInput
-        type="number"
-        label="超时秒数"
-        name="timeoutSeconds"
-        defaultValue={d?.timeoutSeconds ?? 30}
-        required
-      />
-      <TextInput
-        type="number"
-        label="调用次数上限"
-        name="maxCalls"
-        defaultValue={d?.maxCalls ?? 1}
-        required
-      />
+      <Disclosure summary="高级参数">
+        <FieldStack>
+          <TextInput
+            type="number"
+            min={2048}
+            max={4000000}
+            label="上下文长度"
+            name="contextWindow"
+            defaultValue={d?.contextWindow ?? 32768}
+            required
+          />
+          <TextInput
+            type="number"
+            label="输出上限"
+            min={128}
+            max={3998976}
+            name="maxOutputTokens"
+            defaultValue={d?.maxOutputTokens ?? 4096}
+            required
+          />
+          <TextInput
+            type="number"
+            label="超时秒数"
+            min={2}
+            max={60}
+            name="timeoutSeconds"
+            defaultValue={d?.timeoutSeconds ?? 30}
+            required
+          />
+          <TextInput
+            type="number"
+            label="调用次数上限"
+            min={1}
+            max={3}
+            name="maxCalls"
+            defaultValue={d?.maxCalls ?? 1}
+            required
+          />
+        </FieldStack>
+      </Disclosure>
       <Disclosure summary="自定义请求">
-        <TextInput
-          type="checkbox"
-          label="手动配置"
-          name="manual"
-          defaultChecked={d?.manual}
-        />
-        <TextInput
-          label="请求模板"
-          multiline
-          name="requestTemplate"
-          defaultValue={d?.requestTemplate}
-        />
-        <TextInput
-          label="响应路径"
-          name="responsePath"
-          defaultValue={d?.responsePath}
-        />
-        <TextInput
-          label="密钥请求头"
-          name="keyHeader"
-          defaultValue={d?.keyHeader}
-        />
+        <FieldStack>
+          <TextInput
+            type="checkbox"
+            label="手动配置"
+            name="manual"
+            defaultChecked={d?.manual}
+          />
+          <TextInput
+            label="请求模板"
+            multiline
+            name="requestTemplate"
+            defaultValue={d?.requestTemplate}
+          />
+          <TextInput
+            label="响应路径"
+            name="responsePath"
+            defaultValue={d?.responsePath}
+          />
+          <TextInput
+            label="密钥请求头"
+            name="keyHeader"
+            defaultValue={d?.keyHeader}
+          />
+        </FieldStack>
       </Disclosure>
       {probe && (
         <TextInput

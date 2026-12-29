@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useApartmentLabel } from '../../auth/useApartmentLabel';
 import { useScope } from '../../auth/useScope';
 import { Notice, TaskDrawer } from '../../components/business';
 import { ApartmentChoices } from '../../components/business/ApartmentChoices';
@@ -27,6 +28,7 @@ export default function Migration() {
   const fromDetail = params.get('from') === 'apartment';
   const batch = params.get('batch');
   const id = apt?.apartmentId;
+  const apartmentName = useApartmentLabel(id ?? '');
   const [mapping, show] = useState(false);
   const back = () => {
     if (mapping) show(false);
@@ -72,7 +74,9 @@ export default function Migration() {
         </Card>
       ) : (
         <>
-          <strong>{apt.name}</strong>
+          <strong className="tw:wrap-anywhere">
+            办理公寓 · {apartmentName}
+          </strong>
           {batch ? (
             <MigrationReview
               key={id + batch}

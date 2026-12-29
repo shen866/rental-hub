@@ -146,7 +146,7 @@ export default function LeasesPage() {
           options={statusOptions}
         />
       </StickyToolbar>
-      {page && !page.partial && !query.error && (
+      {page && page.scopeCount > 0 && !page.partial && !query.error && (
         <LeaseReminder
           expiring={page?.expiringSoon}
           checkouts={page?.plannedCheckouts}

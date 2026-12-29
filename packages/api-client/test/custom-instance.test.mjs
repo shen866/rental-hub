@@ -271,3 +271,20 @@ test('手工支出缺省为已付款，待付款制单不占用资金核对标�
   await assert.rejects(send({}), /断网/);
   await assert.rejects(send({ paid: true }), { status: 409 });
 });
+
+test('请求限流隐藏框架异常，保留中文冷却时间和当前会话', async (t) => {
+  for (const [raw, expected] of [
+    ['ThrottlerException: Too Many Requests', '请求过于频繁，请稍后重试'],
+    ['请在 60 秒后重试', '请在 60 秒后重试'],
+  ]) {
+    const stub = t.mock.method(globalThis, 'fetch', () =>
+      Response.json({ message: raw }, { status: 429 }),
+    );
+    await assert.rejects(customInstance(staff + 'auth/login'), {
+      status: 429,
+      message: expected,
+    });
+    stub.mock.restore();
+    assert.equal(localStorage.getItem('token'), 'old');
+  }
+});

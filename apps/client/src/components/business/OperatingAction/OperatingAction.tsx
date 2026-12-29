@@ -26,7 +26,7 @@ export function OperatingAction({
 }: OperatingWrite &
   Pick<
     ActionProps,
-    'inline' | 'title' | 'children' | 'confirm' | 'disabled'
+    'inline' | 'title' | 'children' | 'confirm' | 'disabled' | 'submitDisabled'
   > & {
     done?: () => void;
   }) {

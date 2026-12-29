@@ -21,6 +21,8 @@ export type ActionProps = {
   children?: ReactNode;
   confirm?: string;
   disabled?: boolean;
+  /** 仅限制提交，保留表单输入。 */
+  submitDisabled?: boolean;
   busy?: boolean;
   onSubmit: (data: FormData) => void;
   onChange?: () => void;
@@ -33,6 +35,7 @@ export function Action({
   children,
   confirm,
   disabled = false,
+  submitDisabled = false,
   busy = false,
   onSubmit,
   onChange,
@@ -47,7 +50,7 @@ export function Action({
   /** 操作被禁用或表单已卸载时，放弃排队中的确认结果。 */
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending || disabled || confirming.current) return;
+    if (pending || disabled || submitDisabled || confirming.current) return;
     const form = e.currentTarget;
     const data = new FormData(form);
     if (confirm) {
@@ -57,7 +60,8 @@ export function Action({
         if (
           !(await ask(confirm, { title, action: title, danger: true })) ||
           !form.isConnected ||
-          form.getAttribute('aria-disabled') === 'true'
+          form.getAttribute('aria-disabled') === 'true' ||
+          form.dataset.submitDisabled === 'true'
         )
           return;
       } finally {
@@ -70,6 +74,7 @@ export function Action({
   return (
     <FormStack
       aria-disabled={disabled}
+      data-submit-disabled={submitDisabled}
       onSubmit={(e) => void submit(e)}
       onChange={() => {
         if (!pending) onChange?.();
@@ -82,6 +87,7 @@ export function Action({
         <Actions>
           <Button
             type="submit"
+            disabled={submitDisabled}
             appearance={confirm ? 'plain' : 'primary'}
             tone={confirm ? 'danger' : 'default'}
           >

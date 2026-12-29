@@ -15,6 +15,7 @@ import {
 export function Submit({
   footer,
   validateOnInput,
+  preserveDraft,
   label,
   children,
   save,
@@ -25,6 +26,7 @@ export function Submit({
 }: {
   footer?: boolean;
   validateOnInput?: boolean;
+  preserveDraft?: boolean;
   label: string;
   children?: ReactNode;
   save: (form: FormData) => Promise<unknown>;
@@ -43,7 +45,7 @@ export function Submit({
     retry: false,
     mutationFn: save,
     onSuccess: async () => {
-      if (!endsSession) await client.invalidateQueries();
+      if (!endsSession && !preserveDraft) await client.invalidateQueries();
       success(label + '成功');
       done?.();
     },
@@ -61,6 +63,7 @@ export function Submit({
         const submit = () =>
           action.mutate(data, {
             onSuccess: () => {
+              if (preserveDraft) return;
               if (validateOnInput) setRevision((v) => v + 1);
               else form.reset();
             },

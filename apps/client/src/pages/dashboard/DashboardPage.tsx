@@ -76,9 +76,30 @@ export default function DashboardPage() {
   const tasks = () => show('tasks');
   const selected = data.apartments.find((a) => a.apartmentId === task);
   const vacant = '/rooms?view=list&tone=vacant';
+  // 房态和经营摘要分开读取，未收齐或口径不一致时不展示可出租数。
+  const rentable =
+    !rooms.error &&
+    !rooms.loading &&
+    rooms.last &&
+    !rooms.last.partial &&
+    !data.partial &&
+    rooms.last.businessDay === data.businessDay &&
+    rooms.last.scopeCount === data.roomScopeCount &&
+    rooms.last.total === data.rooms &&
+    rooms.last.vacant === data.vacant
+      ? Array.from(rooms.byApartment.values()).reduce(
+          (n, items) =>
+            n + items.filter((r) => r.days[0]?.signing === 'DIRECT').length,
+          0,
+        )
+      : undefined;
   const metrics = [
     {
       label: '空置房间',
+      hint:
+        rentable != null && data.roomScopeCount
+          ? '可出租 ' + rentable + ' 间'
+          : undefined,
       value: data.vacant + ' 间',
       count: data.roomScopeCount,
       onClick: go(vacant),
@@ -99,7 +120,7 @@ export default function DashboardPage() {
     ...m,
     value: m.count ? m.value : '—',
     coverage: !m.count
-      ? '暂无可用数据'
+      ? '无查看权限'
       : m.count < data.scopeCount
         ? '覆盖 ' + m.count + ' 栋'
         : undefined,

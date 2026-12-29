@@ -1,3 +1,4 @@
+import { assistantGuide } from './assistantGuide';
 import { read } from '../../lib/read';
 import { clsx } from 'clsx';
 import { useState } from 'react';
@@ -112,7 +113,7 @@ function historyFor(key: string) {
 }
 /** 历史只保存问题类型。每次提问重新校验经营摘要，不接受写入指令。 */
 export default function Assistant() {
-  const { scope, selection } = useScope(),
+  const { scope, selection, can } = useScope(),
     nav = useNavigate();
   const profile = useAuthControllerGetProfile();
   const key =
@@ -126,6 +127,7 @@ export default function Assistant() {
   const [history, show] = useState(false),
     [question, set] = useState(''),
     [attempt, bump] = useState(0);
+  const [guide, recommend] = useState({ label: '全部功能', path: '/all' });
   const todo = question === prompts[2];
   const query = useQuery({
     queryKey: [...scope.queryKey, 'assistant', key, attempt],
@@ -164,6 +166,12 @@ export default function Assistant() {
         : /^(今日)?待办$/.test(input)
           ? prompts[2]
           : 'unsupported';
+    if (q === 'unsupported')
+      recommend(
+        assistantGuide(input, (permission) =>
+          scope.apartments.some((a) => can(a.apartmentId, permission)),
+        ),
+      );
     set(q);
     bump((n) => n + 1);
     if (prompts.includes(q))
@@ -229,8 +237,19 @@ export default function Assistant() {
         )}
         aria-live="polite"
       >
-        {!question ? null : question === 'unsupported' ? (
-          '我只能查询当前公寓组合的待收、空房和今日待办，不能办理收付款或修改数据。'
+        {!question ? (
+          <span>我可以查待收账款、空房和今日待办</span>
+        ) : question === 'unsupported' ? (
+          <>
+            <span>暂不支持这个问题，可前往业务页面查看。</span>
+            <Button
+              appearance="link"
+              className="tw:block tw:mx-auto"
+              onClick={() => void nav(guide.path)}
+            >
+              查看{guide.label} ›
+            </Button>
+          </>
         ) : query.error ? (
           <Notice
             error={query.error}
@@ -240,7 +259,11 @@ export default function Assistant() {
         ) : query.isFetching || !data ? (
           '正在查询…'
         ) : !count ? (
-          '当前公寓组合无可查询数据'
+          data.scopeCount ? (
+            '当前组合没有可查看此项的公寓，请核对岗位权限。'
+          ) : (
+            '当前组合没有可用公寓，请切换组合。'
+          )
         ) : (
           <>
             <strong>
@@ -263,7 +286,7 @@ export default function Assistant() {
               onClick={() =>
                 void nav(
                   bill
-                    ? '/bills'
+                    ? '/bills?view=COLLECTIBLE'
                     : vacant
                       ? '/rooms?view=list&tone=vacant'
                       : '/leases?view=URGENT',
@@ -315,7 +338,7 @@ export default function Assistant() {
         >
           <TextInput
             className="tw:flex-1 tw:bg-transparent tw:border-0 tw:text-text tw:[font:inherit]"
-            placeholder="问问小栖…"
+            placeholder="查待收、空房或今日待办"
             name="q"
             aria-label="提问"
             required

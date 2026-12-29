@@ -1,3 +1,4 @@
+import { assistantGuide } from '../src/pages/dashboard/assistantGuide.ts';
 import { businessTime } from '../src/lib/today.ts';
 import { permissionGroups } from '../src/pages/team/permissions.ts';
 import {
@@ -433,4 +434,17 @@ test('平台配额区分继承、不限和零，单栋审计不显示占位建�
     '成员 3 · 房间 不限',
   );
   assert.match(businessTime('2026-01-31T16:30:01Z'), /2026.02.01 00:30:01/);
+});
+
+test('助手只推荐可查看的页面，未授权或未知问题回到全部功能', () => {
+  assert.equal(
+    assistantGuide('本月收支情况', (p) => p === 'bill:view').path,
+    '/bills?view=flows',
+  );
+  assert.equal(
+    assistantGuide('维修进度', (p) => p === 'work_order:view').path,
+    '/orders',
+  );
+  assert.equal(assistantGuide('本月收支情况', () => false).path, '/all');
+  assert.equal(assistantGuide('天气', () => true).path, '/all');
 });
