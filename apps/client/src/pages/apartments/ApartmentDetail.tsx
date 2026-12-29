@@ -76,7 +76,7 @@ export function ApartmentDetail({
   const go = (path: string, view?: string) => () => {
     const params = new URLSearchParams({ apt: id });
     if (view) params.set('view', view);
-    if (!close && path !== '/fees') params.set('from', 'apartment');
+    if (!close) params.set('from', 'apartment');
     void navigate(path + '?' + params.toString());
   };
   const operations: Action[] = [];
@@ -243,7 +243,7 @@ export function ApartmentDetail({
     if (task === 'contract' && contractId && seeContract)
       return (
         <Drawer
-          title="拿房合同"
+          title={name + ' · 拿房合同'}
           grouped
           className={adminDrawerClasses}
           onBack={back}

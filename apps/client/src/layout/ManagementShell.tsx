@@ -74,7 +74,7 @@ export default function ManagementShell({
   // 从全量公寓档案办理单栋业务，沿用目标公寓的授权，保留原组合供返回后使用。
   const detailApartmentId =
     params.get('from') === 'apartment' &&
-    ['/rooms', '/imports', '/contracts'].includes(pathname)
+    ['/rooms', '/imports', '/contracts', '/fees'].includes(pathname)
       ? params.get('apt')
       : null;
   const primary =
@@ -251,6 +251,17 @@ export default function ManagementShell({
     });
   }
   function back() {
+    if (
+      pathname === '/fees' &&
+      detailApartmentId &&
+      location.key === 'default'
+    ) {
+      void navigate(
+        '/apartments?apt=' + encodeURIComponent(detailApartmentId),
+        { replace: true },
+      );
+      return;
+    }
     if (teamApartmentId) {
       const state = location.state as {
         fromApartmentDetail?: boolean;

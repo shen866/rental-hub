@@ -10,6 +10,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { Notice } from '../components/business';
 import { Button, Drawer, Flex } from '../components/ui';
+import { apartmentNames } from './apartmentNames';
 import { usePortfolio } from './usePortfolio';
 import { useNavigate } from 'react-router-dom';
 import Invitations from './Invitations';
@@ -37,6 +38,7 @@ export default function ScopePicker({
   const portfolio = usePortfolio();
   const groups = useApartmentGroupsControllerList();
   const choices = useAccountAccessControllerChoices();
+  const display = apartmentNames(choices.data?.data ?? []);
   /** 成员关系变化后，下次打开选择器需要重新查询授权和额度。 */
   function enter(id: string, name: string) {
     for (const queryKey of [
@@ -72,11 +74,7 @@ export default function ScopePicker({
   }
   return (
     <Drawer title="切换公寓组合" onClose={onClose}>
-      {option(
-        all,
-        portfolio.total,
-        choices.data?.data.map((a) => a.name),
-      )}
+      {option(all, portfolio.total, choices.data?.data.map(display))}
       <Flex align="center" justify="space-between" gap="sm" wrap>
         <h3>自定义组合</h3>
         <Button
@@ -102,7 +100,7 @@ export default function ScopePicker({
           option(
             { type: 'GROUP', id: g.id, name: g.name },
             portfolio.summary(g),
-            g.apartments.map((a) => a.name),
+            g.apartments.map(display),
           ),
         )
       ) : (

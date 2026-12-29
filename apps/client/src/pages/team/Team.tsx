@@ -19,6 +19,7 @@ import {
 } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useApartmentLabel } from '../../auth/useApartmentLabel';
 import { useScope } from '../../auth/useScope';
 import { apartmentHeaderClasses } from '../../components/business/styles';
 import { Notice, OperationError } from '../../components/business';
@@ -72,7 +73,7 @@ export default function Team({
 }) {
   const askUser = useConfirmation();
 
-  const { refresh, scope, label } = useScope();
+  const { refresh, scope } = useScope();
   const [tab, setTab] = useState<(typeof tabs)[number]['value']>('members');
   const [keyword, search] = useState('');
   const [editor, edit] = useState<Editor>();
@@ -99,7 +100,7 @@ export default function Team({
   const apartment = scope.apartments.find(
     (a) => a.apartmentId === target.apartmentId,
   );
-  const title = label(apartment.apartmentId, apartment.name);
+  const title = useApartmentLabel(target.apartmentId);
   const data = team.data?.data;
   const busy = change.isPending;
   function open(value?: Editor) {

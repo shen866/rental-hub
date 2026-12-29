@@ -1,3 +1,4 @@
+import { ApartmentChoices } from '../../components/business/ApartmentChoices';
 import { UtilityMeter } from './UtilityMeter';
 import { useRead } from '../../auth/useRead';
 import {
@@ -12,14 +13,7 @@ import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { Notice, OperatingAction } from '../../components/business';
-import {
-  Button,
-  Card,
-  Drawer,
-  Flex,
-  ListRow,
-  Segments,
-} from '../../components/ui';
+import { Button, Card, Drawer, Flex, Segments } from '../../components/ui';
 import { ExpenseRow } from './ExpenseRow';
 import { PortfolioRows } from '../../components/business/PortfolioRows';
 import CashRecovery from '../bills/CashRecovery';
@@ -38,7 +32,7 @@ const expenseOrder = { UNPAID: 0, PAID: 1, VOID: 2, REFUND_PENDING: 3 };
 
 /** 付款计划和工单跳转保留公寓、合同及当前筛选条件。 */
 export default function Expenses() {
-  const { can, scope, label } = useScope();
+  const { can, scope } = useScope();
   const [params, set] = useSearchParams();
   const apt = params.get('apt');
   const contract = apt ? params.get('contract') || undefined : undefined;
@@ -90,14 +84,9 @@ export default function Expenses() {
       {direct && !detail && (
         <Drawer title="登记支出 · 选择公寓" onClose={close}>
           {writable.length ? (
-            writable.map(({ apartmentId: id }) => (
-              <ListRow
-                key={id}
-                title={label(id)}
-                icon="Building"
-                onClick={() => register.open(id)}
-              />
-            ))
+            <Card>
+              <ApartmentChoices items={writable} onSelect={register.open} />
+            </Card>
           ) : (
             <Notice message="当前公寓组合中没有可登记支出的公寓。" />
           )}
@@ -157,14 +146,9 @@ export default function Expenses() {
       </div>
       {meter === 'pick' ? (
         <Drawer title="选择公寓" onClose={() => setMeter('')}>
-          {members.map((a) => (
-            <ListRow
-              key={a.apartmentId}
-              title={label(a.apartmentId)}
-              icon="Building"
-              onClick={() => setMeter(a.apartmentId)}
-            />
-          ))}
+          <Card>
+            <ApartmentChoices items={members} onSelect={setMeter} />
+          </Card>
         </Drawer>
       ) : (
         meter &&

@@ -1,3 +1,8 @@
+import { apartmentNames } from '../src/auth/apartmentNames.ts';
+import {
+  compareRooms,
+  roomColumns,
+} from '../src/components/business/Matrix/placement.ts';
 import {
   compareFloors,
   roomCaption,
@@ -363,4 +368,30 @@ test('应付逾期按日历日计算，跨闰日，结清、作废和待追回�
     );
   assert.equal(monthLabel('2025-01'), '2025年1月');
   assert.equal(monthLabel('2025-13'), '选择月份');
+});
+
+test('房态矩阵按楼层降序、房号自然顺序，未分层同尾号不重叠', () => {
+  const rooms = [
+    { floor: null, no: '201' },
+    { floor: 1, no: '10' },
+    { floor: 2, no: '202' },
+    { floor: null, no: '101' },
+    { floor: 1, no: '2' },
+  ].sort(compareRooms);
+  assert.deepEqual(
+    rooms.map((r) => r.no),
+    ['202', '2', '10', '101', '201'],
+  );
+  const columns = roomColumns(rooms);
+  assert.notEqual(columns.get(rooms[3]), columns.get(rooms[4]));
+});
+
+test('单栋任务沿用账号内同名楼栋的编号，唯一名称不追加编号', () => {
+  const a = { apartmentId: 'id-123456', name: '青松' };
+  const b = { apartmentId: 'id-654321', name: '青松' };
+  const c = { apartmentId: 'id-789012', name: '云杉' };
+  const show = apartmentNames([a, b, c]);
+  assert.equal(show(a), '青松 · 123456');
+  assert.equal(show(b), '青松 · 654321');
+  assert.equal(show(c), '云杉');
 });

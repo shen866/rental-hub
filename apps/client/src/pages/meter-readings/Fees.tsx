@@ -5,10 +5,11 @@ import {
   type FeeOptionDto,
 } from '@rental-hub/api-client';
 import { useState } from 'react';
+import { useApartmentLabel } from '../../auth/useApartmentLabel';
 import { useScope } from '../../auth/useScope';
 import { PortfolioRows } from '../../components/business/PortfolioRows';
 import { OperatingAction } from '../../components/business';
-import { Card, Disclosure, Drawer } from '../../components/ui';
+import { Button, Card, Drawer, Flex, Tag } from '../../components/ui';
 import { read } from '../../lib/read';
 import { FeeDefaults } from './FeeDefaults';
 
@@ -23,8 +24,10 @@ function fields(f: FormData) {
 }
 /** 已签费用保留原约名称，设置仅影响后续选择。 */
 export function Fees({ id: apt }: { id: string }) {
-  const { can, label } = useScope();
-  const [creating, create] = useState<string>();
+  const { can } = useScope();
+  const apartmentName = useApartmentLabel(apt);
+  const [editing, edit] = useState<{ item?: FeeOptionDto }>();
+  const close = () => edit(undefined);
   return (
     <>
       <PortfolioRows
@@ -41,14 +44,17 @@ export function Fees({ id: apt }: { id: string }) {
         action={{
           title: '添加费用类型',
           permission: 'settings:manage',
-          open: create,
+          open: () => edit({}),
         }}
       >
         {(id, t) => (
           <Card stack key={t.id}>
-            <strong>
-              {t.name} · {t.enabled ? '已启用' : '已停用'}
-            </strong>
+            <Flex align="center" justify="space-between" gap="sm">
+              <h3 className="tw:min-w-0 tw:wrap-anywhere">{t.name}</h3>
+              <Tag tone={t.enabled ? 'success' : 'neutral'}>
+                {t.enabled ? '已启用' : '已停用'}
+              </Tag>
+            </Flex>
             <span>
               {t.cycle === 'MONTHLY' ? '每月' : '按次'} ·{' '}
               {t.defaultPrice == null
@@ -56,32 +62,43 @@ export function Fees({ id: apt }: { id: string }) {
                 : t.defaultPrice + ' 元/' + t.unit}
             </span>
             {can(id, 'settings:manage') && (
-              <Disclosure summary="管理费用">
-                <OperatingAction
-                  inline
-                  title="保存费用设置"
-                  id={id}
-                  run={(f, r) => feeTypesControllerRename(t.id, fields(f), r)}
-                >
-                  <FeeDefaults item={t} />
-                </OperatingAction>
-              </Disclosure>
+              <Button appearance="link" onClick={() => edit({ item: t })}>
+                编辑费用类型
+              </Button>
             )}
           </Card>
         )}
       </PortfolioRows>
-      {creating && (
+      {editing && can(apt, 'settings:manage') && (
         <Drawer
-          title={label(creating) + ' · 添加费用类型'}
-          onClose={() => create(undefined)}
+          grouped
+          title={editing.item ? '编辑费用类型' : '添加费用类型'}
+          onClose={close}
         >
           <OperatingAction
-            id={creating}
-            title="添加费用类型"
-            done={() => create(undefined)}
-            run={(f, r) => feeTypesControllerCreate(fields(f), r)}
+            id={apt}
+            title={editing.item ? '保存费用设置' : '添加费用类型'}
+            done={close}
+            run={(f, r) =>
+              editing.item
+                ? feeTypesControllerRename(editing.item.id, fields(f), r)
+                : feeTypesControllerCreate(fields(f), r)
+            }
           >
-            <FeeDefaults />
+            <Card stack>
+              <strong className="tw:wrap-anywhere">
+                所属公寓 · {apartmentName}
+              </strong>
+              {editing.item && (
+                <small className="tw:wrap-anywhere">
+                  原费用名称 · {editing.item.name}
+                </small>
+              )}
+              <small>设置只影响后续选择，已签租约保留原费用约定。</small>
+            </Card>
+            <Card stack>
+              <FeeDefaults item={editing.item} />
+            </Card>
           </OperatingAction>
         </Drawer>
       )}

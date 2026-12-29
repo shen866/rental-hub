@@ -3,13 +3,14 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { Notice, TaskDrawer } from '../../components/business';
-import { Card, ListRow } from '../../components/ui';
+import { ApartmentChoices } from '../../components/business/ApartmentChoices';
+import { Card } from '../../components/ui';
 import { MigrationReview } from './MigrationReview';
 import { MigrationUpload } from './MigrationUpload';
 
 /** 选择单栋再读取批次，深链接必须在当前授权列表内。 */
 export default function Migration() {
-  const { scope, can, label } = useScope();
+  const { scope, can } = useScope();
   const [params, set] = useSearchParams(),
     nav = useNavigate();
   const overview = useQuery({
@@ -58,25 +59,16 @@ export default function Migration() {
           {!available.length && (
             <Notice message="当前公寓组合没有可管理迁移的公寓" />
           )}
-          {available.map((a) => (
-            <ListRow
-              key={a.apartmentId}
-              title={label(a.apartmentId, a.name)}
-              icon="Building"
-              description={
-                overview.data?.apartments.find(
-                  (c) => c.apartmentId === a.apartmentId,
-                )?.address
-              }
-              tail={overview.data?.apartments
-                .filter(
-                  (c) => c.apartmentId === a.apartmentId && c.rooms != null,
-                )
-                .map((c) => c.rooms + ' 间')
-                .join('')}
-              onClick={() => set({ apt: a.apartmentId })}
-            />
-          ))}
+          <ApartmentChoices
+            items={available}
+            onSelect={(apt) => set({ apt })}
+            tail={(id) => {
+              const count = overview.data?.apartments.find(
+                (a) => a.apartmentId === id,
+              )?.rooms;
+              return count == null ? undefined : count + ' 间';
+            }}
+          />
         </Card>
       ) : (
         <>

@@ -1,5 +1,5 @@
 import type { FeeOptionDto } from '@rental-hub/api-client';
-import { Choice, TextInput } from '../../components/ui';
+import { Choice, FormItem, TextInput } from '../../components/ui';
 
 /** 周期为收费建议，临时收费只出一笔。 */
 export function FeeDefaults({ item }: { item?: FeeOptionDto }) {
@@ -27,15 +27,17 @@ export function FeeDefaults({ item }: { item?: FeeOptionDto }) {
         maxLength={12}
         defaultValue={item?.unit ?? '次'}
       />
-      <Choice
-        label="收费周期"
-        name="cycle"
-        defaultValue={item?.cycle ?? 'ONCE'}
-        options={[
-          { value: 'ONCE', label: '按次' },
-          { value: 'MONTHLY', label: '每月' },
-        ]}
-      />
+      <FormItem label="收费周期">
+        <Choice
+          label="收费周期"
+          name="cycle"
+          defaultValue={item?.cycle ?? 'ONCE'}
+          options={[
+            { value: 'ONCE', label: '按次' },
+            { value: 'MONTHLY', label: '每月' },
+          ]}
+        />
+      </FormItem>
       <TextInput
         type="checkbox"
         label="启用"

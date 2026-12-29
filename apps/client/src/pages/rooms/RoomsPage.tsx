@@ -1,15 +1,13 @@
 import { useDirectoryReturn } from '../../hooks/useDirectoryReturn';
 import { clsx } from 'clsx';
-import {
-  useAccountAccessControllerChoices,
-  type WorkspaceRoomDto,
-} from '@rental-hub/api-client';
+import { type WorkspaceRoomDto } from '@rental-hub/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { Notice, TaskDrawer } from '../../components/business';
-import { Card, ListRow, LoadingState, useSuccess } from '../../components/ui';
+import { ApartmentChoices } from '../../components/business/ApartmentChoices';
+import { Card, LoadingState, useSuccess } from '../../components/ui';
 import { adminDrawerClasses } from '../../styles/drawerLayouts';
 import AddRooms from './AddRooms';
 import { ApartmentDetail } from '../apartments/ApartmentDetail';
@@ -78,16 +76,14 @@ export default function RoomsPage() {
     ([id]) => apt === 'all' || id === apt,
   );
   const { rows, byId, failed } = useInventory(buildings, mode === 2);
-  const managers = Array.from(apartments).filter(
-    ([id]) => can(id, 'room:manage') && (apt === 'all' || apt === id),
+  const managers = scope.apartments.filter(
+    ({ apartmentId: id }) =>
+      can(id, 'room:manage') && (apt === 'all' || apt === id),
   );
   const id =
-    managers.find(([id]) => id === target)?.[0] ??
-    (!target && managers.length === 1 ? managers[0][0] : undefined);
+    managers.find((a) => a.apartmentId === target)?.apartmentId ??
+    (!target && managers.length === 1 ? managers[0].apartmentId : undefined);
   const selecting = !id && !target && managers.length > 1;
-  const choices = useAccountAccessControllerChoices({
-    query: { enabled: selecting && !!task && task !== 'apartment' },
-  });
   /** 关闭目录快捷任务时清理地址，页内任务只清理本地状态。 */
   function closeTask() {
     if (entry && returnToDirectory) return returnToDirectory();
@@ -223,19 +219,11 @@ export default function RoomsPage() {
             {selecting ? (
               <Card>
                 <h3>选择公寓</h3>
-                {managers.map(([value, name]) => (
-                  <ListRow
-                    key={value}
-                    icon={task === 'create' ? 'NewDoor' : 'Manage'}
-                    description={
-                      choices.data?.data.find((a) => a.apartmentId === value)
-                        ?.address
-                    }
-                    title={name}
-                    tail={(byApartment.get(value)?.length ?? 0) + ' 间'}
-                    onClick={() => setTarget(value)}
-                  />
-                ))}
+                <ApartmentChoices
+                  items={managers}
+                  tail={(id) => (byApartment.get(id)?.length ?? 0) + ' 间'}
+                  onSelect={setTarget}
+                />
               </Card>
             ) : !id ? (
               <Notice message="当前范围没有房间管理权限，请切换公寓或联系管理员。" />

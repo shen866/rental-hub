@@ -1,3 +1,4 @@
+import { compareRooms } from '../../components/business/Matrix/placement';
 import {
   apartmentsControllerUpdateRoomRents,
   roomsControllerList,
@@ -77,7 +78,7 @@ export default function ManageRooms({
   const units = rooms
     .filter((r) => !ids || selected.has(r.roomId))
     .map((r) => listing(r, byId.get(r.roomId)))
-    .sort((a, b) => b.floor - a.floor || a.no.localeCompare(b.no));
+    .sort(compareRooms);
   if (!ids)
     return (
       <ManageSelection

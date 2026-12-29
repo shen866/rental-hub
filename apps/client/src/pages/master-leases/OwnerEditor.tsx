@@ -4,6 +4,7 @@ import {
   type Landlord,
 } from '@rental-hub/api-client';
 import { useRef } from 'react';
+import { useApartmentLabel } from '../../auth/useApartmentLabel';
 import { useScope } from '../../auth/useScope';
 import { OperatingAction } from '../../components/business';
 import { ContactFields } from '../../components/business/ContactFields';
@@ -24,7 +25,8 @@ export function OwnerEditor({
   back?: () => void;
   done: (saved: Landlord) => void;
 }) {
-  const { label, can } = useScope();
+  const { can } = useScope();
+  const apartmentName = useApartmentLabel(id);
   const saved = useRef<Landlord>(owner);
   return (
     <Drawer
@@ -53,7 +55,7 @@ export function OwnerEditor({
           saved.current = result.data;
         }}
       >
-        <small>{label(id)}</small>
+        <strong className="tw:wrap-anywhere">所属公寓 · {apartmentName}</strong>
         <Card stack>
           <h3>基本信息</h3>
           <ContactFields label="姓名" name={owner?.name} phone={owner?.phone} />

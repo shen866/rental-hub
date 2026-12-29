@@ -144,7 +144,9 @@ export function ContractBoard() {
       </Card>
       {target && (
         <Drawer
-          title="拿房合同"
+          title={
+            label(target.id) + (target.item ? ' · 拿房合同' : ' · 合同档案')
+          }
           className={adminDrawerClasses}
           grouped
           onClose={() => select(undefined)}

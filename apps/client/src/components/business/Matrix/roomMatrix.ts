@@ -9,7 +9,8 @@ export type Unit = {
   tone: Tone;
   markers?: string;
 };
-export const floorLabel = (n: number | null) => (n === null ? '其他' : n + 'F');
+export const floorLabel = (n: number | null) =>
+  n === null ? '未分层' : n + 'F';
 export const roomChoicesClasses =
   'tw:flex tw:flex-wrap tw:gap-1.5 tw:max-h-55 tw:overflow-auto';
 export const walkFloorStyle = clsx(
@@ -37,5 +38,3 @@ export const floorButtonClasses = clsx(
   'tw:wrap-anywhere',
   'tw:aria-pressed:shadow-chosen tw:aria-pressed:bg-selected tw:aria-pressed:text-accent',
 );
-
-export const roomColumn = (unit: Unit) => unit.no.slice(-2);

@@ -1,3 +1,4 @@
+import { compareRooms } from '../../components/business/Matrix/placement';
 import { clsx } from 'clsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
@@ -84,12 +85,13 @@ export function InventoryView({
                 : r.tone === status)))),
   );
   if (mode === 2) rows.sort((a, b) => Number(b.vacant) - Number(a.vacant));
+
   const visible = Array.from(
     Map.groupBy(rows, (r) => r.apt),
     ([id, units]) => ({
       id: String(id),
       name: apartments.get(id),
-      units,
+      units: mode === 0 ? units.sort(compareRooms) : units,
       free: units.filter((r) => r.vacant).length,
     }),
   );

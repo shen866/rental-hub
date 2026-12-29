@@ -63,10 +63,9 @@ export function Owners() {
           <Card key={o.id}>
             <div className="tw:flex tw:gap-sm tw:items-center tw:justify-between">
               <div className="tw:min-w-0 tw:wrap-anywhere">
+                <small>{apartment}</small>
                 <h3>{o.name}</h3>
-                <small>
-                  {[o.phone, apartment].filter(Boolean).join(' · ')}
-                </small>
+                {o.phone && <small>{o.phone}</small>}
               </div>
               {can(id, 'landlord:manage') && (
                 <Button

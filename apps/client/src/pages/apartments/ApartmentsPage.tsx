@@ -28,7 +28,11 @@ export default function ApartmentsPage() {
   if (!items) return <Notice message="正在读取公寓…" />;
   if (!id)
     return (
-      <Flex direction="column" gap="card-gap">
+      <Flex
+        direction="column"
+        gap="card-gap"
+        className="tw:mx-auto tw:max-w-4xl tw:w-full"
+      >
         <section className={apartmentHeaderClasses}>
           <h2>我的公寓</h2>
           <p>
@@ -50,9 +54,15 @@ export default function ApartmentsPage() {
               <ListRow
                 icon="Building"
                 key={item.apartmentId}
-                title={item.name}
-                description={item.address}
-                tail={item.isOwner ? '所有者' : item.role}
+                title={label(item.apartmentId, item.name)}
+                description={
+                  <>
+                    {item.address}
+                    <span className="tw:block tw:mt-xs tw:wrap-anywhere">
+                      {item.isOwner ? '所有者' : '岗位 · ' + item.role}
+                    </span>
+                  </>
+                }
                 onClick={() =>
                   setParams(
                     { apt: item.apartmentId },

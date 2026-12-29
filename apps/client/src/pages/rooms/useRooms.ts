@@ -25,11 +25,18 @@ export function useRooms() {
   const pages = query.data?.pages;
   const last = pages?.at(-1);
   const rooms = isError ? [] : (pages?.flatMap((page) => page.items) ?? []);
+  // 房间接口按游标顺序分页，展示楼栋时还原用户设置的组合顺序。
+  const grouped = Map.groupBy(rooms, (room) => room.apartmentId);
+  const byApartment = new Map<string, typeof rooms>();
+  for (const { apartmentId } of scope.apartments) {
+    const units = grouped.get(apartmentId);
+    if (units) byApartment.set(apartmentId, units);
+  }
   return {
     reload: query.refetch,
     error: query.error,
     last,
-    byApartment: Map.groupBy(rooms, (room) => room.apartmentId),
+    byApartment,
     loading: query.isPending || hasNextPage,
   };
 }

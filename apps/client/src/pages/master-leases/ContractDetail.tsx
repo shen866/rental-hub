@@ -10,6 +10,7 @@ import { useState, type ReactNode } from 'react';
 import { businessDay } from '../../lib/today';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { useApartmentLabel } from '../../auth/useApartmentLabel';
 import { useScope } from '../../auth/useScope';
 import { apartmentHeaderClasses } from '../../components/business/styles';
 import { OperationError } from '../../components/business';
@@ -52,6 +53,7 @@ export function ContractDetail({
 }) {
   const navigate = useNavigate();
   const { can } = useScope();
+  const apartmentName = useApartmentLabel(id);
   const [openTask, setOpenTask] = useState<TaskId>();
   const query = useRead(id, ['master', item], (r) =>
     masterLeasesControllerGetById(item, r),
@@ -203,14 +205,14 @@ export function ContractDetail({
   const close = () => setOpenTask(undefined);
   const subject = (
     <>
-      {m.apartment?.name} · {m.landlord?.name} · {m.startDate.slice(0, 10)} 至{' '}
+      {apartmentName} · {m.landlord?.name} · {m.startDate.slice(0, 10)} 至{' '}
       {m.endDate?.slice(0, 10)}
     </>
   );
   return (
     <>
       <section className={apartmentHeaderClasses}>
-        <h2>{m.apartment?.name}</h2>
+        <h2>{apartmentName}</h2>
         <p>
           {m.startDate.slice(0, 10)} 至 {m.endDate?.slice(0, 10)}
         </p>

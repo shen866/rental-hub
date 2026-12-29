@@ -1,7 +1,8 @@
 import { useQueries } from '@tanstack/react-query';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useScope } from '../../auth/useScope';
-import { Button, Choice, Drawer, Flex, ListRow, Pager } from '../ui';
+import { Button, Choice, Drawer, Flex, Card, Pager } from '../ui';
+import { ApartmentChoices } from './ApartmentChoices';
 import Notice from './Notice';
 
 const pageSize = 20;
@@ -170,14 +171,9 @@ export function PortfolioRows<T extends { id: string }>({
           title={action.title + ' · 选择公寓'}
           onClose={() => choose(false)}
         >
-          {writable.map(({ apartmentId: id }) => (
-            <ListRow
-              key={id}
-              icon="Building"
-              title={label(id)}
-              onClick={() => open(id)}
-            />
-          ))}
+          <Card>
+            <ApartmentChoices items={writable} onSelect={open} />
+          </Card>
         </Drawer>
       )}
     </Flex>

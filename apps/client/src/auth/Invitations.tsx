@@ -67,11 +67,19 @@ export default function Invitations({ onClose, enter }: EntryProps) {
       ) : !invitations ? (
         <LoadingState>正在加载邀请…</LoadingState>
       ) : !selected ? (
-        <Notice
-          message="暂无有效邀请，请联系公寓管理员邀请当前账号。"
-          busy={inbox.isFetching}
-          retry={() => void inbox.refetch()}
-        />
+        <Card stack>
+          <h3>暂无有效邀请</h3>
+          <p>
+            请联系公寓管理员，在「成员与岗位」中邀请当前账号，并向你提供邀请凭证。
+          </p>
+          <Button
+            appearance="link"
+            disabled={inbox.isFetching}
+            onClick={() => void inbox.refetch()}
+          >
+            {inbox.isFetching ? '正在刷新…' : '刷新邀请'}
+          </Button>
+        </Card>
       ) : (
         <FormStack
           className="tw:grid tw:gap-(--panel-gap)"

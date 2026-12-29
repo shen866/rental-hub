@@ -58,6 +58,13 @@ export default function GroupsPage() {
   });
   const groups = list.data?.data;
   const items = choices.data?.data;
+  const byId = new Map(items?.map((a) => [a.apartmentId, a]));
+  function moveApartment(index: number, by: number) {
+    if (!draft) return;
+    const next = [...ids];
+    next.splice(index + by, 0, ...next.splice(index, 1));
+    setDraft({ ...draft, ids: next });
+  }
   const busy = change.isPending;
   const group = draft?.group;
   const name = draft?.name.trim();
@@ -165,7 +172,15 @@ export default function GroupsPage() {
                 <strong className="tw:text-accent">当前组合</strong>
               )}
             </Flex>
-            <p>{g.apartments.map((a) => a.name).join('、') || '空组合'}</p>
+            <p>
+              {g.apartments
+                .map((a) =>
+                  [a.name, byId.get(a.apartmentId)?.address]
+                    .filter(Boolean)
+                    .join(' · '),
+                )
+                .join('、') || '空组合'}
+            </p>
             <Flex className={actionRowClasses}>
               <Button
                 appearance="link"
@@ -233,9 +248,35 @@ export default function GroupsPage() {
             )}
             <h3>选择公寓 · {ids.length} 栋</h3>
             <small>
-              按勾选顺序排列，可保留空组合。
+              勾选后可上移或下移调整顺序，也可保留空组合。
               {group && '名称与公寓名单需分别保存。'}
             </small>
+            {ids.length > 0 && (
+              <Card stack>
+                {ids.map((id, i) => (
+                  <Flex key={id} align="center" gap="sm">
+                    <span className="tw:flex-1 tw:min-w-0 tw:wrap-anywhere">
+                      {i + 1}. {byId.get(id)?.name ?? '不可用公寓'}
+                      <small className="tw:block">
+                        {byId.get(id)?.address || id.slice(-6)}
+                      </small>
+                    </span>
+                    {([-1, 1] as const).map((by) => (
+                      <Button
+                        key={by}
+                        appearance="link"
+                        disabled={
+                          (!!group && name !== group.name) || !ids[i + by]
+                        }
+                        onClick={() => moveApartment(i, by)}
+                      >
+                        {by === -1 ? '上移' : '下移'}
+                      </Button>
+                    ))}
+                  </Flex>
+                ))}
+              </Card>
+            )}
             {items.map((a) => (
               <TextInput
                 key={a.apartmentId}
