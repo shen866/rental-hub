@@ -3,31 +3,40 @@ import {
   workOrderTypeLabels,
   type WorkOrderDto,
 } from '@rental-hub/api-client';
-import { businessDay } from '../../lib/today';
+import { businessDay, today } from '../../lib/today';
 import { Card, ListRow, Tag } from '../../components/ui';
 import { blocksRental, orderTone, roomNumbers } from './orderSummary';
 
 export function WorkOrderCard({
+  apartment,
   order: o,
   open,
 }: {
+  apartment: string;
   order: WorkOrderDto;
   open: () => void;
 }) {
+  const due = businessDay(o.expectedCompletionAt);
+  const overdue = !o.completedAt && due < today();
   return (
     <Card flush>
       <ListRow
         title={workOrderTypeLabels[o.type] + ' · ' + roomNumbers(o)}
         description={
           <>
+            <span className="tw:block tw:wrap-anywhere">{apartment}</span>
             <span className="tw:text-text tw:line-clamp-2">
               {o.description}
             </span>
             <span className="tw:block tw:mt-xs tw:tabular-nums">
               {o.assignee ?? '未指派'} ·{' '}
-              {o.completedAt
-                ? '完工 ' + businessDay(o.completedAt)
-                : '预计 ' + businessDay(o.expectedCompletionAt)}
+              {o.completedAt ? (
+                '完工 ' + businessDay(o.completedAt)
+              ) : overdue ? (
+                <b className="tw:text-error-fg">已逾期 · {due}</b>
+              ) : (
+                '预计 ' + due
+              )}
             </span>
           </>
         }

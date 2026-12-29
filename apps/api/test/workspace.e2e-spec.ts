@@ -35,6 +35,34 @@ describe('跨公寓经营查询', () => {
     await pair?.app.close();
   });
 
+  it('押金台账区分持有与实际待收，普通租约列表和无押金权限的岗位不返回押金数据', async () => {
+    const { app, b } = pair;
+    const filter = { apartmentIds: [b.id] };
+    const ledger = (
+      await post('leases', { ...filter, view: 'DEPOSITS' }).expect(200)
+    ).body.data;
+    expect(ledger.items).toMatchObject([
+      {
+        apartmentId: b.id,
+        depositAmount: 1000,
+        depositDueAmount: 1000,
+        roomBalance: 0,
+      },
+    ]);
+    const normal = (await post('leases', filter).expect(200)).body.data;
+    for (const key of ['depositAmount', 'depositDueAmount', 'roomBalance'])
+      expect(normal.items[0]).not.toHaveProperty(key);
+    const viewer = await createMember(app, b.headers, ['lease:view']);
+    const limited = (
+      await post(
+        'leases',
+        { view: 'DEPOSITS' },
+        { Authorization: 'Bearer ' + viewer.token },
+      ).expect(200)
+    ).body.data;
+    expect(limited.items).toEqual([]);
+  });
+
   it('同名同房号同日起租，摘要和整单余额与单公寓一致', async () => {
     const { a, b } = pair;
     const summary = (await post('summary').expect(200)).body.data;

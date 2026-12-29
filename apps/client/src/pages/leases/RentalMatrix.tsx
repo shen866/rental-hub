@@ -6,7 +6,7 @@ import {
 
 import { flatButtonClasses, surfaceClasses } from '../../components/ui/styles';
 
-import { floorName } from './roomSelection';
+import { floorName } from '../../components/business/Picker/roomSelection';
 import { type Candidate } from './viewing';
 
 /** 宽屏工作区并排展示楼层，选择面板保留单列。 */

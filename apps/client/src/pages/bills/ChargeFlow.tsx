@@ -15,7 +15,9 @@ export function canCharge(can: ReturnType<typeof useScope>['can'], id: string) {
 /** 列表仅提供在履候选，公寓和租约共同标识办理对象。 */
 export default function ChargeFlow({ onClose }: { onClose: () => void }) {
   const { scope, can, label } = useScope();
-  const [key, select] = useState('');
+  const [selected, select] = useState('');
+  const [editing, edit] = useState(false);
+  const key = editing ? selected : '';
   const queries = useQueries({
     queries: scope.apartments
       .filter((a) => canCharge(can, a.apartmentId))
@@ -50,30 +52,33 @@ export default function ChargeFlow({ onClose }: { onClose: () => void }) {
         current: key ? 1 : 0,
       }}
       onClose={onClose}
-      onBack={key ? () => select('') : undefined}
+      onBack={key ? () => edit(false) : undefined}
     >
       {queries.some((q) => q.isPending) ? (
         <LoadingState>正在加载租约…</LoadingState>
-      ) : key ? (
-        chosen ? (
-          <ChargeDetails
-            row={chosen}
-            change={() => select('')}
-            day={day}
-            done={onClose}
-          />
-        ) : (
-          <Notice message="租约状态已变化，请返回重选" />
-        )
       ) : (
         <>
-          {queries.some((q) => q.error) && (
+          {' '}
+          {key &&
+            (chosen ? (
+              <ChargeDetails
+                row={chosen}
+                change={() => edit(false)}
+                day={day}
+                done={onClose}
+              />
+            ) : (
+              <Notice message="租约状态已变化，请返回重选" />
+            ))}
+          {!key && queries.some((q) => q.error) && (
             <Notice
               message="部分公寓未加载"
               retry={() => queries.forEach((q) => void q.refetch())}
             />
           )}
           <Picker
+            filterFloors
+            hidden={!!key}
             placeholder="租客、公寓或房号"
             unit="份"
             empty="没有符合条件的租约"
@@ -90,9 +95,11 @@ export default function ChargeFlow({ onClose }: { onClose: () => void }) {
               apartment: label(r.apartmentId, r.apartmentName),
               floor: String(r.room?.floor ?? '未分层'),
             }))}
-
-            selected={[]}
-            onSelect={select}
+            selected={selected ? [selected] : []}
+            onSelect={(id) => {
+              select(id);
+              edit(true);
+            }}
           />
         </>
       )}

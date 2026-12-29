@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
-import { Button, Choice, Flex, Segments } from '../../components/ui';
+import { Button, Choice, Empty, Flex, Segments } from '../../components/ui';
 import { OrderPicker } from './OrderPicker';
 import { Orders } from './Orders';
 
@@ -36,6 +36,7 @@ export default function WorkOrders({
   const visible = scope.apartments.filter((a) =>
     can(a.apartmentId, 'work_order:view'),
   );
+  if (!visible.length) return <Empty>当前范围没有可查看工单的公寓。</Empty>;
   const members = visible.filter((a) => !apt || a.apartmentId === apt);
   return (
     <div className="tw:grid tw:gap-md">
@@ -103,17 +104,15 @@ export default function WorkOrders({
         />
       )}
       {!members.length && <p>当前范围没有可查看工单的公寓。</p>}
-      {members.map((a) => (
-        <section key={view + a.membershipId}>
-          {!apt && <h3 className="tw:mb-sm">{label(a.apartmentId, a.name)}</h3>}
-          <Orders
-            id={a.apartmentId}
-            roomId={roomId}
-            scope={view}
-            accepted={() => set('CLOSED')}
-          />
-        </section>
-      ))}
+      {!!members.length && (
+        <Orders
+          key={view + ':' + apt}
+          ids={members.map((a) => a.apartmentId)}
+          roomId={roomId}
+          scope={view}
+          accepted={() => set('CLOSED')}
+        />
+      )}
     </div>
   );
 }

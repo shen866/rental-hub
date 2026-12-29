@@ -63,23 +63,34 @@ export function MeterTask({
       }
       footer={editing ? undefined : footer}
     >
-      {!editing && (
-        <>
-          {failed && <Notice message="部分公寓未加载" retry={refresh} />}
-          {loading ? (
-            <Notice message="正在读取抄表任务…" />
-          ) : (
-            <Picker
-              searchText={(r) => r.person ?? ''}
-              detail={(r) =>
-                r.hint && <small className="tw:text-micro">{r.hint}</small>
-              }
-              items={items}
-              selected={selected}
-              onSelect={onSelect}
-            />
+      {!editing && failed && (
+        <Notice message="部分公寓未加载" retry={refresh} />
+      )}
+      {!editing && loading ? (
+        <Notice message="正在读取抄表任务…" />
+      ) : (
+        <Picker
+          filterFloors
+          hidden={editing}
+          placeholder="租客、公寓或房号"
+          unit="项"
+          empty={
+            failed ? '已加载的公寓中没有匹配的抄表任务' : '没有匹配的抄表任务'
+          }
+          summary={(n) => (
+            <small className="tw:block tw:mt-sm">抄表任务 · {n} 项</small>
           )}
-        </>
+          searchText={(r) => r.person ?? ''}
+          detail={(r) => (
+            <>
+              {r.person && <small className="tw:text-micro">{r.person}</small>}
+              {r.hint && <small className="tw:text-micro">{r.hint}</small>}
+            </>
+          )}
+          items={items}
+          selected={selected}
+          onSelect={onSelect}
+        />
       )}
       {rows.length > 0 && (
         <Batch

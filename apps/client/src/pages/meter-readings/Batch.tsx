@@ -146,7 +146,7 @@ export function Batch({
     >
       {!single && (
         <div className="tw:flex tw:items-center tw:justify-between tw:gap-md">
-          <h3 className="tw:m-0 tw:text-heading tw:font-semibold">录入读数</h3>
+          <h3 className="tw:m-0 tw:text-heading tw:font-semibold">本次抄表</h3>
           <span className="tw:text-caption tw:text-secondary tw:tabular-nums">
             共 {tasks.length} 项
           </span>

@@ -44,6 +44,7 @@ export function OrderPicker({
   const items = queries.flatMap((q) => q.data ?? []);
   const chosen = items.filter((i) => ids.includes(i.id));
   const apt = chosen[0];
+  const writing = next && !!apt && chosen.length === ids.length;
   return (
     <TaskDrawer
       title="创建工单"
@@ -60,7 +61,7 @@ export function OrderPicker({
       {queries.some((q) => q.error) && (
         <Notice message="部分公寓未加载" retry={refresh} />
       )}
-      {next && apt && chosen.length === ids.length ? (
+      {writing && (
         <>
           <h3>{apt.apartment}</h3>
           <NewOrder
@@ -69,24 +70,26 @@ export function OrderPicker({
             done={() => done(apt.apartmentId)}
           />
         </>
-      ) : (
+      )}
+      <Picker
+        filterFloors
+        hidden={writing}
+        items={items}
+        selected={ids}
+        onSelect={(id) => {
+          const result = toggle(ids, id);
+          const conflict =
+            new Set(
+              items
+                .filter((i) => result.includes(i.id))
+                .map((i) => i.apartmentId),
+            ).size > 1;
+          warn(conflict);
+          if (!conflict) select(result);
+        }}
+      />
+      {!writing && (
         <>
-          <Picker
-            items={items}
-
-            selected={ids}
-            onSelect={(id) => {
-              const result = toggle(ids, id);
-              const conflict =
-                new Set(
-                  items
-                    .filter((i) => result.includes(i.id))
-                    .map((i) => i.apartmentId),
-                ).size > 1;
-              warn(conflict);
-              if (!conflict) select(result);
-            }}
-          />
           {mixed && (
             <Notice message="每张工单限同一公寓，请取消原选择或分单办理" />
           )}

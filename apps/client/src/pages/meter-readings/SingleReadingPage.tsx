@@ -32,13 +32,15 @@ export function SingleReadingPage({
       <MeterTask
         close={close}
         headerAction={
-          <Button
-            appearance="plain"
-            className="tw:justify-self-end tw:w-auto tw:px-0 tw:text-caption tw:text-accent tw:whitespace-nowrap"
-            onClick={editing ? () => setShowRecords(true) : openBatch}
-          >
-            {editing ? '抄表记录' : '批量抄表'}
-          </Button>
+          (editing || candidates.items.some((item) => !item.disabled)) && (
+            <Button
+              appearance="plain"
+              className="tw:justify-self-end tw:w-auto tw:px-0 tw:text-caption tw:text-accent tw:whitespace-nowrap"
+              onClick={editing ? () => setShowRecords(true) : openBatch}
+            >
+              {editing ? '抄表记录' : '批量抄表'}
+            </Button>
+          )
         }
         single
         title={editing ? '录入读数' : '单间抄表'}

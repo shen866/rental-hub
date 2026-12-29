@@ -12,7 +12,11 @@ import { RentalCell } from './RentalCell';
 import { RentalMatrix } from './RentalMatrix';
 import { ViewingFilter } from './ViewingFilter';
 import { initial, matchesViewing, type Criteria } from './viewing';
-import { compareFloors, floorName, roomCaption } from './roomSelection';
+import {
+  compareFloors,
+  floorName,
+  roomCaption,
+} from '../../components/business/Picker/roomSelection';
 import type { RecruitUnit } from './recruitmentRules';
 
 export type RoomSelection = {

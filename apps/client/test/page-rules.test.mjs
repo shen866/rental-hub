@@ -1,7 +1,8 @@
 import {
   compareFloors,
   roomCaption,
-} from '../src/pages/leases/roomSelection.ts';
+} from '../src/components/business/Picker/roomSelection.ts';
+import { orderPriority } from '../src/pages/work-orders/orderSummary.ts';
 import { initial, matchesViewing } from '../src/pages/leases/viewing.ts';
 import { quickAccess } from '../src/pages/dashboard/quickAccess.ts';
 import { contractExpiry } from '../src/pages/master-leases/contractExpiry.ts';
@@ -290,4 +291,32 @@ test('带看状态与房源一致，租金范围包含边界并排除缺少报�
   assert.equal(matchesViewing({ planned: true, rent: 2100 }, filter), false);
   assert.equal(matchesViewing({ planned: false, rent: 1800 }, filter), false);
   assert.equal(matchesViewing({ planned: true }, filter), false);
+});
+
+test('待处理工单跨栋按预计完工时间排序，同一时间按 ID 稳定排序，历史仍按创建时间倒序', () => {
+  const rows = [
+    {
+      id: 'c',
+      apartmentId: '甲',
+      createdAt: '2026-12-03',
+      expectedCompletionAt: '2026-12-12',
+    },
+    {
+      id: 'b',
+      apartmentId: '乙',
+      createdAt: '2026-12-01',
+      expectedCompletionAt: '2026-12-11',
+    },
+    {
+      id: 'a',
+      apartmentId: '甲',
+      createdAt: '2026-12-02',
+      expectedCompletionAt: '2026-12-11',
+    },
+  ];
+  const ids = (scope) =>
+    rows.toSorted(orderPriority(scope)).map((row) => row.id);
+  assert.deepEqual(ids('OPEN'), ['a', 'b', 'c']);
+  for (const scope of ['LOG', 'CLOSED'])
+    assert.deepEqual(ids(scope), ['c', 'a', 'b']);
 });

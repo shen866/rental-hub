@@ -70,6 +70,7 @@ export default function LeasesPage() {
     range: 'all',
     keyword: '',
   });
+  const [ledgerFilter, setLedgerFilter] = useState({ apt: '', keyword: '' });
   const [records, openRecords] = useState<LedgerPanel>();
   const directory =
     records ??
@@ -245,6 +246,8 @@ export default function LeasesPage() {
               )
             ) : ledger ? (
               <DepositLedger
+                filter={ledgerFilter}
+                update={setLedgerFilter}
                 view={view as keyof typeof filters}
                 change={change}
                 select={(row) => select(row, true)}

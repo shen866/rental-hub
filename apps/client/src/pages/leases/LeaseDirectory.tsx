@@ -1,3 +1,7 @@
+import {
+  compareFloors,
+  floorName,
+} from '../../components/business/Picker/roomSelection';
 import { useState } from 'react';
 import { OriginalRecord, type RecordSelection } from './OriginalRecord';
 import { CheckoutQueue } from './CheckoutQueue';
@@ -114,6 +118,7 @@ export function LeaseDirectory({
           (filter.category === 'payment' && r.original?.kind === 'refund')) &&
         [
           r.title,
+          people ? r.group : undefined,
           r.detail,
           r.date,
           r.apartment,
@@ -124,7 +129,8 @@ export function LeaseDirectory({
             : undefined,
         ]
           .join(' ')
-          .includes(keyword.trim()) &&
+          .toLowerCase()
+          .includes(keyword.trim().toLowerCase()) &&
         (!checkout ||
           direct ||
           range === 'all' ||
@@ -135,10 +141,37 @@ export function LeaseDirectory({
   rows.sort((a, b) =>
     checkout
       ? a.date.localeCompare(b.date)
-      : people || extra
-        ? (a.group ?? '钥匙').localeCompare(b.group ?? '钥匙', 'zh-CN')
-        : b.date.localeCompare(a.date),
+      : people
+        ? a.apartment.localeCompare(b.apartment, 'zh-CN') ||
+          (a.group === b.group ? 0 : a.group === '租客' ? -1 : 1) ||
+          compareFloors(
+            String(a.floor ?? '未分层'),
+            String(b.floor ?? '未分层'),
+          ) ||
+          a.title.localeCompare(b.title, 'zh-CN', { numeric: true })
+        : extra
+          ? (a.group ?? '钥匙').localeCompare(b.group ?? '钥匙', 'zh-CN')
+          : b.date.localeCompare(a.date),
   );
+  function emptyMessage() {
+    if (!selected.length) return '当前范围没有可查看的公寓';
+    if (view === 'handoverLog') {
+      const scopeName = apt ? label(apt) : '全部公寓';
+      if (keyword.trim()) return scopeName + ' · 没有匹配的交接单';
+      if (item) return scopeName + ' · 当前范围内未找到指定交接单';
+      return (
+        scopeName +
+        ' · 暂无交接单。办理租客退房或房东退租交接后，结算单会显示在这里。'
+      );
+    }
+    if (people)
+      return keyword.trim() ? '没有匹配的联系人' : '暂无租客或房东联系人';
+    if (keyword.trim()) return '没有匹配的记录';
+    if (archive) return '暂无办理记录';
+    if (!checkout) return '暂无记录';
+    if (direct) return '暂无可直接退房的租约';
+    return range === 'all' ? '暂无退房预约' : '所选日期没有退房预约';
+  }
   return (
     <Flex direction="column" gap="card-gap">
       {item && (
@@ -171,9 +204,10 @@ export function LeaseDirectory({
           ]}
         />
       )}
-      <Flex align="center" gap="sm">
+      <Flex align="center" gap="sm" wrap>
         <SearchField
-          className="tw:flex-1"
+          aria-label={people ? '查找联系人' : '搜索' + directories[view]}
+          className="tw:flex-1 tw:min-w-0 tw:basis-40"
           placeholder={
             people
               ? '搜索姓名、电话、公寓或房号'
@@ -225,21 +259,7 @@ export function LeaseDirectory({
       )}
       {!rows.length && results.every((q) => q.isSuccess) && (
         <>
-          <Empty>
-            {!selected.length
-              ? '当前范围没有可查看的公寓'
-              : keyword.trim()
-                ? '没有匹配的记录'
-                : archive
-                  ? '暂无办理记录'
-                  : !checkout
-                    ? '暂无记录'
-                    : direct
-                      ? '暂无可直接退房的租约'
-                      : range === 'all'
-                        ? '暂无退房预约'
-                        : '所选日期没有退房预约'}
-          </Empty>
+          <Empty>{emptyMessage()}</Empty>
           {checkout && !direct && manage && (
             <Button
               appearance="soft"
@@ -259,14 +279,23 @@ export function LeaseDirectory({
             : extra
               ? (r.group ?? '持有钥匙押金')
               : people
-                ? ''
+                ? [
+                    r.apartment,
+                    r.group,
+                    r.group === '租客'
+                      ? floorName(String(r.floor ?? '未分层'))
+                      : undefined,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
                 : r.date.slice(0, 10),
         ),
         ([heading, group]) => (
           <Flex key={heading} direction="column" gap="sm">
             {heading && (
               <h3>
-                {heading} · {group.length} {checkout ? '份' : '条'}
+                {heading} · {group.length}{' '}
+                {checkout ? '份' : people ? '人' : '条'}
               </h3>
             )}
             <Card flush>

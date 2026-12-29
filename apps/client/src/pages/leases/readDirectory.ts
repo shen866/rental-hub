@@ -75,7 +75,7 @@ async function readContracts({
     for (const o of owners)
       entries.push({
         title: o.name,
-        detail: ['房东', apartment, o.phone].filter(Boolean).join(' · '),
+        detail: o.phone || '未登记电话',
         date: '',
         path: '/owners?apt=' + id + '&owner=' + o.id,
         group: '房东',
@@ -121,10 +121,9 @@ async function readContracts({
       if (people && !seen.has(l.tenantId)) {
         seen.add(l.tenantId);
         entries.push({
-          title: tenant,
-          detail: ['租客', apartment, room, l.tenant?.phone]
-            .filter(Boolean)
-            .join(' · '),
+          title: [room, tenant].join(' · '),
+          floor: l.room?.floor ?? undefined,
+          detail: l.tenant?.phone || '未登记电话',
           lease,
           date: '',
           panel: 'tenant',

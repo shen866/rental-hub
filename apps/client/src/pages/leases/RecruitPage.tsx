@@ -1,4 +1,4 @@
-import { roomCaption } from './roomSelection';
+import { roomCaption } from '../../components/business/Picker/roomSelection';
 import { clsx } from 'clsx';
 import { useDirectoryReturn } from '../../hooks/useDirectoryReturn';
 import { useQueryClient } from '@tanstack/react-query';

@@ -46,6 +46,10 @@ export class WorkOrdersService {
       .addOrderBy('workOrder.id', 'DESC')
       .offset(skip)
       .limit(take);
+    if (filters.scope === WorkOrderScope.OPEN)
+      query
+        .orderBy('workOrder.expectedCompletionAt', 'ASC')
+        .addOrderBy('workOrder.id', 'ASC');
     if (filters.status)
       query.andWhere('workOrder.status = :status', { status: filters.status });
     if (filters.scope)

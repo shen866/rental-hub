@@ -1,5 +1,6 @@
 import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
+import { compareFloors, floorName } from './roomSelection';
 import { useState } from 'react';
 import { Choice } from '../../ui/Choice/Choice';
 import { flatButtonClasses } from '../../ui/controlStyles';
@@ -24,6 +25,7 @@ export type PickerItem = {
 
 export type PickerProps<T extends PickerItem = PickerItem> = {
   filterFloors?: boolean;
+  hidden?: boolean;
   placeholder?: string;
   searchText?: (item: T) => string;
   detail?: (item: T) => ReactNode;
@@ -38,9 +40,6 @@ export type PickerProps<T extends PickerItem = PickerItem> = {
   selected: string[];
   onSelect: (id: string) => void;
 };
-function floorLabel(floor: string) {
-  return /^-?\d+$/.test(floor) ? floor + ' 层' : floor;
-}
 
 /** 只按稳定 ID 选中，筛选和重排不改变已选对象。 */
 export function Picker<T extends PickerItem>({
@@ -48,6 +47,7 @@ export function Picker<T extends PickerItem>({
   disabled,
   singleApartment,
   filterFloors,
+  hidden,
   placeholder = '公寓或房号',
   searchText,
   detail,
@@ -68,7 +68,9 @@ export function Picker<T extends PickerItem>({
   const filtered = scoped
     .filter(
       (r) =>
-        (r.apartment + r.no + (searchText?.(r) ?? '')).includes(query.trim()) &&
+        (r.apartment + r.no + (searchText?.(r) ?? ''))
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()) &&
         (!floor || floor === r.floor),
     )
     .sort(byFloorAndNumber);
@@ -97,7 +99,11 @@ export function Picker<T extends PickerItem>({
     );
   }
   return (
-    <div data-drawer-picker="" className={pickerStyle}>
+    <div
+      hidden={hidden}
+      data-drawer-picker=""
+      className={clsx(pickerStyle, 'tw:when-hidden:hidden')}
+    >
       <PickerSearch
         state={state}
         placeholder={placeholder}
@@ -114,10 +120,13 @@ export function Picker<T extends PickerItem>({
             }}
             options={[
               { value: '', label: '全部楼层' },
-              ...Array.from(new Set(scoped.map((r) => r.floor)), (value) => ({
-                value,
-                label: floorLabel(value),
-              })),
+              ...Array.from(
+                [...new Set(scoped.map((r) => r.floor))].sort(compareFloors),
+                (value) => ({
+                  value,
+                  label: floorName(value),
+                }),
+              ),
             ]}
           />
         )}
@@ -126,7 +135,13 @@ export function Picker<T extends PickerItem>({
         {summary?.(filtered.length)}
         {!filtered.length && <Empty>{empty}</Empty>}
         {Array.from(
-          Map.groupBy(filtered, (r) => r.apartmentId),
+          [...Map.groupBy(filtered, (r) => r.apartmentId)].sort(([a], [b]) =>
+            (state.apartments.get(a) ?? '').localeCompare(
+              state.apartments.get(b) ?? '',
+              'zh-CN',
+              { numeric: true },
+            ),
+          ),
           ([id, rows]) => {
             const groups = Array.from(Map.groupBy(rows, (r) => r.floor));
             return groups.map(([f, units]) => (
@@ -135,7 +150,7 @@ export function Picker<T extends PickerItem>({
                 title={
                   <>
                     {rows[0].apartment}
-                    {f && ' · ' + floorLabel(f)}
+                    {f && ' · ' + floorName(f)}
                   </>
                 }
                 count={

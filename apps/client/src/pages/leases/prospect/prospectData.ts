@@ -5,7 +5,7 @@ import {
   type VisitDto,
   type WorkspaceRoomDto,
 } from '@rental-hub/api-client';
-import { roomCaption } from '../roomSelection';
+import { roomCaption } from '../../../components/business/Picker/roomSelection';
 import { useScope } from '../../../auth/useScope';
 import type { Action } from '../../../components/ui';
 import { money } from '../../../lib/money';

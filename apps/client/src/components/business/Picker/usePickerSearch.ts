@@ -1,3 +1,4 @@
+import { compareFloors } from './roomSelection';
 import { useRef, useState } from 'react';
 import type { PickerItem } from './Picker';
 export function toggle(values: string[], value: string) {
@@ -25,7 +26,7 @@ export function usePickerSearch<T extends PickerItem>(
 }
 export function byFloorAndNumber(a: PickerItem, b: PickerItem) {
   return (
-    Number(b.floor) - Number(a.floor) ||
+    compareFloors(a.floor, b.floor) ||
     a.no.localeCompare(b.no, 'zh', { numeric: true })
   );
 }

@@ -45,6 +45,9 @@ export function TenantProfile({
   return (
     <>
       <Card>
+        <Info label="公寓与房间">
+          {apartmentLabel(apartmentId)} · {lease.room.roomNo}
+        </Info>
         {fields.map(([key, label]) => (
           <Info key={key} label={label}>
             {tenant[key] || '未填写'}

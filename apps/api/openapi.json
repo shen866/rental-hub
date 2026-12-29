@@ -18541,6 +18541,12 @@
           "monthlyRent": {
             "type": "number"
           },
+          "depositAmount": {
+            "type": "number"
+          },
+          "depositDueAmount": {
+            "type": "number"
+          },
           "roomBalance": {
             "type": "number"
           },

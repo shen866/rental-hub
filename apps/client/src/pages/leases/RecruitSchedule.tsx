@@ -1,4 +1,4 @@
-import { roomCaption } from './roomSelection';
+import { roomCaption } from '../../components/business/Picker/roomSelection';
 import { Grid, Tag, StickyGroup } from '../../components/ui';
 import { LeaseCard } from './LeaseCard';
 import type { ProspectRow } from './prospect/prospectData';

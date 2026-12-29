@@ -92,14 +92,8 @@ export function ChargeForm({
         flush
         className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center tw:gap-x-sm"
       >
-        <h3 className="tw:pt-md">
-          {lease.tenant.name} ·{' '}
-          {label(
-            apartmentId,
-            scope.apartments.find((a) => a.apartmentId === apartmentId)?.name ??
-              '',
-          )}{' '}
-          · {lease.room.roomNo}
+        <h3 className="tw:pt-md tw:wrap-anywhere">
+          {label(apartmentId)} · {lease.room.roomNo} · {lease.tenant.name}
         </h3>
         {change && (
           <Button

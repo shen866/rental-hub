@@ -1,13 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { queryWindow, type QueryWindow } from '../../common/utils/query-window';
+import { StatementDataService } from '../bills';
 import { LeaseQueryService } from '../leases';
 import type { WorkspaceLeasesQueryDto } from './workspace.dto';
 
 /** 跨域工作台读模型。仅在获授权的押金视图中联查余额，过滤和汇总共用同一范围。 */
 @Injectable()
 export class WorkspaceLeasesService {
-  constructor(private readonly leases: LeaseQueryService) {}
+  constructor(
+    private readonly leases: LeaseQueryService,
+    private readonly statements: StatementDataService,
+  ) {}
   /** 预约退房优先，同组按到期日排序。计划和到期角标均只计仍占房的租约。 */
   async window(
     manager: EntityManager,
@@ -31,6 +35,7 @@ export class WorkspaceLeasesService {
         transferDate: string | null;
         expiring: boolean;
         expiringSoon: boolean;
+        depositAmount?: number;
         roomBalance?: number;
         keyBalance?: number;
         received?: number;
@@ -51,7 +56,7 @@ export class WorkspaceLeasesService {
           l.status,l."occupiesRoom",p."terminateDate"::text AS "checkoutDate",tr."handoverDate"::text AS "transferDate",
           (l."occupiesRoom" AND l."endDate" BETWEEN $1::date AND $1::date+30) IS TRUE AS expiring,
           (l."occupiesRoom" AND l."endDate" BETWEEN $1::date AND $1::date+7) IS TRUE AS "expiringSoon",
-          ${ledger ? 'balances.*,' : ''}
+          ${ledger ? 'l."depositAmount"::float AS "depositAmount", balances.*,' : ''}
           (CASE WHEN p."leaseId" IS NOT NULL THEN '0' ELSE '1' END)||':'||coalesce(l."endDate"::text,'9999-12-31')||':'||l.id AS "sortKey"
         FROM leases l LEFT JOIN rooms r ON r.id=l."roomId" AND r."deletedAt" IS NULL
         LEFT JOIN tenants t ON t.id=l."tenantId" AND t."deletedAt" IS NULL
@@ -85,6 +90,12 @@ export class WorkspaceLeasesService {
       `count(*) FILTER (WHERE expiring)::int AS expiring,count("checkoutDate")::int AS planned,count(*) FILTER (WHERE "expiringSoon")::int AS "expiringSoon"
       ${ledger ? ',sum("roomBalance")::float AS "roomTotal", sum("keyBalance")::float AS "keyTotal"' : ''}`,
     );
+    const dues = ledger
+      ? await this.statements.roomDepositDues(
+          manager,
+          result.items.map((item) => item.id),
+        )
+      : undefined;
     const rents = await this.leases.monthlyRents(
       manager,
       result.items.map((item) => item.id),
@@ -94,6 +105,7 @@ export class WorkspaceLeasesService {
       ...result,
       items: result.items.map((item) => ({
         ...item,
+        ...(dues ? { depositDueAmount: dues.get(item.id) ?? 0 } : {}),
         monthlyRent: rents.get(item.id)!,
       })),
     };

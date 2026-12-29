@@ -6,9 +6,11 @@ export function useLeaseRows(
   view: WorkspaceLeasesQueryDtoView,
   keyword: string,
   apartmentId = '',
+  enabled = true,
 ) {
   const { scope } = useScope();
   return useInfiniteQuery({
+    enabled,
     queryKey: [...scope.queryKey, 'leases', view, keyword, apartmentId],
     initialPageParam: '',
     queryFn: async ({ pageParam, signal }) =>

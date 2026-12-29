@@ -39,7 +39,7 @@ import { money } from '../../lib/money';
 import { MonthlyFees } from './MonthlyFees';
 import { SignBody } from './SignBody';
 import { signingSteps, termEnd } from './signingTerms';
-import { roomCaption } from './roomSelection';
+import { roomCaption } from '../../components/business/Picker/roomSelection';
 import { SelectedRoom } from './SelectedRoom';
 
 /** 以选中房间所属公寓签约。核对阶段固定提交快照，保留表单供返回修改。 */

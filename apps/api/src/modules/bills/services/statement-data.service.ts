@@ -4,6 +4,11 @@ import {
   queryWindow,
   type QueryWindow,
 } from '../../../common/utils/query-window';
+import { In } from 'typeorm';
+import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
+import { BillCategory } from '../entities/receivable.types';
+import { collectibleAmount } from '../utils/bill-amounts';
+import { addMoney } from '../../../common/utils/money.util';
 import { Bill } from '../entities/bill.entity';
 import { StatementView } from '../dto/bill-statement.dto';
 import { statementAmounts, statementViews } from './statement-amounts';
@@ -24,6 +29,32 @@ type StatementRow = {
 
 @Injectable()
 export class StatementDataService {
+  /** 按本页租约批量读取房租押金待收。退还和抵扣不等于新应收。 */
+  async roomDepositDues(manager: EntityManager, leaseIds: string[]) {
+    const dues = new Map<string, number>();
+    if (!leaseIds.length) return dues;
+    const bills = await manager.find(Bill, {
+      select: {
+        leaseId: true,
+        status: true,
+        confirmedAmount: true,
+        totalAmount: true,
+        paidAmount: true,
+      },
+      where: {
+        leaseId: In(leaseIds),
+        category: BillCategory.DEPOSIT,
+        depositType: DepositType.ROOM,
+      },
+    });
+    for (const b of bills)
+      dues.set(
+        b.leaseId,
+        addMoney(dues.get(b.leaseId) ?? 0, collectibleAmount(b)),
+      );
+    return dues;
+  }
+
   /** 先按整单计算，再筛选和排序。分页、待收金额与待退金额来自同一份归集结果。 */
   window(
     manager: EntityManager,

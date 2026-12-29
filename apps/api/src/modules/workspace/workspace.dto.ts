@@ -190,6 +190,8 @@ class LeaseRowDto extends ApartmentLabelDto {
   expiring: boolean;
   expiringSoon: boolean;
   monthlyRent: number;
+  depositAmount?: number;
+  depositDueAmount?: number;
   roomBalance?: number;
   keyBalance?: number;
   received?: number;
