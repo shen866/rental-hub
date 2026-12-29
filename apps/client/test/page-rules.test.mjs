@@ -1,3 +1,10 @@
+import { businessTime } from '../src/lib/today.ts';
+import { permissionGroups } from '../src/pages/team/permissions.ts';
+import {
+  actionLabel,
+  quotaLabel,
+  auditSummary,
+} from '../src/pages/access/platformLabels.ts';
 import { apartmentNames } from '../src/auth/apartmentNames.ts';
 import {
   compareRooms,
@@ -394,4 +401,36 @@ test('单栋任务沿用账号内同名楼栋的编号，唯一名称不追加�
   assert.equal(show(a), '青松 · 123456');
   assert.equal(show(b), '青松 · 654321');
   assert.equal(show(c), '云杉');
+});
+
+test('岗位权限按业务分组，兼任去重且未收录权限不丢失', () => {
+  const grouped = permissionGroups([
+    'bill:view',
+    'room:view',
+    'bill:view',
+    'payment:collect',
+    'new:view',
+  ]);
+  assert.deepEqual(
+    grouped.map((g) => g.items),
+    [['room:view'], ['bill:view', 'payment:collect'], ['new:view']],
+  );
+});
+test('平台配额区分继承、不限和零，单栋审计不显示占位建寓数', () => {
+  assert.deepEqual([-2, -1, 0, 1].map(quotaLabel), [
+    '继承默认',
+    '不限',
+    '0',
+    '1',
+  ]);
+  assert.equal(actionLabel('system.initialize'), '初始化系统');
+  assert.equal(
+    auditSummary('quota.user', '公寓 -2 成员 -1 房间 0'),
+    '公寓 继承默认 · 成员 不限 · 房间 0',
+  );
+  assert.equal(
+    auditSummary('quota.apartment', '公寓 0 成员 3 房间 -1'),
+    '成员 3 · 房间 不限',
+  );
+  assert.match(businessTime('2026-01-31T16:30:01Z'), /2026.02.01 00:30:01/);
 });

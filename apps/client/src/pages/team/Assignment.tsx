@@ -14,7 +14,7 @@ import {
   FormStack,
   TextInput,
 } from '../../components/ui';
-import { permissionName } from './permissions';
+import { PermissionSummary } from './PermissionSummary';
 
 /** 只展示可分配岗位。合伙人必须单独任职，兼任权限按并集预览。 */
 export default function Assignment({
@@ -106,9 +106,9 @@ export default function Assignment({
         </FieldStack>
       )}
       {main && (
-        <Card as="section">
-          <h3>生效权限 · {permissions.length} 项</h3>
-          <p>{permissions.map(permissionName).join('、') || '暂无业务权限'}</p>
+        <Card stack as="section">
+          <h3>生效权限</h3>
+          <PermissionSummary codes={permissions} />{' '}
         </Card>
       )}
       {!member && <small>重新邀请同一账号会使之前的邀请失效。</small>}

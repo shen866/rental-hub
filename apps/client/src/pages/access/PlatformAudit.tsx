@@ -1,3 +1,5 @@
+import { actionLabel, auditSummary } from './platformLabels';
+import { businessTime } from '../../lib/today';
 import * as api from '@rental-hub/api-client';
 import { useState } from 'react';
 import { Notice } from '../../components/business';
@@ -13,12 +15,25 @@ export function PlatformAudit({ can }: { can: Can }) {
       <Notice error={q.error} message={q.error ? undefined : '正在读取日志…'} />
     );
   const logs = q.data.data.filter((l) =>
-    Object.values(l).join(' ').includes(term),
+    [
+      actionLabel(l.action),
+      auditSummary(l.action, l.summary),
+      businessTime(l.createdAt),
+      l.action,
+      l.summary,
+      l.createdAt,
+      l.reason,
+      l.actorId,
+      l.targetId,
+    ]
+      .join(' ')
+      .toLowerCase()
+      .includes(term.trim().toLowerCase()),
   );
   return (
     <FieldStack>
       <small>最近 100 条平台操作。经营变更请在对应公寓查看办理记录。</small>
-      <SearchField label="搜索操作、原因或用户" value={term} onChange={set} />
+      <SearchField label="搜索操作、原因或编号" value={term} onChange={set} />
       {can('exportAudit') && (
         <a
           download="audit.json"
@@ -27,20 +42,34 @@ export function PlatformAudit({ can }: { can: Can }) {
             encodeURIComponent(JSON.stringify(logs))
           }
         >
-          导出日志
+          导出日志 · {logs.length} 条
         </a>
       )}
       {logs.length === 0 && <Notice message="暂无记录" />}
-      {logs.map((l, i) => (
+      {logs.map((l) => (
         <Disclosure
           card
-          key={i}
-          summary={l.action + ' · ' + new Date(l.createdAt).toLocaleString()}
+          key={[l.createdAt, l.action, l.actorId, l.targetId].join('|')}
+          className="tw:wrap-anywhere"
+          summary={
+            <>
+              <span>
+                {actionLabel(l.action)}
+                {l.summary.startsWith('失败') ? ' · 失败' : ''}
+              </span>
+              <small className="tw:block tw:tabular-nums">
+                {businessTime(l.createdAt)}
+              </small>
+            </>
+          }
         >
-          <div className="tw:break-all">
-            {l.summary} {l.reason}
-            <p>操作人 {l.actorId}</p>对象 {l.targetId}
-          </div>
+          {l.summary && <p>{auditSummary(l.action, l.summary)}</p>}
+          {l.reason && <p>原因 · {l.reason}</p>}
+          <small className="tw:block">操作标识 · {l.action}</small>
+          <small className="tw:block">操作人 · {l.actorId || '未记录'}</small>
+          {l.targetId && (
+            <small className="tw:block">对象 · {l.targetId}</small>
+          )}
         </Disclosure>
       ))}
     </FieldStack>

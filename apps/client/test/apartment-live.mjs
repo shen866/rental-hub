@@ -18,6 +18,12 @@ await scenario(async (client) => {
   await go('/profile/users');
   await dialog.getByText(/经营者 ·/).click();
   await press('个人配额');
+  for (const name of ['公寓数', '每寓成员', '每寓房间']) {
+    await dialog
+      .getByRole('group', { name, exact: true })
+      .getByRole('button', { name: '指定上限' })
+      .click();
+  }
   await fill({
     apartments: '2',
     members: '5',

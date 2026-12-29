@@ -1,3 +1,4 @@
+import { accountPanelClasses } from './platformShared';
 import {
   useAccountAccessControllerSelf,
   useAccountAccessControllerInbox,
@@ -5,6 +6,7 @@ import {
   authControllerUpdateProfile,
 } from '@rental-hub/api-client';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
+import { apartmentNames } from '../../auth/apartmentNames';
 import type { Selection } from '../../auth/ScopePicker';
 import { useEntry } from '../../auth/entry';
 import {
@@ -39,6 +41,7 @@ export default function Profile({ logout }: { logout: () => void }) {
         retry={() => void self.refetch()}
       />
     );
+  const display = apartmentNames(choices.data?.data ?? []);
   const close = () => void nav('/profile', { replace: true });
   const exit = () => {
     sessionStorage.removeItem('operating-selection:' + user.id);
@@ -52,16 +55,13 @@ export default function Profile({ logout }: { logout: () => void }) {
           <ListRow
             title="账号与安全"
             icon="UserCircle"
-            description="登录、注册、绑定手机与密码"
+            description="修改密码、绑定手机与切换账号"
             onClick={() => void nav('/profile/security')}
           />
           <ListRow
             title="岗位视角"
             icon="Team"
-            description={
-              [...new Set(choices.data?.data.map((c) => c.role))].join('、') ||
-              '查看已授权岗位'
-            }
+            description="查看岗位并切换公寓"
             onClick={() => void nav('/profile/roles')}
           />
           <ListRow
@@ -108,7 +108,7 @@ export default function Profile({ logout }: { logout: () => void }) {
           onClose={close}
           footer={<Button onClick={exit}>退出登录</Button>}
         >
-          <Card className="tw:[--card-background:var(--account-panel)] tw:text-inverse">
+          <Card className={accountPanelClasses}>
             <strong>{user.username}</strong>
             <p>{user.account.replace(/^(\d{3})\d{4}/, '$1****')}</p>
           </Card>
@@ -150,17 +150,35 @@ export default function Profile({ logout }: { logout: () => void }) {
           title={section === 'roles' ? '岗位视角' : '切换公寓'}
           onClose={close}
         >
-          {choices.error && <Notice error={choices.error} />}
+          <small>选择公寓后进入该公寓的工作台，按当前岗位权限办理业务。</small>
+          {choices.error ? (
+            <Notice
+              error={choices.error}
+              busy={choices.isFetching}
+              retry={() => void choices.refetch()}
+            />
+          ) : !choices.data ? (
+            <Notice message="正在读取岗位…" />
+          ) : !choices.data.data.length ? (
+            <Notice message="暂无可切换的公寓，可新建公寓或接受邀请。" />
+          ) : null}
           {choices.data?.data.map((c) => (
             <ListRow
               key={c.membershipId}
-              title={c.name}
-              description={(c.isOwner ? '拥有' : '加入') + ' · ' + c.role}
+              title={display(c)}
+              description={
+                <>
+                  {c.address}
+                  <span className="tw:block">
+                    {c.isOwner ? '所有者' : '岗位 · ' + c.role}
+                  </span>
+                </>
+              }
               onClick={() => {
                 selectScope({
                   type: 'APARTMENT',
                   id: c.apartmentId,
-                  name: c.name,
+                  name: display(c),
                 });
                 void nav('/');
               }}

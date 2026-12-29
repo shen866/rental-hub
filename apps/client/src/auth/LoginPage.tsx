@@ -10,12 +10,6 @@ import {
 import { Button, FormStack, TextInput } from '../components/ui';
 import AccountAccess, { type AccessMode } from './AccountAccess';
 
-const accessOptions = [
-  { mode: 'register', label: '注册账号' },
-  { mode: 'login', label: '短信登录' },
-  { mode: 'recover', label: '找回密码' },
-] as const;
-
 const loginFormClasses = clsx(
   surfaceClasses,
   stackLayoutClasses,
@@ -92,17 +86,30 @@ export default function LoginPage({
           {login.isPending ? '登录中…' : '登录'}
         </Button>
         <div className={lineClasses}>
-          {accessOptions.map(({ mode, label }) => (
-            <Button
-              key={mode}
-              appearance="link"
-              className="tw:p-0"
-              type="button"
-              onClick={() => setMode(mode)}
-            >
-              {label}
-            </Button>
-          ))}
+          <Button
+            appearance="link"
+            type="button"
+            onClick={() => setMode('login')}
+          >
+            短信登录
+          </Button>
+          <Button
+            appearance="link"
+            type="button"
+            onClick={() => setMode('recover')}
+          >
+            找回密码
+          </Button>
+        </div>
+        <div className="tw:divider-t tw:pt-sm tw:text-center">
+          <small>还没有账号？</small>
+          <Button
+            appearance="link"
+            type="button"
+            onClick={() => setMode('register')}
+          >
+            注册账号
+          </Button>
         </div>
         {notice && <small role="status">{notice}</small>}
       </FormStack>

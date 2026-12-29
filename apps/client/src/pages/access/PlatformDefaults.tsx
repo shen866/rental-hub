@@ -1,3 +1,4 @@
+import { quotaLabel } from './platformLabels';
 import * as api from '@rental-hub/api-client';
 import { Notice } from '../../components/business';
 import type { Can } from './platformShared';
@@ -12,7 +13,8 @@ export function PlatformDefaults({ can }: { can: Can }) {
     <PlatformQuota values={d} scope="defaults" />
   ) : (
     <p>
-      公寓 {d.apartments} · 成员 {d.members} · 房间 {d.rooms}
+      公寓 {quotaLabel(d.apartments)} · 成员 {quotaLabel(d.members)} · 房间{' '}
+      {quotaLabel(d.rooms)}
     </p>
   );
 }

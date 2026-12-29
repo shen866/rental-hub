@@ -1,5 +1,5 @@
 import * as api from '@rental-hub/api-client';
-import { TextInput } from '../../components/ui';
+import { QuotaField } from './QuotaField';
 import { read } from '../../lib/read';
 import { Submit } from './Submit';
 import { reason } from './platformShared';
@@ -16,6 +16,7 @@ export function PlatformQuota({
 }) {
   return (
     <Submit
+      validateOnInput
       footer={scope === 'defaults'}
       reason
       label="保存配额"
@@ -23,7 +24,7 @@ export function PlatformQuota({
         api.platformControllerQuotas({
           scope,
           id,
-          apartments: Number(read(f, 'apartments')),
+          apartments: scope === 'apartment' ? 0 : Number(read(f, 'apartments')),
           rooms: Number(read(f, 'rooms')),
           members: Number(read(f, 'members')),
           reason: reason(f),
@@ -31,19 +32,19 @@ export function PlatformQuota({
       }
     >
       <small>
-        {scope === 'defaults' ? '默认配额 · ' : ''}−1 表示不限，成员不能为 0
-        {scope === 'user' ? '，−2 继承默认值' : ''}
+        {scope === 'defaults'
+          ? '默认配额用于未单独设定的账号，已有公寓的成员与房间上限保持不变。'
+          : scope === 'user'
+            ? '继承默认的项目将随平台默认配额变更。'
+            : '调整当前公寓的成员与房间上限。'}
       </small>
-      {(['apartments', 'members', 'rooms'] as const).map((k, i) =>
-        scope === 'apartment' && !i ? null : (
-          <TextInput
-            key={k}
-            type="number"
+      {(['apartments', 'members', 'rooms'] as const).map((k) =>
+        scope === 'apartment' && k === 'apartments' ? null : (
+          <QuotaField
+            key={k + ':' + values[k]}
             name={k}
-            label={['公寓数', '每寓成员', '每寓房间'][i]}
-            defaultValue={values[k]}
-            min={scope === 'user' ? -2 : -1}
-            required
+            value={values[k]}
+            inheritable={scope === 'user'}
           />
         ),
       )}

@@ -170,7 +170,12 @@ export default function AccountAccess({
                 autoComplete="tel"
                 required
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  setNotice('');
+                  send.reset();
+                  submit.reset();
+                }}
                 maxLength={11}
                 pattern="1[3-9][0-9]{9}"
               />
@@ -239,6 +244,15 @@ export default function AccountAccess({
               {error instanceof ApiError
                 ? error.message
                 : '网络异常，请核对后重试'}
+            </small>
+          )}
+          {send.isError && (
+            <small>
+              {mode === 'login'
+                ? '可关闭此页，改用账号和密码登录。'
+                : mode === 'register'
+                  ? '请核对手机号后重试，已有账号可直接使用密码登录。'
+                  : '请稍后重试。若原手机号已无法使用，请联系管理员核对账号。'}
             </small>
           )}
           <DrawerFooter>

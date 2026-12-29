@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Fragment, type ReactNode } from 'react';
+import { useState, Fragment, type ReactNode } from 'react';
 import { Notice } from '../../components/business';
 import {
   DrawerFooter,
@@ -14,6 +14,7 @@ import {
 /** 表单凭证仅在提交期间读取，完成后刷新服务端状态。 */
 export function Submit({
   footer,
+  validateOnInput,
   label,
   children,
   save,
@@ -23,6 +24,7 @@ export function Submit({
   endsSession,
 }: {
   footer?: boolean;
+  validateOnInput?: boolean;
   label: string;
   children?: ReactNode;
   save: (form: FormData) => Promise<unknown>;
@@ -31,6 +33,7 @@ export function Submit({
   endsSession?: boolean;
   done?: () => void;
 }) {
+  const [revision, setRevision] = useState(0);
   const Actions = footer ? DrawerFooter : Fragment;
   const client = useQueryClient(),
     success = useSuccess(),
@@ -48,13 +51,20 @@ export function Submit({
   useDrawerBusy(action.isPending);
   return (
     <FormStack
+      key={revision}
+      step={validateOnInput}
       onSubmit={(e) => {
         e.preventDefault();
         if (action.isPending) return;
         const form = e.currentTarget;
         const data = new FormData(form);
         const submit = () =>
-          action.mutate(data, { onSuccess: () => form.reset() });
+          action.mutate(data, {
+            onSuccess: () => {
+              if (validateOnInput) setRevision((v) => v + 1);
+              else form.reset();
+            },
+          });
         if (confirm)
           void ask(confirm).then((ok) => {
             if (ok) submit();

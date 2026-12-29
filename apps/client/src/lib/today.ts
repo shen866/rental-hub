@@ -16,3 +16,16 @@ export function monthLabel(period: string) {
     ? period.slice(0, 4) + '年' + Number(period.slice(5)) + '月'
     : '选择月份';
 }
+
+const shanghaiTime = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+export const businessTime = (instant: string) =>
+  shanghaiTime.format(new Date(instant));

@@ -21,7 +21,11 @@ export default function TeamPage() {
   if (target.error) return <Notice error={target.error} retry={refresh} />;
   if (!target.data) return <Notice message="正在验证管理权限…" />;
   return (
-    <Flex direction="column" gap="card-gap">
+    <Flex
+      direction="column"
+      gap="card-gap"
+      className="tw:mx-auto tw:w-full tw:max-w-4xl"
+    >
       <Team
         key={id}
         target={target.data}

@@ -19,7 +19,7 @@ export function MemberRow({
         <h3 className="tw:min-w-0 tw:wrap-anywhere">{title}</h3>
         {member.disabled && <Tag tone="neutral">已停用</Tag>}
       </div>
-      <small>
+      <small className="tw:wrap-anywhere">
         {member.isOwner ? '所有者' : member.roles.join('、')}
 
         {member.canManageMembers && ' · 可管理成员'}

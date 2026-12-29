@@ -1,3 +1,4 @@
+import { businessTime } from '../../lib/today';
 import * as api from '@rental-hub/api-client';
 import { Notice } from '../../components/business';
 import { Disclosure } from '../../components/ui';
@@ -12,13 +13,22 @@ export function PlatformAppeals() {
     );
   return q.data.data.length ? (
     q.data.data.map((a) => (
-      <Disclosure key={a.id} summary={a.phone + ' · ' + a.expiresAt}>
+      <Disclosure
+        key={a.id}
+        summary={a.phone + ' · 有效期至 ' + businessTime(a.expiresAt)}
+      >
         {[true, false].map((enabled) => (
           <Submit
             key={String(enabled)}
             reason
             label={enabled ? '通过' : '拒绝'}
-            confirm="确认处理手机申诉？"
+            confirm={
+              '确认' +
+              (enabled ? '通过' : '拒绝') +
+              '手机号 ' +
+              a.phone +
+              ' 的申诉？'
+            }
             save={(f) =>
               api.platformControllerReviewAppeal(a.id, {
                 enabled,

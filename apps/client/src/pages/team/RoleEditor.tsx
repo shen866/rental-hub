@@ -12,7 +12,7 @@ import {
   FormStack,
   TextInput,
 } from '../../components/ui';
-import { permissionName } from './permissions';
+import { permissionName, permissionGroups } from './permissions';
 
 /** 依赖的权限自动勾选，移除依赖项前提示先取消上层权限。 */
 export default function RoleEditor({
@@ -45,30 +45,36 @@ export default function RoleEditor({
       />
       {role && <small>修改会影响已有成员，并使关联的待接受邀请失效。</small>}
       <h3>授权范围 · {effective.length} 项</h3>
-      <Card as="div">
-        {catalog.map((code) => {
-          const without = codes.filter((p) => p !== code);
-          const required =
-            includePermissionRequirements(without).includes(code);
-          return (
-            <TextInput
-              key={code}
-              label={
-                <>
-                  {permissionName(code)}
-                  {required && <small>其他权限依赖</small>}
-                </>
-              }
-              type="checkbox"
-              checked={effective.includes(code)}
-              disabled={required}
-              onChange={(e) =>
-                setCodes(e.target.checked ? [...codes, code] : without)
-              }
-            />
-          );
-        })}
-      </Card>
+      {permissionGroups(catalog).map(({ title, items }) => (
+        <Card as="div" key={title}>
+          <h3>
+            {title} · {items.filter((code) => effective.includes(code)).length}/
+            {items.length}
+          </h3>
+          {items.map((code) => {
+            const without = codes.filter((p) => p !== code);
+            const required =
+              includePermissionRequirements(without).includes(code);
+            return (
+              <TextInput
+                key={code}
+                label={
+                  <>
+                    {permissionName(code)}
+                    {required && <small>其他权限依赖</small>}
+                  </>
+                }
+                type="checkbox"
+                checked={effective.includes(code)}
+                disabled={required}
+                onChange={(e) =>
+                  setCodes(e.target.checked ? [...codes, code] : without)
+                }
+              />
+            );
+          })}
+        </Card>
+      ))}
       <DrawerFooter>
         <Button type="submit">保存岗位</Button>
       </DrawerFooter>

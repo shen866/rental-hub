@@ -1,3 +1,4 @@
+import { quotaLabel } from './platformLabels';
 import * as api from '@rental-hub/api-client';
 import { useState } from 'react';
 import { Notice } from '../../components/business';
@@ -28,6 +29,7 @@ export function PlatformUsers({
     roles = api.usePlatformControllerRoles({
       query: { enabled: can('assign') && !handover },
     });
+  const [created, refresh] = useState(0);
   const [term, set] = useState('');
   if (!q.data)
     return (
@@ -38,17 +40,29 @@ export function PlatformUsers({
     );
   const users = q.data.data.filter(
     (u) =>
-      (u.account + u.username).includes(term) &&
+      [u.account, u.username, ...u.roleNames]
+        .join(' ')
+        .toLowerCase()
+        .includes(term.trim().toLowerCase()) &&
       (!handover ||
         (u.id !== self && u.smsRegistered && !u.disabled && u.activated)),
   );
   return (
     <FieldStack>
+      {handover && (
+        <small>
+          仅可交接给已验证手机且正常使用的其他账号。交接将清空双方原系统角色。
+        </small>
+      )}
       {can('admin') && !handover && (
-        <Disclosure summary="新建用户">
+        <Disclosure summary="新建用户" key={created}>
           <Submit
             reason
             label="创建账号"
+            done={() => {
+              refresh((n) => n + 1);
+              set('');
+            }}
             save={(f) =>
               api.platformControllerCreateUser({
                 account: read(f, 'account'),
@@ -76,7 +90,7 @@ export function PlatformUsers({
           </Submit>
         </Disclosure>
       )}
-      <SearchField label="搜索账号或姓名" value={term} onChange={set} />
+      <SearchField label="搜索账号、姓名或角色" value={term} onChange={set} />
       {!users.length && (
         <Notice
           message={handover ? '没有符合条件的已验证手机用户' : '没有匹配用户'}
@@ -86,6 +100,7 @@ export function PlatformUsers({
       {users.map((u) => (
         <Disclosure
           key={u.id}
+          className="tw:wrap-anywhere"
           card
           summary={
             u.username + ' · ' + u.account + (u.disabled ? ' · 已停用' : '')
@@ -122,7 +137,7 @@ export function PlatformUsers({
                 {u.grants.includes('admin')
                   ? '系统管理员'
                   : u.roleNames.join('、') || '无系统角色'}{' '}
-                · 拥有 {u.owned}/{u.apartments} · 加入 {u.joined}
+                · 拥有 {u.owned}/{quotaLabel(u.apartments)} · 加入 {u.joined}
               </p>
               {u.id !== self &&
                 !u.grants.includes('admin') &&
@@ -174,17 +189,25 @@ export function PlatformUsers({
                       </Disclosure>
                     )}
                     {can('status') && (
-                      <Submit
-                        reason
-                        label={u.disabled ? '恢复用户' : '停用用户'}
-                        confirm={'确认变更 ' + u.account + ' 的登录权限？'}
-                        save={(f) =>
-                          api.platformControllerStatus(u.id, {
-                            enabled: u.disabled,
-                            reason: reason(f),
-                          })
-                        }
-                      />
+                      <Disclosure summary="登录权限">
+                        <Submit
+                          reason
+                          label={u.disabled ? '恢复用户' : '停用用户'}
+                          confirm={
+                            '确认' +
+                            (u.disabled ? '恢复' : '停用') +
+                            '账号 ' +
+                            u.account +
+                            ' 的登录权限？'
+                          }
+                          save={(f) =>
+                            api.platformControllerStatus(u.id, {
+                              enabled: u.disabled,
+                              reason: reason(f),
+                            })
+                          }
+                        />
+                      </Disclosure>
                     )}
                   </>
                 )}

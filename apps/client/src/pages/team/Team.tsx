@@ -43,7 +43,8 @@ import {
 } from '../../components/ui';
 import Assignment from './Assignment';
 import { MemberRow } from './MemberRow';
-import { permissionName } from './permissions';
+import { PermissionSummary } from './PermissionSummary';
+import { businessTime } from '../../lib/today';
 import RoleEditor from './RoleEditor';
 
 const tabs = [
@@ -256,7 +257,7 @@ export default function Team({
               <h3>
                 {mask(i.account)} · {i.roles.join('、')}
               </h3>
-              <p>有效期至 {new Date(i.expiresAt).toLocaleString()}</p>
+              <p>有效期至 {businessTime(i.expiresAt)}</p>
               <Button
                 appearance="link"
                 disabled={busy}
@@ -280,13 +281,11 @@ export default function Team({
           )}
           <Grid>
             {data.roles.map((r) => (
-              <Card key={r.id}>
-                <h3>
+              <Card stack key={r.id}>
+                <h3 className="tw:wrap-anywhere">
                   {r.name} · {r.system ? '系统' : '自定义'}
                 </h3>
-                <p>
-                  {r.permissions.map(permissionName).join('、') || '暂无权限'}
-                </p>
+                <PermissionSummary codes={r.permissions} />
                 {owner && !r.system && (
                   <Flex align="center" justify="space-between" gap="sm" wrap>
                     <Button
@@ -296,18 +295,20 @@ export default function Team({
                     >
                       编辑岗位
                     </Button>
-                    <Button
-                      appearance="plain"
-                      tone="danger"
-                      disabled={busy}
-                      onClick={() =>
-                        confirm('停用岗位「' + r.name + '」？', () =>
-                          retireRole(r.id, request),
-                        )
-                      }
-                    >
-                      停用岗位
-                    </Button>
+                    <Disclosure summary="更多操作">
+                      <Button
+                        appearance="plain"
+                        tone="danger"
+                        disabled={busy}
+                        onClick={() =>
+                          confirm('停用岗位「' + r.name + '」？', () =>
+                            retireRole(r.id, request),
+                          )
+                        }
+                      >
+                        停用岗位
+                      </Button>
+                    </Disclosure>
                   </Flex>
                 )}
               </Card>
@@ -319,11 +320,15 @@ export default function Team({
               summary={<>岗位变更记录（{data.history.length}）</>}
             >
               {data.history.map((h, i) => (
-                <p key={i}>
-                  {new Date(h.createdAt).toLocaleString()} · {h.actor} ·{' '}
-                  {h.action === 'role.save' ? '保存' : '停用'} {h.name} ·{' '}
-                  {h.permissions?.map(permissionName).join('、')}
-                </p>
+                <div key={i} className="tw:py-sm tw:wrap-anywhere">
+                  <small>
+                    {businessTime(h.createdAt)} · {h.actor}
+                  </small>
+                  <p>
+                    {h.action === 'role.save' ? '保存' : '停用'}岗位 · {h.name}
+                  </p>
+                  {h.permissions && <PermissionSummary codes={h.permissions} />}
+                </div>
               ))}
             </Disclosure>
           )}
@@ -341,9 +346,12 @@ export default function Team({
           <b>{title}</b>
           <small>
             仅显示一次，请私下交给受邀人。有效期至{' '}
-            {new Date(credential.expiresAt).toLocaleString()}。
+            {businessTime(credential.expiresAt)}。
           </small>
-          <code data-drawer-surface="" className={cardClasses}>
+          <code
+            data-drawer-surface=""
+            className={cardClasses + ' tw:break-all'}
+          >
             {credential.token}
           </code>
         </Drawer>

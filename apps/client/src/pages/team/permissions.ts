@@ -1,4 +1,11 @@
 const names: Record<string, string> = {
+  'user:manage': '成员管理',
+  'role:manage': '岗位管理',
+  'ownership:transfer': '交接所有权',
+  'data:purge': '清除经营数据',
+  'data:export': '导出数据',
+  'outbox:replay': '重放任务',
+  '*': '全部权限',
   'settings:manage': '经营设置',
   'import:manage': '数据导入',
   'master_lease:exit': '拿房退租',
@@ -37,4 +44,34 @@ const names: Record<string, string> = {
 };
 export function permissionName(code: string) {
   return names[code] ?? code;
+}
+
+const domains = [
+  ['公寓与房源', ['apartment', 'room', 'landlord', 'master_lease']],
+  ['租约与合同', ['lease', 'contract', 'contract_photo', 'checkout']],
+  ['账单与收款', ['bill', 'payment', 'deposit', 'meter']],
+  ['应付与经营', ['expense', 'disbursement', 'ledger']],
+  ['维修工单', ['work_order']],
+  [
+    '管理与设置',
+    ['settings', 'import', 'user', 'role', 'ownership', 'data', 'outbox'],
+  ],
+] as const;
+
+/** 未收录的权限仍展示原始标识。 */
+export function permissionGroups(codes: string[]) {
+  const groups = new Map<string, string[]>(
+    domains.map(([title]) => [title, []]),
+  );
+  for (const code of new Set(codes)) {
+    const title =
+      domains.find(([, keys]) =>
+        keys.some((key) => code.startsWith(key + ':')),
+      )?.[0] ?? '其他权限';
+    if (!groups.has(title)) groups.set(title, []);
+    groups.get(title)?.push(code);
+  }
+  return Array.from(groups, ([title, items]) => ({ title, items })).filter(
+    (g) => g.items.length,
+  );
 }

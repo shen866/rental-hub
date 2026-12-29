@@ -1,6 +1,10 @@
+import { businessTime } from '../../lib/today';
+import { quotaLabel } from './platformLabels';
 import * as api from '@rental-hub/api-client';
+import { useState } from 'react';
+import { apartmentNames } from '../../auth/apartmentNames';
 import { Notice } from '../../components/business';
-import { Disclosure, FieldStack } from '../../components/ui';
+import { Disclosure, FieldStack, SearchField } from '../../components/ui';
 import { Submit } from './Submit';
 import { PlatformQuota } from './PlatformQuota';
 import { reason, type Can } from './platformShared';
@@ -8,23 +12,40 @@ import { reason, type Can } from './platformShared';
 /** 停复用携带版本，恢复后的中断记录单独核对。 */
 export function PlatformApartments({ can }: { can: Can }) {
   const q = api.usePlatformControllerApartments();
+  const [term, set] = useState('');
   if (!q.data)
     return (
       <Notice error={q.error} message={q.error ? undefined : '正在读取公寓…'} />
     );
+  const display = apartmentNames(q.data.data);
+  const rows = q.data.data.filter((a) =>
+    [display(a), a.address, a.owner]
+      .join(' ')
+      .toLowerCase()
+      .includes(term.trim().toLowerCase()),
+  );
   return (
     <FieldStack>
-      {q.data.data.map((a) => (
+      <SearchField label="搜索公寓、地址或所有者" value={term} onChange={set} />
+      {!rows.length && <Notice message="没有匹配的公寓" />}
+      {rows.map((a) => (
         <Disclosure
           card
           key={a.apartmentId}
-          summary={a.name + (a.suspended ? ' · 已停用' : ' · 使用中')}
+          className="tw:wrap-anywhere"
+          summary={
+            <>
+              <span>
+                {display(a) + (a.suspended ? ' · 已停用' : ' · 使用中')}
+              </span>
+              <small className="tw:block">{a.address}</small>
+            </>
+          }
         >
+          <p>所有者 · {a.owner}</p>
           <p>
-            {a.address} · {a.owner}
-          </p>
-          <p>
-            成员 {a.memberCount}/{a.members} · 房间 {a.roomCount}/{a.rooms}
+            成员 {a.memberCount}/{quotaLabel(a.members)} · 房间 {a.roomCount}/
+            {quotaLabel(a.rooms)}
           </p>
           {can('apartmentQuota') && (
             <Disclosure summary="公寓配额">
@@ -36,22 +57,31 @@ export function PlatformApartments({ can }: { can: Can }) {
             </Disclosure>
           )}
           {can(a.suspended ? 'restore' : 'suspend') && (
-            <Submit
-              reason
-              label={a.suspended ? '恢复公寓' : '停用公寓'}
-              confirm={'确认变更 ' + a.name + ' 的经营访问权限？'}
-              save={(f) =>
-                api.platformControllerAccess(a.apartmentId, {
-                  enabled: a.suspended,
-                  expectedVersion: a.accessVersion,
-                  reason: reason(f),
-                })
-              }
-            />
+            <Disclosure summary="经营访问权限">
+              <Submit
+                reason
+                label={a.suspended ? '恢复公寓' : '停用公寓'}
+                confirm={
+                  '确认' +
+                  (a.suspended ? '恢复' : '停用') +
+                  '公寓「' +
+                  display(a) +
+                  '」的经营访问权限？'
+                }
+                save={(f) =>
+                  api.platformControllerAccess(a.apartmentId, {
+                    enabled: a.suspended,
+                    expectedVersion: a.accessVersion,
+                    reason: reason(f),
+                  })
+                }
+              />
+            </Disclosure>
           )}
           {a.breaks.map((b) => (
             <div key={b.accessVersion}>
-              中断 {b.suspendedAt} 至 {b.restoredAt}
+              中断 {businessTime(b.suspendedAt)} 至{' '}
+              {b.restoredAt ? businessTime(b.restoredAt) : '尚未恢复'}
               {b.confirmed
                 ? ' · 已核对'
                 : can('restore') && (
