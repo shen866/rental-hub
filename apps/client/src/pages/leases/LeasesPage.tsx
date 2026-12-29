@@ -54,7 +54,7 @@ export default function LeasesPage() {
   const [detail, setDetail] = useState<LeaseSelection | undefined>(() =>
     from?.id && can(from.apartmentId, 'lease:view') ? from : undefined,
   );
-  const { panel, trail, labels, back, checkoutBack, setPanel, setTrail } =
+  const { panel, trail, labels, back, task, setPanel, setTrail } =
     useLeasePanels(detail && from?.history ? ['history'] : []);
   const [status, setStatus] = useState('OCCUPIED');
   const [selectedApartment, setApartment] = useState('');
@@ -168,31 +168,37 @@ export default function LeasesPage() {
             'depositHistory',
             'incidental',
             'checkout',
+            'transfer',
+            'handover',
+            'schedule',
+            'renew',
             'settlement',
           ].includes(panel)}
           progress={labels ? { steps: labels, current: 0 } : undefined}
           title={panelTitles[panel]}
           onBack={
-            (directory || ledger) && trail.length === 1 && panel !== 'checkout'
-              ? close
+            (directory || ledger) && trail.length === 1
+              ? () => (task.previous.current ? back() : task.leave(close))
               : panel !== 'home'
                 ? back
                 : view !== 'OCCUPIED' || directory
                   ? close
                   : undefined
           }
-          onClose={() => {
-            close();
-            if (directory !== 'archive' && directory !== 'CHECKOUT')
-              change('OCCUPIED');
-          }}
+          onClose={() =>
+            task.leave(() => {
+              close();
+              if (directory !== 'archive' && directory !== 'CHECKOUT')
+                change('OCCUPIED');
+            })
+          }
         >
           <LeaseDetails
             removed={close}
             key={detail.apartmentId + detail.id}
             row={detail}
             panel={panel}
-            checkoutBack={checkoutBack}
+            task={task}
             back={back}
             setPanel={setPanel}
             openRelated={(id) =>

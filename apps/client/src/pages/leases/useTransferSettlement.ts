@@ -16,8 +16,9 @@ export function useTransferSettlement(
   balance: TransferHandoverDto | undefined,
   offset: boolean,
   route: string,
+  done: () => Promise<void>,
 ) {
-  const { scope, can, refresh } = useScope();
+  const { scope, can } = useScope();
   const { id, plannedTransferRoomId: targetRoomId } = lease;
   const original = lease.transferDefaults ?? lease;
   const fees = original.effectiveFees ?? original.fees;
@@ -79,7 +80,7 @@ export function useTransferSettlement(
     },
     onSuccess: () => {
       success('换房交接已完成 · ' + route);
-      refresh();
+      return done();
     },
   });
   return { quote, confirm, review, allowed };

@@ -1,8 +1,10 @@
 import type { ListOptionsRoomOptionDto } from '@rental-hub/api-client';
-import { type LeaseDetailResponseDto } from '@rental-hub/api-client';
-import { Brief, ReadingFields } from '../../components/business';
+import { useRef } from 'react';
+import { ReadingFields } from '../../components/business';
 import {
+  FieldStack,
   DrawerFooter,
+  useConfirmation,
   Button,
   DateField,
   FormItem,
@@ -23,9 +25,10 @@ export function TransferSchedule({
   setPage,
   earliest,
   end,
-  title,
+  choosing,
+  previous,
+  edit,
   today,
-  lease,
   rooms,
   pending,
 }: {
@@ -37,83 +40,102 @@ export function TransferSchedule({
   setPage: (p: number) => void;
   earliest: string;
   end?: string;
-  title: string;
+  choosing: boolean;
+  previous: () => void;
+  edit: () => void;
   today: string;
-  lease: LeaseDetailResponseDto;
   rooms: { isLoading: boolean; data?: ListOptionsRoomOptionDto };
   pending: boolean;
 }) {
+  const ask = useConfirmation();
+  const entered = useRef(false);
+  async function pick(id: string) {
+    if (selected !== id && entered.current) {
+      const ok = await ask('更换房间会清空原目标房间的底数和交接说明。', {
+        title: '改选其他房间？',
+        action: '更换房间',
+      });
+      if (!ok) return;
+      entered.current = false;
+    }
+    select(id);
+  }
   const choice = rooms.data?.items.find((r) => r.id === selected);
   return (
     <>
-      {!selected ? (
-        <>
-          <Brief
-            title={title}
-            detail="仅可换入本公寓空房。跨公寓请分别办理退房与新签。"
-          />
-          <FormItem label="换房日期">
-            <DateField
-              label="换房日期"
+      <div
+        hidden={!choosing}
+        className="tw:grid tw:gap-card-gap tw:when-hidden:hidden"
+      >
+        <small>仅可换入本公寓空房。跨公寓请分别办理退房与新签。</small>
+        <FormItem label="换房日期">
+          <DateField
+            label="换房日期"
 
-              min={earliest}
-              max={end}
-              value={day}
-              onChange={(next) => {
-                setDay(next);
-                setPage(1);
-              }}
-              required
-            />
-          </FormItem>
-          {rooms.isLoading ? (
-            <p>正在查找可换房间…</p>
-          ) : (
-            rooms.data && (
-              <>
-                <RentalPicker
-                  selected={[]}
-                  singleApartment
-                  onSelect={(ids) => select(ids[0])}
-                  items={rooms.data.items.map((r) => ({
-                    id: r.id,
-                    no: r.roomNo,
-                    apartmentId: r.apartmentId,
-                    apartment: r.apartmentName,
-                    floor: String(r.floor ?? '未分层'),
-                    rent: r.targetRent ?? undefined,
-                    area: r.area ?? undefined,
-                  }))}
-                />
-                {rooms.data.total > 100 && (
-                  <Pager
-                    page={page}
-                    total={rooms.data.total}
-                    size={100}
-                    onPageChange={setPage}
-                  />
-                )}
-              </>
-            )
-          )}
-        </>
-      ) : (
-        <>
-          <input type="hidden" name="target" value={selected} />
-          <Brief
-            title={title + ' → ' + (choice?.roomNo ?? '目标房间')}
-            detail={
-              day === today ? '当日换房，核对原房后交接' : '未来日期将预约'
-            }
+            min={earliest}
+            max={end}
+            value={day}
+            onChange={(next) => {
+              edit();
+              setDay(next);
+              setPage(1);
+            }}
+            required
           />
-          <div>
-            <Info label="租客">{lease.tenant.name}</Info>
+        </FormItem>
+        {rooms.isLoading ? (
+          <p>正在查找可换房间…</p>
+        ) : (
+          rooms.data && (
+            <>
+              <RentalPicker
+                selected={selected ? [selected] : []}
+                singleApartment
+                onSelect={([id]) => void pick(id)}
+                items={rooms.data.items.map((r) => ({
+                  id: r.id,
+                  no: r.roomNo,
+                  apartmentId: r.apartmentId,
+                  apartment: r.apartmentName,
+                  floor: String(r.floor ?? '未分层'),
+                  rent: r.targetRent ?? undefined,
+                  area: r.area ?? undefined,
+                }))}
+              />
+              {rooms.data.total > 100 && (
+                <Pager
+                  page={page}
+                  total={rooms.data.total}
+                  size={100}
+                  onPageChange={setPage}
+                />
+              )}
+            </>
+          )
+        )}
+      </div>
+      {selected && (
+        <FieldStack
+          key={selected}
+          hidden={choosing}
+          disabled={choosing}
+          onChangeCapture={() => {
+            entered.current = true;
+            edit();
+          }}
+          className="tw:when-hidden:hidden"
+        >
+          <input type="hidden" name="target" value={selected} />
+          <Card stack>
+            <Info label="换入房间">{choice?.roomNo ?? '不可用'}</Info>
             <Info label="换房日期">{day}</Info>
-            <Info label="新月租">
-              {choice?.targetRent ? money(choice.targetRent) : '待填写'}
+            <Info label="换入房间挂牌月租">
+              {choice?.targetRent != null
+                ? money(choice.targetRent)
+                : '交接时填写'}
             </Info>
-            <Info label="到期日">{end ?? '不定期'}</Info>
-          </div>
+            <small>提交后将预留换入房间，完成交接后才会结束原租约。</small>
+          </Card>
           <Card stack>
             <h3>新房底数（选填）</h3>
             <ReadingFields
@@ -125,16 +147,25 @@ export function TransferSchedule({
             <small>可在实际交接时补录。</small>
           </Card>
           <TextInput label="交接说明" name="planNote" />
-          <DrawerFooter>
-            <Button type="button" appearance="soft" onClick={() => select('')}>
-              重新选择房间
-            </Button>
+          {!choosing && (
+            <DrawerFooter>
+              <div className="tw:grid tw:grid-cols-[auto_minmax(0,1fr)] tw:gap-sm">
+                <Button
+                  type="button"
+                  appearance="soft"
+                  disabled={pending}
+                  onClick={previous}
+                >
+                  上一步
+                </Button>
 
-            <Button type="submit" disabled={pending || !choice}>
-              {day === today ? '预留并办理换房' : '预约换房'}
-            </Button>
-          </DrawerFooter>
-        </>
+                <Button type="submit" disabled={pending || !choice}>
+                  {day === today ? '预留并办理换房' : '预约换房'}
+                </Button>
+              </div>
+            </DrawerFooter>
+          )}
+        </FieldStack>
       )}
     </>
   );

@@ -115,6 +115,8 @@ test('办理后返回详情或记录时移除已提交的任务，保留上层�
   assert.deepEqual(nextLeaseTrail(['deposit', 'CHARGE'], 'deposit'), [
     'deposit',
   ]);
+  assert.deepEqual(nextLeaseTrail(['transfer'], 'handover'), ['handover']);
+  assert.deepEqual(nextLeaseTrail(['handover'], 'home'), []);
   assert.deepEqual(nextLeaseTrail(['checkout'], 'home'), []);
   assert.deepEqual(nextLeaseTrail(['contract'], 'tenant'), [
     'contract',

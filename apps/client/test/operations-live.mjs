@@ -130,6 +130,15 @@ async function checkout(d, m) {
   await m.press('从在租租约办理退房');
   await m.press('101');
   await m.field('water').waitFor();
+  assert.equal(await m.dialog.getByText('返回详情').count(), 0);
+  await m.fill({ water: '15', meterNote: '核查退房草稿' });
+  const back = m.dialog.getByRole('button', { name: '返回', exact: true });
+  await back.click();
+  await m.press('取消');
+  assert.equal(await m.field('meterNote').inputValue(), '核查退房草稿');
+  await back.click();
+  await m.press('放弃草稿');
+  await m.text('在租直退', m.dialog).waitFor();
   await d.press('预约退房');
   await d.press('确认预约');
   for (const label of ['生效', '在租中', '待退房', '取消预约'])
@@ -197,6 +206,14 @@ async function checkout(d, m) {
   await m.press('核对结算单');
   await m.press('请选择实际方式');
   await m.press('现金');
+  const failedBalances = [];
+  m.page.on('response', (response) => {
+    if (
+      response.status() >= 400 &&
+      new URL(response.url()).pathname.endsWith('/checkout-plan/balance')
+    )
+      failedBalances.push(response.status());
+  });
   await m.press('确认已退款 ¥1,655.00');
   await m.page
     .getByText(/退房结算完成/)
@@ -204,6 +221,7 @@ async function checkout(d, m) {
     .waitFor();
   await m.idle();
   await m.text('履约已结束', m.dialog).waitFor();
+  assert.deepEqual(failedBalances, []);
   assert.equal(await m.dialog.getByText('作废结算').count(), 0);
   await m.press('结算详情');
   await m.dialog.getByText(/1,655/).first().waitFor();

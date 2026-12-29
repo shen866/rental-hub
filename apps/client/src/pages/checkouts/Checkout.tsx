@@ -1,3 +1,4 @@
+import { useLeaseTaskStep, type LeaseTask } from '../leases/useLeaseTask';
 import { paymentMethod } from '../../components/business/payment';
 import {
   leasesControllerCheckoutBalance,
@@ -10,20 +11,10 @@ import {
 } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type RefObject,
-} from 'react';
+import { useState, type FormEvent } from 'react';
 import { KeyHandover } from '../../components/business/KeyHandover';
 import { useScope } from '../../auth/useScope';
-import {
-  PaymentMethodField,
-  OperationError,
-  useDrawerStep,
-} from '../../components/business';
+import { PaymentMethodField, OperationError } from '../../components/business';
 import {
   Drawer,
   DrawerFooter,
@@ -52,8 +43,7 @@ import { FinalMeters } from './FinalMeters';
 export default function Checkout({
   lease,
   done,
-  back,
-  checkoutBack,
+  task,
   cancelPlan,
   changed,
   mode,
@@ -61,8 +51,7 @@ export default function Checkout({
 }: {
   done: () => Promise<void>;
   changed: () => Promise<void>;
-  back: () => void;
-  checkoutBack: RefObject<(() => void) | null>;
+  task: LeaseTask;
   cancelPlan: () => void;
   mode: 'checkout' | 'schedule';
   lease: Pick<
@@ -78,15 +67,15 @@ export default function Checkout({
   >;
   today: string;
 }) {
-  const { scope, can, label } = useScope();
-  const heading = useRef<HTMLHeadingElement>(null);
+  const { scope, can } = useScope();
+
   const [previousNet, setPreviousNet] = useState<number>();
   const [collecting, setCollecting] = useState(false);
   const [editingMeters, editMeters] = useState(true);
   const [daily, setDaily] = useState(false);
-  const { id, apartmentId, checkoutDate, roomNo, tenantName } = lease;
+  const { id, apartmentId, checkoutDate, roomNo } = lease;
   const scheduling = mode === 'schedule';
-  const title = label(apartmentId, lease.apartmentName) + ' · ' + roomNo;
+
   const day = checkoutDate ?? today;
   const earliestDay = lease.startDate > today ? lease.startDate : today;
   const [plannedDay, setPlannedDay] = useState(
@@ -95,13 +84,6 @@ export default function Checkout({
   const early =
     !!lease.endDate && (scheduling ? plannedDay : day) < lease.endDate;
 
-  const balance = useRead(
-    apartmentId,
-    ['checkout-balance', id, day],
-    (r) => leasesControllerCheckoutBalance(id, r),
-    !scheduling && day <= today && lease.startDate <= today,
-  );
-  const current = balance.data;
   const prepare = useMutation({
     mutationFn: async (input: FinalReadings) => {
       await leasesControllerPrepareCheckoutBills(
@@ -112,7 +94,10 @@ export default function Checkout({
       if (updated.error) throw updated.error;
       return input;
     },
-    onSuccess: () => editMeters(false),
+    onSuccess: () => {
+      task.edit();
+      editMeters(false);
+    },
   });
   const readings = prepare.data;
   const plan = useMutation({
@@ -136,10 +121,7 @@ export default function Checkout({
   const review = quote.data?.quote;
 
   const step = review ? 2 : editingMeters ? 0 : 1;
-  useDrawerStep(step);
-  useLayoutEffect(() => {
-    heading.current?.scrollIntoView({ block: 'start' });
-  }, [step]);
+  useLeaseTaskStep(task, step, step > 0 ? previousStep : undefined);
   const net = review?.netAmount;
   const allowed =
     net === 0 ||
@@ -170,6 +152,17 @@ export default function Checkout({
       return done();
     },
   });
+  const balance = useRead(
+    apartmentId,
+    ['checkout-balance', id, day],
+    (r) => leasesControllerCheckoutBalance(id, r),
+    !scheduling &&
+      day <= today &&
+      lease.startDate <= today &&
+      !settle.isPending &&
+      !settle.isSuccess,
+  );
+  const current = balance.data;
   useDrawerBusy(
     prepare.isPending || plan.isPending || quote.isPending || settle.isPending,
   );
@@ -185,12 +178,6 @@ export default function Checkout({
       quote.reset();
     }
   }
-  useLayoutEffect(() => {
-    checkoutBack.current = step > 0 ? previousStep : null;
-    return () => {
-      checkoutBack.current = null;
-    };
-  });
   /** 提交预约日与提前解约责任归属。 */
   function schedule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -251,9 +238,6 @@ export default function Checkout({
   }
   return (
     <>
-      <h3 ref={heading} className="tw:mb-md tw:scroll-mt-lg">
-        {title} · {tenantName}
-      </h3>
       {collecting &&
         createPortal(
           <Drawer
@@ -274,7 +258,7 @@ export default function Checkout({
         )}
       <OperationError error={plan.error} />
       {scheduling ? (
-        <FormStack step onSubmit={schedule}>
+        <FormStack step onChangeCapture={task.edit} onSubmit={schedule}>
           <Note>预约后继续占用本房，办理退房结算后释放。</Note>
           <FormItem label="计划退房日期">
             <DateField
@@ -283,7 +267,10 @@ export default function Checkout({
               min={earliestDay}
               required
               value={plannedDay}
-              onChange={setPlannedDay}
+              onChange={(value) => {
+                task.edit();
+                setPlannedDay(value);
+              }}
             />
           </FormItem>
           {early && (
@@ -291,6 +278,7 @@ export default function Checkout({
               <Choice
                 label="解约方式"
                 name="reason"
+                onChange={task.edit}
                 required
                 defaultValue=""
                 options={[
@@ -336,7 +324,7 @@ export default function Checkout({
                   </Info>
                 </Card>
                 <FinalMeters
-                  back={back}
+                  edit={task.edit}
                   hidden={!editingMeters}
                   balance={current}
                   allow={

@@ -20,6 +20,7 @@ export function TransferTerms({
   offset,
   rent,
   reviewing,
+  edit,
   pending,
 }: {
   lease: LeaseDetailResponseDto;
@@ -27,6 +28,7 @@ export function TransferTerms({
   offset: boolean;
   rent?: number;
   reviewing: boolean;
+  edit: () => void;
   pending: boolean;
 }) {
   const end = lease.endDate?.slice(0, 10);
@@ -120,6 +122,7 @@ export function TransferTerms({
         <DateField
           label="新到期日（留空为不定期）"
           name="nextEnd"
+          onChange={edit}
 
           min={balance.handoverDate}
           defaultValue={end}
@@ -127,8 +130,8 @@ export function TransferTerms({
       </FormItem>
       {!reviewing && (
         <DrawerFooter>
-          <Button appearance="link" type="submit" disabled={pending}>
-            试算换房
+          <Button type="submit" disabled={pending}>
+            核对换房结算
           </Button>
         </DrawerFooter>
       )}

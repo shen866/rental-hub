@@ -1,6 +1,7 @@
 import type { TransferSettlementQuoteDto } from '@rental-hub/api-client';
 import { type TransferLeaseDto } from '@rental-hub/api-client';
 import {
+  DetailSummary,
   PaymentMethodField,
   SettlementBreakdown,
 } from '../../components/business';
@@ -8,6 +9,7 @@ import { DrawerFooter, Button } from '../../components/ui';
 import { money } from '../../lib/money';
 /** 核对同一份试算的收付金额与交接读数。 */
 export function TransferConfirmation({
+  route,
   review,
   input,
   allowed,
@@ -15,6 +17,7 @@ export function TransferConfirmation({
   pending,
   reset,
 }: {
+  route: string;
   review: TransferSettlementQuoteDto;
   input: TransferLeaseDto;
   allowed: boolean;
@@ -25,6 +28,18 @@ export function TransferConfirmation({
   const net = review.netAmount;
   return (
     <>
+      <DetailSummary
+        kind="fin"
+        icon="Swap"
+        title={
+          net < 0 ? '本次应退租客' : net > 0 ? '本次应收租客' : '本次无需收付'
+        }
+        description={route + ' · ' + input.handoverDate}
+      >
+        <strong className="tw:block tw:mt-md tw:text-total tw:tabular-nums">
+          {money(Math.abs(net))}
+        </strong>
+      </DetailSummary>
       <strong>
         转移押金 {money(review.carriedDepositAmount)} · 新月租{' '}
         {money(input.rentAmount)} · 到期 {input.newEndDate ?? '不定期'}
@@ -74,17 +89,19 @@ export function TransferConfirmation({
       />
       {net !== 0 && <PaymentMethodField />}
       <DrawerFooter>
-        <Button type="submit" disabled={!allowed || !idle}>
-          {allowed ? '确认换房并结算' : '缺少收付权限'}
-        </Button>
-        <Button
-          appearance="link"
-          type="button"
-          disabled={pending}
-          onClick={reset}
-        >
-          重新试算
-        </Button>
+        <div className="tw:grid tw:grid-cols-[auto_minmax(0,1fr)] tw:gap-sm">
+          <Button
+            appearance="soft"
+            type="button"
+            disabled={pending}
+            onClick={reset}
+          >
+            {idle ? '返回修改' : '重新试算'}
+          </Button>
+          <Button type="submit" disabled={!allowed || !idle}>
+            {allowed ? '确认换房并结算' : '缺少收付权限'}
+          </Button>
+        </div>
       </DrawerFooter>
     </>
   );

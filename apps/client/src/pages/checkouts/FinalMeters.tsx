@@ -21,14 +21,14 @@ import {
 
 /** 交接前先补齐周期账单，尾期水电与最终验收在同一事务落账。 */
 export function FinalMeters({
-  back,
+  edit,
   hidden,
   balance,
   allow,
   busy,
   next,
 }: {
-  back: () => void;
+  edit: () => void;
   hidden: boolean;
   balance: CheckoutMeterBalanceDto;
   allow: boolean;
@@ -52,7 +52,7 @@ export function FinalMeters({
       });
   }
   return (
-    <FormStack hidden={hidden} step onSubmit={submit}>
+    <FormStack onChangeCapture={edit} hidden={hidden} step onSubmit={submit}>
       {(['water', 'power'] as const).map((key) => {
         const isWater = key === 'water';
         const m = balance[key];
@@ -60,8 +60,10 @@ export function FinalMeters({
         const unit = isWater ? '吨' : '度';
         const r = isWater ? water : power;
         const result = isWater ? w : p;
-        const update = (patch: Partial<Reading>) =>
+        const update = (patch: Partial<Reading>) => {
+          edit();
           (isWater ? setWater : setPower)({ ...r, ...patch });
+        };
         return (
           <Card key={key} as="section" stack>
             <Flex align="center" justify="space-between">
@@ -116,14 +118,9 @@ export function FinalMeters({
         先补齐周期账单，终读数和尾期费用随交接结算保存。以核对结算单为准。
       </small>
       <DrawerFooter>
-        <div className="tw:grid tw:grid-cols-[auto_1fr] tw:gap-sm">
-          <Button appearance="soft" disabled={busy} onClick={back}>
-            返回详情
-          </Button>
-          <Button type="submit" disabled={busy}>
-            {busy ? '正在出账…' : '下一步 · 交接结算'}
-          </Button>
-        </div>
+        <Button type="submit" disabled={busy}>
+          {busy ? '正在出账…' : '下一步 · 交接结算'}
+        </Button>
       </DrawerFooter>
     </FormStack>
   );

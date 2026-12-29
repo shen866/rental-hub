@@ -9,9 +9,9 @@ import {
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useScope } from '../../auth/useScope';
-import { Brief, OperationError } from '../../components/business';
+import { OperationError } from '../../components/business';
 import {
-  DrawerFooter,
+  Card,
   Button,
   FormStack,
   Info,
@@ -24,7 +24,7 @@ import { TransferConfirmation } from './TransferConfirmation';
 import { TransferHandover } from './TransferHandover';
 import { TransferSchedule } from './TransferSchedule';
 import { TransferTerms } from './TransferTerms';
-import { useDrawerStep } from '../../components/business';
+import { useLeaseTaskStep, type LeaseTask } from './useLeaseTask';
 import { useTransferSettlement } from './useTransferSettlement';
 /** 按交接日查可换房源，计划落库后才进入验收。 */
 export default function Transfer({
@@ -33,14 +33,14 @@ export default function Transfer({
   today,
   changed,
   collect,
-  title,
+  task,
 }: {
   lease: LeaseDetailResponseDto;
   apartmentId: string;
   today: string;
-  changed: () => void;
+  changed: (planned: boolean) => Promise<void>;
   collect: () => void;
-  title: string;
+  task: LeaseTask;
 }) {
   const { scope, can } = useScope();
   const { id, plannedTransferRoomId: targetRoomId } = lease;
@@ -67,7 +67,7 @@ export default function Transfer({
   const [selected, select] = useState('');
   const [page, setPage] = useState(1);
   const ask = useConfirmation();
-  useDrawerStep(selected || !!targetRoomId ? 1 : undefined);
+  const [choosing, choose] = useState(true);
   const rooms = useQuery({
     queryKey: [
       ...scope.queryKey,
@@ -127,7 +127,7 @@ export default function Transfer({
       setOffset(false);
       select('');
       setPage(1);
-      changed();
+      return changed(!!form);
     },
   });
   const target = rooms.data?.items.find((r) => r.id === targetRoomId);
@@ -138,22 +138,43 @@ export default function Transfer({
     balance,
     offset,
     route,
+    () => changed(false),
   );
   const pending =
     prepare.isPending || plan.isPending || quote.isPending || confirm.isPending;
   useDrawerBusy(pending);
+  function previous() {
+    if (review) {
+      confirm.reset();
+      quote.reset();
+    } else choose(true);
+  }
+  const second = targetRoomId ? !!review : !choosing;
+  useLeaseTaskStep(task, second ? 1 : 0, second ? previous : undefined);
   /** 已确认的金额仅可随对应的试算快照提交一次。 */
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     if (pending) return;
-    if (!targetRoomId && selected) plan.mutate(form);
-    else if (!balance || (balance.unpaidAmount > 0 && !offset)) return;
-    else if (!review) quote.mutate(form);
-    else if (allowed && confirm.isIdle) confirm.mutate(form);
+    if (!targetRoomId) {
+      if (
+        !choosing &&
+        selected &&
+        rooms.data?.items.some((item) => item.id === selected)
+      )
+        plan.mutate(form);
+    } else if (!balance || (balance.unpaidAmount > 0 && !offset)) return;
+    else if (!review) {
+      task.edit();
+      quote.mutate(form);
+    } else if (allowed && confirm.isIdle) confirm.mutate(form);
   }
   return (
-    <FormStack step onSubmit={submit}>
+    <FormStack
+      step
+      onSubmit={submit}
+      onChangeCapture={targetRoomId ? task.edit : undefined}
+    >
       <OperationError
         error={
           rooms.error ??
@@ -167,37 +188,39 @@ export default function Transfer({
         <TransferSchedule
           {...{
             selected,
-            select,
+            select: (id: string) => {
+              select(id);
+              choose(false);
+              task.edit();
+            },
+            choosing,
+            previous,
+            edit: task.edit,
             day,
             setDay,
             page,
             setPage,
             earliest,
             end,
-            title,
             today,
-            lease,
             rooms,
             pending,
           }}
         />
       ) : (
         <>
-          <Brief
-            title={route}
-            detail={
-              '预约日期 ' + day + (lease.planNote ? ' · ' + lease.planNote : '')
-            }
-          />
-          <div>
-            <Info label="租客">{lease.tenant.name}</Info>
-            <Info label="新月租">
-              {target?.targetRent ? money(target.targetRent) : '待填写'}
-            </Info>
-            <Info label="到期日">{end ?? '不定期'}</Info>
-          </div>
           {!review && (
-            <DrawerFooter>
+            <Card stack>
+              <Info label="换房路线">{route}</Info>
+              <Info label="预约日期">{day}</Info>
+              {lease.planNote && <Info label="预约说明">{lease.planNote}</Info>}
+              {!balance && (
+                <Info label="换入房间挂牌月租">
+                  {target?.targetRent != null
+                    ? money(target.targetRent)
+                    : '交接时填写'}
+                </Info>
+              )}
               <Button
                 appearance="link"
                 type="button"
@@ -210,7 +233,7 @@ export default function Transfer({
               >
                 取消换房预约
               </Button>
-            </DrawerFooter>
+            </Card>
           )}
           {day > today ? (
             <small>交接日到达后可办理换房。</small>
@@ -225,10 +248,19 @@ export default function Transfer({
               {!review && (
                 <TransferHandover
                   pending={pending}
-                  prepare={() => prepare.mutate()}
+                  prepare={() =>
+                    task.discard(() => prepare.mutate(), '重新核对原房？')
+                  }
                   balance={balance}
                   offset={offset}
-                  setOffset={setOffset}
+                  setOffset={(value) => {
+                    if (value) setOffset(true);
+                    else
+                      task.discard(
+                        () => setOffset(false),
+                        '取消抵扣并清空交接输入？',
+                      );
+                  }}
                   collect={collect}
                   canCollect={
                     can(apartmentId, 'bill:view') &&
@@ -243,20 +275,19 @@ export default function Transfer({
                     balance={balance}
                     offset={offset}
                     rent={target.targetRent}
+                    edit={task.edit}
                     reviewing={!!review}
                     pending={pending}
                   />
                   {review && (
                     <TransferConfirmation
+                      route={route}
                       review={review}
                       input={quote.data.input}
                       allowed={allowed}
                       idle={confirm.isIdle}
                       pending={confirm.isPending}
-                      reset={() => {
-                        confirm.reset();
-                        quote.reset();
-                      }}
+                      reset={previous}
                     />
                   )}
                 </>

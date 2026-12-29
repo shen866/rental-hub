@@ -9,7 +9,8 @@ import {
   moveInControllerList,
   type LeaseRowDto,
 } from '@rental-hub/api-client';
-import type { RefObject } from 'react';
+import type { LeaseTask } from './useLeaseTask';
+import { LeaseTaskSummary } from './LeaseTaskSummary';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useScope } from '../../auth/useScope';
@@ -52,7 +53,7 @@ export default function LeaseDetails({
   removed,
   row,
   panel: tab,
-  checkoutBack,
+  task,
   back,
   setPanel,
   openRelated,
@@ -61,7 +62,7 @@ export default function LeaseDetails({
   removed: () => void;
   row: LeaseSelection;
   panel: LeasePanel;
-  checkoutBack: RefObject<(() => void) | null>;
+  task: LeaseTask;
   back: () => void;
   setPanel: (name: LeasePanel) => void;
   openRelated: (id: string) => void;
@@ -197,6 +198,16 @@ export default function LeaseDetails({
   }
   return (
     <>
+      {['renew', 'schedule', 'transfer', 'handover', 'checkout'].includes(
+        tab,
+      ) && (
+        <LeaseTaskSummary
+          title={title}
+          tenant={tenant.name}
+          period={period}
+          heading={task.heading}
+        />
+      )}
       {tab === 'home' && (
         <LeaseHome
           removed={removed}
@@ -269,8 +280,7 @@ export default function LeaseDetails({
         (tab === 'checkout' && canStartCheckout(lease, today, manage))) && (
         <Checkout
           mode={tab}
-          checkoutBack={checkoutBack}
-          back={back}
+          task={task}
           done={async () => {
             await client.invalidateQueries({ queryKey: scope.queryKey });
             setPanel('home');
@@ -375,6 +385,7 @@ export default function LeaseDetails({
       )}
       {tab === 'renew' && renew && (
         <Renewal
+          edit={task.edit}
           lease={lease}
           apartmentId={apartmentId}
           done={() => setPanel('contract')}
@@ -383,11 +394,14 @@ export default function LeaseDetails({
       {(tab === 'transfer' || tab === 'handover') && canTransfer && (
         <Transfer
           collect={() => go('collect')}
-          title={title}
+          task={task}
           lease={lease}
           apartmentId={apartmentId}
           today={today}
-          changed={() => void changed()}
+          changed={async (planned) => {
+            await client.invalidateQueries({ queryKey: scope.queryKey });
+            setPanel(planned ? 'handover' : 'home');
+          }}
         />
       )}
     </>

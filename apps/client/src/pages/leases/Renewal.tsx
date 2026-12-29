@@ -22,19 +22,20 @@ import {
 import { money } from '../../lib/money';
 import { read } from '../../lib/read';
 import { useRead } from '../../auth/useRead';
-import { InfoPanel } from './InfoPanel';
 
 /** 原合同只续期，核对过的退房预约随续约一起取消。 */
 export default function Renewal({
   lease,
   apartmentId,
   done,
+  edit,
 }: {
   lease: LeaseDetailResponseDto;
   apartmentId: string;
   done: () => void;
+  edit: () => void;
 }) {
-  const { scope, label } = useScope();
+  const { scope } = useScope();
   const client = useQueryClient();
   const { id } = lease;
   const preview = useRead(
@@ -82,28 +83,23 @@ export default function Renewal({
       />
     );
   if (!terms) return <Notice message="正在核对续租条款…" />;
-  const apt = scope.apartments.find((a) => a.apartmentId === apartmentId);
+
   return (
     <FormStack
+      onChangeCapture={edit}
       onSubmit={(event) => {
         event.preventDefault();
         if (!preview.isFetching && !renew.isPending)
           renew.mutate(new FormData(event.currentTarget));
       }}
     >
-      <InfoPanel>
-        <h3>
-          {label(apartmentId, apt?.name ?? '')} · {lease.room.roomNo}
-        </h3>
-        <Info label="租客">{lease.tenant.name}</Info>
-        <Info label="当前到期日">{terms.currentEndDate}</Info>
-        <Info label="续租月租">{money(terms.monthlyRent)}</Info>
-      </InfoPanel>
+      <Info label="续租月租">{money(terms.monthlyRent)}</Info>
       <FormItem label="续租至">
         <DateField
           key={terms.currentEndDate}
           label="续租至"
           name="end"
+          onChange={edit}
 
           min={terms.minimumEndDate}
           max={terms.maximumEndDate}

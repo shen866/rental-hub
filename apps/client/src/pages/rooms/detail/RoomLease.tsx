@@ -23,14 +23,26 @@ export function RoomLease({
   const [contract, selectLease] = useState(leaseId);
   const {
     panel,
+    trail,
     setPanel,
     back: backPanel,
-    checkoutBack,
+    task,
     labels,
   } = useLeasePanels(
     initialPanel && initialPanel !== 'home' ? [initialPanel] : [],
   );
   function returnFromLease() {
+    if (
+      (panel === 'renew' ||
+        panel === 'checkout' ||
+        panel === 'transfer' ||
+        panel === 'handover' ||
+        panel === 'schedule') &&
+      panel === initialPanel &&
+      trail.length === 1 &&
+      !task.previous.current
+    )
+      return task.leave(back);
     if (panel !== 'home') return backPanel();
     back();
   }
@@ -41,9 +53,18 @@ export function RoomLease({
   return (
     <TaskDrawer
       title={panelTitles[panel]}
-      grouped={['home', 'incidental', 'checkout', 'settlement'].includes(panel)}
+      grouped={[
+        'home',
+        'incidental',
+        'checkout',
+        'renew',
+        'transfer',
+        'handover',
+        'schedule',
+        'settlement',
+      ].includes(panel)}
       progress={labels ? { steps: labels, current: 0 } : undefined}
-      onClose={close}
+      onClose={() => task.leave(close)}
       onBack={returnFromLease}
     >
       <LeaseDetails
@@ -51,7 +72,7 @@ export function RoomLease({
         key={contract}
         row={{ id: contract, apartmentId }}
         panel={panel}
-        checkoutBack={checkoutBack}
+        task={task}
         back={backPanel}
         setPanel={setPanel}
         openRelated={openRelated}
