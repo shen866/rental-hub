@@ -11,7 +11,7 @@ import {
   DetailSummary,
   OperationError,
 } from '../../components/business';
-import { Card, Button, Drawer, Info } from '../../components/ui';
+import { Card, Button, Drawer, Info, Flex } from '../../components/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 import { ReferenceNumber } from '../../components/business/ReferenceNumber';
@@ -57,73 +57,77 @@ export function FlowDetail({
       onBack={original ? () => show(false) : undefined}
       onClose={close}
     >
-      <DetailSummary
-        kind="fin"
-        icon="Flow"
-        title={label(id) + ' · ' + (original ? '原交易' : row.kind)}
-        description={
-          date &&
-          new Date(date).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })
-        }
-      >
-        <strong className="tw:block tw:text-page-title">
-          {amount == null ? '—' : (amount > 0 ? '+' : '') + money(amount)}
-        </strong>
-      </DetailSummary>
-      <Card stack>
-        <Info label="摘要">{row.title || row.kind}</Info>
-        {!p && !d && <ReferenceNumber label="流水编号" value={target} />}
-        <Info label="方式">
-          {original
-            ? p
-              ? methods[p.method]
-              : d
-                ? methods[d.method]
-                : '—'
-            : row.method}
-        </Info>
-        {!p && !d && !original && row.note && <p>{row.note}</p>}
-        {row.original && !original && (
-          <Button appearance="soft" onClick={() => show(true)}>
-            查看原流水
-          </Button>
-        )}
-        {expense ? (
-          <Link to={'/expenses?apt=' + id + '&item=' + row.reference}>
-            查看关联应付 ›
-          </Link>
-        ) : row.source === 'booking' ? (
-          <Link to="/recruit?view=bookings">查看预订 ›</Link>
-        ) : row.source === 'exit' ? (
-          <Link to={'/contracts?apt=' + id + '&item=' + row.reference}>
-            查看退出记录 ›
-          </Link>
-        ) : (
-          can(id, 'lease:view') && (
-            <Link
-              to="/leases"
-              state={{ id: row.reference, apartmentId: id, history: true }}
-            >
-              查看租约记录 ›
+      <Flex direction="column" gap="card-gap">
+        <DetailSummary
+          kind="fin"
+          icon="Flow"
+          title={label(id) + ' · ' + (original ? '原交易' : row.kind)}
+          description={
+            date &&
+            new Date(date).toLocaleString('zh-CN', {
+              timeZone: 'Asia/Shanghai',
+            })
+          }
+        >
+          <strong className="tw:block tw:text-page-title">
+            {amount == null ? '—' : (amount > 0 ? '+' : '') + money(amount)}
+          </strong>
+        </DetailSummary>
+        <Card stack>
+          <Info label="摘要">{row.title || row.kind}</Info>
+          {!p && !d && <ReferenceNumber label="流水编号" value={target} />}
+          <Info label="方式">
+            {original
+              ? p
+                ? methods[p.method]
+                : d
+                  ? methods[d.method]
+                  : '—'
+              : row.method}
+          </Info>
+          {!p && !d && !original && row.note && <p>{row.note}</p>}
+          {row.original && !original && (
+            <Button appearance="soft" onClick={() => show(true)}>
+              查看原流水
+            </Button>
+          )}
+          {expense ? (
+            <Link to={'/expenses?apt=' + id + '&item=' + row.reference}>
+              查看关联应付 ›
             </Link>
-          )
+          ) : row.source === 'booking' ? (
+            <Link to="/recruit?view=bookings">查看预订 ›</Link>
+          ) : row.source === 'exit' ? (
+            <Link to={'/contracts?apt=' + id + '&item=' + row.reference}>
+              查看退出记录 ›
+            </Link>
+          ) : (
+            can(id, 'lease:view') && (
+              <Link
+                to="/leases"
+                state={{ id: row.reference, apartmentId: id, history: true }}
+              >
+                查看租约记录 ›
+              </Link>
+            )
+          )}
+        </Card>
+        <OperationError error={payment.error ?? paid.error} />
+        {p && (
+          <>
+            <Card stack>
+              {p.allocations?.map((a) => (
+                <Info key={a.id} label={a.refundId ? '退回核销' : '账单分摊'}>
+                  {a.bill?.ref ?? a.billId} · {money(a.amount)}
+                </Info>
+              ))}
+              <Info label="未分配">{money(p.unallocatedAmount)}</Info>
+            </Card>
+            <PaymentActions id={id} row={p} />
+          </>
         )}
-      </Card>
-      <OperationError error={payment.error ?? paid.error} />
-      {p && (
-        <>
-          <Card stack>
-            {p.allocations?.map((a) => (
-              <Info key={a.id} label={a.refundId ? '退回核销' : '账单分摊'}>
-                {a.bill?.ref ?? a.billId} · {money(a.amount)}
-              </Info>
-            ))}
-            <Info label="未分配">{money(p.unallocatedAmount)}</Info>
-          </Card>
-          <PaymentActions id={id} row={p} />
-        </>
-      )}
-      {d && <Paid detail id={id} row={d} />}
+        {d && <Paid detail id={id} row={d} />}
+      </Flex>
     </Drawer>
   );
 }

@@ -49,7 +49,10 @@ export function ChargeFields({
             <Button
               appearance="plain"
               className={clsx(
-                'tw:rounded-control tw:border tw:border-divider',
+                'tw:rounded-control tw:border tw:border-divider tw:wrap-anywhere',
+                options.length % 2 === 1 &&
+                  i === options.length - 1 &&
+                  'tw:col-span-2',
                 'tw:aria-pressed:text-accent tw:aria-pressed:border-accent tw:aria-pressed:bg-selected',
               )}
               key={i}

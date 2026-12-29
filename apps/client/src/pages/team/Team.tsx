@@ -135,6 +135,7 @@ export default function Team({
         </p>
       </section>
       <Segments
+        className=""
         label="团队管理"
         disabled={busy}
         items={tabs}

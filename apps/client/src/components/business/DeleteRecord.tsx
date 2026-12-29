@@ -44,6 +44,7 @@ export function DeleteRecord({
     <>
       <Button
         appearance="plain"
+        className="tw:not-first:mt-md"
         tone="danger"
         disabled={disabled || write.isPending}
         onClick={() => {

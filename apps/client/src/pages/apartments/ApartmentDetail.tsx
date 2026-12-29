@@ -221,13 +221,13 @@ export function ApartmentDetail({
           {operations.length > 0 && (
             <section>
               <h3>业务办理</h3>
-              <ActionGrid items={operations} />
+              <ActionGrid gapBefore="sm" items={operations} />
             </section>
           )}
           {administration.length > 0 && (
             <section>
               <h3>公寓管理</h3>
-              <ActionGrid items={administration} />
+              <ActionGrid gapBefore="sm" items={administration} />
             </section>
           )}
         </div>

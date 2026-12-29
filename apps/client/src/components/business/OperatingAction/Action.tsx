@@ -17,6 +17,8 @@ import {
 
 export type ActionProps = {
   inline?: boolean;
+  /** 返回上一步时保留表单和输入，隐藏对应底栏。 */
+  hidden?: boolean;
   title: string;
   children?: ReactNode;
   confirm?: string;
@@ -31,6 +33,7 @@ export type ActionProps = {
 /** 保存提交快照并在确认后交给调用方，表单不依赖路由、公寓会话或请求库。 */
 export function Action({
   inline,
+  hidden,
   title,
   children,
   confirm,
@@ -50,7 +53,8 @@ export function Action({
   /** 操作被禁用或表单已卸载时，放弃排队中的确认结果。 */
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending || disabled || submitDisabled || confirming.current) return;
+    if (hidden || pending || disabled || submitDisabled || confirming.current)
+      return;
     const form = e.currentTarget;
     const data = new FormData(form);
     if (confirm) {
@@ -73,14 +77,15 @@ export function Action({
   }
   return (
     <FormStack
-      aria-disabled={disabled}
+      hidden={hidden}
+      aria-disabled={hidden || disabled}
       data-submit-disabled={submitDisabled}
       onSubmit={(e) => void submit(e)}
       onChange={() => {
         if (!pending) onChange?.();
       }}
     >
-      <FieldStack disabled={pending || disabled}>
+      <FieldStack disabled={hidden || pending || disabled}>
         <FieldChange value={pending ? undefined : onChange}>
           {children}
         </FieldChange>

@@ -231,12 +231,12 @@ export default function LeaseHome({
       )}
       {items.length > 0 && (
         <>
-          <h3 className="tw:mt-md">业务办理</h3>
-          <ActionGrid items={items} />
+          <h3 className="tw:mt-lg">业务办理</h3>
+          <ActionGrid gapBefore="sm" items={items} />
         </>
       )}
-      <h3 className="tw:mt-md">相关信息</h3>
-      <ActionGrid items={related} />
+      <h3 className="tw:mt-lg">相关信息</h3>
+      <ActionGrid gapBefore="sm" items={related} />
       {!lease.transferFromLeaseId && !lease.transferSuccessorId && (
         <DeleteRecord
           apartmentId={apartmentId}

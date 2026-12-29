@@ -12,8 +12,10 @@ export function NewOrder({
   id,
   done,
   rooms,
+  hidden,
 }: {
   id: string;
+  hidden?: boolean;
   done: () => void;
   rooms: { roomId: string; roomNo: string }[];
 }) {
@@ -21,6 +23,7 @@ export function NewOrder({
     <OperatingAction
       id={id}
       title="提交工单"
+      hidden={hidden}
       disabled={!rooms.length}
       done={done}
       run={(f, r) =>

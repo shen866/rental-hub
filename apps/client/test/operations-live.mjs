@@ -220,7 +220,8 @@ async function checkout(d, m) {
     .first()
     .waitFor();
   await m.idle();
-  await m.text('履约已结束', m.dialog).waitFor();
+  await m.text('合同 · 终止', m.dialog).waitFor();
+  await m.text('入住 · 已结束', m.dialog).waitFor();
   assert.deepEqual(failedBalances, []);
   assert.equal(await m.dialog.getByText('作废结算').count(), 0);
   await m.press('结算详情');
@@ -404,6 +405,23 @@ async function workOrder(m) {
   await m.press('101');
   await m.press('下一步');
   await m.fill({ description: '检查门锁' });
+  const description = await m.field('description').boundingBox();
+  const submitOrder = await m.dialog
+    .getByRole('button', { name: '提交工单' })
+    .boundingBox();
+  assert(
+    Math.abs(description.x - submitOrder.x) < 1 &&
+      Math.abs(description.width - submitOrder.width) < 1,
+    '工单字段和提交按钮左右对齐',
+  );
+  await m.field('block').check();
+  await m.dialog.getByRole('button', { name: '返回', exact: true }).click();
+  assert.equal(await m.field('description').count(), 0);
+  assert.equal(await m.text('提交工单', m.dialog).count(), 0);
+  await m.press('下一步');
+  assert.equal(await m.field('description').inputValue(), '检查门锁');
+  assert(await m.field('block').isChecked());
+  await m.field('block').uncheck();
   await m.press('提交工单');
   await m.text('维修 · 101').waitFor();
   assert.equal(await m.text('删除工单').count(), 0);

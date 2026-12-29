@@ -22,11 +22,15 @@ export function MigrationDownload({
       download(url, name, (await scope.enter(id)).request),
   });
   return (
-    <>
-      <Button disabled={file.isPending} onClick={() => file.mutate()}>
+    <div className="tw:grid tw:min-w-0 tw:gap-sm">
+      <Button
+        appearance="soft"
+        disabled={file.isPending}
+        onClick={() => file.mutate()}
+      >
         {title}
       </Button>
       {file.isError && <ActionError message={title + '失败，请重试。'} />}
-    </>
+    </div>
   );
 }

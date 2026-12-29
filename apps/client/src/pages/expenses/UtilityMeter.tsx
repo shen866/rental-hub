@@ -21,6 +21,7 @@ import {
   Card,
   Choice,
   Drawer,
+  Flex,
   Info,
   Grid,
   TextInput,
@@ -190,7 +191,7 @@ export function UtilityMeter({
           retry={() => void query.refetch()}
         />
       ) : (
-        <>
+        <Flex direction="column" gap="card-gap">
           {summary}
           {task === 'pay' && e ? (
             <ExpensePayment id={id} expense={e} close={back} />
@@ -258,7 +259,7 @@ export function UtilityMeter({
                       ? '请先登记水电起始读数'
                       : '总表仅用于核对房东账单，不计入租客费用。'}
               </small>
-              <ActionGrid items={items} />
+              <ActionGrid gapBefore="none" items={items} />
             </>
           ) : task === 'history' ? (
             <>
@@ -341,7 +342,7 @@ export function UtilityMeter({
                   </>
                 )}
               </Card>
-              <ActionGrid items={billActions} />
+              <ActionGrid gapBefore="none" items={billActions} />
             </>
           ) : task === 'confirm' && row ? (
             <OperatingAction
@@ -401,7 +402,7 @@ export function UtilityMeter({
               }}
             />
           )}
-        </>
+        </Flex>
       )}
     </Drawer>,
     document.body,

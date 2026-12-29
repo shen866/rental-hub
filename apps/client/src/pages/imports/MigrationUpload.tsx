@@ -6,6 +6,7 @@ import {
   Card,
   Disclosure,
   FieldStack,
+  Grid,
   ListRow,
   TextInput,
 } from '../../components/ui';
@@ -91,21 +92,29 @@ export function MigrationUpload({
           {issue && <small role="alert">{issue}</small>}
         </OperatingAction>
         <Disclosure summary="模板与手动录入">
-          <MigrationDownload
-            id={id}
-            title="下载模板"
-            url={api.getMigrationImportsControllerDownloadTemplateUrl()}
-            name="存量台账.xlsx"
-          />
-          <OperatingAction
-            invalidate="apartment"
-            id={id}
-            inline
-            title="新建空白批次"
-            run={async (_, r) =>
-              open((await api.migrationImportsControllerCreateDraft(r)).data.id)
-            }
-          />
+          <Grid
+            columns={2}
+            gap="sm"
+            className="tw:items-start tw:max-narrow:grid-cols-1"
+          >
+            <MigrationDownload
+              id={id}
+              title="下载模板"
+              url={api.getMigrationImportsControllerDownloadTemplateUrl()}
+              name="存量台账.xlsx"
+            />
+            <OperatingAction
+              invalidate="apartment"
+              id={id}
+              inline
+              title="新建空白批次"
+              run={async (_, r) =>
+                open(
+                  (await api.migrationImportsControllerCreateDraft(r)).data.id,
+                )
+              }
+            />
+          </Grid>
         </Disclosure>
       </Card>
       <h3>迁移记录</h3>

@@ -1,4 +1,4 @@
-.body:has(> [data-drawer-picker]) {
+.body:has(> [data-drawer-picker]:not([hidden])) {
   display: flex;
   flex-direction: column;
   padding: 0;

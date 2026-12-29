@@ -17,6 +17,7 @@ export function OrderPicker({
 }) {
   const { scope, label, can, refresh } = useScope();
   const [ids, select] = useState<string[]>([]);
+  const [draftApartment, setDraftApartment] = useState<string>();
   const [next, proceed] = useState(false);
   const [mixed, warn] = useState(false);
   const queries = useQueries({
@@ -44,7 +45,11 @@ export function OrderPicker({
   const items = queries.flatMap((q) => q.data ?? []);
   const chosen = items.filter((i) => ids.includes(i.id));
   const apt = chosen[0];
-  const writing = next && !!apt && chosen.length === ids.length;
+  const writing =
+    next &&
+    !!apt &&
+    apt.apartmentId === draftApartment &&
+    chosen.length === ids.length;
   return (
     <TaskDrawer
       title="创建工单"
@@ -53,23 +58,25 @@ export function OrderPicker({
           { id: 'room', label: '选择房间' },
           { id: 'order', label: '工单信息' },
         ],
-        current: next ? 1 : 0,
+        current: writing ? 1 : 0,
       }}
       onClose={close}
-      onBack={next ? () => proceed(false) : undefined}
+      onBack={writing ? () => proceed(false) : undefined}
     >
       {queries.some((q) => q.error) && (
         <Notice message="部分公寓未加载" retry={refresh} />
       )}
       {writing && (
-        <>
-          <h3>{apt.apartment}</h3>
-          <NewOrder
-            id={apt.apartmentId}
-            rooms={chosen}
-            done={() => done(apt.apartmentId)}
-          />
-        </>
+        <h3 className="tw:mb-md tw:wrap-anywhere">{apt.apartment}</h3>
+      )}
+      {draftApartment && (
+        <NewOrder
+          key={draftApartment}
+          hidden={!writing}
+          id={draftApartment}
+          rooms={writing ? chosen : []}
+          done={() => done(draftApartment)}
+        />
       )}
       <Picker
         filterFloors
@@ -93,14 +100,17 @@ export function OrderPicker({
           {mixed && (
             <Notice message="每张工单限同一公寓，请取消原选择或分单办理" />
           )}
-          <small>
+          <small className="tw:px-(--panel-x) tw:py-sm tw:wrap-anywhere tw:max-h-18 tw:overflow-auto tw:shrink-0">
             已选 {chosen.length} 间 · {apt?.apartment}{' '}
             {chosen.map((r) => r.roomNo).join('、')}
           </small>
           <DrawerFooter>
             <Button
               disabled={!chosen.length || chosen.length !== ids.length}
-              onClick={() => proceed(true)}
+              onClick={() => {
+                setDraftApartment(apt.apartmentId);
+                proceed(true);
+              }}
             >
               下一步
             </Button>

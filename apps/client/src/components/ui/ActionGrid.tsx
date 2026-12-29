@@ -13,17 +13,30 @@ export type Action = {
 };
 /**
  * 操作网格。详情内多项操作。
- * items 定义各操作，每行四项，只显示图标、名称和可选数量角标。
+ * items 定义各操作，每行四项。标题后使用 gapBefore="sm"，父层已提供间距时使用 "none"。
  *
  * @example
  * ```tsx
  * <ActionGrid items={items} />
  * ```
  */
-export function ActionGrid({ items }: { items: Action[] }) {
+export function ActionGrid({
+  items,
+  gapBefore = 'lg',
+}: {
+  items: Action[];
+  gapBefore?: 'none' | 'sm' | 'lg';
+}) {
   if (!items.length) return null;
   return (
-    <div data-drawer-surface="" className={aptActionsStyle}>
+    <div
+      data-drawer-surface=""
+      className={clsx(
+        aptActionsStyle,
+        gapBefore === 'lg' && 'tw:mt-group-gap',
+        gapBefore === 'sm' && 'tw:mt-sm',
+      )}
+    >
       {items.map(({ id, disabled, primary, icon, label, count, onClick }) => (
         <button
           className={clsx(
@@ -58,4 +71,4 @@ export function ActionGrid({ items }: { items: Action[] }) {
   );
 }
 const aptActionsStyle =
-  'tw:grid tw:grid-cols-4 tw:text-center tw:gap-action-gap tw:mt-[var(--group-gap)]';
+  'tw:grid tw:grid-cols-4 tw:text-center tw:gap-action-gap';

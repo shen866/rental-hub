@@ -116,6 +116,7 @@ export function PaymentActions({
       <OperationError error={refunds.error} />
       {readOnly && records}
       <ActionGrid
+        gapBefore="none"
         items={tasks.map(({ id: taskId, icon, label }) => ({
           id: taskId,
           icon,

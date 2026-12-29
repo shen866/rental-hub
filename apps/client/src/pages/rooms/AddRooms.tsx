@@ -149,7 +149,7 @@ export default function AddRooms({
     );
   return (
     <FormStack className="" onSubmit={submit}>
-      <div data-drawer-preview="" className="unitPreview">
+      <div data-drawer-preview="" className="tw:mb-sm">
         <h3>
           {choices.data?.data.find((a) => a.apartmentId === id)?.name} · 已有{' '}
           {rooms.length} 间
@@ -157,6 +157,7 @@ export default function AddRooms({
       </div>
       <FieldStack disabled={create.isPending}>
         <Segments
+          className=""
           label="新增方式"
           items={[
             { value: 'single', label: '单间' },

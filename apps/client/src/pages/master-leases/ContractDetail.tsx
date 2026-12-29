@@ -217,7 +217,7 @@ export function ContractDetail({
           {m.startDate.slice(0, 10)} 至 {m.endDate?.slice(0, 10)}
         </p>
       </section>
-      <Card>
+      <Card className="tw:mt-card-gap">
         <Info label="实际接管">
           {m.takenOverAt ? businessDay(m.takenOverAt) : '待确认'}
         </Info>
