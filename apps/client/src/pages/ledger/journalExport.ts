@@ -28,6 +28,7 @@ function journalCsv(
       '金额（元）',
       '来源单据',
       '流水编号',
+      '房号或业务对象',
     ],
   ];
   for (const j of journals) {
@@ -40,6 +41,7 @@ function journalCsv(
         read(j.totals)?.toFixed(2) ?? '缺失',
         '',
         '',
+        '',
       ]);
     for (const e of j.entries)
       if (matches(category, e.category))
@@ -50,6 +52,7 @@ function journalCsv(
           e.amount.toFixed(2),
           e.sourceId ?? '',
           e.transactionId ?? '',
+          e.subject ?? '',
         ]);
   }
   for (const [name, read] of Object.entries(metrics))
@@ -63,6 +66,7 @@ function journalCsv(
         journals.map((j) => j.totals),
         read,
       )?.toFixed(2) ?? '缺失',
+      '',
       '',
       '',
     ]);

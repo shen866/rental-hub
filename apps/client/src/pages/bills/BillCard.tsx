@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { clsx } from 'clsx';
 import { surfaceClasses } from '../../components/ui/styles';
 import { Button, Tag } from '../../components/ui';
@@ -7,7 +8,8 @@ export function BillCard({
   detail,
   amount,
 
-  paid,
+  collectible,
+  amountLabel,
   statusLabel,
   onSend,
   onCollect,
@@ -16,14 +18,15 @@ export function BillCard({
   blocked,
 }: {
   title: string;
-  detail: string;
+  detail: ReactNode;
   amount: string;
 
   onView?: () => void;
   onDetail?: () => void;
   blocked?: boolean;
-  paid: boolean;
-  statusLabel?: string;
+  collectible: boolean;
+  amountLabel: string;
+  statusLabel: string;
   onSend?: () => void;
   onCollect?: () => void;
 }) {
@@ -56,23 +59,31 @@ export function BillCard({
           ) : (
             <span>{title}</span>
           )}
-          {paid && onView ? (
-            <Tag compact tone={statusLabel ? 'neutral' : 'success'}>
-              {statusLabel ?? '已结清'}
-            </Tag>
-          ) : (
-            <Tag compact tone="neutral">
-              待收
-            </Tag>
-          )}
+          <Tag
+            compact
+            tone={
+              statusLabel === '已结清'
+                ? 'success'
+                : statusLabel === '部分收款' || statusLabel === '待退'
+                  ? 'warning'
+                  : 'neutral'
+            }
+          >
+            {statusLabel}
+          </Tag>
         </h3>
-        <p className="tw:m-0 tw:text-caption">{detail}</p>
+        <p className="tw:m-0 tw:text-caption tw:tabular-nums">{detail}</p>
         <h2
           className={clsx(
             'tw:text-amount tw:tabular-nums tw:max-narrow:text-subtitle tw:leading-[1.3]',
-            paid ? 'tw:text-paid-fg' : 'tw:text-due-fg',
+            collectible || statusLabel === '待退'
+              ? 'tw:text-due-fg'
+              : 'tw:text-paid-fg',
           )}
         >
+          <small className="tw:mr-xs tw:text-caption tw:font-normal">
+            {amountLabel}
+          </small>
           {amount}
         </h2>
         <div className="tw:col-start-2 tw:row-[1/4] tw:desktop:col-start-4 tw:desktop:row-[1/2] tw:self-center tw:gap-sm tw:max-narrow:gap-1.25 tw:flex tw:items-center">
@@ -83,37 +94,32 @@ export function BillCard({
               title="查看并复制账单"
               appearance="outlinedIcon"
               icon="Send"
-              iconSize={22}
+              iconSize={20}
               onClick={onSend}
             >
+              <span className="tw:desktop:hidden">账单</span>
+              <span className="tw:max-desktop:hidden">查看账单</span>
+            </Button>
+          )}
+          {onView && (
+            <Button appearance="soft" onClick={onView}>
               查看账单
             </Button>
           )}
-          {paid ? (
-            onView ? (
-              <Button appearance="soft" onClick={onView}>
-                查看账单
-              </Button>
-            ) : (
-              <Tag compact tone="success">
-                已结清
-              </Tag>
-            )
-          ) : (
-            onCollect && (
-              <Button
-                className={iconClasses}
-                aria-label="登记收款"
-                title="登记收款"
-                disabled={blocked}
-                appearance="primary"
-                icon="Charge"
-                iconSize={24}
-                onClick={onCollect}
-              >
-                登记收款
-              </Button>
-            )
+          {onCollect && (
+            <Button
+              className={iconClasses}
+              aria-label="登记收款"
+              title="登记收款"
+              disabled={blocked}
+              appearance="primary"
+              icon="Charge"
+              iconSize={20}
+              onClick={onCollect}
+            >
+              <span className="tw:desktop:hidden">收款</span>
+              <span className="tw:max-desktop:hidden">登记收款</span>
+            </Button>
           )}
         </div>
       </section>
@@ -122,6 +128,6 @@ export function BillCard({
 }
 
 const iconClasses = clsx(
-  'tw:size-hit tw:p-0 tw:desktop:w-auto tw:desktop:px-md tw:desktop:text-label tw:desktop:gap-xs tw:max-desktop:gap-0 tw:max-desktop:[&>span]:hidden',
+  'tw:size-hit tw:p-0 tw:desktop:w-auto tw:desktop:px-md tw:desktop:text-label tw:desktop:gap-xs tw:max-desktop:flex-col tw:max-desktop:gap-0 tw:max-desktop:text-micro',
   'tw:[--icon-height:var(--hit)] tw:[--icon-radius:var(--group-radius)] tw:rounded-group',
 );

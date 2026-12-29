@@ -34,12 +34,12 @@ export function tenantDepositsForExport(
 
 export const depositMovementsSql = `
  SELECT '租客押金' AS category,t."createdAt"::timestamptz AS at,t.id,
- CASE WHEN t.type='CHARGE' THEN t.amount ELSE -t.amount END AS amount,l.id AS source,'lease' AS kind
+ CASE WHEN t.type='CHARGE' THEN t.amount ELSE -t.amount END AS amount,l.id AS source,'lease' AS kind,r."roomNo" AS subject
  FROM deposit_transactions t JOIN deposits d ON d.id=t."depositId" AND d."deletedAt" IS NULL
  JOIN (${cashLeasesSql}) l ON l.id=d."leaseId" AND l."deletedAt" IS NULL JOIN (${cashRoomsSql}) r ON r.id=l."roomId" AND r."deletedAt" IS NULL
  WHERE r."apartmentId"=ANY($1) AND t."createdAt"<$3::timestamptz::timestamp
  UNION ALL
- SELECT '房东押金',t."paidAt",t.id,CASE WHEN t.type='PAY' THEN t.amount ELSE -t.amount END,m.id,'master'
+ SELECT '房东押金',t."paidAt",t.id,CASE WHEN t.type='PAY' THEN t.amount ELSE -t.amount END,m.id,'master','拿房合同'
  FROM landlord_deposit_transactions t JOIN landlord_deposits d ON d.id=t."landlordDepositId"
  JOIN (${reportContractsSql}) m ON m.id=d."masterLeaseId" WHERE m."apartmentId"=ANY($1) AND t."paidAt"<$3
 `;

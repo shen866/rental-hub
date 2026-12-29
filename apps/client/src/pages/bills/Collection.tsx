@@ -80,7 +80,7 @@ export default function Collection({
         tenant={row.tenantName}
         period={'应收日 ' + row.dueDate.slice(0, 10)}
         tag={
-          <Tag tone="neutral">{row.paidAmount > 0 ? '部分收款' : '待收'}</Tag>
+          <Tag tone="neutral">{row.paidAmount > 0 ? '部分收款' : '未收'}</Tag>
         }
         due={money(row.collectibleAmount)}
         total={money(row.totalAmount)}

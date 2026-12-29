@@ -24,9 +24,9 @@ export function activeContractsForExport(manager: EntityManager) {
 
 export const reportContractsSql = `SELECT id,"apartmentId","deletedAt" FROM master_leases`;
 
-export const exitCashSql = ` SELECT "apartmentId","terminatedAt",true,"exitIncome",id,id,'master','exit' FROM master_leases
+export const exitCashSql = ` SELECT "apartmentId","terminatedAt",true,"exitIncome",id,id,'master','exit','退出经营' FROM master_leases
  UNION ALL
- SELECT "apartmentId","terminatedAt",false,"exitExpense",id,id,'master','exit' FROM master_leases`;
+ SELECT "apartmentId","terminatedAt",false,"exitExpense",id,id,'master','exit','退出经营' FROM master_leases`;
 
 export const exitFlowsSql = `
  SELECT m.id,'exit',m.id,m."terminatedAt",v.amount,v.kind,'NONE','退出经营',NULL,NULL::uuid

@@ -11,7 +11,7 @@ export const receiptsAndExitCashSql = `
    WHERE receipts."occurredAt">=$2 AND receipts."occurredAt"<$3
  )
  SELECT r."apartmentId",cash."occurredAt",true AS incoming,cash.amount,cash."transactionId",cash."paymentId" AS "sourceId",
- CASE WHEN cash."paymentId" IS NULL THEN 'booking' ELSE 'payment' END AS kind,cash.origin
+ CASE WHEN cash."paymentId" IS NULL THEN 'booking' ELSE 'payment' END AS kind,cash.origin,r."roomNo" AS subject
  FROM period_receipts cash JOIN (${cashRoomsSql}) r ON r.id=cash."roomId"
  UNION ALL
 ${exitCashSql}`;

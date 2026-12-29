@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { Notice } from '../../components/business';
 import { Button, Card, Drawer, Empty, Flex, Grid } from '../../components/ui';
+import { monthLabel } from '../../lib/today';
 import { money } from '../../lib/money';
 import { Manual } from '../expenses/Manual';
 import { BillFilter, type BillRange } from './BillFilter';
@@ -35,6 +36,9 @@ export default function Receipts({ today }: { today: string }) {
     query,
   );
   const [visible, limit] = useState(flowPageSize);
+  const calendarMonth = monthRange(range.from);
+  const fullMonth =
+    range.from === calendarMonth.from && range.to === calendarMonth.to;
   const rows = all.slice(0, visible);
   const detail = rows.find((r) => r.key === selected);
   function reset() {
@@ -86,13 +90,28 @@ export default function Receipts({ today }: { today: string }) {
         add={managers.length ? () => add(managers[0].apartmentId) : undefined}
       />
       <Flex align="center" justify="space-between">
-        <Button appearance="link" onClick={() => shift(-1)}>
+        <Button
+          appearance="link"
+          className="tw:shrink-0 tw:whitespace-nowrap"
+          onClick={() => shift(-1)}
+        >
           上一月
         </Button>
-        <b>
-          {range.from} 至 {range.to}
+        <b className="tw:text-center tw:tabular-nums tw:max-phone-wide:text-label">
+          {fullMonth ? (
+            monthLabel(range.from.slice(0, 7))
+          ) : (
+            <>
+              <span className="tw:whitespace-nowrap">{range.from}</span> 至{' '}
+              <span className="tw:whitespace-nowrap">{range.to}</span>
+            </>
+          )}
         </b>
-        <Button appearance="link" onClick={() => shift(1)}>
+        <Button
+          appearance="link"
+          className="tw:shrink-0 tw:whitespace-nowrap"
+          onClick={() => shift(1)}
+        >
           下一月
         </Button>
       </Flex>
@@ -144,10 +163,16 @@ export default function Receipts({ today }: { today: string }) {
               <h3 className="tw:p-card-pad">{date}</h3>
             )}
             <FlowRow
-              title={[row.title, row.kind, row.method]
+              title={[name, row.title?.split(' · ')[0]]
                 .filter(Boolean)
                 .join(' · ')}
-              apartment={name}
+              detail={[
+                row.title?.split(' · ').slice(1).join(' · '),
+                row.kind,
+                row.method,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
               date={new Date(row.at).toLocaleTimeString('zh-CN', {
                 timeZone: 'Asia/Shanghai',
               })}

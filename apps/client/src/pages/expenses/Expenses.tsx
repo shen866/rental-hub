@@ -116,7 +116,7 @@ export default function Expenses() {
             <div
               role="group"
               aria-label="应付状态"
-              className="tw:flex tw:gap-xs"
+              className="tw:flex tw:gap-xs tw:max-phone-wide:gap-0"
             >
               {(
                 [
@@ -129,7 +129,7 @@ export default function Expenses() {
                 <Button
                   key={value}
                   appearance="plain"
-                  className="tw:px-sm tw:text-label tw:text-secondary tw:font-medium tw:rounded-button tw:aria-pressed:bg-selected tw:aria-pressed:text-accent tw:aria-pressed:font-semibold"
+                  className="tw:px-sm tw:max-phone-wide:px-xs tw:text-label tw:text-secondary tw:font-medium tw:rounded-button tw:aria-pressed:bg-selected tw:aria-pressed:text-accent tw:aria-pressed:font-semibold"
                   aria-pressed={view === value}
                   onClick={() => filter(value)}
                 >
@@ -140,6 +140,8 @@ export default function Expenses() {
             {members.length > 0 && (
               <Button
                 appearance="link"
+                aria-label="公寓总表"
+                className="tw:shrink-0 tw:max-phone-wide:px-0 tw:max-phone-wide:text-label"
                 icon="Meter"
                 onClick={() =>
                   setMeter(
@@ -147,7 +149,7 @@ export default function Expenses() {
                   )
                 }
               >
-                公寓总表
+                <span className="tw:max-phone-wide:hidden">公寓</span>总表
               </Button>
             )}
           </Flex>

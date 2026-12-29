@@ -51,10 +51,19 @@ it('月结台账汇总、原单标识和导出权限隔离', async () => {
     expect(before.totals.billProgress?.payable).toBe(3231);
     expect(before.totals.received).toBe(1000);
     expect(before.totals.tenantDepositNet).toBe(1000);
+    expect(before.entries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ category: '到期应收', subject: '101' }),
+        expect.objectContaining({ category: '经营实收', subject: '101' }),
+        expect.objectContaining({ category: '租客押金', subject: '101' }),
+        expect.objectContaining({ category: '到期应付', subject: '清洁1' }),
+      ]),
+    );
     const reader = await createMember(app, b.headers, ['ledger:view']);
     const hidden: MonthlyJournalDto = (
       await journal(reader.headers).expect(200)
     ).body.data;
+    expect(hidden.entries.some((e) => 'subject' in e)).toBe(false);
     expect(hidden.entries.length).toBeGreaterThan(0);
     expect(hidden.entries.some((e) => e.sourceId || e.transactionId)).toBe(
       false,

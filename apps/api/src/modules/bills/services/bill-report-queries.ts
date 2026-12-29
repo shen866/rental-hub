@@ -105,9 +105,9 @@ export const receiptFlowsSql = `
 
 // 月结与工作台共用到期日、抵扣及减免口径。
 export const receivableProgressSql = `WITH tenant_leases AS (
-        SELECT l.id,r."apartmentId" FROM (${managedCashLeasesSql}) l JOIN (${cashRoomsSql}) r ON r.id=l."roomId" WHERE r."apartmentId"=ANY($1::uuid[])
+        SELECT l.id,r."apartmentId",r."roomNo" FROM (${managedCashLeasesSql}) l JOIN (${cashRoomsSql}) r ON r.id=l."roomId" WHERE r."apartmentId"=ANY($1::uuid[])
       ), period_bills AS (
-        SELECT l."apartmentId",b.id, COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") AS day, b.status, b."confirmedAmount", b."paidAmount", b."settlementOffsetAmount"
+        SELECT l."apartmentId",l."roomNo",b.id, COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") AS day, b.status, b."confirmedAmount", b."paidAmount", b."settlementOffsetAmount"
         FROM bills b JOIN tenant_leases l ON l.id=b."leaseId"
         LEFT JOIN bill_statement_items i ON i."billId"=b.id
         LEFT JOIN bill_statements s ON s.id=i."statementId"
@@ -117,7 +117,7 @@ export const receivableProgressSql = `WITH tenant_leases AS (
           AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") >= $4
           AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") < $5
       ), bill_amounts AS (
-        SELECT b."apartmentId",b.id,b.day,b.status, b."confirmedAmount"-b."paidAmount" AS balance,
+        SELECT b."apartmentId",b."roomNo",b.id,b.day,b.status, b."confirmedAmount"-b."paidAmount" AS balance,
           b."confirmedAmount" - b."settlementOffsetAmount" - COALESCE((
             SELECT SUM(a."discountAmount") FROM payment_allocations a WHERE a."billId"=b.id
           ),0) AS due

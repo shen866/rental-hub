@@ -3,6 +3,7 @@ import {
   type Payment,
 } from '@rental-hub/api-client';
 import { useState, type ReactNode } from 'react';
+import { ReferenceNumber } from '../../components/business/ReferenceNumber';
 import { businessDay } from '../../lib/today';
 import { createPortal } from 'react-dom';
 import { useScope } from '../../auth/useScope';
@@ -107,10 +108,11 @@ export function PaymentActions({
   );
   return (
     <Flex direction="column" gap="card-gap">
-      <small>
-        流水 {row.id}
-        {row.reversalOfId && ' · 原流水 ' + row.reversalOfId} {row.note}
-      </small>
+      {row.note && <small>{row.note}</small>}
+      <ReferenceNumber label="收款流水编号" value={row.id} />
+      {row.reversalOfId && (
+        <ReferenceNumber label="原流水编号" value={row.reversalOfId} />
+      )}
       <OperationError error={refunds.error} />
       {readOnly && records}
       <ActionGrid

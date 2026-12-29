@@ -20,6 +20,7 @@ import {
 import { money } from '../../lib/money';
 import { today as businessToday } from '../../lib/today';
 import CashRecovery from '../bills/CashRecovery';
+import { statementSummary } from './statementSummary';
 import { BillCard } from './BillCard';
 import { BillFilter, type BillRange } from './BillFilter';
 import { BillToolbar } from './BillToolbar';
@@ -164,7 +165,13 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
                     title={
                       label(r.apartmentId, r.apartmentName) + ' · ' + r.roomNo
                     }
-                    description={r.tenantName + ' · ' + r.dueDate.slice(0, 10)}
+                    description={[
+                      r.tenantName,
+                      r.dueDate.slice(0, 10),
+                      statementSummary(r).status,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                     tail={
                       blocked.has(r.apartmentId)
                         ? '待核对'
@@ -266,6 +273,7 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
               <Grid gap="md" className="tw:desktop:grid-cols-1">
                 {rows.map((row) => {
                   const due = row.collectibleAmount > 0;
+                  const summary = statementSummary(row);
                   return (
                     <BillCard
                       key={row.apartmentId + row.id}
@@ -275,33 +283,27 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
                         (row.roomNo ?? '—')
                       }
                       detail={
-                        (row.tenantName ?? '—') +
-                        ' · ' +
-                        Number(row.dueDate.slice(5, 7)) +
-                        ' 月账单'
+                        <>
+                          {row.tenantName && row.tenantName + ' · '}
+                          <span className="tw:whitespace-nowrap">
+                            {row.dueDate.slice(0, 10)} 应收
+                          </span>
+                          {due && row.paidAmount > 0 && (
+                            <span className="tw:block">
+                              已收 {money(row.paidAmount)}
+                            </span>
+                          )}
+                          {due && row.refundAmount > 0 && (
+                            <span className="tw:block">
+                              另待退 {money(row.refundAmount)}
+                            </span>
+                          )}
+                        </>
                       }
-                      amount={
-                        row.refundAmount > 0
-                          ? '待退 ' + money(row.refundAmount)
-                          : money(
-                              row.collectibleAmount ||
-                                row.paidAmount ||
-                                row.totalAmount,
-                            )
-                      }
-
-                      paid={!due}
-                      statusLabel={
-                        row.status === 'REFUND'
-                          ? '待退'
-                          : row.status === 'VOID'
-                            ? '已作废'
-                            : row.status === 'PENDING'
-                              ? '待确认'
-                              : row.status === 'WRITTEN_OFF'
-                                ? '已核销'
-                                : undefined
-                      }
+                      amount={money(summary.amount)}
+                      amountLabel={summary.label}
+                      collectible={due}
+                      statusLabel={summary.status}
                       onDetail={due ? () => show(row) : undefined}
                       onSend={due ? () => show(row) : undefined}
                       onView={!due ? () => show(row) : undefined}

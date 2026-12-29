@@ -14,6 +14,7 @@ import {
 import { Card, Button, Drawer, Info } from '../../components/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
+import { ReferenceNumber } from '../../components/business/ReferenceNumber';
 import { Paid } from '../expenses/Paid';
 import { PaymentActions } from './PaymentActions';
 
@@ -71,7 +72,7 @@ export function FlowDetail({
       </DetailSummary>
       <Card stack>
         <Info label="摘要">{row.title || row.kind}</Info>
-        <Info label="流水编号">{target}</Info>
+        {!p && !d && <ReferenceNumber label="流水编号" value={target} />}
         <Info label="方式">
           {original
             ? p
@@ -81,7 +82,7 @@ export function FlowDetail({
                 : '—'
             : row.method}
         </Info>
-        {!original && row.note && <p>{row.note}</p>}
+        {!p && !d && !original && row.note && <p>{row.note}</p>}
         {row.original && !original && (
           <Button appearance="soft" onClick={() => show(true)}>
             查看原流水

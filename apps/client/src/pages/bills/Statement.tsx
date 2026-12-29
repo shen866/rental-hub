@@ -22,6 +22,7 @@ import {
   Info,
   Note,
 } from '../../components/ui';
+import { monthLabel } from '../../lib/today';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 import { BillDetail } from './BillDetail';
@@ -240,7 +241,7 @@ export function Statement({
             }
           />
         }
-        period={Number(start.slice(5, 7)) + ' 月账单'}
+        period={monthLabel(start.slice(0, 7)) + '账单'}
         title={label(id, row.apartmentName) + ' · ' + (row.roomNo ?? b.ref)}
         tenant={row.tenantName}
         tag={

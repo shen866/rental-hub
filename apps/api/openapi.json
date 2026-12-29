@@ -23909,6 +23909,10 @@
       "JournalEntryDto": {
         "type": "object",
         "properties": {
+          "subject": {
+            "type": "string",
+            "description": "仅在可查看原单时展示房号或费用类别。"
+          },
           "day": {
             "type": "string"
           },

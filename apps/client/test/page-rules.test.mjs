@@ -6,8 +6,12 @@ import { orderPriority } from '../src/pages/work-orders/orderSummary.ts';
 import { initial, matchesViewing } from '../src/pages/leases/viewing.ts';
 import { quickAccess } from '../src/pages/dashboard/quickAccess.ts';
 import { contractExpiry } from '../src/pages/master-leases/contractExpiry.ts';
-import { expenseAmount } from '../src/pages/expenses/expenseSummary.ts';
-import { businessDay } from '../src/lib/today.ts';
+import { statementSummary } from '../src/pages/bills/statementSummary.ts';
+import {
+  expenseAmount,
+  expenseDeadline,
+} from '../src/pages/expenses/expenseSummary.ts';
+import { businessDay, monthLabel } from '../src/lib/today.ts';
 import { nextLeaseTrail } from '../src/pages/leases/leaseTrail.ts';
 import {
   canStartCheckout,
@@ -319,4 +323,44 @@ test('待处理工单跨栋按预计完工时间排序，同一时间按 ID 稳�
   assert.deepEqual(ids('OPEN'), ['a', 'b', 'c']);
   for (const scope of ['LOG', 'CLOSED'])
     assert.deepEqual(ids(scope), ['c', 'a', 'b']);
+});
+
+test('账单分列实收和应退，抵扣结清不把原额当作现金', () => {
+  const bill = {
+    status: 'UNPAID',
+    totalAmount: 2600,
+    collectibleAmount: 2600,
+    paidAmount: 0,
+    refundAmount: 0,
+  };
+  assert.equal(statementSummary(bill).status, '未收');
+  assert.deepEqual(
+    statementSummary({
+      ...bill,
+      status: 'PARTIAL',
+      paidAmount: 400,
+      collectibleAmount: 2200,
+      refundAmount: 20,
+    }),
+    { status: '部分收款', label: '待收', amount: 2200 },
+  );
+  const closed = { ...bill, status: 'PAID', collectibleAmount: 0 };
+  assert.equal(statementSummary(closed).amount, 0);
+  assert.equal(statementSummary({ ...closed, status: 'VOID' }).amount, 2600);
+  assert.equal(
+    statementSummary({ ...closed, status: 'REFUND', refundAmount: 80 }).amount,
+    80,
+  );
+});
+test('应付逾期按日历日计算，跨闰日，结清、作废和待追回不催付', () => {
+  const row = { dueDate: '2024-02-28', status: 'UNPAID' };
+  assert.equal(expenseDeadline(row, '2024-02-28'), '2024-02-28 · 今日到期');
+  assert.equal(expenseDeadline(row, '2024-03-01'), '2024-02-28 · 已逾期 2 天');
+  for (const status of ['VOID', 'PAID', 'REFUND_PENDING'])
+    assert.equal(
+      expenseDeadline({ ...row, status }, '2024-03-01'),
+      '2024-02-28 到期',
+    );
+  assert.equal(monthLabel('2025-01'), '2025年1月');
+  assert.equal(monthLabel('2025-13'), '选择月份');
 });

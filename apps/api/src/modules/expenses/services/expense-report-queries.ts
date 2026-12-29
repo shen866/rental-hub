@@ -102,12 +102,14 @@ export function expensesForExport(
   });
 }
 
-export const operatingDisbursementsSql = ` SELECT d."scopeId",d."paidAt",false,d.amount,d.id,d."expenseId",'expense','disbursement'
- FROM disbursements d
- WHERE NOT EXISTS (SELECT FROM expenses e WHERE e.source='DEPOSIT' AND e.id=d."expenseId")`;
+const expenseSubject = `COALESCE(NULLIF(e."expenseCategory",''),CASE WHEN e."billKind"='UTILITY' THEN '水电应付' ELSE '房东租金' END)`;
+
+export const operatingDisbursementsSql = ` SELECT d."scopeId",d."paidAt",false,d.amount,d.id,d."expenseId",'expense','disbursement',${expenseSubject}
+ FROM disbursements d LEFT JOIN expenses e ON e.id=d."expenseId" AND e."scopeId"=d."scopeId"
+ WHERE e.source IS DISTINCT FROM 'DEPOSIT'`;
 
 export const dueExpensesSql = `
- SELECT e."scopeId" AS "apartmentId",e.id,e."dueDate" AS day,e."totalAmount"-e."settlementOffsetAmount" AS due, e."paidAmount"
+ SELECT e."scopeId" AS "apartmentId",e.id,e."dueDate" AS day,e."totalAmount"-e."settlementOffsetAmount" AS due, e."paidAmount",${expenseSubject} AS subject
  FROM expenses e
         WHERE e."scopeId"=ANY($1) AND e.source <> 'DEPOSIT'
           AND e."deletedAt" IS NULL AND e.status <> 'VOID' AND e."totalAmount">0 AND e."dueDate">=$4 AND e."dueDate"<$5

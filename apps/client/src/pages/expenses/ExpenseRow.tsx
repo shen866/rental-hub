@@ -1,7 +1,14 @@
 import type { Expense } from '@rental-hub/api-client';
 import { Button, Card, Icon, Tag } from '../../components/ui';
+import { today } from '../../lib/today';
 import { money } from '../../lib/money';
-import { expenseAmount, status, statusTone, title } from './expenseSummary';
+import {
+  expenseAmount,
+  expenseDeadline,
+  status,
+  statusTone,
+  title,
+} from './expenseSummary';
 
 export function ExpenseRow({
   expense: e,
@@ -13,6 +20,7 @@ export function ExpenseRow({
   open: () => void;
 }) {
   const amount = expenseAmount(e);
+  const day = today();
   const payee = e.payee || e.masterLease?.landlord?.name;
   return (
     <Card flush>
@@ -25,12 +33,21 @@ export function ExpenseRow({
           <span className="tw:min-w-0 tw:wrap-anywhere">
             <strong>{title(e)}</strong>
             {(apartment || payee) && (
-              <small className="tw:block tw:truncate">
-                {[apartment, payee].filter(Boolean).join(' · ')}
+              <small className="tw:block tw:wrap-anywhere">
+                {apartment}
+                {payee && <span className="tw:block">{payee}</span>}
               </small>
             )}
           </span>
-          <small>{e.dueDate.slice(0, 10)} 到期</small>
+          <small
+            className={
+              e.status === 'UNPAID' && e.dueDate.slice(0, 10) < day
+                ? 'tw:text-error-fg'
+                : undefined
+            }
+          >
+            {expenseDeadline(e, day)}
+          </small>
           <small className="tw:max-desktop:hidden">
             应付 {money(e.totalAmount)} · 已付 {money(e.paidAmount)}
           </small>

@@ -10,11 +10,11 @@ import {
   FormItem,
   Grid,
   Tag,
-  TextInput,
 } from '../../components/ui';
 import { money } from '../../lib/money';
-import { today } from '../../lib/today';
+import { monthLabel, today } from '../../lib/today';
 import CashRecovery from '../bills/CashRecovery';
+import { JournalPeriod } from './JournalPeriod';
 import { columns, metrics, sum } from './journalMetrics';
 import { JournalDetails } from './JournalDetails';
 import { LedgerBreakdown } from './LedgerBreakdown';
@@ -65,12 +65,10 @@ export default function Ledger() {
       className="tw:grid tw:grid-cols-1 tw:gap-card-gap tw:max-w-256 tw:mx-auto tw:scroll-mt-20"
     >
       <div className="tw:grid tw:grid-cols-1 tw:min-[380px]:grid-cols-2 tw:gap-md">
-        <TextInput
-          label="经营账期"
-          type="month"
+        <JournalPeriod
           value={period}
           disabled={busy}
-          onChange={(e) => filter('period', e.target.value)}
+          choose={(month) => filter('period', month)}
         />
         <FormItem label="报表范围">
           <Choice
@@ -112,7 +110,7 @@ export default function Ledger() {
           <section className="tw:bg-fin tw:text-inverse tw:rounded-card tw:p-card-pad tw:tabular-nums tw:wrap-anywhere">
             <Flex align="center" justify="space-between" wrap gap="sm">
               <strong>
-                {period} · {totals.length}/{apartments.length} 栋
+                {monthLabel(period)} · {totals.length}/{apartments.length} 栋
               </strong>
               <span role="status">
                 <Tag

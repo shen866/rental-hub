@@ -8,6 +8,7 @@ import {
   FormItem,
   Pager,
 } from '../../components/ui';
+import { ReferenceNumber } from '../../components/business/ReferenceNumber';
 import { money } from '../../lib/money';
 import { Source, type Entry } from './Source';
 import { columns } from './journalMetrics';
@@ -56,8 +57,10 @@ export function JournalDetails({
                   {e.category} · {money(e.amount)}
                 </strong>
                 <small className="tw:max-desktop:row-start-2">
-                  {e.day} · {e.name}
-                  {e.transactionId && ' · ' + e.transactionId.slice(-8)}
+                  <span className="tw:block tw:text-text">
+                    {[e.name, e.subject].filter(Boolean).join(' · ')}
+                  </span>
+                  {e.day}
                 </small>
                 {e.sourceId && (
                   <Button
@@ -103,13 +106,17 @@ export function JournalDetails({
         >
           <div className="tw:mb-md tw:pb-md tw:divider-b tw:tabular-nums tw:wrap-anywhere">
             <strong>
+              {entry.subject && entry.subject + ' · '}
               {entry.day} · 计入月报 {money(entry.amount)}
             </strong>
-            {entry.transactionId && (
-              <small className="tw:block tw:mt-xs">
-                流水或单据 {entry.transactionId}
-              </small>
-            )}
+            {entry.transactionId &&
+              (entry.transactionId !== entry.sourceId ||
+                entry.sourceType === 'bill') && (
+                <ReferenceNumber
+                  label="流水或单据编号"
+                  value={entry.transactionId}
+                />
+              )}
           </div>
           <Source entry={entry} />
         </Drawer>

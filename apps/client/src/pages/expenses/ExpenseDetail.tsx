@@ -1,3 +1,4 @@
+import { ReferenceNumber } from '../../components/business/ReferenceNumber';
 import { ExpenseHistory } from './ExpenseHistory';
 import { ExpensePayment } from './ExpensePayment';
 import { UtilityMeter } from './UtilityMeter';
@@ -25,9 +26,16 @@ import {
   Tag,
   useDrawerBusy,
 } from '../../components/ui';
+import { today } from '../../lib/today';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
-import { balance, status, statusTone, title } from './expenseSummary';
+import {
+  balance,
+  expenseDeadline,
+  status,
+  statusTone,
+  title,
+} from './expenseSummary';
 import { Manual } from './Manual';
 import { Paid } from './Paid';
 
@@ -153,7 +161,7 @@ export function ExpenseDetail({
   const subject = (
     <>
       {label(id)} · {title(e)} · {e.payee && e.payee + ' · '}
-      {money(e.totalAmount)} · 应付单 {e.id}
+      {money(e.totalAmount)} · {expenseDeadline(e, today())}
     </>
   );
   return (
@@ -163,7 +171,7 @@ export function ExpenseDetail({
         icon="Outgo"
         title={title(e)}
         tag={<Tag tone={statusTone[e.status]}>{status[e.status]}</Tag>}
-        description={label(id) + ' · ' + e.dueDate.slice(0, 10) + ' 到期'}
+        description={label(id) + ' · ' + expenseDeadline(e, today())}
       >
         {e.status !== 'VOID' && open !== 0 && (
           <div className="tw:mt-lg">
@@ -194,9 +202,7 @@ export function ExpenseDetail({
           </Info>
         ))}
         {e.note && <Info label="备注">{e.note}</Info>}
-        <small className="tw:block tw:py-md tw:tabular-nums">
-          应付单 {e.id}
-        </small>
+        <ReferenceNumber label="应付单编号" value={e.id} />
       </Card>
       {e.voucherName && (
         <Button

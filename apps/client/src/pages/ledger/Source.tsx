@@ -5,6 +5,7 @@ import {
 } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { Notice } from '../../components/business';
+import { ReferenceNumber } from '../../components/business/ReferenceNumber';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 import { BillDetail } from '../bills/BillDetail';
@@ -72,7 +73,7 @@ export function Source({ entry }: { entry: Entry }) {
           {b.roomLabel} · {b.contactName} · 定金 {money(b.depositAmount)}
         </p>
       )}
-      <small>原单 {sourceId}</small>
+      <ReferenceNumber label="原单编号" value={sourceId} />
     </>
   );
 }

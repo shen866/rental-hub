@@ -25,9 +25,7 @@ export function FlowTools({
 }) {
   return (
     <>
-      {' '}
       <div className="tw:flex tw:justify-between tw:items-center tw:my-3.5 tw:flex-wrap tw:gap-md">
-        <h3>收支流水</h3>
         <Button
           icon="Filter"
           appearance="link"
@@ -49,7 +47,7 @@ export function FlowTools({
       </div>
       <StickyToolbar className="tw:grid tw:grid-cols-2 tw:gap-md tw:mb-3.5">
         <SearchField
-          placeholder="公寓、房间或交易摘要"
+          placeholder="搜索流水"
           aria-label="公寓、房间或交易摘要"
           value={query}
           onChange={search}

@@ -41,3 +41,20 @@ export function expenseAmount(
   const open = balance(e);
   return { label: open < 0 ? '待追回' : '剩余应付', amount: Math.abs(open) };
 }
+
+const millisecondsPerDay = 86_400_000;
+
+/** 按上海日历日比较。待追回、已付和已作废不再催付。 */
+export function expenseDeadline(
+  e: Pick<Expense, 'status' | 'dueDate'>,
+  day: string,
+) {
+  const date = e.dueDate.slice(0, 10);
+  const overdue =
+    e.status === 'UNPAID'
+      ? (Date.parse(day) - Date.parse(date)) / millisecondsPerDay
+      : -1;
+  if (overdue > 0) return date + ' · 已逾期 ' + overdue + ' 天';
+  if (overdue === 0) return date + ' · 今日到期';
+  return date + ' 到期';
+}

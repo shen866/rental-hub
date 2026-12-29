@@ -2,6 +2,7 @@ import {
   disbursementsControllerReverse,
   type Disbursement,
 } from '@rental-hub/api-client';
+import { ReferenceNumber } from '../../components/business/ReferenceNumber';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useScope } from '../../auth/useScope';
@@ -35,10 +36,10 @@ export function Paid({
       <p>
         {row.note} {row.reversedAt ? '已冲正' : ''}
       </p>
-      <small>
-        流水 {row.id}
-        {row.reversalOfId && ' · 原流水 ' + row.reversalOfId}
-      </small>
+      <ReferenceNumber label="付款流水编号" value={row.id} />
+      {row.reversalOfId && (
+        <ReferenceNumber label="原流水编号" value={row.reversalOfId} />
+      )}
     </section>
   );
   const reversible =
