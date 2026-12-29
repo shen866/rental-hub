@@ -95,7 +95,7 @@ export function Timeline({
       <div
         className={clsx(
           rowClasses,
-          'tw:flex-none tw:min-h-12.5 tw:px-md tw:py-xs tw:gap-1.5 tw:max-small:px-sm',
+          'tw:flex-none tw:flex-wrap tw:min-h-12.5 tw:px-md tw:py-xs tw:gap-1.5 tw:max-small:px-sm',
         )}
       >
         <b className="tw:max-small:text-label">
@@ -307,6 +307,6 @@ const weekStyle = clsx(
 );
 
 const navigationClasses = clsx(
-  'tw:max-small:min-w-8 tw:max-small:w-auto tw:max-small:h-9 tw:max-small:min-h-9',
+  'tw:min-w-hit tw:min-h-hit',
   'tw:max-small:py-0 tw:max-small:px-1.5',
 );

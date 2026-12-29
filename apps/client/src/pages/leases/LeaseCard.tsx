@@ -9,26 +9,23 @@ export function LeaseCard({
   term,
   rent,
   tag,
-  accessibleName,
   onClick,
 }: {
   title: string;
   person: string;
   term: string;
   rent?: string;
-  accessibleName?: string;
   tag: ReactNode;
   onClick: () => void;
 }) {
   return (
     <Button
       appearance="plain"
-      aria-label={accessibleName}
       className={clsx(
         surfaceClasses,
         'tw:w-full tw:@3xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,2fr)_6em_minmax(0,1fr)_auto] tw:@3xl:items-center tw:@3xl:gap-x-lg',
-        'tw:grid tw:grid-cols-[minmax(0,1fr)_auto_auto] tw:gap-y-0.75 tw:gap-x-sm',
-        'tw:max-narrow:gap-x-xs',
+        'tw:grid tw:grid-cols-[minmax(0,1fr)_fit-content(55%)_auto] tw:gap-y-0.75 tw:gap-x-sm',
+        'tw:max-narrow:gap-x-xs tw:grid-rows-[auto_1fr_auto] tw:@3xl:grid-rows-1',
         'tw:text-left tw:wrap-anywhere tw:text-inherit tw:font-normal',
         'tw:[padding:var(--row-pad)]',
       )}
@@ -36,12 +33,12 @@ export function LeaseCard({
     >
       <span
         className={clsx(
-          'tw:flex tw:items-center tw:flex-wrap tw:gap-y-xs tw:gap-x-sm',
+          'tw:col-[1/3] tw:flex tw:items-start tw:justify-between tw:gap-x-sm',
           'tw:max-narrow:gap-x-xs tw:@3xl:contents',
           'tw:text-row-title tw:leading-[1.4] tw:font-semibold',
         )}
       >
-        <b>{title}</b>
+        <b className="tw:[text-wrap:balance]">{title}</b>
         <span className="tw:flex tw:@3xl:col-start-4 tw:@3xl:row-start-1">
           {tag}
         </span>
@@ -55,8 +52,8 @@ export function LeaseCard({
       {rent && (
         <span
           className={clsx(
-            'tw:col-start-2 tw:row-[1/3] tw:self-center tw:@3xl:col-start-5 tw:@3xl:row-[1/2] tw:tabular-nums',
-            'tw:text-right tw:text-subtitle',
+            'tw:col-start-2 tw:row-start-2 tw:self-center tw:@3xl:col-start-5 tw:@3xl:row-[1/2] tw:tabular-nums',
+            'tw:min-w-0 tw:text-right tw:text-subtitle',
             'tw:max-narrow:text-body-size',
           )}
         >

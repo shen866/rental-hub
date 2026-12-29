@@ -19,10 +19,7 @@ export function MiniMatrix({ units }: { units: Unit[] }) {
   const height = floors.size * 8;
   if (!height) return null;
   return (
-    <span
-      aria-hidden
-      className="tw:w-full tw:h-15.5 tw:grid tw:place-items-center tw:min-w-0"
-    >
+    <span aria-hidden className="tw:grid tw:place-items-center tw:min-w-0">
       <svg
         width={width}
         height={height}

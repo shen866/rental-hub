@@ -72,11 +72,18 @@ export function InventoryView({
   const [query, search] = useState('');
   const [status, filter] = useState(onlyVacant ? 'vacant' : 'all');
 
+  const keyword = query.trim();
+  function matchesRoom(r: InventoryRow) {
+    return (
+      (r.apartment + ' · ' + r.no).includes(keyword) ||
+      (r.no + ' · ' + r.apartment).includes(keyword)
+    );
+  }
   const rows = rooms.filter(
     (r) =>
       (apt === 'all' || String(r.apt) === apt) &&
       (mode !== 2 ||
-        (r.title.includes(query.trim()) &&
+        (matchesRoom(r) &&
           (status === 'all' ||
             (status === 'vacant'
               ? r.vacant

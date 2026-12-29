@@ -152,7 +152,7 @@ async function prepare(d) {
 /** 移动收款后桌面核账，手机办理合并结算。 */
 async function checkout(d, m) {
   await d.go('/leases');
-  await d.click('青松验收公寓 · 101');
+  await d.click('101 · 青松验收公寓');
   for (const label of ['生效', '在租中', '登记收款', '临时收费', '相关信息'])
     await d.text(label, d.dialog).waitFor();
   assert.equal(await d.dialog.getByText('终止租约').count(), 0);
@@ -223,7 +223,7 @@ async function checkout(d, m) {
     await m.press('租约详情');
   } else {
     await m.go('/leases');
-    await m.click('青松验收公寓 · 101');
+    await m.click('101 · 青松验收公寓');
   }
   await m.press('退房结算');
   await m.press('取消预约并继续');

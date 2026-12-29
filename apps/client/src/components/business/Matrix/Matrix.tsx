@@ -61,9 +61,10 @@ export function Matrix({
   const columns =
     positions.length ||
     Math.max(1, ...Array.from(floors.values(), (row) => row.length));
+  // 速览的隐式列宽仅依赖卡片可用宽度。批量管理按真实列号排布，保留缺房位置。
   const desktopCellLimit = 112;
   const width = Math.max(45, ...visible.map((u) => u.no.length * 9 + 8));
-  const floorWidth = levels.has(null) ? 48 : 35;
+  const floorWidth = !selection || levels.has(null) ? 48 : 35;
   return (
     <>
       <div
@@ -72,6 +73,7 @@ export function Matrix({
         data-room-matrix=""
         className={clsx(
           surfaceClasses,
+          !selection && 'tw:@container',
           'tw:min-h-0 tw:pl-0 tw:pr-sm tw:py-md',
           'tw:overscroll-x-contain tw:overflow-auto',
           'tw:[scroll-snap-type:x_proximity]',
@@ -79,23 +81,29 @@ export function Matrix({
       >
         <div
           className={clsx(
-            roomsStyle,
-            'tw:m-0 tw:max-desktop:min-w-full tw:desktop:min-w-[min(100%,var(--room-grid-limit))]',
+            'tw:grid tw:gap-sm tw:items-center',
+            selection
+              ? 'tw:max-desktop:min-w-full tw:desktop:min-w-[min(100%,var(--room-grid-limit))]'
+              : [
+                  'tw:w-max tw:min-w-full tw:[--slots:4] tw:@xs:[--slots:5] tw:@xl:[--slots:6] tw:@2xl:[--slots:7] tw:@3xl:[--slots:8]',
+                  'tw:auto-cols-[clamp(var(--hit),calc((100cqi_-_var(--floor-width))/var(--slots)_-_var(--sm)),--spacing(26))]',
+                ],
           )}
-          style={{
-            ...{
-              '--room-grid-limit':
-                floorWidth + columns * desktopCellLimit + 'px',
-            },
-            width: floorWidth + columns * (width + 8),
-            gridTemplateColumns:
-              floorWidth +
-              'px repeat(' +
-              columns +
-              ',minmax(' +
-              width +
-              'px,1fr))',
-          }}
+          style={
+            selection
+              ? {
+                  ...{
+                    '--room-grid-limit':
+                      floorWidth + columns * desktopCellLimit + 'px',
+                  },
+                  width: floorWidth + columns * (width + 8),
+                  gridTemplateColumns: `${floorWidth}px repeat(${columns},minmax(${width}px,1fr))`,
+                }
+              : {
+                  ...{ '--floor-width': floorWidth + 'px' },
+                  gridTemplateColumns: 'var(--floor-width)',
+                }
+          }
         >
           {Array.from(floors, ([floor, row], i) => {
             const keys = row
@@ -148,7 +156,7 @@ export function Matrix({
                       'tw:flex-col tw:gap-0.5 tw:self-stretch tw:relative',
                       'tw:bg-(--tone) tw:rounded-button tw:[scroll-snap-align:none_start]',
                       'tw:[scroll-margin-block-start:calc(var(--room-top)_+_var(--hit))]',
-                      'tw:text-(color:--solid) tw:whitespace-nowrap tw:text-body-size tw:font-semibold',
+                      'tw:text-(color:--solid) tw:wrap-anywhere tw:min-w-0 tw:tabular-nums tw:text-body-size tw:font-semibold',
                       'tw:px-0 tw:py-0.75',
                       'tw:focus-visible:-outline-offset-3',
                       'tw:disabled:opacity-45 tw:disabled:bg-track tw:disabled:text-secondary',
@@ -184,5 +192,3 @@ export function Matrix({
     </>
   );
 }
-const roomsStyle =
-  'tw:grid tw:grid-cols-[--spacing(7.5)_repeat(4,1fr)] tw:gap-sm tw:items-center';

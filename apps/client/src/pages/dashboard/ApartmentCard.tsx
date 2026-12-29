@@ -38,7 +38,7 @@ export function ApartmentCard({
         'tw:cursor-pointer',
       )}
     >
-      <div className="tw:grid tw:grid-cols-[minmax(0,1fr)_clamp(--spacing(21.5),30%,--spacing(37))] tw:gap-sm">
+      <div className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:gap-sm">
         <Button
           appearance="plain"
           className={clsx(
@@ -52,7 +52,7 @@ export function ApartmentCard({
         >
           <span
             className={clsx(
-              'tw:flex tw:items-center tw:gap-2.5 tw:justify-start',
+              'tw:flex tw:items-start tw:gap-2.5 tw:justify-start',
               'tw:w-full',
               'tw:text-section-title tw:font-[650] tw:text-left',
               'tw:max-desktop:text-subtitle',
@@ -71,9 +71,21 @@ export function ApartmentCard({
               <Icon name="Building" size={25} />
             </span>
             <span className="tw:flex-1 tw:min-w-0 tw:wrap-anywhere">
-              <span className="tw:flex tw:items-center tw:gap-md tw:flex-wrap">
-                {title}
-                {status && <Tag tone="success">{status}</Tag>}
+              <span className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-start tw:gap-sm">
+                <span className="tw:[text-wrap:balance]">{title}</span>
+                {status && (
+                  <Tag
+                    tone={
+                      status === '在营'
+                        ? 'success'
+                        : status === '已退出'
+                          ? 'neutral'
+                          : 'warning'
+                    }
+                  >
+                    {status}
+                  </Tag>
+                )}
               </span>
               {address && (
                 <span className="tw:text-caption tw:font-normal tw:text-secondary tw:mt-0.75 tw:block">
@@ -107,7 +119,7 @@ export function ApartmentCard({
             appearance="plain"
             className={clsx(
               'tw:relative tw:z-1',
-              'tw:min-w-0 tw:p-0',
+              'tw:min-w-hit tw:max-w-37 tw:max-small:max-w-21.5 tw:p-0',
               'tw:border-0 tw:bg-transparent tw:rounded-button',
               'tw:hover:opacity-100 tw:hover:bg-selected',
               'tw:text-inherit tw:font-normal',

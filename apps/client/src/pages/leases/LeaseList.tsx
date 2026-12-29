@@ -52,7 +52,7 @@ export function LeaseList({
         {rows.map((r) => (
           <LeaseCard
             key={r.apartmentId + r.id}
-            title={r.apartmentName + ' · ' + (r.roomNo ?? '—')}
+            title={(r.roomNo ?? '—') + ' · ' + r.apartmentName}
             person={r.tenantName ?? '—'}
             term={
               r.startDate +

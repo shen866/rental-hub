@@ -5,7 +5,7 @@ import { Button, Icon } from '../../components/ui';
 
 export type InventoryRow = Unit & {
   apt: string;
-  title: string;
+  apartment: string;
   vacant: boolean;
   occupied: boolean;
   spec: string;
@@ -25,19 +25,19 @@ export function InventoryCard({
     <Button
       appearance="plain"
       data-drawer-surface=""
-      className={clsx(cardClasses, 'tw:text-left tw:text-text tw:font-normal')}
+      className={clsx(
+        cardClasses,
+        'tw:grid tw:grid-rows-[auto_1fr_auto] tw:grid-cols-[minmax(0,1fr)_auto_auto]',
+        'tw:items-start tw:gap-x-sm tw:gap-y-xs tw:text-left tw:text-text tw:font-normal tw:wrap-anywhere',
+      )}
       type="button"
       onClick={open}
     >
-      <span className="tw:flex-1 tw:min-w-0">
-        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-xs">
-          <h3>{r.title}</h3>
-          <RoomMarkers markers={r.markers} />
-        </div>
-        <small>{r.spec}</small>
-        <div className="tw:mt-3.25">
-          <b>{r.amount}</b> {r.monthly && <small>/ 月</small>}
-        </div>
+      <span className="tw:flex tw:flex-wrap tw:items-center tw:gap-xs">
+        <b className="tw:text-row-title tw:[text-wrap:balance]">
+          {r.no} · {r.apartment}
+        </b>
+        <RoomMarkers markers={r.markers} />
       </span>
       <span
         data-tone={r.tone}
@@ -49,7 +49,13 @@ export function InventoryCard({
       >
         {r.badge}
       </span>
-      <Icon name="Right" size={15} />
+      <span className="tw:col-start-3 tw:row-[1/4] tw:self-center">
+        <Icon name="Right" size={15} />
+      </span>
+      {r.spec && <small className="tw:col-span-2">{r.spec}</small>}
+      <span className="tw:col-span-2 tw:row-start-3 tw:self-end tw:tabular-nums">
+        <b>{r.amount}</b> {r.monthly && <small>/ 月</small>}
+      </span>
     </Button>
   );
 }

@@ -75,7 +75,7 @@ export function useInventory(
         apt,
         no: room.roomNo,
         floor: room.floor,
-        title: label(apt, room.apartmentName) + ' · ' + room.roomNo,
+        apartment: label(apt, room.apartmentName),
         spec: [room.floor != null && room.floor + ' 层', roomSpec(detail)]
           .filter(Boolean)
           .join(' · '),

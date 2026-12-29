@@ -10,7 +10,7 @@ await scenario(async (client) => {
   ]) {
     await user.login(account, 'e2e-pass-123456');
     await user.go('/leases');
-    await user.click('删除验收公寓 · 101');
+    await user.click('101 · 删除验收公寓');
     await user.text('相关信息', user.dialog).waitFor();
     await user.check();
   }
@@ -48,7 +48,7 @@ await scenario(async (client) => {
   await staff.text('未登记', staff.dialog).waitFor();
   assert.equal(await staff.text('删除工单').count(), 0);
   await staff.go('/recruit?view=bookings');
-  await staff.click('删除验收公寓 · 102');
+  await staff.click('删除验收公寓 · 未分层 · 102');
   await staff.text('房间详情', staff.dialog).waitFor();
   assert.equal(await staff.text('删除预订').count(), 0);
 

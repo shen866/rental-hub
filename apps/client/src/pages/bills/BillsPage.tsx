@@ -321,11 +321,8 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
                   return (
                     <BillCard
                       key={row.apartmentId + row.id}
-                      title={
-                        label(row.apartmentId, row.apartmentName) +
-                        ' · ' +
-                        (row.roomNo ?? '—')
-                      }
+                      apartment={label(row.apartmentId, row.apartmentName)}
+                      roomNo={row.roomNo ?? '—'}
                       detail={
                         <>
                           {row.tenantName && row.tenantName + ' · '}
