@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { useScope } from '../../auth/useScope';
-import { Notice } from '../../components/business';
-import { Button, Card, Drawer, Empty, Flex, Grid } from '../../components/ui';
+import { ListEmpty, Notice } from '../../components/business';
+import { Button, Card, Drawer, Flex, Grid } from '../../components/ui';
 import { monthLabel } from '../../lib/today';
 import { money } from '../../lib/money';
 import { Manual } from '../expenses/Manual';
@@ -29,6 +29,14 @@ export default function Receipts({ today }: { today: string }) {
   const managers = scope.apartments.filter((a) =>
     can(a.apartmentId, 'expense:manage'),
   );
+  // 支出、预订和退租流水由服务端按来源单独授权，缺少其中一项时标明合计范围。
+  const limited = scope.apartments.some(
+    ({ apartmentId: id }) =>
+      (!range.building || range.building === id) &&
+      (!can(id, 'expense:view') ||
+        !can(id, 'master_lease:view') ||
+        !(can(id, 'lease:view') || can(id, 'lease:manage'))),
+  );
   const [expense, add] = useState('');
   const { read, loadedPages, failed, income, out, total, all } = useCashFlows(
     range,
@@ -39,6 +47,14 @@ export default function Receipts({ today }: { today: string }) {
   const calendarMonth = monthRange(range.from);
   const fullMonth =
     range.from === calendarMonth.from && range.to === calendarMonth.to;
+  const currentMonth = monthRange(today);
+  const constrained = !!(range.building || range.transaction || range.kind);
+  const filtered =
+    constrained ||
+    range.from !== currentMonth.from ||
+    range.to !== currentMonth.to;
+  const narrowed =
+    constrained || !fullMonth || !!query.trim() || kind !== '全部收支';
   const rows = all.slice(0, visible);
   const detail = rows.find((r) => r.key === selected);
   function reset() {
@@ -78,15 +94,7 @@ export default function Receipts({ today }: { today: string }) {
         kind={kind}
         choose={chooseKind}
         edit={() => edit(true)}
-        filtered={
-          !!(
-            range.building ||
-            range.transaction ||
-            range.kind ||
-            range.from !== monthRange(today).from ||
-            range.to !== monthRange(today).to
-          )
-        }
+        filtered={filtered}
         add={managers.length ? () => add(managers[0].apartmentId) : undefined}
       />
       <Flex align="center" justify="space-between">
@@ -154,6 +162,7 @@ export default function Receipts({ today }: { today: string }) {
             </div>
           </Grid>
           <small>共 {total} 笔 · 含押金 · 按实际收付日</small>
+          {limited && <small>仅汇总当前岗位可查看的流水</small>}
         </Card>
       )}
       <FlowList>
@@ -182,16 +191,20 @@ export default function Receipts({ today }: { today: string }) {
             />
           </Fragment>
         ))}
-        {!rows.length && !read.isPending && !failed.length && (
-          <Empty>
-            暂无匹配流水
-            <Button appearance="link" onClick={reset}>
-              重置筛选
-            </Button>
-          </Empty>
+        {!rows.length && read.isSuccess && !failed.length && (
+          <ListEmpty
+            message={
+              narrowed
+                ? '暂无匹配流水'
+                : filtered
+                  ? '该月暂无收支流水'
+                  : '本月暂无收支流水'
+            }
+            reset={narrowed || filtered ? reset : undefined}
+          />
         )}
       </FlowList>
-      {!failed.length && visible < total && (
+      {read.isSuccess && !failed.length && visible < total && (
         <Button disabled={read.isFetching} onClick={loadMore}>
           加载更多
         </Button>

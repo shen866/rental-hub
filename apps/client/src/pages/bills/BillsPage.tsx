@@ -1,5 +1,6 @@
 import { useDirectoryReturn } from '../../hooks/useDirectoryReturn';
 import {
+  ApiError,
   WorkspaceStatementsQueryDtoView,
   feeTypesControllerList,
   pendingCash,
@@ -9,7 +10,7 @@ import { useInfiniteQuery, useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
-import { Notice, TaskDrawer } from '../../components/business';
+import { ListEmpty, Notice, TaskDrawer } from '../../components/business';
 import {
   Button,
   Drawer,
@@ -94,8 +95,12 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
     setParams(next, { replace: true });
   }
   const flows = !quick && params.get('view') === 'flows';
+  const accessible = scope.apartments.some(
+    ({ apartmentId: id }) =>
+      can(id, 'bill:view') && (!quick || can(id, 'payment:collect')),
+  );
   const query = useInfiniteQuery({
-    enabled: !flows,
+    enabled: accessible && !flows,
     initialPageParam: '',
     queryKey: [
       ...scope.queryKey,
@@ -134,6 +139,31 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
       )
     : [];
   const today = query.data?.pages[0].businessDay ?? businessToday();
+  const reload = () =>
+    query.error instanceof ApiError && [403, 409].includes(query.error.status)
+      ? refresh()
+      : void query.refetch();
+  const partial = query.data?.pages.some((page) => page.partial);
+  const denied =
+    !accessible || (!flows && query.data?.pages[0].scopeCount === 0);
+  if (!quick && !charge && denied)
+    return (
+      <Notice
+        message={
+          flows
+            ? '当前范围没有可查看收支流水的公寓，请核对公寓组合或账单查看权限。'
+            : '当前范围没有可查看账单的公寓，请核对公寓组合或岗位权限。'
+        }
+      />
+    );
+  const narrowed = !!(keyword.trim() || range || month || filter);
+  function resetFilters() {
+    search('');
+    setRange(undefined);
+    const next = new URLSearchParams(params);
+    next.delete('month');
+    setParams(next, { replace: true, state: null });
+  }
   if (flows) return <Receipts today={today} />;
   return (
     <>
@@ -150,14 +180,24 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
             }}
             onClose={finish}
           >
-            {query.error ? (
-              <Notice error={query.error} retry={refresh} />
+            {denied ? (
+              <Notice message="当前范围没有可登记收款的公寓，请核对账单查看和收款权限。" />
+            ) : query.error ? (
+              <Notice
+                error={query.error}
+                busy={query.isFetching}
+                retry={reload}
+              />
             ) : query.isPending ? (
               <LoadingState>正在加载账单…</LoadingState>
             ) : (
               <>
-                {query.data.pages.some((p) => p.partial) && (
-                  <Notice message="部分账单未加载" retry={refresh} />
+                {partial && (
+                  <Notice
+                    message="部分账单未加载"
+                    busy={query.isFetching}
+                    retry={reload}
+                  />
                 )}
                 {collectible.map((r) => (
                   <ListRow
@@ -182,14 +222,13 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
                     }}
                   />
                 ))}
-                {!collectible.length &&
-                  !query.data.pages.some((p) => p.partial) && (
-                    <p>
-                      {query.hasNextPage
-                        ? '本页没有可登记账单，请加载更多。'
-                        : '有收款权限的公寓暂无待收账单'}
-                    </p>
-                  )}
+                {!collectible.length && !partial && (
+                  <p>
+                    {query.hasNextPage
+                      ? '本页没有可登记账单，请加载更多。'
+                      : '有收款权限的公寓暂无待收账单'}
+                  </p>
+                )}
                 {query.hasNextPage && (
                   <Button
                     disabled={query.isFetching}
@@ -258,16 +297,21 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
               {filter.roomNo} · {filter.tenantName} × 取消租约筛选
             </Button>
           )}
-          {query.error ? (
-            <Notice error={query.error} retry={refresh} />
+          {denied ? null : query.error ? (
+            <Notice
+              error={query.error}
+              busy={query.isFetching}
+              retry={reload}
+            />
           ) : query.isPending ? (
             <LoadingState>正在加载账单…</LoadingState>
           ) : (
             <>
-              {query.data.pages.some((p) => p.partial) && (
+              {partial && (
                 <Notice
                   message="部分账单未加载，请先刷新核对"
-                  retry={refresh}
+                  busy={query.isFetching}
+                  retry={reload}
                 />
               )}
               <Grid gap="md" className="tw:desktop:grid-cols-1">
@@ -316,8 +360,19 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
                     />
                   );
                 })}
-                {!rows.length && <p>没有匹配的账单</p>}
               </Grid>
+              {!partial && !rows.length && !query.hasNextPage && (
+                <ListEmpty
+                  message={
+                    narrowed
+                      ? '没有匹配的账单'
+                      : onlyDue
+                        ? '暂无待收账单'
+                        : '暂无账单'
+                  }
+                  reset={narrowed ? resetFilters : undefined}
+                />
+              )}
               {query.hasNextPage && (
                 <Button
                   appearance="link"
@@ -363,7 +418,6 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
       {detail && !selected && (
         <Statement
           row={detail}
-
           collect={
             blocked.has(detail.apartmentId)
               ? undefined

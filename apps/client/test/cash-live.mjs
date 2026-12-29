@@ -62,6 +62,8 @@ await scenario(async (client) => {
   const search = page.getByLabel('搜索账单');
   await search.fill('不存在的房间');
   await text('没有匹配的账单').waitFor();
+  await click('重置筛选');
+  assert.equal(await search.inputValue(), '');
   await search.fill('101');
   const invoice = page.getByRole('button', { name: /101 账单明细/ }).first();
   const title = (await invoice.getAttribute('aria-label')).replace(

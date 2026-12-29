@@ -17,6 +17,12 @@ export function useRecruitment() {
   const { scope, can, label } = useScope();
   const { last, byApartment, error, loading } = useRooms();
   const groups = Array.from(byApartment);
+  function canReadSchedule(id: string, visit: boolean) {
+    return (
+      can(id, 'room:view') &&
+      (can(id, 'lease:view') || (!visit && can(id, 'lease:manage')))
+    );
+  }
   const queries = useQueries({
     queries: groups.map(([id]) => ({
       queryKey: [...scope.queryKey, id, 'recruitment'],
@@ -34,20 +40,19 @@ export function useRecruitment() {
                 ),
               )
             : [];
-        const visits: VisitDto[] = can(id, 'lease:view')
+        const visits: VisitDto[] = canReadSchedule(id, true)
           ? await allPages((page, pageSize) =>
               visitsControllerList({ page, pageSize }, request),
             )
           : [];
-        const bookings: Booking[] =
-          can(id, 'lease:view') || can(id, 'lease:manage')
-            ? await allPages((page, pageSize) =>
-                bookingsControllerList(
-                  { page, pageSize, status: 'OPEN' },
-                  request,
-                ),
-              )
-            : [];
+        const bookings: Booking[] = canReadSchedule(id, false)
+          ? await allPages((page, pageSize) =>
+              bookingsControllerList(
+                { page, pageSize, status: 'OPEN' },
+                request,
+              ),
+            )
+          : [];
         return {
           rents: monthlyRents(leases),
           rooms: new Map(rooms.map((r) => [r.id, r])),
@@ -76,5 +81,12 @@ export function useRecruitment() {
       return recruitUnit(room, info, today, id, label(id, room.apartmentName));
     }),
   );
-  return { status: 'ready' as const, today, units };
+  return {
+    status: 'ready' as const,
+    today,
+    units,
+    hasRoomsAccess: last.scopeCount > 0,
+    hasScheduleAccess: (visit: boolean) =>
+      scope.apartments.some((a) => canReadSchedule(a.apartmentId, visit)),
+  };
 }

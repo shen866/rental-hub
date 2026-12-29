@@ -1,5 +1,5 @@
 import { roomCaption } from '../../components/business/Picker/roomSelection';
-import { Grid, Tag, StickyGroup } from '../../components/ui';
+import { Button, Empty, Grid, Tag, StickyGroup } from '../../components/ui';
 import { LeaseCard } from './LeaseCard';
 import type { ProspectRow } from './prospect/prospectData';
 import { ScheduleTools } from './ScheduleTools';
@@ -7,12 +7,14 @@ import type { buildSchedule } from './recruitmentRules';
 
 export function RecruitSchedule({
   schedule,
+  emptyMessage,
   visit,
   byApt,
   onSort,
   onAdd,
   onOpen,
 }: {
+  emptyMessage: string;
   schedule: ReturnType<typeof buildSchedule>;
   visit: boolean;
   byApt: boolean;
@@ -20,6 +22,23 @@ export function RecruitSchedule({
   onAdd?: () => void;
   onOpen: (row: ProspectRow) => void;
 }) {
+  if (!schedule.length)
+    return (
+      <Empty
+        icon={visit ? 'Visit' : 'Book'}
+        action={
+          onAdd && (
+            <div className="tw:mt-md">
+              <Button appearance="soft" icon="Add" onClick={onAdd}>
+                {visit ? '安排带看' : '新增预订'}
+              </Button>
+            </div>
+          )
+        }
+      >
+        <div>{emptyMessage}</div>
+      </Empty>
+    );
   return (
     <>
       <ScheduleTools byApt={byApt} visit={visit} sort={onSort} add={onAdd} />

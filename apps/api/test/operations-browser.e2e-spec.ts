@@ -267,12 +267,17 @@ browserTest(
           .send({ name, apartmentIds: [id] })
           .expect(201);
       }
+      const viewer = await createMember(app, a.headers, [
+        'room:view',
+        'apartment:view',
+      ]);
       await promisify(execFile)(
         process.execPath,
         ['../client/test/dashboard-live.mjs'],
         {
           timeout: browserTimeoutMs,
           env: {
+            TEST_ROOM_VIEWER: viewer.account,
             TEST_ACCOUNT: owner.account,
             PATH: process.env.PATH,
             HOME: process.env.HOME,

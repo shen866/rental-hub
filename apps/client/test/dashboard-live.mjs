@@ -69,6 +69,39 @@ await scenario(async (client) => {
   await page.keyboard.press('Escape');
   await text('在管甲组').waitFor();
   await click('待收金额');
-  await text('没有匹配的账单').waitFor();
+  await text('暂无待收账单').waitFor();
+  assert.equal(await text('没有匹配的账单').count(), 0);
+  assert.equal(await text('重置筛选').count(), 0);
   await user.check();
+
+  const viewer = await client(320);
+  await viewer.login(process.env.TEST_ROOM_VIEWER, 'e2e-pass-123456');
+  const requests = [];
+  viewer.page.on('request', (request) => {
+    if (/ledger\/flows|workspace\/statements/.test(request.url()))
+      requests.push(request.url());
+  });
+  for (const [path, subject] of [
+    ['/bills', '账单'],
+    ['/bills?view=flows', '收支流水'],
+  ]) {
+    await viewer.go(path);
+    await viewer.page
+      .getByText('当前范围没有可查看' + subject + '的公寓')
+      .waitFor();
+    assert.doesNotMatch(
+      await viewer.page.locator('body').innerText(),
+      /¥|没有匹配|暂无匹配|重置筛选/,
+    );
+    await viewer.check();
+  }
+  assert.equal(requests.length, 0);
+  await viewer.go('/assistant');
+  await viewer.text('查空房').waitFor();
+  assert.equal(await viewer.text('查看待收账款').count(), 0);
+  assert.equal(await viewer.text('今日待办').count(), 0);
+  await viewer.go('/recruit?view=visits');
+  await viewer.page.getByText(/没有可查看带看安排/).waitFor();
+  assert.equal(await viewer.text('安排带看').count(), 0);
+  await viewer.check();
 });

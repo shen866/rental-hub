@@ -113,50 +113,65 @@ export default function LeasesPage() {
   }
   return (
     <>
-      <StickyToolbar className="tw:flex tw:flex-wrap tw:items-center tw:min-w-0 tw:when-hidden:hidden tw:gap-x-2.5 tw:gap-y-1">
-        <div className="tw:flex tw:min-w-0 tw:grow tw:basis-full tw:md:basis-auto">
-          <SearchField
-            aria-label="查找租约"
-            value={keyword}
-            placeholder="搜索租客或房号"
-            onChange={search}
-            className={searchInputClasses}
-          />
-        </div>
-        {apartments.length > 1 && (
+      {!!apartments.length && (
+        <StickyToolbar className="tw:flex tw:flex-wrap tw:items-center tw:min-w-0 tw:when-hidden:hidden tw:gap-x-2.5 tw:gap-y-1">
+          <div className="tw:flex tw:min-w-0 tw:grow tw:basis-full tw:md:basis-auto">
+            <SearchField
+              aria-label="查找租约"
+              value={keyword}
+              placeholder="搜索租客或房号"
+              onChange={search}
+              className={searchInputClasses}
+            />
+          </div>
+          {apartments.length > 1 && (
+            <Choice
+              compact
+              label="筛选公寓"
+              value={apartmentId}
+              onChange={setApartment}
+              options={[
+                { value: '', label: '不限公寓' },
+                ...apartments.map((a) => ({
+                  value: a.apartmentId,
+                  label: label(a.apartmentId),
+                })),
+              ]}
+            />
+          )}
           <Choice
             compact
-            label="筛选公寓"
-            value={apartmentId}
-            onChange={setApartment}
-            options={[
-              { value: '', label: '不限公寓' },
-              ...apartments.map((a) => ({
-                value: a.apartmentId,
-                label: label(a.apartmentId),
-              })),
-            ]}
+            label="筛选状态"
+            value={status}
+            onChange={setStatus}
+            options={statusOptions}
+          />
+        </StickyToolbar>
+      )}
+      {page &&
+        page.scopeCount > 0 &&
+        !keyword.trim() &&
+        !query.data.pages.some((p) => p.partial) &&
+        !query.error && (
+          <LeaseReminder
+            expiring={page?.expiringSoon}
+            checkouts={page?.plannedCheckouts}
+            open={() => change('URGENT')}
           />
         )}
-        <Choice
-          compact
-          label="筛选状态"
-          value={status}
-          onChange={setStatus}
-          options={statusOptions}
-        />
-      </StickyToolbar>
-      {page && page.scopeCount > 0 && !page.partial && !query.error && (
-        <LeaseReminder
-          expiring={page?.expiringSoon}
-          checkouts={page?.plannedCheckouts}
-          open={() => change('URGENT')}
-        />
-      )}
       {scope.apartments.map((member) => (
         <CashRecovery key={member.membershipId} member={member} />
       ))}
       <LeaseList
+        reset={
+          keyword.trim() || apartmentId || status !== 'OCCUPIED'
+            ? () => {
+                search('');
+                setApartment('');
+                setStatus('OCCUPIED');
+              }
+            : undefined
+        }
         query={query}
         title={status === 'ALL' ? views.ALL : selectedStatus.label}
         select={select}

@@ -45,7 +45,12 @@ export function FilteredList({
           </Button>
         ))}
       </Flex>
-      <LeaseList query={query} title={views[view]} select={select} />
+      <LeaseList
+        reset={keyword.trim() ? () => search('') : undefined}
+        query={query}
+        title={views[view]}
+        select={select}
+      />
     </>
   );
 }

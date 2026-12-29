@@ -3,7 +3,7 @@ import { read } from '../../lib/read';
 import { clsx } from 'clsx';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useAuthControllerGetProfile } from '@rental-hub/api-client';
 import { useScope } from '../../auth/useScope';
 import { money } from '../../lib/money';
@@ -131,7 +131,9 @@ export default function Assistant() {
   const todo = question === prompts[2];
   const query = useQuery({
     queryKey: [...scope.queryKey, 'assistant', key, attempt],
-    enabled: prompts.includes(question),
+    // 房间视图授权不代表账单或租约权限，快捷问题按服务端各项可读范围展示。
+    enabled: !question || prompts.includes(question),
+    placeholderData: keepPreviousData,
     gcTime: 0,
     queryFn: async ({ signal }) => {
       const summary = (
@@ -157,6 +159,15 @@ export default function Assistant() {
     },
   });
   const data = query.data?.summary;
+  const available = [
+    { question: prompts[0], topic: '待收账款', count: data?.billScopeCount },
+    { question: prompts[1], topic: '空房', count: data?.roomScopeCount },
+    { question: prompts[2], topic: '今日待办', count: data?.leaseScopeCount },
+  ].filter((item) => item.count);
+  const topics = available.map((item) => item.topic).join('、');
+  const recent = historyFor(key).filter((q) =>
+    available.some((item) => item.question === q),
+  );
   function ask(input: string) {
     show(false);
     const q = /^(查看)?待收(账款|金额)?$/.test(input)
@@ -168,9 +179,11 @@ export default function Assistant() {
           : 'unsupported';
     if (q === 'unsupported')
       recommend(
-        assistantGuide(input, (permission) =>
-          scope.apartments.some((a) => can(a.apartmentId, permission)),
-        ),
+        assistantGuide(input, (permission) => {
+          if (permission === 'bill:view') return !!data?.billScopeCount;
+          if (permission === 'lease:view') return !!data?.leaseScopeCount;
+          return scope.apartments.some((a) => can(a.apartmentId, permission));
+        }),
       );
     set(q);
     bump((n) => n + 1);
@@ -182,11 +195,7 @@ export default function Assistant() {
   }
   const bill = question === prompts[0],
     vacant = question === prompts[1];
-  const count = bill
-    ? data?.billScopeCount
-    : vacant
-      ? data?.roomScopeCount
-      : data?.leaseScopeCount;
+  const count = available.find((item) => item.question === question)?.count;
   return (
     <section
       data-page-scroll
@@ -237,9 +246,7 @@ export default function Assistant() {
         )}
         aria-live="polite"
       >
-        {!question ? (
-          <span>我可以查待收账款、空房和今日待办</span>
-        ) : question === 'unsupported' ? (
+        {question === 'unsupported' ? (
           <>
             <span>暂不支持这个问题，可前往业务页面查看。</span>
             <Button
@@ -256,13 +263,15 @@ export default function Assistant() {
             busy={query.isFetching}
             retry={() => void query.refetch()}
           />
-        ) : query.isFetching || !data ? (
+        ) : query.isFetching || query.isPlaceholderData || !data ? (
           '正在查询…'
-        ) : !count ? (
-          data.scopeCount ? (
+        ) : !question && topics ? (
+          <span>我可以查{topics}</span>
+        ) : !question || !count ? (
+          question ? (
             '当前组合没有可查看此项的公寓，请核对岗位权限。'
           ) : (
-            '当前组合没有可用公寓，请切换组合。'
+            '当前范围暂无可查询的项目，请核对公寓组合或岗位权限。'
           )
         ) : (
           <>
@@ -307,7 +316,7 @@ export default function Assistant() {
         )}
       >
         <div className="tw:flex tw:justify-center tw:gap-1.75 tw:flex-wrap tw:assistant-flat:hidden">
-          {prompts.map((q) => (
+          {available.map(({ question: q }) => (
             <Button
               appearance="plain"
               className={clsx(
@@ -338,7 +347,13 @@ export default function Assistant() {
         >
           <TextInput
             className="tw:flex-1 tw:bg-transparent tw:border-0 tw:text-text tw:[font:inherit]"
-            placeholder="查待收、空房或今日待办"
+            placeholder={
+              available.length === prompts.length
+                ? '查待收、空房或今日待办'
+                : topics
+                  ? '查' + topics
+                  : '输入问题'
+            }
             name="q"
             aria-label="提问"
             required
@@ -356,8 +371,8 @@ export default function Assistant() {
       </div>
       {history && (
         <Drawer title="历史" onClose={() => show(false)}>
-          {historyFor(key).length
-            ? historyFor(key).map((q) => (
+          {recent.length
+            ? recent.map((q) => (
                 <ListRow
                   key={q}
                   title={q}

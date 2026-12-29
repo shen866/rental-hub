@@ -107,6 +107,14 @@ export default function RecruitPage({
   const { today, units } = recruitment;
   const pool = availableForViewing(units);
   const visit = tab === 'visits';
+  const scheduleDenied = !recruitment.hasScheduleAccess(visit);
+  const emptySchedule = scheduleDenied
+    ? visit
+      ? '当前范围没有可查看带看安排的公寓，请核对房间和租约查看权限。'
+      : '当前范围没有可查看预订的公寓，请核对房间和租约权限。'
+    : visit
+      ? '暂无待跟进带看'
+      : '暂无待签约预订';
   const add = visit ? 'newVisit' : 'newBooking';
   const schedule = buildSchedule(units, visit, byApt, today);
   const push = (tab: Entry['tab'], row?: ProspectRow) =>
@@ -218,7 +226,7 @@ export default function RecruitPage({
             onBack={task.back}
           >
             {!schedule.length ? (
-              <Notice message={visit ? '暂无待跟进带看' : '暂无待签约预订'} />
+              <Notice message={emptySchedule} />
             ) : (
               <Card>
                 {schedule.map(({ row, u, person, date, time }) => (
@@ -237,23 +245,34 @@ export default function RecruitPage({
         )
       ) : (
         <>
-          <RecruitView
-            tab={tab}
-            select={selectTab}
-            pool={pool}
-            pick={(unit) => push('viewingRoom', unit)}
-            sign={manage ? () => push('directSign') : undefined}
-            schedule={
-              <RecruitSchedule
-                schedule={schedule}
-                visit={visit}
-                byApt={byApt}
-                onSort={() => setByApartment(!byApt)}
-                onAdd={manage ? () => push(add) : undefined}
-                onOpen={openProspect}
-              />
-            }
-          />
+          {!recruitment.hasRoomsAccess ? (
+            <Notice message="当前范围没有可查看房源的公寓，请核对公寓组合或岗位权限。" />
+          ) : (
+            <RecruitView
+              tab={tab}
+              select={selectTab}
+              pool={pool}
+              pick={(unit) => push('viewingRoom', unit)}
+              sign={manage ? () => push('directSign') : undefined}
+              schedule={
+                scheduleDenied ? (
+                  <div className="tw:mt-md">
+                    <Notice message={emptySchedule} />
+                  </div>
+                ) : (
+                  <RecruitSchedule
+                    emptyMessage={emptySchedule}
+                    schedule={schedule}
+                    visit={visit}
+                    byApt={byApt}
+                    onSort={() => setByApartment(!byApt)}
+                    onAdd={manage ? () => push(add) : undefined}
+                    onOpen={openProspect}
+                  />
+                )
+              }
+            />
+          )}
           {scope.apartments.map((a) => (
             <CashRecovery key={a.membershipId} member={a} />
           ))}
