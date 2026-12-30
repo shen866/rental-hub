@@ -184,7 +184,7 @@ function ModalFixture() {
       >
         <MeterInput
           prefix="water"
-          title="水表"
+          meter="water"
           previous={10}
           next={25}
           allow={false}

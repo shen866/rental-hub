@@ -14,12 +14,17 @@ describe('Auth (e2e)', () => {
   });
 
   describe('POST /api/auth/login', () => {
-    it('修改姓名不能清空登录手机号', async () => {
+    it('修改姓名保留联系电话，清空联系电话不改变登录账号', async () => {
       const { account, headers, phone } = await createUser(app);
       await request(app.getHttpServer())
         .patch('/api/v1/staff/auth/profile')
         .set(headers)
         .send({ username: '新姓名', phone: '' })
+        .expect(400);
+      await request(app.getHttpServer())
+        .patch('/api/v1/staff/auth/profile')
+        .set(headers)
+        .send({ username: '新姓名' })
         .expect(200);
       const res = await request(app.getHttpServer())
         .post('/api/v1/staff/auth/login')
@@ -31,6 +36,16 @@ describe('Auth (e2e)', () => {
         phone,
       });
       expect(res.body.data.accessToken).toEqual(expect.any(String));
+      await request(app.getHttpServer())
+        .patch('/api/v1/staff/auth/profile')
+        .set(headers)
+        .send({ username: '新姓名', phone: null })
+        .expect(200);
+      const login = await request(app.getHttpServer())
+        .post('/api/v1/staff/auth/login')
+        .send({ account, password: 'e2e-pass-123456' })
+        .expect(201);
+      expect(login.body.data.user).toMatchObject({ account, phone: null });
     });
 
     it('密码错误返回 401', async () => {
