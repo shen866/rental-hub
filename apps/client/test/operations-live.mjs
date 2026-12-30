@@ -482,12 +482,19 @@ async function workOrder(m) {
 }
 
 await scenario(async (client) => {
-  const desktop = await client(1366),
+  const original = await client(1366),
     mobile = await client(375);
   const password = 'e2e-pass-123456';
-  await desktop.login(process.env.TEST_ACCOUNT, password);
-  await prepare(desktop);
+  await original.login(process.env.TEST_ACCOUNT, password);
+  await prepare(original);
   await mobile.login(process.env.TEST_ACCOUNT, password);
+  await original.go('/apartments');
+  await original.field('password').waitFor();
+  await original.page.close();
+  const desktop = await client(
+    1366,
+    await mobile.page.context().storageState(),
+  );
   await verifyUtilities(desktop, mobile);
   await verifySingleApartmentSettings(mobile);
   await verifyExit(mobile);

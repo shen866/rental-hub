@@ -13,10 +13,11 @@ export async function scenario(run, { offline = false } = {}) {
     executablePath: process.env.CHROMIUM_PATH,
   });
   const errors = [];
-  /** 每个岗位使用独立浏览器上下文，避免继承上一个账号的授权。 */
-  async function client(width = 390) {
+  /** 各岗位默认独立登录，同一次登录的多视口测试可显式传入内存中的浏览器状态。 */
+  async function client(width = 390, storageState) {
     const mobile = width < 768;
     const page = await browser.newPage({
+      storageState,
       viewport: { width, height: 844 },
       isMobile: mobile,
       hasTouch: mobile,
