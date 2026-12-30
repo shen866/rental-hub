@@ -22,8 +22,9 @@ export class Landlord {
   id: string;
 
   /** 房东姓名/公司名 */
-  @Column()
-  name: string;
+  @Column({ type: 'varchar', nullable: true })
+  @ApiProperty({ type: String, nullable: true })
+  name: string | null;
 
   @Column({ type: 'varchar', nullable: true })
   @ApiProperty({ type: String, nullable: true })

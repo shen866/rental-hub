@@ -205,8 +205,8 @@ export function ContractDetail({
   const close = () => setOpenTask(undefined);
   const subject = (
     <>
-      {apartmentName} · {m.landlord?.name} · {m.startDate.slice(0, 10)} 至{' '}
-      {m.endDate?.slice(0, 10)}
+      {apartmentName} · {m.landlord?.name ?? '房东未登记'} ·{' '}
+      {m.startDate.slice(0, 10)} 至 {m.endDate?.slice(0, 10)}
     </>
   );
   return (
@@ -221,7 +221,7 @@ export function ContractDetail({
         <Info label="实际接管">
           {m.takenOverAt ? businessDay(m.takenOverAt) : '待确认'}
         </Info>
-        <Info label="房东">{m.landlord?.name}</Info>
+        <Info label="房东">{m.landlord?.name ?? '房东未登记'}</Info>
         <Info label="每期租金">
           {{ MONTHLY: '月付', QUARTERLY: '季付', YEARLY: '年付' }[m.rentCycle]}{' '}
           {money(m.rentAmount)}

@@ -43,18 +43,13 @@ function parseEscalations(value?: string): MasterLease['escalations'] {
   return parsed as MasterLease['escalations'];
 }
 
-/** 行级提示：占位房东、结束日早于首个出账日在提交前明示 */
+/** 行级提示：结束日早于首个出账日在提交前明示 */
 export function predictApartmentImportWarnings(
   rows: ApartmentImportRow[],
   today: string = businessToday(),
 ): ImportRowWarning[] {
   const warnings: ImportRowWarning[] = [];
   for (const row of rows) {
-    if (row.landlordName && !row.landlordPhone)
-      warnings.push({
-        rowNumber: row.rowNumber,
-        message: '房东手机号为空，迁入后将建立待补录房东档案，请后续补录',
-      });
     const anchor = anchorOfRow(row, today);
     const end = row.endDate ? normalizeHistoryDate(row.endDate) : null;
     if (anchor && end && anchor > end)
@@ -293,15 +288,16 @@ export class ApartmentMasterLeaseImporter {
     throw new BadRequestException('请先选择已建档公寓');
   }
 
-  /** 房东查找或建档：按名称匹配；不存在则建档（缺电话为待补录档案，提示在 warnings 给出） */
+  /** 房东查找或建档：按名称匹配；不存在则建档 */
   private async resolveLandlord(
     manager: EntityManager,
     row: ApartmentImportRow,
   ): Promise<{ landlord: Landlord; created: boolean }> {
-    const existing = await landlordByName(manager, row.landlordName!);
+    const name = row.landlordName?.trim() || null;
+    const existing = name ? await landlordByName(manager, name) : null;
     if (existing) return { landlord: existing, created: false };
     const landlord = await this.landlords.createImportedLandlord(manager, {
-      name: row.landlordName!,
+      name,
       phone: row.landlordPhone?.trim() || null,
     });
     return { landlord, created: true };

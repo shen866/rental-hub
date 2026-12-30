@@ -27,8 +27,10 @@ export class SignMasterLeaseDto {
   @IsUUID()
   apartmentId: string;
 
+  /** 不选房东时为该合同独立建档。 */
+  @IsOptional()
   @IsUUID()
-  landlordId: string;
+  landlordId?: string;
 
   @IsDateString()
   startDate: string;

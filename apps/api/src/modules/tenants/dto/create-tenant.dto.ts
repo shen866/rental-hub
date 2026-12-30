@@ -1,13 +1,15 @@
+import { NullableTextField } from '../../../common/decorators/nullable-text-field.decorator';
 import { IsOptional, IsString, Matches } from 'class-validator';
 
 /** 创建租客请求 */
 export class CreateTenantDto {
+  @NullableTextField()
   @IsString()
-  @Matches(/\S/)
-  name: string;
+  name?: string | null;
 
+  @NullableTextField()
   @Matches(/^1\d{10}$/, { message: '手机号格式不正确' })
-  phone: string;
+  phone?: string | null;
 
   @IsOptional()
   @IsString()

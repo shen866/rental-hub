@@ -163,7 +163,6 @@ export class HistoryImporter {
     resolveApartment?: LeaseApartmentResolver,
   ): Promise<{ outcomes: ImportRowOutcome[]; warnings: ImportRowWarning[] }> {
     const today = businessToday();
-    const warnings: ImportRowWarning[] = [];
     const outcomes: ImportRowOutcome[] = [];
     const refs = new Set(await allocatedLeaseRefs(manager));
     for (const row of rows) {
@@ -186,12 +185,11 @@ export class HistoryImporter {
             batchName,
             today,
             operatorId,
-            warnings,
           ),
         );
       }
     }
-    return { outcomes, warnings };
+    return { outcomes, warnings: [] };
   }
 
   private error(
@@ -588,16 +586,10 @@ export class HistoryImporter {
     batchName: string,
     today: string,
     operatorId: string,
-    warnings: ImportRowWarning[],
   ): Promise<ImportRowOutcome> {
     row = standardFeesForCycle(row, cycleMonths(row.rentCycle));
     const room = await this.resolveRoom(manager, row, apartment, batchId);
     const tenant = await this.resolveTenant(manager, row, batchId);
-    if (!row.tenantName || !row.tenantPhone)
-      warnings.push({
-        rowNumber: row.rowNumber,
-        message: '租客姓名或手机号为空，已建立待补录租客，请后续补录',
-      });
     const startDate = new Date(
       `${normalizeHistoryDate(row.startDate!)!}T00:00:00Z`,
     );

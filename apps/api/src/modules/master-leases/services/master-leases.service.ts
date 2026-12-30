@@ -191,7 +191,7 @@ export class MasterLeasesService {
   /** 录入前校验合同日期、公寓和房东；生效合同独占公寓。 */
   async assertSignable(dto: SignMasterLeaseDto): Promise<void> {
     await this.apartmentsService.getById(dto.apartmentId);
-    await this.landlordsService.getById(dto.landlordId);
+    if (dto.landlordId) await this.landlordsService.getById(dto.landlordId);
     if (
       startOfDay(dto.startDate).isAfter(startOfDay(businessDateStart()), 'day')
     )
@@ -231,7 +231,9 @@ export class MasterLeasesService {
     return insertMasterLease(manager, {
       takenOverAt: dto.confirmTakeover ? new Date() : null,
       apartmentId: dto.apartmentId,
-      landlordId: dto.landlordId,
+      landlordId:
+        dto.landlordId ??
+        (await this.landlordsService.createForContract(manager)).id,
       startDate: startOfDay(dto.startDate).toDate(),
       endDate: startOfDay(dto.endDate).toDate(),
       rentCycle: dto.rentCycle,

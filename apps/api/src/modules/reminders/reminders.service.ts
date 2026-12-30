@@ -79,7 +79,7 @@ export class RemindersService {
         type: ReminderType.FIRST_PAYMENT,
         level: 3,
         windowDays: null,
-        title: `${lease.room.roomNo} · ${lease.tenant.name}`,
+        title: `${lease.room.roomNo} · ${lease.tenant.name ?? '未登记租客'}`,
         description: '首期款待核销',
         dueDate: lease.reservedUntil ?? null,
         metadata: { leaseId: lease.id },
@@ -92,7 +92,7 @@ export class RemindersService {
         type: ReminderType.OVERDUE,
         level,
         windowDays: level === 3 ? 15 : level === 2 ? 7 : level === 1 ? 3 : null,
-        title: `${bill.roomNo} · ${bill.tenantName ?? '待补录租客'}`,
+        title: `${bill.roomNo} · ${bill.tenantName ?? '未登记租客'}`,
         description: `账单逾期 ${days} 天，待收 ¥${Number(bill.amount).toFixed(2)}`,
         dueDate: startOfDay(bill.dueDate).toDate(),
         metadata: { statementId: bill.id, overdueDays: days },
@@ -107,7 +107,7 @@ export class RemindersService {
         type: ReminderType.LEASE_EXPIRING,
         level: days <= 7 ? 2 : 1,
         windowDays: days <= 7 ? 7 : leaseWarningDays,
-        title: `${lease.room.roomNo} · ${lease.tenant.name}`,
+        title: `${lease.room.roomNo} · ${lease.tenant.name ?? '未登记租客'}`,
         description:
           days < 0
             ? `租约已到期 ${-days} 天，房间仍在占用，请办理清退`
@@ -183,7 +183,7 @@ export class RemindersService {
         type: ReminderType.CHECKOUT_PENDING,
         level: 3,
         windowDays: null,
-        title: `${lease.room.roomNo} · ${lease.tenant.name}`,
+        title: `${lease.room.roomNo} · ${lease.tenant.name ?? '未登记租客'}`,
         description: '已到约定退租日，待办理退租结算',
         dueDate: startOfDay(lease.checkoutPlan.terminateDate).toDate(),
         metadata: { leaseId: lease.id },

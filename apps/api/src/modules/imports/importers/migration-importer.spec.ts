@@ -186,7 +186,7 @@ describe('MigrationImporter.execute', () => {
           landlordCreated: true,
         },
       ],
-      warnings: [{ rowNumber: 2, message: '房东手机号为空' }],
+      warnings: [{ rowNumber: 2, message: '合同接管期间不会产生应付' }],
     });
     apartmentRepo.findBy.mockResolvedValue([
       { id: 'apt-1', name: '阳光公寓', code: 'GY001' },
@@ -200,7 +200,7 @@ describe('MigrationImporter.execute', () => {
           action: 'CREATED',
         },
       ],
-      warnings: [{ rowNumber: 2, message: '待补录租客' }],
+      warnings: [{ rowNumber: 2, message: '转为不定期租约' }],
     });
     const { outcomes, warnings } = await importer.execute(
       manager,
@@ -241,8 +241,8 @@ describe('MigrationImporter.execute', () => {
       ],
     });
     expect(warnings).toEqual([
-      { rowNumber: 2, message: '房东手机号为空' },
-      { rowNumber: 2, message: '待补录租客' },
+      { rowNumber: 2, message: '合同接管期间不会产生应付' },
+      { rowNumber: 2, message: '转为不定期租约' },
     ]);
   });
 

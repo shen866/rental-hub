@@ -9810,8 +9810,7 @@
               },
               {
                 "header": "房东姓名",
-                "field": "landlordName",
-                "required": true
+                "field": "landlordName"
               },
               {
                 "header": "房东手机号",
@@ -12772,7 +12771,8 @@
                 "type": "string"
               },
               "name": {
-                "type": "string"
+                "type": "string",
+                "nullable": true
               },
               "phone": {
                 "type": "string",
@@ -19170,10 +19170,11 @@
         "properties": {
           "name": {
             "type": "string",
-            "pattern": "\\S"
+            "nullable": true
           },
           "phone": {
             "type": "string",
+            "nullable": true,
             "pattern": "^1\\d{10}$"
           },
           "idNumber": {
@@ -19185,8 +19186,7 @@
           "note": {
             "type": "string"
           }
-        },
-        "required": ["name", "phone"]
+        }
       },
       "LeaseFeeInputDto": {
         "type": "object",
@@ -19213,6 +19213,11 @@
             "type": "string",
             "description": "来源带看，与预订或签约一起结束。",
             "format": "uuid"
+          },
+          "visitPhone": {
+            "type": "string",
+            "description": "签约未登记租客手机号时，用来源带看原号码核对带看记录。",
+            "pattern": "^1\\d{10}$"
           },
           "bookingId": {
             "type": "string",
@@ -19287,7 +19292,6 @@
         "required": [
           "rentCycle",
           "roomId",
-          "tenant",
           "startDate",
           "endDate",
           "rentAmount",
@@ -21124,16 +21128,17 @@
       "Landlord": {
         "type": "object",
         "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "房东姓名/公司名"
+          },
           "phone": {
             "type": "string",
             "nullable": true
           },
           "id": {
             "type": "string"
-          },
-          "name": {
-            "type": "string",
-            "description": "房东姓名/公司名"
           },
           "idNumber": {
             "type": "string",
@@ -21167,7 +21172,7 @@
             "nullable": true
           }
         },
-        "required": ["phone", "id", "name", "createdAt", "updatedAt"]
+        "required": ["name", "phone", "id", "createdAt", "updatedAt"]
       },
       "MasterLease": {
         "type": "object",
@@ -22022,10 +22027,12 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "phone": {
             "type": "string",
+            "nullable": true,
             "pattern": "^1\\d{10}$"
           },
           "idNumber": {
@@ -22040,12 +22047,15 @@
           "note": {
             "type": "string"
           }
-        },
-        "required": ["name", "phone"]
+        }
       },
       "UpdateLandlordDto": {
         "type": "object",
         "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
           "phone": {
             "type": "string",
             "nullable": true,
@@ -22066,9 +22076,6 @@
           "note": {
             "type": "string",
             "nullable": true
-          },
-          "name": {
-            "type": "string"
           }
         }
       },
@@ -22260,6 +22267,7 @@
           },
           "landlordId": {
             "type": "string",
+            "description": "不选房东时为该合同独立建档。",
             "format": "uuid"
           },
           "startDate": {
@@ -22298,7 +22306,6 @@
         "required": [
           "rentCycle",
           "apartmentId",
-          "landlordId",
           "startDate",
           "endDate",
           "rentAmount"
@@ -25015,7 +25022,7 @@
           },
           "warnings": {
             "nullable": true,
-            "description": "自动规则的提示（待补录租客、转不定期租约等）",
+            "description": "自动规则的提示（转不定期租约等）",
             "type": "array",
             "items": {
               "type": "object"
@@ -25199,7 +25206,7 @@
           },
           "warnings": {
             "nullable": true,
-            "description": "自动规则的提示（待补录租客、转不定期租约等）",
+            "description": "自动规则的提示（转不定期租约等）",
             "type": "array",
             "items": {
               "type": "object"

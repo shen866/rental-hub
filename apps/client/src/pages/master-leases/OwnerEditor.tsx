@@ -42,8 +42,8 @@ export function OwnerEditor({
         done={() => done(saved.current)}
         run={async (f, r) => {
           const data = {
-            name: read(f, 'name'),
-            phone: read(f, 'phone'),
+            name: read(f, 'name') || null,
+            phone: read(f, 'phone') || null,
             idNumber: read(f, 'idNumber'),
             bankName: read(f, 'bankName'),
             bankAccount: read(f, 'bankAccount'),
@@ -58,7 +58,12 @@ export function OwnerEditor({
         <strong className="tw:wrap-anywhere">所属公寓 · {apartmentName}</strong>
         <Card stack>
           <h3>基本信息</h3>
-          <ContactFields label="姓名" name={owner?.name} phone={owner?.phone} />
+          <ContactFields
+            required={false}
+            label="姓名"
+            name={owner?.name}
+            phone={owner?.phone}
+          />
         </Card>
         <Disclosure card open={!!owner} summary="补充信息（选填）">
           <Grid columns={1}>

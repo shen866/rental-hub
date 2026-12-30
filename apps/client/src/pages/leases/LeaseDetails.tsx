@@ -135,7 +135,7 @@ export default function LeaseDetails({
     apartmentId,
     apartmentName,
     roomNo: lease.room.roomNo,
-    tenantName: tenant.name,
+    tenantName: tenant.name ?? '未登记姓名',
   };
   const title = label(apartmentId, apartmentName) + ' · ' + info.roomNo;
   const period =
@@ -170,7 +170,7 @@ export default function LeaseDetails({
       void askUser(
         title +
           ' · ' +
-          tenant.name +
+          (tenant.name ?? '未登记姓名') +
           '，' +
           (earlyCheckout ? '提前交还须先取消 ' : '换房前须取消 ') +
           lease.checkoutPlan.terminateDate +
@@ -203,7 +203,7 @@ export default function LeaseDetails({
       ) && (
         <LeaseTaskSummary
           title={title}
-          tenant={tenant.name}
+          tenant={tenant.name ?? '未登记姓名'}
           period={period}
           heading={task.heading}
         />
@@ -268,7 +268,7 @@ export default function LeaseDetails({
       {tab === 'settlement' && completed && (
         <Card stack>
           <h3>
-            {title} · {tenant.name}
+            {title} · {tenant.name ?? '未登记姓名'}
           </h3>
           <CheckoutRecord record={completed} />
         </Card>
@@ -357,8 +357,9 @@ export default function LeaseDetails({
           }}
         >
           <Note>
-            {title} · {tenant.name} · {completed.terminateDate?.slice(0, 10)}{' '}
-            退房 · 结算净额 {money(completed.settlement.settlementNetAmount)}
+            {title} · {tenant.name ?? '未登记姓名'} ·{' '}
+            {completed.terminateDate?.slice(0, 10)} 退房 · 结算净额{' '}
+            {money(completed.settlement.settlementNetAmount)}
           </Note>
           <TextInput required name="reason" label="作废原因" pattern=".*\S.*" />
           <DrawerFooter>

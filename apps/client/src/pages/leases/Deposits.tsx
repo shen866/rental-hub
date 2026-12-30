@@ -136,7 +136,11 @@ export default function Deposits({
   const due = summary?.depositDueAmount ?? 0;
   const deductible = Math.min(balance, unpaid);
   const context =
-    apartment + ' · ' + lease.room.roomNo + ' · ' + lease.tenant.name;
+    apartment +
+    ' · ' +
+    lease.room.roomNo +
+    ' · ' +
+    (lease.tenant.name ?? '未登记姓名');
   const available = {
     CHARGE: collect,
     REFUND: refund && balance > 0,
@@ -339,7 +343,7 @@ export default function Deposits({
             >
               <Flex align="center" justify="space-between" gap="sm" wrap>
                 <h2 className="tw:text-xl tw:font-semibold">
-                  {lease.tenant.name}
+                  {lease.tenant.name ?? '未登记姓名'}
                 </h2>
                 <span className="tw:text-caption tw:text-inverse/85">
                   {lease.ref}

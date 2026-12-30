@@ -15,6 +15,7 @@ import {
   IsPositive,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -38,6 +39,11 @@ export class CreateLeaseDto {
   /** 来源带看，与预订或签约一起结束。 */
   @IsOptional() @IsUUID() visitId?: string;
 
+  /** 签约未登记租客手机号时，用来源带看原号码核对带看记录。 */
+  @IsOptional()
+  @Matches(/^1\d{10}$/)
+  visitPhone?: string;
+
   /** 从预订签约时，在签约事务中结束该预订。 */
   @IsOptional()
   @IsUUID()
@@ -46,10 +52,11 @@ export class CreateLeaseDto {
   @IsUUID()
   roomId: string;
 
+  @IsOptional()
   @IsObject()
   @ValidateNested()
   @Type(() => CreateTenantDto)
-  tenant: CreateTenantDto;
+  tenant?: CreateTenantDto;
 
   @IsDateString()
   startDate: string;

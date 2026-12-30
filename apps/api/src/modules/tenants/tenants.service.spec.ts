@@ -138,17 +138,25 @@ describe('TenantsService', () => {
       });
     });
 
-    it.each([
-      { phone: '19900000000' },
-      { name: '张三' },
-      { name: '   ', phone: '19900000000' },
-    ])('信息未补全时保留待补录标记：%j', async (data) => {
+    it.each([{ phone: '19900000000' }, { name: '   ', phone: '19900000000' }])(
+      '信息未补全时保留待补录标记：%j',
+      async (data) => {
+        tenantsRepository.findOne.mockResolvedValueOnce(placeholder);
+        await service.update('t1', data);
+        expect(tenantsRepository.update).toHaveBeenCalledWith(
+          't1',
+          data.name === '   ' ? { ...data, name: null } : data,
+        );
+      },
+    );
+
+    it('只补姓名即可完成补录', async () => {
       tenantsRepository.findOne.mockResolvedValueOnce(placeholder);
-      await service.update('t1', data);
-      expect(tenantsRepository.update).toHaveBeenCalledWith(
-        't1',
-        data.name === '   ' ? { ...data, name: null } : data,
-      );
+      await service.update('t1', { name: '张三' });
+      expect(tenantsRepository.update).toHaveBeenCalledWith('t1', {
+        name: '张三',
+        profileStatus: 'COMPLETE',
+      });
     });
 
     it('先更新电话再补姓名也能完成补录', async () => {

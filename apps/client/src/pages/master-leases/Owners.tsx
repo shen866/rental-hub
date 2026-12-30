@@ -64,7 +64,7 @@ export function Owners() {
             <div className="tw:flex tw:gap-sm tw:items-center tw:justify-between">
               <div className="tw:min-w-0 tw:wrap-anywhere">
                 <small>{apartment}</small>
-                <h3>{o.name}</h3>
+                <h3>{o.name ?? '未登记姓名'}</h3>
                 {o.phone && <small>{o.phone}</small>}
               </div>
               {can(id, 'landlord:manage') && (

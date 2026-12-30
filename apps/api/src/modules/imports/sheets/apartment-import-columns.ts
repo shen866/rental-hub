@@ -14,7 +14,7 @@ export const APARTMENT_IMPORT_COLUMNS: ImportColumnDescriptor[] = [
   { header: '公寓编号', field: 'apartmentCode', systemManaged: true },
   { header: '公寓名称', field: 'apartmentName', required: true },
   { header: '公寓地址', field: 'address', note: '新建公寓时必填。' },
-  { header: '房东姓名', field: 'landlordName', required: true },
+  { header: '房东姓名', field: 'landlordName' },
   { header: '房东手机号', field: 'landlordPhone' },
   { header: '合同开始日期', field: 'startDate', date: true, required: true },
   { header: '合同结束日期', field: 'endDate', date: true, required: true },

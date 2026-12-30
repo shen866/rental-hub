@@ -169,7 +169,7 @@ export function migrationRows(
       apartmentCode: apartmentCode(c),
       apartmentName: c.apartment.name,
       address: c.apartment.address,
-      landlordName: c.landlord.name,
+      landlordName: c.landlord.name ?? undefined,
       landlordPhone: c.landlord.phone ?? undefined,
       startDate: date(c.startDate),
       endDate: date(c.endDate),

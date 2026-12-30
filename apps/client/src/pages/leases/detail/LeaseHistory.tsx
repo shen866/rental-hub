@@ -153,7 +153,9 @@ export function LeaseHistory({
         className="tw:bg-lease tw:text-inverse tw:rounded-card tw:p-card-pad tw:wrap-anywhere tw:tabular-nums"
       >
         <Flex align="center" justify="space-between" gap="sm" wrap>
-          <h2 className="tw:text-xl tw:font-semibold">{lease.tenant.name}</h2>
+          <h2 className="tw:text-xl tw:font-semibold">
+            {lease.tenant.name ?? '未登记姓名'}
+          </h2>
           <span className="tw:text-caption tw:text-inverse/85">
             {lease.ref}
           </span>

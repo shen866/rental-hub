@@ -58,7 +58,7 @@ export function Source({ entry }: { entry: Entry }) {
         <>
           <h3>
             {lease.data.ref} · {lease.data.room.roomNo} ·{' '}
-            {lease.data.tenant.name}
+            {lease.data.tenant.name ?? '未登记姓名'}
           </h3>
           {lease.data.deposits.map((d) => (
             <p key={d.id}>

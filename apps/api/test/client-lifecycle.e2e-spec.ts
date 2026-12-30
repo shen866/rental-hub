@@ -355,3 +355,114 @@ it('房间资料区分省略、空值和清空，并发改为同号只提交一�
     await app.close();
   }
 });
+
+it('档案姓名电话均可选，带看原号码仅核对来源，手机号可补填和清空', async () => {
+  const { app, a, api, rooms } = await setup();
+  try {
+    const post = (path: string, data: object) =>
+      api
+        .post(base + path)
+        .set(a.headers)
+        .send(data);
+    const get = async (path: string) =>
+      (
+        await api
+          .get(base + path)
+          .set(a.headers)
+          .expect(200)
+      ).body.data;
+    const blankOwner = (await post('landlords', { name: '  ' }).expect(201))
+      .body.data;
+    expect(blankOwner).toMatchObject({ name: null, phone: null });
+    await post('landlords', { name: '甲', phone: '123' }).expect(400);
+    const owner = (await post('landlords', { name: '甲' }).expect(201)).body
+      .data;
+    await post('landlords', { name: '乙', phone: '' }).expect(201);
+    const roomId = rooms[0].id;
+    const phone = '13900000008';
+    await post('visits', {
+      roomId,
+      contactName: '意向',
+      phone,
+      note: '',
+      startsAt: startOfDay(today).add(2, 'day').toISOString(),
+    }).expect(201);
+    const visitId = (await get('visits')).items[0].id;
+    const input = {
+      roomId,
+      visitId,
+      visitPhone: phone,
+      rentAmount: 3000,
+      roomDepositAmount: 1000,
+      rentCycle: 'MONTHLY',
+      startDate: today,
+      endDate: startOfDay(today).add(6, 'month').format('YYYY-MM-DD'),
+      initialWaterReading: 0,
+      initialPowerReading: 0,
+      waterUnitPrice: 4,
+      powerUnitPrice: 1,
+    };
+    await post('leases/initial-rent', {
+      ...input,
+      tenant: { name: null, phone: null },
+    }).expect(200);
+    await post('leases', {
+      ...input,
+      tenant: { name: '租客', phone: '123' },
+    }).expect(400);
+    await post('leases', { ...input, visitPhone: '13900000009' }).expect(409);
+    const lease = (await post('leases', input).expect(201)).body.data;
+    expect((await get('visits')).items[0].closedAt).toBeTruthy();
+    const tenant = (await get('leases/' + lease.id)).tenant;
+    expect(tenant).toMatchObject({ name: null, phone: null });
+    for (const path of ['landlords/' + owner.id, 'tenants/' + tenant.id]) {
+      const patch = (data: object) =>
+        api
+          .patch(base + path)
+          .set(a.headers)
+          .send(data);
+      expect((await get(path)).phone).toBeNull();
+      await patch({ name: null }).expect(200);
+      await patch({ name: '  ' }).expect(200);
+      expect((await get(path)).name).toBeNull();
+      await patch({ phone }).expect(200);
+      expect((await get(path)).phone).toBe(phone);
+      await patch({ name: '补填' }).expect(200);
+      expect((await get(path)).phone).toBe(phone);
+      await patch({ phone: null }).expect(200);
+      expect((await get(path)).phone).toBeNull();
+    }
+    expect((await get('tenants/' + tenant.id)).profileStatus).toBe('COMPLETE');
+  } finally {
+    await app.close();
+  }
+});
+
+it('拿房合同不选房东时独立建档并可接管', async () => {
+  const { app, a, b } = await createApartmentPair();
+  try {
+    const api = request(app.getHttpServer());
+    const ids = new Set<string>();
+    for (const apt of [a, b]) {
+      const result = await api
+        .post(base + 'master-leases')
+        .set(apt.headers)
+        .send({
+          apartmentId: apt.id,
+          startDate: today,
+          endDate: startOfDay(today).add(1, 'year').format('YYYY-MM-DD'),
+          rentAmount: 3000,
+          rentCycle: 'MONTHLY',
+          confirmTakeover: true,
+        })
+        .expect(201);
+      const contract = result.body.data;
+      expect(contract.landlord).toMatchObject({ name: null, phone: null });
+      expect(contract.takenOverAt).toBeTruthy();
+      ids.add(contract.landlord.id);
+    }
+    expect(ids.size).toBe(2);
+  } finally {
+    await app.close();
+  }
+});

@@ -28,6 +28,15 @@ import {
 
 import { OwnerEditor } from '../master-leases/OwnerEditor';
 import { ConfirmTakeover } from '../master-leases/ConfirmTakeover';
+
+function landlordOption(owner: Landlord) {
+  const name = owner.name || '未登记姓名';
+  return {
+    value: owner.id,
+    label: owner.phone ? name + ' · 尾号 ' + owner.phone.slice(-4) : name,
+  };
+}
+
 /** 房东建档和拿房签约分开确认，已有合同只办理接管。 */
 export default function Takeover({
   apartment: a,
@@ -101,7 +110,7 @@ export default function Takeover({
     )
       contract.mutate({
         apartmentId: a.id,
-        landlordId: landlord,
+        landlordId: landlord || undefined,
         startDate,
         endDate,
         rentCycle: 'MONTHLY',
@@ -158,23 +167,14 @@ export default function Takeover({
             <FormItem label="房东">
               <Choice
                 label="房东"
-                required
                 value={landlord}
                 onChange={(next) => setLandlord(next)}
                 options={[
-                  { value: '', label: '选择房东' },
-                  ...(list.data?.items.map((l) => ({
-                    value: l.id,
-                    label: l.name + ' · ' + l.phone.slice(-4),
-                  })) ?? []),
+                  { value: '', label: '暂不登记房东（选填）' },
+                  ...(list.data?.items.map(landlordOption) ?? []),
                   ...(created &&
                   !list.data?.items.some((l) => l.id === created.id)
-                    ? [
-                        {
-                          value: created.id,
-                          label: created.name + ' · ' + created.phone.slice(-4),
-                        },
-                      ]
+                    ? [landlordOption(created)]
                     : []),
                 ]}
               />

@@ -82,7 +82,7 @@ export function Contracts({ id }: { id: string }) {
             {items.map((m) => (
               <Card stack key={m.id}>
                 <h3>
-                  {m.landlord?.name} ·{' '}
+                  {m.landlord?.name ?? '房东未登记'} ·{' '}
                   {
                     {
                       OPERATING: '经营中',

@@ -7,7 +7,11 @@ import { paginate } from '../../common/utils/paginate';
 import { LeaseQueryService } from '../leases';
 import { TenantListItemDto } from './dto/tenant-list-item.dto';
 import { Lease } from '../leases/entities/lease.entity';
-import { Tenant, TenantProfileStatus } from './entities/tenant.entity';
+import {
+  Tenant,
+  TenantProfileStatus,
+  tenantProfileStatus,
+} from './entities/tenant.entity';
 
 /** 租客档案管理 */
 @Injectable()
@@ -51,7 +55,7 @@ export class TenantsService {
       name: nullableText(tenant.name),
       phone: nullableText(tenant.phone),
       emergencyContact: nullableText(tenant.emergencyContact),
-      profileStatus: this.profileStatus(tenant.name, tenant.phone),
+      profileStatus: tenantProfileStatus(tenant.name),
       managedAt: null,
     });
   }
@@ -68,7 +72,7 @@ export class TenantsService {
     return manager.getRepository(Tenant).update(id, {
       name: nullableText(contact.name),
       phone: nullableText(contact.phone),
-      profileStatus: this.profileStatus(contact.name, contact.phone),
+      profileStatus: tenantProfileStatus(contact.name),
     });
   }
 
@@ -107,11 +111,8 @@ export class TenantsService {
         'note',
       ] as const)
         if (field in data) update[field] = nullableText(data[field]);
-      if (data.name !== undefined || data.phone !== undefined) {
-        const status = this.profileStatus(
-          data.name === undefined ? tenant.name : data.name,
-          data.phone === undefined ? tenant.phone : data.phone,
-        );
+      if (data.name !== undefined) {
+        const status = tenantProfileStatus(data.name);
         if (status !== tenant.profileStatus) update.profileStatus = status;
       }
       await repository.update(id, update);
@@ -158,11 +159,5 @@ export class TenantsService {
       ...tenant,
       currentRooms: rooms.get(tenant.id) ?? [],
     }));
-  }
-
-  private profileStatus(name: string | null, phone: string | null) {
-    return name?.trim() && phone?.trim()
-      ? TenantProfileStatus.COMPLETE
-      : TenantProfileStatus.PENDING;
   }
 }

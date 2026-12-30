@@ -60,15 +60,8 @@ export class ApartmentImportRowValidator {
     row: ApartmentImportRow,
     errors: ImportRowError[],
   ): void {
-    for (const field of ['apartmentName', 'landlordName'] as const)
-      if (row[field] === undefined)
-        errors.push(
-          this.error(
-            row.rowNumber,
-            field,
-            field === 'apartmentName' ? '请填写公寓名称' : '请填写房东姓名',
-          ),
-        );
+    if (row.apartmentName === undefined)
+      errors.push(this.error(row.rowNumber, 'apartmentName', '请填写公寓名称'));
     for (const [field, limit] of Object.entries(TEXT_LIMITS) as [
       ApartmentImportRowField,
       number,

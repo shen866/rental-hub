@@ -37,7 +37,7 @@ export function MoveIn({
       <OperationError error={write.error} />
       <>
         <Note>
-          {title} · {tenant.name}
+          {title} · {tenant.name ?? '未登记姓名'}
         </Note>
         {canMoveIn ? (
           <FormStack
