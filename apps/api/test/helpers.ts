@@ -97,14 +97,18 @@ export async function createUser(
     app.get(ConfigService),
   );
   const user = await db.getRepository(User).save({
+    loginId: randomUUID(),
     account: `staff-${phone}`,
     phone,
     username: 'E2E用户',
     passwordHash,
   });
-  const token = await app
-    .get(JwtService)
-    .signAsync({ sub: user.id, scope: 'account', sessionVersion: 0 });
+  const token = await app.get(JwtService).signAsync({
+    sub: user.id,
+    scope: 'account',
+    sessionVersion: 0,
+    loginId: user.loginId,
+  });
   const headers = { Authorization: 'Bearer ' + token };
   if (role) {
     await db.query(
@@ -116,6 +120,7 @@ export async function createUser(
     role === 'owner' ? await createApartment(app, headers) : { headers };
   return {
     token,
+    loginId: user.loginId,
     userId: user.id,
     account: user.account,
     phone,
@@ -166,12 +171,14 @@ export async function createMember(
     INSERT INTO apartment_member_roles SELECT $1,member.id,r.id,true FROM member,apartment_roles r WHERE r."apartmentId"=$1 AND r.code=$3`,
     [apartmentId, member.userId, code],
   );
-  const session = await app
-    .get(ApartmentSessionService)
-    .issue(
-      Object.assign(new User(), { id: member.userId, sessionVersion: 0 }),
-      apartmentId,
-    );
+  const session = await app.get(ApartmentSessionService).issue(
+    Object.assign(new User(), {
+      id: member.userId,
+      sessionVersion: 0,
+      loginId: member.loginId,
+    }),
+    apartmentId,
+  );
 
   return {
     ...member,
@@ -187,13 +194,15 @@ export async function createApartment(
   address = '测试',
 ) {
   const jwt = app.get(JwtService);
-  const { sub, sessionVersion } = jwt.verify<{
+  const { sub, sessionVersion, loginId } = jwt.verify<{
+    loginId: string;
     sub: string;
     sessionVersion: number;
   }>(headers.Authorization.slice(7));
   const account = await jwt.signAsync({
     sub,
     sessionVersion,
+    loginId,
     scope: 'account',
   });
   const req = request(app.getHttpServer());

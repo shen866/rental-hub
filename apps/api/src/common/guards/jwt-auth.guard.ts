@@ -24,6 +24,7 @@ export interface JwtPayload {
   sub: string;
   iat?: number;
   sessionVersion?: number;
+  loginId?: string;
 }
 
 /** 全局登录守卫：校验 Bearer JWT，将用户挂载到请求；@Public() 路由跳过 */
@@ -73,6 +74,8 @@ export class JwtAuthGuard implements CanActivate {
     if (user.disabledAt) throw this.invalid('账号已停用');
 
     if (
+      !payload.loginId ||
+      payload.loginId !== user.loginId ||
       payload.sessionVersion === undefined ||
       payload.sessionVersion !== user.sessionVersion
     )

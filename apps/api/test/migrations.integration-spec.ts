@@ -1,3 +1,4 @@
+import { CurrentLogin1797638400032 } from '../src/database/migrations/1797638400032-CurrentLogin';
 import { BookingSourceVisit1797638400029 } from '../src/database/migrations/1797638400029-BookingSourceVisit';
 import { LedgerReadPaths1797638400027 } from '../src/database/migrations/1797638400027-LedgerReadPaths';
 import { AllocationOrder1797638400026 } from '../src/database/migrations/1797638400026-AllocationOrder';
@@ -13,6 +14,33 @@ import { AppDataSource } from '../src/database/data-source';
 describe('首次安装和重复迁移', () => {
   beforeAll(() => AppDataSource.initialize());
   afterAll(() => AppDataSource.destroy());
+
+  it('为存量和新账号分别分配登录标识，回滚保留账号', async () => {
+    const runner = AppDataSource.createQueryRunner();
+    await runner.startTransaction();
+    try {
+      await runner.query(
+        'CREATE TEMP TABLE users (id integer); INSERT INTO users VALUES (1),(2)',
+      );
+      const migration = new CurrentLogin1797638400032();
+      await migration.up(runner);
+      await runner.query('INSERT INTO users (id) VALUES (3)');
+      expect(
+        await runner.query(
+          'SELECT count(DISTINCT "loginId")::int AS total FROM users',
+        ),
+      ).toEqual([{ total: 3 }]);
+      await migration.down(runner);
+      expect(await runner.query('SELECT * FROM users ORDER BY id')).toEqual([
+        { id: 1 },
+        { id: 2 },
+        { id: 3 },
+      ]);
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
 
   it('预订来源扩展保留历史记录并支持回滚', async () => {
     const runner = AppDataSource.createQueryRunner();

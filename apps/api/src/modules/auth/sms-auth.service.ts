@@ -20,6 +20,7 @@ import { UsersService } from '../identity';
 import type { User } from '../identity/entities/user.entity';
 import type { SmsRegistrationDto, SmsPasswordDto } from './dto/sms.dto';
 
+import { AuthService } from './auth.service';
 import { SmsGatewayService, validMinutes } from '../sms';
 const RESEND_SECONDS = 60;
 const MAX_ATTEMPTS = 5;
@@ -27,6 +28,7 @@ const MAX_ATTEMPTS = 5;
 @Injectable()
 export class SmsAuthService {
   constructor(
+    private readonly auth: AuthService,
     private readonly gateway: SmsGatewayService,
     private readonly db: DataSource,
     private readonly config: ConfigService,
@@ -76,47 +78,49 @@ export class SmsAuthService {
     );
   }
 
-  /** 验证码绑定用途、账号及会话版本，旧号码的验证码不能用于新账号。 */
-  async verifyAccess(dto: PhoneCodeDto | RecoveryDto) {
+  login(dto: PhoneCodeDto) {
+    return this.verifyAccess(dto, 'login', (manager, user) =>
+      this.auth.startSession(manager, user, 'auth.sms.login'),
+    );
+  }
+
+  recover(dto: RecoveryDto) {
+    return this.verifyAccess(dto, 'recover', async (manager, user) => {
+      await this.users.updatePassword(
+        user.id,
+        await hashPassword(dto.newPassword, this.config),
+        user.sessionVersion,
+        manager,
+      );
+      await this.audit.record(
+        {
+          action: 'auth.password.recover',
+          actorId: user.id,
+          targetType: 'user',
+          targetId: user.id,
+        },
+        manager,
+      );
+      return true;
+    });
+  }
+
+  /** 验证失败时提交错误次数，成功时核销与对应操作一起提交。 */
+  private async verifyAccess<T>(
+    dto: PhoneCodeDto,
+    purpose: 'login' | 'recover',
+    complete: (manager: EntityManager, user: User) => Promise<T>,
+  ) {
     const user = await this.users.findByAccountForAuth(dto.phone);
-    const recover = 'newPassword' in dto;
-    const valid =
-      user?.smsRegistered &&
-      !user.disabledAt &&
-      (await this.db.transaction(async (manager) => {
-        if (
-          !(await this.consume(
-            manager,
-            dto.phone,
-            (recover ? 'recover' : 'login') +
-              ':' +
-              user.id +
-              ':' +
-              user.sessionVersion,
-            dto.code,
-          ))
-        )
-          return false;
-        if (recover)
-          await this.users.updatePassword(
-            user.id,
-            await hashPassword(dto.newPassword, this.config),
-            user.sessionVersion,
-            manager,
-          );
-        await this.audit.record(
-          {
-            action: recover ? 'auth.password.recover' : 'auth.sms.login',
-            actorId: user.id,
-            targetType: 'user',
-            targetId: user.id,
-          },
-          manager,
-        );
-        return true;
-      }));
-    if (!valid) throw new BadRequestException('验证码错误或已失效');
-    return user;
+    if (!user?.smsRegistered || user.disabledAt)
+      throw new BadRequestException('验证码错误或已失效');
+    const result = await this.db.transaction(async (manager) => {
+      const key = purpose + ':' + user.id + ':' + user.sessionVersion;
+      if (!(await this.consume(manager, dto.phone, key, dto.code))) return null;
+      return complete(manager, user);
+    });
+    if (result === null) throw new BadRequestException('验证码错误或已失效');
+    return result;
   }
 
   sendOldCode(user: User) {

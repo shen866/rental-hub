@@ -56,7 +56,7 @@ export class AuthController {
   @ApiOperation({ summary: '验证码登录' })
   @ApiCreatedResponse({ type: AuthResponseDto })
   async smsLogin(@Body() dto: PhoneCodeDto) {
-    return this.authService.buildAuthResult(await this.sms.verifyAccess(dto));
+    return this.sms.login(dto);
   }
   @Post('recover')
   @Public()
@@ -64,7 +64,7 @@ export class AuthController {
   @ApiOperation({ summary: '通过注册号码找回密码' })
   @ApiCreatedResponse({ type: SuccessResponseDto })
   async recover(@Body() dto: RecoveryDto) {
-    await this.sms.verifyAccess(dto);
+    await this.sms.recover(dto);
     return { success: true };
   }
   @Post('phone/old')

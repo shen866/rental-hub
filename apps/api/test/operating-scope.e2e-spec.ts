@@ -96,6 +96,7 @@ describe('公寓组合与凭证绑定', () => {
     await resolve({ ...all, apartmentIds: [a.id] }, account).expect(403);
     const user = Object.assign(new User(), {
       id: member.userId,
+      loginId: member.loginId,
       sessionVersion: 0,
     });
     const {
@@ -154,6 +155,7 @@ describe('公寓组合与凭证绑定', () => {
     ]);
     const user = Object.assign(new User(), {
       id: owner.userId,
+      loginId: owner.loginId,
       sessionVersion: 0,
     });
     const { scopes } = await app

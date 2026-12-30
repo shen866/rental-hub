@@ -262,8 +262,8 @@ export class ApartmentTeamService {
  JOIN apartment_members m ON m.id=i."inviterMembershipId" JOIN users u ON u.id=m."userId" JOIN users t ON t.id=i."targetUserId"
  WHERE i.id=$1 AND i."targetUserId"=$2 AND i.digest=$3 AND ${pending} AND ${validInviter}
  AND NOT x.suspended AND u."disabledAt" IS NULL AND m."endedAt" IS NULL AND m."disabledAt" IS NULL
- AND t."disabledAt" IS NULL AND t."sessionVersion"=$4 AND EXISTS (SELECT 1 FROM apartment_invitation_roles WHERE "subjectId"=i.id AND "isPrimary") FOR SHARE OF t,u`,
-        [...params, actor.sessionVersion],
+ AND t."disabledAt" IS NULL AND t."sessionVersion"=$4 AND t."loginId"=$5 AND EXISTS (SELECT 1 FROM apartment_invitation_roles WHERE "subjectId"=i.id AND "isPrimary") FOR SHARE OF t,u`,
+        [...params, actor.sessionVersion, actor.loginId],
       );
       if (!valid) throw unavailable();
       const assigned = await manager.query<ApartmentRoleDto[]>(

@@ -1,3 +1,4 @@
+import { DataSource } from 'typeorm';
 import { SmsGatewayService } from '../sms';
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -28,6 +29,7 @@ describe('AuthService', () => {
     findByAccountForAuth: jest.Mock;
     findById: jest.Mock;
     findByIdForAuth: jest.Mock;
+    replaceLogin: jest.Mock;
     updatePassword: jest.Mock;
   };
   let jwtService: { signAsync: jest.Mock };
@@ -37,6 +39,7 @@ describe('AuthService', () => {
       findByAccountForAuth: jest.fn(),
       findById: jest.fn(),
       findByIdForAuth: jest.fn(),
+      replaceLogin: jest.fn(),
       updatePassword: jest.fn(),
     };
     jwtService = { signAsync: jest.fn().mockResolvedValue('token') };
@@ -47,6 +50,12 @@ describe('AuthService', () => {
           useValue: { enabled: () => Promise.resolve(false) },
         },
         AuthService,
+        {
+          provide: DataSource,
+          useValue: {
+            transaction: (run: (manager: object) => unknown) => run({}),
+          },
+        },
         { provide: UsersService, useValue: usersService },
         { provide: JwtService, useValue: jwtService },
         { provide: AuditService, useValue: { record: jest.fn() } },
@@ -71,6 +80,7 @@ describe('AuthService', () => {
       expect(result.accessToken).toBe('token');
       expect(result.user).not.toHaveProperty('passwordHash');
       expect(jwtService.signAsync).toHaveBeenCalledWith({
+        loginId: expect.any(String),
         scope: 'account',
         sub: 'u1',
         sessionVersion: 2,
