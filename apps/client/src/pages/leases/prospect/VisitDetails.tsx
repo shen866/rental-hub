@@ -2,11 +2,10 @@ import { useAccountAccessControllerChoices } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useScope } from '../../../auth/useScope';
-import { OperationError } from '../../../components/business';
+import { OperationError, Notice } from '../../../components/business';
 import {
   ActionGrid,
   ConfirmationDialog,
-  Note,
   Tag,
   useDrawerBusy,
   type Action,
@@ -51,7 +50,7 @@ export function VisitDetails({
     setConfirm(false);
     save.mutate();
   }
-  if (!visit) return <Note>记录已变化，请重新选择。</Note>;
+  if (!visit) return <Notice message="记录已变化，请重新选择。" />;
   const items: Action[] = [];
   if (manage) {
     items.push(

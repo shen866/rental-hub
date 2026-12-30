@@ -1,6 +1,6 @@
 import * as api from '@rental-hub/api-client';
 import { Notice } from '../../components/business';
-import { Button, FieldStack } from '../../components/ui';
+import { Button, FieldStack, LoadingState } from '../../components/ui';
 import type { Can } from './platformShared';
 
 /** 概览和就绪状态按各自权限加载。 */
@@ -25,11 +25,10 @@ export function PlatformOverview({ can }: { can: Can }) {
               {d.fullRooms} · 超额公寓 {d.exceeded} · 超额用户 {d.exceededUsers}
             </small>
           </FieldStack>
+        ) : overview.error ? (
+          <Notice error={overview.error} />
         ) : (
-          <Notice
-            error={overview.error}
-            message={overview.error ? undefined : '正在读取概览…'}
-          />
+          <LoadingState>正在读取概览…</LoadingState>
         ))}
       {can('health') && (
         <Button appearance="soft" onClick={() => void health.refetch()}>

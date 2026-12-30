@@ -2,8 +2,13 @@ import { actionLabel, auditSummary } from './platformLabels';
 import { businessTime } from '../../lib/today';
 import * as api from '@rental-hub/api-client';
 import { useState } from 'react';
-import { Notice } from '../../components/business';
-import { Disclosure, FieldStack, SearchField } from '../../components/ui';
+import { ListEmpty, Notice } from '../../components/business';
+import {
+  Disclosure,
+  FieldStack,
+  SearchField,
+  LoadingState,
+} from '../../components/ui';
 import type { Can } from './platformShared';
 
 /** 仅导出本次查询可见的审计记录。 */
@@ -11,8 +16,10 @@ export function PlatformAudit({ can }: { can: Can }) {
   const q = api.usePlatformControllerLogs();
   const [term, set] = useState('');
   if (!q.data)
-    return (
-      <Notice error={q.error} message={q.error ? undefined : '正在读取日志…'} />
+    return q.error ? (
+      <Notice error={q.error} />
+    ) : (
+      <LoadingState>正在读取日志…</LoadingState>
     );
   const logs = q.data.data.filter((l) =>
     [
@@ -45,7 +52,12 @@ export function PlatformAudit({ can }: { can: Can }) {
           导出日志 · {logs.length} 条
         </a>
       )}
-      {logs.length === 0 && <Notice message="暂无记录" />}
+      {logs.length === 0 && (
+        <ListEmpty
+          message="暂无记录"
+          reset={term.trim() ? () => set('') : undefined}
+        />
+      )}
       {logs.map((l) => (
         <Disclosure
           card

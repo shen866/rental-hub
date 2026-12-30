@@ -1,6 +1,6 @@
 import { billsControllerStatement } from '@rental-hub/api-client';
 import { Notice } from '../../components/business';
-import { Info } from '../../components/ui';
+import { Info, LoadingState } from '../../components/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 import { statuses } from './billStatuses';
@@ -20,12 +20,10 @@ export function InvoiceDetails({
   );
   const b = query.data;
   if (!b)
-    return (
-      <Notice
-        message={query.error ? undefined : '读取账单中…'}
-        error={query.error}
-        retry={() => void query.refetch()}
-      />
+    return query.error ? (
+      <Notice error={query.error} retry={() => void query.refetch()} />
+    ) : (
+      <LoadingState>读取账单中…</LoadingState>
     );
   return (
     <div>

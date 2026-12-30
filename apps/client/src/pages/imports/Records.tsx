@@ -1,6 +1,6 @@
 import * as api from '@rental-hub/api-client';
 import { useSearchParams } from 'react-router-dom';
-import { Notice } from '../../components/business';
+
 import { Button, Disclosure } from '../../components/ui';
 import { OperatingAction } from '../../components/business';
 import { Editor } from './Editor';
@@ -23,9 +23,10 @@ export function Records({ id, b }: { id: string; b: api.BatchReviewDto }) {
     return (
       <Editor id={id} b={b} sheet={current} row={row} done={() => edit()} />
     );
+  const errors = b.errors ?? [];
   return (
     <>
-      {[...(b.errors ?? []), ...(b.warnings ?? [])].map((issue, i) => {
+      {[...errors, ...(b.warnings ?? [])].map((issue, i) => {
         const sheet = api.migrationSheets.find((s) => s.key === issue.sheet);
         const message =
           (sheet?.title ?? '台账') +
@@ -42,7 +43,16 @@ export function Records({ id, b }: { id: string; b: api.BatchReviewDto }) {
             {message}
           </Button>
         ) : (
-          <Notice key={i} message={message} />
+          <p
+            key={i}
+            className={
+              i < errors.length
+                ? 'tw:text-error-fg tw:wrap-anywhere'
+                : 'tw:text-warning-fg tw:wrap-anywhere'
+            }
+          >
+            {message}
+          </p>
         );
       })}
       {editable &&

@@ -8,7 +8,14 @@ import {
   LeaseAmounts,
   Notice,
 } from '../../components/business';
-import { ActionGrid, Flex, Info, ListRow } from '../../components/ui';
+import {
+  ActionGrid,
+  Flex,
+  Info,
+  ListRow,
+  Note,
+  LoadingState,
+} from '../../components/ui';
 import { money } from '../../lib/money';
 import { roomAppearance } from './status';
 import type { WorkspaceRoomDto } from '@rental-hub/api-client';
@@ -24,7 +31,6 @@ export function RoomOverview({
   data,
   go,
   openLease,
-  calendar,
   close,
   openRecords,
 }: RoomNavigation & {
@@ -39,7 +45,7 @@ export function RoomOverview({
     can(room.apartmentId, 'room:manage') && data.profile.data
       ? () => go('editRoom')
       : undefined;
-  const items = roomActions(data, { go, openLease, calendar, openRecords });
+  const items = roomActions(data, { go, openLease, openRecords });
   const { leased, repair, activeVisits, profile, charges } = data;
   const { tone, badge, markers } = roomAppearance(data.day, !!data.visit);
   const rows = [contactRow(data), scheduleRow(data, badge)];
@@ -64,11 +70,10 @@ export function RoomOverview({
                     <Info label="房型">{roomSpec(profile.data)}</Info>
                     <Info label="挂牌月租">{listedRent}</Info>
                   </>
+                ) : profile.error ? (
+                  <Notice error={profile.error} />
                 ) : (
-                  <Notice
-                    message={profile.error ? undefined : '正在读取房间资料…'}
-                    error={profile.error}
-                  />
+                  <LoadingState>正在读取房间资料…</LoadingState>
                 )}
               </div>
             }
@@ -135,9 +140,7 @@ export function RoomOverview({
             onClick={() => go('visitDetails', v)}
           />
         ))}
-      {repair && (
-        <Notice message="维修工单尚未验收，暂不能安排带看、预订或签约。" />
-      )}
+      {repair && <Note>维修工单尚未验收，暂不能安排带看、预订或签约。</Note>}
       <ActionGrid items={items}>
         <DeleteRooms
           trigger="grid"

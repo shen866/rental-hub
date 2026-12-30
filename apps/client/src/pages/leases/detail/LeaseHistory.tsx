@@ -1,6 +1,6 @@
 import { leasesControllerCheckoutCancellations } from '@rental-hub/api-client';
 import { useRead } from '../../../auth/useRead';
-import { OperationError } from '../../../components/business';
+import { Notice } from '../../../components/business';
 import { clsx } from 'clsx';
 import type {
   CheckoutDetailDto,
@@ -173,7 +173,13 @@ export function LeaseHistory({
           <b>{period}</b>
         </div>
       </section>
-      <OperationError error={cancelled.error} />
+      {cancelled.error && (
+        <Notice
+          error={cancelled.error}
+          busy={cancelled.isFetching}
+          retry={() => void cancelled.refetch()}
+        />
+      )}
       {lease.plannedTransferDate && (
         <Note>
           预约换房 · {lease.plannedTransferDate.slice(0, 10)}

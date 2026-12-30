@@ -1,3 +1,4 @@
+import { Empty, LoadingState } from '../../components/ui';
 import { billsControllerHistory } from '@rental-hub/api-client';
 import { businessDay } from '../../lib/today';
 import { useRead } from '../../auth/useRead';
@@ -15,10 +16,10 @@ export function BillHistory({ id, item }: { id: string; item: string }) {
         retry={() => void history.refetch()}
       />
     );
-  if (!history.data) return <Notice message="正在读取变更记录…" />;
+  if (!history.data) return <LoadingState>正在读取变更记录…</LoadingState>;
   return (
     <>
-      {history.data.length === 0 && <p>暂无变更记录</p>}
+      {history.data.length === 0 && <Empty>暂无变更记录</Empty>}
       {history.data.map((a) => (
         <small key={a.id}>
           {businessDay(a.createdAt)} ·{' '}

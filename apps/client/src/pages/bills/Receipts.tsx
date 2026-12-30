@@ -1,7 +1,14 @@
 import { Fragment, useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { ListEmpty, Notice } from '../../components/business';
-import { Button, Card, Drawer, Flex, Grid } from '../../components/ui';
+import {
+  Button,
+  Card,
+  Drawer,
+  Flex,
+  Grid,
+  LoadingState,
+} from '../../components/ui';
 import { monthLabel } from '../../lib/today';
 import { money } from '../../lib/money';
 import { Manual } from '../expenses/Manual';
@@ -136,7 +143,7 @@ export default function Receipts({ today }: { today: string }) {
           ))}
         </Card>
       ) : read.isPending ? (
-        <Notice message="正在读取流水…" />
+        <LoadingState>正在读取流水…</LoadingState>
       ) : read.error ? (
         <Notice error={read.error} retry={() => void read.refetch()} />
       ) : (

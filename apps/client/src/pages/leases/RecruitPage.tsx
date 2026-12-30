@@ -14,6 +14,7 @@ import {
   LoadingState,
   type StepDefinition,
   useSuccess,
+  Empty,
 } from '../../components/ui';
 import CashRecovery from '../bills/CashRecovery';
 import RoomDetails from '../rooms/RoomDetails';
@@ -225,8 +226,10 @@ export default function RecruitPage({
             onClose={task.close}
             onBack={task.back}
           >
-            {!schedule.length ? (
+            {scheduleDenied ? (
               <Notice message={emptySchedule} />
+            ) : !schedule.length ? (
+              <Empty icon={visit ? 'Visit' : 'Book'}>{emptySchedule}</Empty>
             ) : (
               <Card>
                 {schedule.map(({ row, u, person, date, time }) => (
@@ -285,9 +288,6 @@ export default function RecruitPage({
             room={row.room}
             today={today}
             close={back}
-            calendar={() =>
-              void navigate('/rooms?view=calendar&apt=' + row.room.apartmentId)
-            }
           />
         ) : (current.tab === 'directSign' || current.tab === 'bookingSign') &&
           row ? (

@@ -1,7 +1,13 @@
 import * as api from '@rental-hub/api-client';
 import { Notice } from '../../components/business';
 import { useState } from 'react';
-import { Card, Disclosure, FieldStack, TextInput } from '../../components/ui';
+import {
+  Card,
+  Disclosure,
+  FieldStack,
+  TextInput,
+  LoadingState,
+} from '../../components/ui';
 import { read } from '../../lib/read';
 import { SmsForm } from './SmsForm';
 import { Submit } from '../access/Submit';
@@ -12,13 +18,14 @@ export function SmsSettings() {
   const [version, reset] = useState(0);
   const d = q.data?.data;
   if (!d)
-    return (
+    return q.error ? (
       <Notice
         error={q.error}
         busy={q.isFetching}
         retry={() => void q.refetch()}
-        message={q.error ? undefined : '正在读取短信设置…'}
       />
+    ) : (
+      <LoadingState>正在读取短信设置…</LoadingState>
     );
   return (
     <FieldStack>

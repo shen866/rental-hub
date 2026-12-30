@@ -1,5 +1,10 @@
 import { bookingsControllerRemove } from '@rental-hub/api-client';
-import { DeleteRecord } from '../../../components/business';
+import {
+  DeleteRecord,
+  Notice,
+  OperationError,
+  methods,
+} from '../../../components/business';
 import {
   bookingsControllerClose,
   bookingsControllerRefund,
@@ -7,11 +12,10 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useScope } from '../../../auth/useScope';
-import { methods, OperationError } from '../../../components/business';
+
 import {
   ActionGrid,
   ConfirmationDialog,
-  Note,
   Tag,
   useDrawerBusy,
   type Action,
@@ -64,7 +68,7 @@ export function BookingDetails({
     setConfirm(undefined);
     if (!lapse) save.mutate();
   }
-  if (!booking) return <Note>记录已变化，请重新选择。</Note>;
+  if (!booking) return <Notice message="记录已变化，请重新选择。" />;
   const items: Action[] = [];
   if (manage && room.days[0].signing === 'BOOKING_ONLY')
     items.push(

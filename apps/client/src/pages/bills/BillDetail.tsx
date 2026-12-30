@@ -11,6 +11,8 @@ import {
   Button,
   Disclosure,
   Drawer,
+  Empty,
+  LoadingState,
 } from '../../components/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
@@ -60,11 +62,10 @@ export function BillDetail({
 
   const b = bill.data;
   if (!b)
-    return (
-      <Notice
-        message={bill.error ? undefined : '读取费用中…'}
-        error={bill.error}
-      />
+    return bill.error ? (
+      <Notice error={bill.error} />
+    ) : (
+      <LoadingState>读取费用中…</LoadingState>
     );
   const subject = (
     <>
@@ -95,7 +96,7 @@ export function BillDetail({
           />
         </Disclosure>
       ))}
-      {!b.payments.length && <p>暂无收付流水</p>}
+      {!b.payments.length && <Empty>暂无收付流水</Empty>}
     </>
   );
   const tasks: Task[] = [];

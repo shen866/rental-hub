@@ -22,7 +22,7 @@ import { useState } from 'react';
 import { useApartmentLabel } from '../../auth/useApartmentLabel';
 import { useScope } from '../../auth/useScope';
 import { apartmentHeaderClasses } from '../../components/business/styles';
-import { Notice, OperationError } from '../../components/business';
+import { ListEmpty, Notice, OperationError } from '../../components/business';
 import { cardClasses } from '../../components/ui/styles';
 import {
   DrawerFooter,
@@ -40,6 +40,7 @@ import {
   TextInput,
   useConfirmation,
   useSuccess,
+  Empty,
 } from '../../components/ui';
 import Assignment from './Assignment';
 import { MemberRow } from './MemberRow';
@@ -163,7 +164,12 @@ export default function Team({
             value={keyword}
             onChange={search}
           />
-          {!members.length && <Notice message="没有匹配的成员" />}
+          {!members.length && (
+            <ListEmpty
+              message="没有匹配的成员"
+              reset={keyword.trim() ? () => search('') : undefined}
+            />
+          )}
           <Grid>
             {members.map((m) => {
               const id = m.membershipId;
@@ -251,7 +257,7 @@ export default function Team({
       )}
       {tab === 'invitations' &&
         (!data.invitations.length ? (
-          <Notice message="暂无待接受邀请" />
+          <Empty>暂无待接受邀请</Empty>
         ) : (
           data.invitations.map((i) => (
             <Card key={i.id}>

@@ -30,6 +30,7 @@ import {
   TextInput,
   useDrawerBusy,
   useSuccess,
+  Empty,
 } from '../../components/ui';
 import { money } from '../../lib/money';
 import { read } from '../../lib/read';
@@ -402,7 +403,7 @@ export default function Deposits({
         <Flex direction="column" gap="card-gap">
           <Card stack>
             <h3>{context}</h3>
-            {!lease.deposits.length && <p>暂无押金记录</p>}
+            {!lease.deposits.length && <Empty>暂无押金记录</Empty>}
             {lease.deposits.map((d) => (
               <Flex
                 direction="column"

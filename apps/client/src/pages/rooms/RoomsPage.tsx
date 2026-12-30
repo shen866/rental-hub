@@ -7,7 +7,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { Notice, TaskDrawer } from '../../components/business';
 import { ApartmentChoices } from '../../components/business/ApartmentChoices';
-import { Card, LoadingState, useSuccess } from '../../components/ui';
+import { Card, LoadingState, useSuccess, Empty } from '../../components/ui';
 import { adminDrawerClasses } from '../../styles/drawerLayouts';
 import AddRooms from './AddRooms';
 import { ApartmentDetail } from '../apartments/ApartmentDetail';
@@ -151,7 +151,9 @@ export default function RoomsPage() {
         />
       )}
       {loading && <small role="status">正在加载更多房间…</small>}
-      {!loading && !rows.length && mode !== 2 && <Notice message="暂无房间" />}
+      {!loading && !last.partial && !failed && !rows.length && mode !== 2 && (
+        <Empty>暂无房间</Empty>
+      )}
       {task === 'apartment' && (
         <ApartmentDetail
           id={target}
@@ -274,15 +276,6 @@ export default function RoomsPage() {
               params.delete('room');
               void navigate({ search: params.toString() }, { replace: true });
             }
-          }}
-          calendar={() => {
-            if (entry) {
-              void navigate('/rooms?view=calendar&apt=' + room.apartmentId, {
-                replace: true,
-              });
-              return;
-            }
-            changeMode(1, room.apartmentId);
           }}
         />
       )}

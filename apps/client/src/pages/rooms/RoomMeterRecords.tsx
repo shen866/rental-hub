@@ -1,8 +1,8 @@
 import type { WorkspaceRoomDto } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
-import { Notice } from '../../components/business';
-import { Choice, Flex, Pager } from '../../components/ui';
+import { ListEmpty, Notice } from '../../components/business';
+import { Choice, Flex, Pager, LoadingState } from '../../components/ui';
 import { useRead } from '../../auth/useRead';
 import { ReadingMonthCard } from '../meter-readings/ReadingMonthCard';
 import { loadReadingMonths } from '../meter-readings/monthlyReadings';
@@ -39,7 +39,7 @@ export function RoomMeterRecords({
         retry={() => void query.refetch()}
       />
     );
-  if (!query.data) return <Notice message="正在读取抄表记录…" />;
+  if (!query.data) return <LoadingState>正在读取抄表记录…</LoadingState>;
   const filtered = filter
     ? query.data.filter((m) => m.month === filter)
     : query.data;
@@ -73,6 +73,19 @@ export function RoomMeterRecords({
         />
       </div>
       <Flex direction="column" gap="card-gap" className="tw:mt-lg">
+        {!filtered.length && (
+          <ListEmpty
+            message={filter ? '所选月份暂无抄表记录' : '暂无抄表记录'}
+            reset={
+              filter
+                ? () => {
+                    setFilter('');
+                    setPage(1);
+                  }
+                : undefined
+            }
+          />
+        )}
         {months.map((record) => (
           <ReadingMonthCard key={record.month} id={id} record={record} />
         ))}

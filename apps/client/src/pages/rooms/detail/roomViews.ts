@@ -16,7 +16,6 @@ export type RoomNavigation = {
   go: (name: RoomView, visit?: VisitDto) => void;
   openLease: (id: string, panel?: LeasePanel) => void;
   openRecords: (month?: string) => void;
-  calendar: () => void;
 };
 export type RoomTask =
   | { kind: 'view'; view: RoomView; visitId?: string }

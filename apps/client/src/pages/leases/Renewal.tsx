@@ -18,6 +18,7 @@ import {
   TextInput,
   useDrawerBusy,
   useSuccess,
+  LoadingState,
 } from '../../components/ui';
 import { money } from '../../lib/money';
 import { read } from '../../lib/read';
@@ -82,7 +83,7 @@ export default function Renewal({
         retry={() => void preview.refetch()}
       />
     );
-  if (!terms) return <Notice message="正在核对续租条款…" />;
+  if (!terms) return <LoadingState>正在核对续租条款…</LoadingState>;
 
   return (
     <FormStack

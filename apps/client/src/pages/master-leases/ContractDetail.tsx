@@ -13,7 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { useApartmentLabel } from '../../auth/useApartmentLabel';
 import { useScope } from '../../auth/useScope';
 import { apartmentHeaderClasses } from '../../components/business/styles';
-import { OperationError } from '../../components/business';
+import { Notice } from '../../components/business';
 import {
   ActionGrid,
   Drawer,
@@ -67,7 +67,14 @@ export function ContractDetail({
   );
   const d = deposit.data;
   if (query.isPending) return <LoadingState>正在加载合同…</LoadingState>;
-  if (!m) return <OperationError error={query.error} />;
+  if (!m)
+    return (
+      <Notice
+        error={query.error}
+        busy={query.isFetching}
+        retry={() => void query.refetch()}
+      />
+    );
   const tasks: Task[] = [];
   const links: Action[] = [];
   const manage = can(id, 'master_lease:manage');
@@ -104,7 +111,14 @@ export function ContractDetail({
       render: () => (
         <>
           <h3>房东押金 · {money(m.depositAmount)}</h3>
-          <OperationError error={deposit.error} />
+          {deposit.error && (
+            <Notice
+              error={deposit.error}
+              busy={deposit.isFetching}
+              retry={() => void deposit.refetch()}
+            />
+          )}
+          {deposit.isLoading && <LoadingState>正在读取房东押金…</LoadingState>}
           {d && (
             <>
               <p>

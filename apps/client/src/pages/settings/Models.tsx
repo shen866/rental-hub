@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import * as api from '@rental-hub/api-client';
 import { Notice } from '../../components/business';
-import { Disclosure, FieldStack, Card } from '../../components/ui';
+import {
+  Disclosure,
+  FieldStack,
+  Card,
+  LoadingState,
+} from '../../components/ui';
 import { Submit } from '../access/Submit';
 import { ModelForm } from './ModelForm';
 
@@ -11,13 +16,14 @@ export function Models({ can }: { can: (permission: string) => boolean }) {
   const q = api.useImportModelControllerGet();
   const d = q.data?.data;
   if (!d)
-    return (
+    return q.error ? (
       <Notice
         retry={() => void q.refetch()}
         busy={q.isFetching}
         error={q.error}
-        message={q.error ? undefined : '正在读取模型…'}
       />
+    ) : (
+      <LoadingState>正在读取模型…</LoadingState>
     );
   const current = d.models.find((m) => m.isDefault);
   const edit = can('modelEdit');

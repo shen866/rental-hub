@@ -4,7 +4,7 @@ import {
 } from '@rental-hub/api-client';
 import { type ReactNode } from 'react';
 import { Notice } from '../components/business';
-import { Card, TextInput } from '../components/ui';
+import { Card, TextInput, LoadingState } from '../components/ui';
 import { Submit } from '../pages/access/Submit';
 import { read } from '../lib/read';
 
@@ -19,7 +19,7 @@ export default function Setup({ children }: { children: ReactNode }) {
         retry={() => void status.refetch()}
       />
     );
-  if (!status.data) return <Notice message="正在检查系统状态…" />;
+  if (!status.data) return <LoadingState>正在检查系统状态…</LoadingState>;
   if (!status.data.data.setupRequired) return children;
   return (
     <div className="tw:h-dvh tw:overflow-auto tw:max-w-115 tw:mx-auto tw:p-card-pad">

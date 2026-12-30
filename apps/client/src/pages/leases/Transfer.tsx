@@ -9,9 +9,11 @@ import {
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useScope } from '../../auth/useScope';
-import { OperationError } from '../../components/business';
+import { Notice, OperationError } from '../../components/business';
 import {
   Card,
+  LoadingState,
+  Note,
   Button,
   FormStack,
   Info,
@@ -175,14 +177,15 @@ export default function Transfer({
       onSubmit={submit}
       onChangeCapture={targetRoomId ? task.edit : undefined}
     >
+      {rooms.error && (
+        <Notice
+          error={rooms.error}
+          busy={rooms.isFetching}
+          retry={() => void rooms.refetch()}
+        />
+      )}
       <OperationError
-        error={
-          rooms.error ??
-          prepare.error ??
-          plan.error ??
-          quote.error ??
-          confirm.error
-        }
+        error={prepare.error ?? plan.error ?? quote.error ?? confirm.error}
       />
       {!targetRoomId ? (
         <TransferSchedule
@@ -236,13 +239,15 @@ export default function Transfer({
             </Card>
           )}
           {day > today ? (
-            <small>交接日到达后可办理换房。</small>
+            <Note>交接日到达后可办理换房。</Note>
           ) : !target ? (
-            <small>
-              {rooms.isPending
-                ? '正在查询目标房间…'
-                : '目标房间当前不可换入，请重新预约。'}
-            </small>
+            rooms.isPending ? (
+              <LoadingState>正在查询目标房间…</LoadingState>
+            ) : (
+              !rooms.error && (
+                <Notice message="目标房间当前不可换入，请重新预约。" />
+              )
+            )
           ) : (
             <>
               {!review && (

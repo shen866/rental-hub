@@ -9,6 +9,8 @@ import {
   Grid,
   ListRow,
   TextInput,
+  Empty,
+  LoadingState,
 } from '../../components/ui';
 import { businessTime } from '../../lib/today';
 import { useRead } from '../../auth/useRead';
@@ -119,15 +121,18 @@ export function MigrationUpload({
       </Card>
       <h3>迁移记录</h3>
       {!q.data ? (
-        <Notice
-          error={q.error}
-          message={q.error ? undefined : '正在读取记录…'}
-          busy={q.isFetching}
-          retry={() => void q.refetch()}
-        />
+        q.error ? (
+          <Notice
+            error={q.error}
+            busy={q.isFetching}
+            retry={() => void q.refetch()}
+          />
+        ) : (
+          <LoadingState>正在读取记录…</LoadingState>
+        )
       ) : (
         <>
-          {!q.data.total && <small>暂无批次</small>}
+          {!q.data.total && <Empty>暂无批次</Empty>}
           {q.data.items.map((b) => (
             <ListRow
               key={b.id}
