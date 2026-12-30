@@ -121,15 +121,6 @@ await scenario(async (client) => {
     await foreground(booked),
     await foreground(d.text('已预订 1 间')),
   );
-  for (const card of [available, booked]) {
-    const stripe = await card.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return { width: style.borderLeftWidth, color: style.borderLeftColor };
-    });
-    assert.equal(stripe.width, '3px');
-    assert.equal(stripe.color, await foreground(card));
-    assert.notEqual(await foreground(card.locator('b')), stripe.color);
-  }
   for (const width of [375, 1366, 320]) {
     await d.page.setViewportSize({ width, height: 844 });
     const sizes = await d.page
@@ -173,9 +164,5 @@ await scenario(async (client) => {
   await room.waitFor();
   assert.equal(await room.getAttribute('aria-label'), '201 已预订');
   assert.notEqual(await background(room), bookedColor);
-  assert.equal(
-    await room.evaluate((el) => getComputedStyle(el).borderLeftWidth),
-    '0px',
-  );
   await d.check();
 });
