@@ -451,11 +451,10 @@ describe('ExpenseEngineService', () => {
       });
     });
 
-    it('终止结算：允许 TERMINATING 并越过日常 12 期上限完整补账', async () => {
+    it('终止结算：越过日常 12 期上限完整补账', async () => {
       masterLeasesRepo.findOne.mockResolvedValue(
         buildMasterLease({
           status: MasterLeaseStatus.ACTIVE,
-          isTerminating: true,
           startDate: utc('2025-01-01'),
           endDate: utc('2027-12-31'),
           nextBillingDate: utc('2025-01-01'),
@@ -474,11 +473,11 @@ describe('ExpenseEngineService', () => {
       });
     });
 
-    it('日常出账：TERMINATING 仍不出应付且不更新游标', async () => {
+    it('日常出账：已退出合同不出应付且不更新游标', async () => {
       masterLeasesRepo.findOne.mockResolvedValue(
         buildMasterLease({
           status: MasterLeaseStatus.ACTIVE,
-          isTerminating: true,
+          terminatedAt: utc('2025-12-01'),
         }),
       );
 

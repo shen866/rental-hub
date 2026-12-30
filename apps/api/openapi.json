@@ -327,6 +327,39 @@
       }
     },
     "/api/v1/platform/users": {
+      "post": {
+        "operationId": "PlatformController_createUser",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePlatformUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "创建无授权的系统账号",
+        "tags": ["Platform"]
+      },
       "get": {
         "operationId": "PlatformController_users",
         "parameters": [],
@@ -1849,7 +1882,7 @@
             "bearer": []
           }
         ],
-        "summary": "修改自己的姓名",
+        "summary": "修改自己的姓名和联系电话",
         "tags": ["Auth"]
       }
     },
@@ -2037,6 +2070,72 @@
         "tags": ["Setup"]
       }
     },
+    "/api/v1/staff/apartments/{id}/removal": {
+      "get": {
+        "operationId": "ApartmentsController_removal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentImpactDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Apartments"]
+      }
+    },
+    "/api/v1/staff/apartments/{id}/remove-mistake": {
+      "post": {
+        "operationId": "ApartmentsController_removeMistake",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApartmentRemovalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Apartments"]
+      }
+    },
     "/api/v1/staff/apartments/{id}": {
       "get": {
         "operationId": "ApartmentsController_getById",
@@ -2186,7 +2285,7 @@
             }
           }
         },
-        "summary": "批量设置同一公寓的房间目标月租",
+        "summary": "批量设置同一公寓房间的挂牌月租、户型、面积与朝向",
         "tags": ["Apartments"]
       }
     },
@@ -2450,6 +2549,81 @@
           }
         },
         "summary": "房间字典（下拉框/筛选器用，含所属公寓）",
+        "tags": ["Rooms"]
+      }
+    },
+    "/api/v1/staff/rooms/states": {
+      "get": {
+        "operationId": "RoomsController_statesByDay",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "起始上海业务日，默认今天",
+            "schema": {
+              "format": "date",
+              "pattern": "^(?!0000)\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "含结束日，默认与起始日相同，最多 62 天，每页房间数与天数乘积不超过 10000",
+            "schema": {
+              "format": "date",
+              "pattern": "^(?!0000)\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "roomId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomStatePageDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "按房间分页查询当前房态或业务日时间轴",
         "tags": ["Rooms"]
       }
     },
@@ -2848,6 +3022,71 @@
         },
         "summary": "永久删除租客及其下游记录",
         "tags": ["Tenants"]
+      }
+    },
+    "/api/v1/staff/leases/{leaseId}/charges/deposit": {
+      "get": {
+        "operationId": "LeaseChargesController_deposit",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomDepositSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["LeaseCharges"]
+      },
+      "post": {
+        "operationId": "LeaseChargesController_manageDeposit",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomDepositInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "按实际资金方向授权，抵扣也会减少持有押金。",
+        "tags": ["LeaseCharges"]
       }
     },
     "/api/v1/staff/leases/{leaseId}/charges": {
@@ -3373,107 +3612,6 @@
         "tags": ["Bills"]
       }
     },
-    "/api/v1/staff/bills/lease-groups": {
-      "get": {
-        "operationId": "BillsController_leaseGroups",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "页码，从 1 开始",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "description": "每页条数",
-            "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "default": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "overdue",
-            "required": false,
-            "in": "query",
-            "description": "仅看逾期分组（组内只统计逾期账单）",
-            "schema": {
-              "type": "boolean"
-            }
-          },
-          {
-            "name": "keyword",
-            "required": false,
-            "in": "query",
-            "description": "关键词：模糊匹配房间号或租客姓名",
-            "schema": {
-              "maxLength": 50,
-              "type": "string"
-            }
-          },
-          {
-            "name": "apartmentId",
-            "required": false,
-            "in": "query",
-            "description": "按公寓过滤",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "leaseId",
-            "required": false,
-            "in": "query",
-            "description": "按租约过滤",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "excludeSource",
-            "required": false,
-            "in": "query",
-            "description": "排除某来源的账单（如账单收款页排除退租结算单）",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "HISTORY",
-                "INITIAL",
-                "PERIODIC",
-                "SETTLEMENT",
-                "DEPOSIT",
-                "WORK_ORDER",
-                "EXTRA"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaginatedLeaseBillGroupDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "按租约分组的未结费用明细（按房间视图，服务端分页，逾期分组置顶）",
-        "tags": ["Bills"]
-      }
-    },
     "/api/v1/staff/bills/pending-summary": {
       "get": {
         "operationId": "BillsController_pendingSummary",
@@ -3862,6 +4000,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidBillDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -3926,6 +4074,45 @@
           }
         },
         "summary": "核销账单（确认收不回的尾账转 WRITTEN_OFF）",
+        "tags": ["Bills"]
+      }
+    },
+    "/api/v1/staff/bills/{id}/restore": {
+      "post": {
+        "operationId": "BillsController_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteOffBillDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "将尚未追回的核销余额恢复为应收",
         "tags": ["Bills"]
       }
     },
@@ -4360,6 +4547,16 @@
             }
           },
           {
+            "name": "reminderWindow",
+            "required": false,
+            "in": "query",
+            "description": "工作台按本栋配置显示提醒，任务台仍支持提前抄表。",
+            "schema": {
+              "type": "string",
+              "enum": ["apartment"]
+            }
+          },
+          {
             "name": "leaseId",
             "required": false,
             "in": "query",
@@ -4573,6 +4770,25 @@
             }
           },
           {
+            "name": "paymentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "required": false,
+            "in": "query",
+            "description": "按原收款请求号核对交易结果。",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "apartmentId",
             "required": false,
             "in": "query",
@@ -4616,7 +4832,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedPayment"
+                  "$ref": "#/components/schemas/PaginatedPaymentListItemDto"
                 }
               }
             }
@@ -4656,6 +4872,36 @@
       }
     },
     "/api/v1/staff/payments/{id}/refunds": {
+      "get": {
+        "operationId": "PaymentsController_listRefunds",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentRefund"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "按原收款查询退款记录",
+        "tags": ["Payments"]
+      },
       "post": {
         "operationId": "PaymentsController_refund",
         "parameters": [
@@ -4773,6 +5019,14 @@
             }
           },
           {
+            "name": "heldKeys",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -4796,6 +5050,38 @@
         },
         "summary": "收租客押金台账（服务端分页，含流水，可按状态筛选）",
         "tags": ["Deposits"]
+      }
+    },
+    "/api/v1/staff/leases/{id}/checkout-cancellations": {
+      "get": {
+        "operationId": "LeasesController_checkoutCancellations",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CheckoutCancellationDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "查询取消退房预约记录",
+        "tags": ["Leases"]
       }
     },
     "/api/v1/staff/leases/{id}/checkout-plan": {
@@ -4857,6 +5143,157 @@
         "tags": ["Leases"]
       }
     },
+    "/api/v1/staff/visits": {
+      "get": {
+        "operationId": "VisitsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "roomId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedVisitDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "按公寓查询带看与跟进记录",
+        "tags": ["Bookings"]
+      },
+      "post": {
+        "operationId": "VisitsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "登记带看，不保留房间",
+        "tags": ["Bookings"]
+      }
+    },
+    "/api/v1/staff/visits/{id}": {
+      "patch": {
+        "operationId": "VisitsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVisitDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "改约、跟进或结束带看",
+        "tags": ["Bookings"]
+      }
+    },
+    "/api/v1/staff/bookings/{id}/history": {
+      "get": {
+        "operationId": "BookingsController_history",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookingEventDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Bookings"]
+      }
+    },
     "/api/v1/staff/bookings": {
       "get": {
         "operationId": "BookingsController_list",
@@ -4882,6 +5319,25 @@
               "maximum": 1000,
               "default": 20,
               "type": "number"
+            }
+          },
+          {
+            "name": "bookingId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "required": false,
+            "in": "query",
+            "description": "在当前公寓核对原定金请求。",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           },
           {
@@ -4946,9 +5402,38 @@
         "tags": ["Bookings"]
       }
     },
-    "/api/v1/staff/bookings/{id}/close": {
+    "/api/v1/staff/bookings/reserve": {
+      "post": {
+        "operationId": "BookingsController_reserve",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReserveRoomDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Booking"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Bookings"]
+      }
+    },
+    "/api/v1/staff/bookings/{id}": {
       "patch": {
-        "operationId": "BookingsController_close",
+        "operationId": "BookingsController_change",
         "parameters": [
           {
             "name": "id",
@@ -4959,6 +5444,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeBookingDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -4972,9 +5467,7 @@
           }
         },
         "tags": ["Bookings"]
-      }
-    },
-    "/api/v1/staff/bookings/{id}": {
+      },
       "delete": {
         "operationId": "BookingsController_remove",
         "parameters": [
@@ -5006,6 +5499,507 @@
         "tags": ["Bookings"]
       }
     },
+    "/api/v1/staff/bookings/{id}/refund": {
+      "patch": {
+        "operationId": "BookingsController_refund",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundBookingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "确认原路全额退还已收定金并释放预订",
+        "tags": ["Bookings"]
+      }
+    },
+    "/api/v1/staff/bookings/{id}/close": {
+      "patch": {
+        "operationId": "BookingsController_close",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Bookings"]
+      }
+    },
+    "/api/v1/staff/auth/apartment-groups": {
+      "get": {
+        "operationId": "ApartmentGroupsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApartmentGroupDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "本人组合及当前可见公寓，全部公寓由账号公寓列表提供",
+        "tags": ["ApartmentGroups"]
+      },
+      "post": {
+        "operationId": "ApartmentGroupsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApartmentGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentGroupDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "创建自定义公寓组合",
+        "tags": ["ApartmentGroups"]
+      }
+    },
+    "/api/v1/staff/auth/apartment-groups/order": {
+      "put": {
+        "operationId": "ApartmentGroupsController_reorder",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderApartmentGroupsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApartmentGroupDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "按当前版本重排全部自定义组合",
+        "tags": ["ApartmentGroups"]
+      }
+    },
+    "/api/v1/staff/auth/apartment-groups/{id}": {
+      "get": {
+        "operationId": "ApartmentGroupsController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentGroupDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "查看自定义组合",
+        "tags": ["ApartmentGroups"]
+      },
+      "patch": {
+        "operationId": "ApartmentGroupsController_rename",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameApartmentGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentGroupDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "重命名自定义组合",
+        "tags": ["ApartmentGroups"]
+      },
+      "delete": {
+        "operationId": "ApartmentGroupsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除自定义组合，保留公寓及其业务记录",
+        "tags": ["ApartmentGroups"]
+      }
+    },
+    "/api/v1/staff/auth/apartment-groups/{id}/items": {
+      "put": {
+        "operationId": "ApartmentGroupsController_replace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceGroupItemsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentGroupDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "按顺序替换组合内当前可见的公寓",
+        "tags": ["ApartmentGroups"]
+      }
+    },
+    "/api/v1/staff/auth/operating-scope/resolve": {
+      "post": {
+        "operationId": "OperatingScopeController_resolve",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveOperatingScopeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingScopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "按业务权限查询当前公寓组合中可用的公寓",
+        "tags": ["OperatingScope"]
+      }
+    },
+    "/api/v1/staff/auth/workspace/summary": {
+      "post": {
+        "operationId": "WorkspaceController_summary",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceSummaryQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "跨公寓工作台摘要及分栋指标",
+        "tags": ["Workspace"]
+      }
+    },
+    "/api/v1/staff/auth/workspace/rooms": {
+      "post": {
+        "operationId": "WorkspaceController_rooms",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceRoomsQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceRoomsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "跨公寓今日房态，按公寓、楼层和房号排列",
+        "tags": ["Workspace"]
+      }
+    },
+    "/api/v1/staff/auth/workspace/leases": {
+      "post": {
+        "operationId": "WorkspaceController_leases",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceLeasesQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceLeasesDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "跨公寓租约，按起租日倒序",
+        "tags": ["Workspace"]
+      }
+    },
+    "/api/v1/staff/auth/workspace/statements": {
+      "post": {
+        "operationId": "WorkspaceController_statements",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceStatementsQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceStatementsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "跨公寓整单账单，按应收日升序",
+        "tags": ["Workspace"]
+      }
+    },
     "/api/v1/staff/leases": {
       "get": {
         "operationId": "LeasesController_list",
@@ -5031,6 +6025,16 @@
               "maximum": 1000,
               "default": 20,
               "type": "number"
+            }
+          },
+          {
+            "name": "includeHistory",
+            "required": false,
+            "in": "query",
+            "description": "仅办理记录入口批量读取本页合同的入住及变更时间。",
+            "schema": {
+              "type": "string",
+              "enum": ["true"]
             }
           },
           {
@@ -5157,6 +6161,36 @@
           }
         },
         "summary": "录入已签租客合同并生成账单",
+        "tags": ["Leases"]
+      }
+    },
+    "/api/v1/staff/leases/initial-rent": {
+      "post": {
+        "operationId": "LeasesController_initialRent",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLeaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitialRentDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "预览新签首期房租、附加费、押金和定金抵扣",
         "tags": ["Leases"]
       }
     },
@@ -5488,12 +6522,51 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidLeaseDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "作废成功"
           }
         },
         "summary": "作废草稿或待首款租约",
+        "tags": ["Leases"]
+      }
+    },
+    "/api/v1/staff/leases/{id}/renew/preview": {
+      "get": {
+        "operationId": "LeasesController_previewRenewal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenewalPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "核对续租月租、可续日期与待取消的退房预约",
         "tags": ["Leases"]
       }
     },
@@ -5671,6 +6744,75 @@
         "tags": ["Leases"]
       }
     },
+    "/api/v1/staff/leases/{id}/move-in": {
+      "get": {
+        "operationId": "MoveInController_list",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MoveInDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "查询入住交接记录",
+        "tags": ["Leases"]
+      },
+      "post": {
+        "operationId": "MoveInController_record",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveInInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveInDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "确认入住交接",
+        "tags": ["Leases"]
+      }
+    },
     "/api/v1/staff/leases/{leaseId}/contracts": {
       "get": {
         "operationId": "LeaseContractsController_list",
@@ -5702,7 +6844,7 @@
             "description": "租约不存在"
           }
         },
-        "summary": "租约合同照片列表（不含文件内容）",
+        "summary": "租约合同影像列表（不含文件内容）",
         "tags": ["Leases"]
       },
       "post": {
@@ -5738,7 +6880,7 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "合同照片（jpg / png / webp，不超过 10MB）"
+                    "description": "合同影像（jpg / png / webp / pdf，不超过 10MB）"
                   }
                 }
               }
@@ -5763,7 +6905,7 @@
             "description": "租约不存在"
           }
         },
-        "summary": "上传租约合同照片（租客侧/房东侧，jpg/png/webp，≤10MB）",
+        "summary": "上传租约合同影像（租客侧/房东侧，jpg/png/webp/pdf，≤10MB）",
         "tags": ["Leases"]
       }
     },
@@ -5793,10 +6935,10 @@
             "description": ""
           },
           "404": {
-            "description": "合同照片不存在"
+            "description": "合同影像不存在"
           }
         },
-        "summary": "预览/下载合同照片原图",
+        "summary": "预览/下载合同影像原图",
         "tags": ["Leases"]
       }
     },
@@ -5826,10 +6968,10 @@
             "description": "删除成功（无返回体）"
           },
           "404": {
-            "description": "合同照片不存在"
+            "description": "合同影像不存在"
           }
         },
-        "summary": "删除合同照片",
+        "summary": "删除合同影像",
         "tags": ["Leases"]
       }
     },
@@ -5845,7 +6987,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ListOptionDto"
+                    "$ref": "#/components/schemas/FeeOptionDto"
                   }
                 }
               }
@@ -5874,7 +7016,29 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOptionDto"
+                  "$ref": "#/components/schemas/FeeOptionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["FeeTypes"]
+      }
+    },
+    "/api/v1/staff/fee-types/management": {
+      "get": {
+        "operationId": "FeeTypesController_management",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FeeOptionDto"
+                  }
                 }
               }
             }
@@ -5912,7 +7076,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOptionDto"
+                  "$ref": "#/components/schemas/FeeOptionDto"
                 }
               }
             }
@@ -6103,6 +7267,35 @@
         "tags": ["Checkouts"]
       }
     },
+    "/api/v1/staff/leases/{id}/transfer/prepare": {
+      "post": {
+        "operationId": "LeasesController_prepareTransfer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferHandoverDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "补齐原房账单并核对押金和表计",
+        "tags": ["Leases"]
+      }
+    },
     "/api/v1/staff/leases/{id}/transfer/utility-context": {
       "get": {
         "operationId": "LeaseTerminationController_transferUtilityContext",
@@ -6137,6 +7330,35 @@
           }
         },
         "summary": "查询换房时原房水电试算依据",
+        "tags": ["Leases"]
+      }
+    },
+    "/api/v1/staff/leases/{id}/checkout-plan/balance": {
+      "get": {
+        "operationId": "LeasesController_checkoutBalance",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutMeterBalanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "查看退房前待收、持有押金和钥匙数量",
         "tags": ["Leases"]
       }
     },
@@ -6207,7 +7429,7 @@
             }
           }
         },
-        "summary": "按验收与当前账单试算现场结算净额",
+        "summary": "按退房日补账并合并试算原待收和交接费用，试算不落账",
         "tags": ["Leases"]
       }
     },
@@ -6867,6 +8089,34 @@
         "tags": ["MasterLeases"]
       }
     },
+    "/api/v1/staff/master-leases/{id}/exit/preview": {
+      "get": {
+        "operationId": "MasterLeasesController_previewExit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExitImpactDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["MasterLeases"]
+      }
+    },
     "/api/v1/staff/master-leases/{id}/exit": {
       "post": {
         "operationId": "MasterLeasesController_exit",
@@ -6984,6 +8234,131 @@
         "tags": ["LandlordDeposits"]
       }
     },
+    "/api/v1/staff/utility-meters/current": {
+      "get": {
+        "operationId": "UtilityMeterController_current",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Expenses"]
+      }
+    },
+    "/api/v1/staff/utility-meters/{id}": {
+      "get": {
+        "operationId": "UtilityMeterController_overview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UtilityMeterDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Expenses"]
+      },
+      "post": {
+        "operationId": "UtilityMeterController_record",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UtilityReadingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Expenses"]
+      }
+    },
+    "/api/v1/staff/utility-meters/{id}/confirm": {
+      "post": {
+        "operationId": "UtilityMeterController_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UtilityBillDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                }
+              }
+            }
+          }
+        },
+        "summary": "与读数更正共用合同锁，拒绝按旧快照制单。",
+        "tags": ["Expenses"]
+      }
+    },
     "/api/v1/staff/expenses": {
       "get": {
         "operationId": "ExpensesController_list",
@@ -7094,6 +8469,64 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Expense"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Expenses"]
+      }
+    },
+    "/api/v1/staff/expenses/manual/with-voucher": {
+      "post": {
+        "operationId": "ExpensesController_withVoucher",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/VoucherExpenseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Expenses"]
+      }
+    },
+    "/api/v1/staff/expenses/{id}/voucher": {
+      "get": {
+        "operationId": "ExpensesController_voucher",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -7521,6 +8954,24 @@
             }
           },
           {
+            "name": "disbursementId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "apartmentId",
             "required": false,
             "in": "query",
@@ -7617,6 +9068,161 @@
         },
         "summary": "付款流水冲正（整笔红冲负向流水，原流水留痕并重算应付状态）",
         "tags": ["Disbursements"]
+      }
+    },
+    "/api/v1/staff/ledger/flows": {
+      "get": {
+        "operationId": "LedgerController_flows",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-\\d\\d-\\d\\d$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-\\d\\d-\\d\\d$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["收入", "支出"]
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 30,
+              "type": "string"
+            }
+          },
+          {
+            "name": "method",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 30,
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Ledger"]
+      }
+    },
+    "/api/v1/staff/ledger/journal": {
+      "get": {
+        "operationId": "LedgerController_journal",
+        "parameters": [
+          {
+            "name": "period",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyJournalDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "本月经营对账和授权单据来源",
+        "tags": ["Ledger"]
+      }
+    },
+    "/api/v1/staff/ledger/journal/export": {
+      "get": {
+        "operationId": "LedgerController_exportJournal",
+        "parameters": [
+          {
+            "name": "period",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyJournalDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "重新校验导出权限并获取当月对账快照",
+        "tags": ["Ledger"]
       }
     },
     "/api/v1/staff/ledger/overview": {
@@ -9823,6 +11429,13 @@
       "InvitationDto": {
         "type": "object",
         "properties": {
+          "permissions": {
+            "description": "受邀岗位当前可授予的权限并集，不包含单独委派的成员管理权。",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "id": {
             "type": "string"
           },
@@ -9846,7 +11459,15 @@
             "type": "string"
           }
         },
-        "required": ["id", "name", "address", "roles", "expiresAt", "inviter"]
+        "required": [
+          "permissions",
+          "id",
+          "name",
+          "address",
+          "roles",
+          "expiresAt",
+          "inviter"
+        ]
       },
       "AcceptInvitationDto": {
         "type": "object",
@@ -9861,6 +11482,39 @@
           }
         },
         "required": ["invitationId", "token"]
+      },
+      "CreatePlatformUserDto": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_.-]{2,49}$"
+          },
+          "username": {
+            "type": "string",
+            "maxLength": 50,
+            "pattern": "\\S"
+          },
+          "password": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["account", "username", "password", "reason"]
+      },
+      "SuccessResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "操作是否成功"
+          }
+        },
+        "required": ["success"]
       },
       "PhoneAppealDto": {
         "type": "object",
@@ -9895,16 +11549,6 @@
         },
         "required": ["enabled", "reason"]
       },
-      "SuccessResponseDto": {
-        "type": "object",
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "description": "操作是否成功"
-          }
-        },
-        "required": ["success"]
-      },
       "SystemOverviewDto": {
         "type": "object",
         "properties": {
@@ -9918,6 +11562,9 @@
             "type": "number"
           },
           "fullUsers": {
+            "type": "number"
+          },
+          "exceededUsers": {
             "type": "number"
           },
           "fullMembers": {
@@ -9935,6 +11582,7 @@
           "apartments",
           "rooms",
           "fullUsers",
+          "exceededUsers",
           "fullMembers",
           "fullRooms",
           "exceeded"
@@ -9964,6 +11612,9 @@
       "SystemRoleDto": {
         "type": "object",
         "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -9983,7 +11634,14 @@
             "type": "number"
           }
         },
-        "required": ["id", "name", "description", "permissions", "assigned"]
+        "required": [
+          "enabled",
+          "id",
+          "name",
+          "description",
+          "permissions",
+          "assigned"
+        ]
       },
       "SystemRolesDto": {
         "type": "object",
@@ -10006,6 +11664,9 @@
       "SaveSystemRoleDto": {
         "type": "object",
         "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -10787,6 +12448,12 @@
       "UpdateProfileDto": {
         "type": "object",
         "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^1[3-9]\\d{9}$",
+            "description": "仅用于联系，留空可清除，不改变已验证账号"
+          },
           "username": {
             "type": "string",
             "maxLength": 100,
@@ -10998,6 +12665,89 @@
         },
         "required": ["userId"]
       },
+      "ApartmentImpactDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "rooms": {
+            "type": "number"
+          },
+          "contracts": {
+            "type": "number"
+          },
+          "occupied": {
+            "type": "number"
+          },
+          "leases": {
+            "type": "number"
+          },
+          "bookings": {
+            "type": "number"
+          },
+          "bills": {
+            "type": "number"
+          },
+          "payments": {
+            "type": "number"
+          },
+          "deposits": {
+            "type": "number"
+          },
+          "exits": {
+            "type": "number"
+          },
+          "orders": {
+            "type": "number"
+          },
+          "readings": {
+            "type": "number"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "rooms",
+          "contracts",
+          "occupied",
+          "leases",
+          "bookings",
+          "bills",
+          "payments",
+          "deposits",
+          "exits",
+          "orders",
+          "readings",
+          "token"
+        ]
+      },
+      "ApartmentRemovalDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "acknowledged": {
+            "type": "boolean"
+          },
+          "token": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": ["name", "acknowledged", "token"]
+      },
       "Apartment": {
         "type": "object",
         "properties": {
@@ -11122,6 +12872,15 @@
           },
           "livingRoomCount": {
             "type": "integer",
+            "nullable": true
+          },
+          "layout": {
+            "type": "string",
+            "nullable": true,
+            "description": "挂牌户型，未设置时按已有室厅卫数量展示。"
+          },
+          "direction": {
+            "type": "string",
             "nullable": true
           },
           "id": {
@@ -11281,13 +13040,28 @@
             "type": "string",
             "format": "uuid"
           },
+          "layout": {
+            "type": "string",
+            "maxLength": 32,
+            "pattern": "\\S"
+          },
+          "direction": {
+            "type": "string",
+            "maxLength": 16,
+            "pattern": "\\S"
+          },
+          "area": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 99999999
+          },
           "targetRent": {
             "type": "number",
             "minimum": 0,
             "maximum": 9999999999.99
           }
         },
-        "required": ["id", "targetRent"]
+        "required": ["id"]
       },
       "RoomRentsDto": {
         "type": "object",
@@ -11295,7 +13069,7 @@
           "rooms": {
             "minItems": 1,
             "uniqueItems": true,
-            "maxItems": 100,
+            "maxItems": 1000,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RoomRentDto"
@@ -11458,6 +13232,141 @@
         },
         "required": ["items", "total"]
       },
+      "RoomDayDto": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "source": {
+            "enum": ["HISTORY", "CURRENT", "PROJECTED", "MISSING"],
+            "type": "string",
+            "description": "历史日终、当前快照、依据当前事实推演、缺少历史"
+          },
+          "operation": {
+            "enum": ["PREPARING", "OPERATING", "CLOSED", "UNKNOWN"],
+            "type": "string"
+          },
+          "occupancy": {
+            "enum": ["VACANT", "OCCUPIED", "UNKNOWN"],
+            "type": "string"
+          },
+          "fulfillment": {
+            "enum": ["NONE", "PENDING_MOVE_IN", "ONGOING", "UNKNOWN"],
+            "type": "string"
+          },
+          "booking": {
+            "enum": ["NONE", "RESERVED", "UNKNOWN"],
+            "type": "string"
+          },
+          "plan": {
+            "enum": [
+              "NONE",
+              "CHECKOUT",
+              "TRANSFER_OUT",
+              "TRANSFER_IN",
+              "HANDOVER",
+              "UNKNOWN"
+            ],
+            "type": "string",
+            "description": "预约不解除占用。HANDOVER 表示已办理、待实际交接"
+          },
+          "maintenance": {
+            "enum": ["NONE", "BLOCKING", "UNKNOWN"],
+            "type": "string",
+            "description": "仅标记影响出租的工单"
+          },
+          "signing": {
+            "enum": ["DIRECT", "BOOKING_ONLY", "BLOCKED", "UNKNOWN"],
+            "type": "string",
+            "description": "当日房态资格。实际办理仍校验租期、权限和锁内最新状态"
+          },
+          "expiry": {
+            "enum": ["OPEN_ENDED", "NORMAL", "EXPIRING", "EXPIRED"],
+            "type": "string",
+            "description": "租约查看权限可见，到期日含当天，30 天内为近期到期"
+          },
+          "contractStatus": {
+            "enum": ["ACTIVE", "EXPIRED"],
+            "type": "string",
+            "description": "占房合同当前登记状态，与日期推演的到期提示独立"
+          },
+          "leaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "planDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "仅允许从此预订转签"
+          }
+        },
+        "required": [
+          "day",
+          "source",
+          "operation",
+          "occupancy",
+          "fulfillment",
+          "booking",
+          "plan",
+          "maintenance",
+          "signing"
+        ]
+      },
+      "RoomTimelineDto": {
+        "type": "object",
+        "properties": {
+          "floor": {
+            "type": "number",
+            "nullable": true
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoomDayDto"
+            }
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "roomId": {
+            "type": "string"
+          },
+          "roomNo": {
+            "type": "string"
+          }
+        },
+        "required": ["floor", "days", "apartmentId", "roomId", "roomNo"]
+      },
+      "RoomStatePageDto": {
+        "type": "object",
+        "properties": {
+          "businessDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "total": {
+            "type": "number",
+            "description": "总房间数，按房间分页"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoomTimelineDto"
+            }
+          }
+        },
+        "required": ["businessDay", "total", "items"]
+      },
       "RemoveRoomsDto": {
         "type": "object",
         "properties": {
@@ -11494,6 +13403,18 @@
             "nullable": true,
             "minimum": 0,
             "maximum": 2147483647
+          },
+          "layout": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32,
+            "pattern": "\\S"
+          },
+          "direction": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 16,
+            "pattern": "\\S"
           },
           "area": {
             "type": "number",
@@ -11738,6 +13659,68 @@
           }
         }
       },
+      "RoomDepositSummaryDto": {
+        "type": "object",
+        "properties": {
+          "balance": {
+            "type": "number"
+          },
+          "depositDueAmount": {
+            "type": "number"
+          },
+          "unpaidAmount": {
+            "type": "number"
+          },
+          "totalDueAmount": {
+            "type": "number"
+          },
+          "monthlyRent": {
+            "type": "number"
+          }
+        },
+        "required": ["totalDueAmount", "monthlyRent"]
+      },
+      "RoomDepositInputDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["CHARGE", "REFUND", "DEDUCT"]
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 99999999.99
+          },
+          "expectedBalance": {
+            "type": "number",
+            "minimum": 0
+          },
+          "expectedDueAmount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "method": {
+            "type": "string",
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "requestId",
+          "type",
+          "amount",
+          "expectedBalance",
+          "expectedDueAmount"
+        ]
+      },
       "LeaseCharge": {
         "type": "object",
         "properties": {
@@ -11912,6 +13895,10 @@
       "CreateIncidentalFeeDto": {
         "type": "object",
         "properties": {
+          "deferred": {
+            "type": "boolean",
+            "description": "只出待收账单，不产生现金。"
+          },
           "method": {
             "type": "string",
             "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
@@ -11937,7 +13924,7 @@
             "maxLength": 500
           }
         },
-        "required": ["method", "requestId", "name", "amount", "date"]
+        "required": ["requestId", "name", "amount", "date"]
       },
       "ImportHandoverStateDto": {
         "type": "object",
@@ -12220,6 +14207,20 @@
             "type": "string",
             "description": "展示名称，如「管理费」「宽带费」"
           },
+          "defaultPrice": {
+            "type": "number",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string"
+          },
+          "cycle": {
+            "type": "string",
+            "enum": ["MONTHLY", "ONCE"]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -12234,7 +14235,16 @@
             "nullable": true
           }
         },
-        "required": ["id", "name", "createdAt", "updatedAt"]
+        "required": [
+          "id",
+          "name",
+          "defaultPrice",
+          "unit",
+          "cycle",
+          "enabled",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "LeaseFee": {
         "type": "object",
@@ -13339,110 +15349,6 @@
         },
         "required": ["all", "overdue", "unpaid", "unverified", "paid"]
       },
-      "CollectibleStatementDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "ref": {
-            "type": "string"
-          },
-          "amount": {
-            "type": "number"
-          }
-        },
-        "required": ["id", "ref", "amount"]
-      },
-      "LeaseBillGroupDto": {
-        "type": "object",
-        "properties": {
-          "leaseId": {
-            "type": "string",
-            "description": "租约 id"
-          },
-          "roomNo": {
-            "type": "string",
-            "description": "房间号"
-          },
-          "apartmentName": {
-            "type": "string",
-            "description": "公寓名"
-          },
-          "tenantName": {
-            "type": "string",
-            "nullable": true,
-            "description": "租客姓名"
-          },
-          "unsettled": {
-            "description": "组内全部未结账单（含待抄表；overdue=true 时仅逾期账单），按账期从旧到新",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Bill"
-            }
-          },
-          "collectibleStatements": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CollectibleStatementDto"
-            }
-          },
-          "pendingCount": {
-            "type": "number",
-            "description": "待抄表（PENDING）账单数，本次收款不参与"
-          },
-          "totalRemaining": {
-            "type": "number",
-            "description": "全部未结合计待收"
-          },
-          "collectibleRemaining": {
-            "type": "number",
-            "description": "本次可收合计（排除待抄表）"
-          },
-          "hasOverdue": {
-            "type": "boolean",
-            "description": "组内是否含逾期账单"
-          },
-          "maxOverdueDays": {
-            "type": "number",
-            "description": "组内最大逾期天数"
-          },
-          "earliestDueDate": {
-            "type": "string",
-            "nullable": true,
-            "description": "组内最早截止日"
-          }
-        },
-        "required": [
-          "leaseId",
-          "roomNo",
-          "apartmentName",
-          "tenantName",
-          "unsettled",
-          "collectibleStatements",
-          "pendingCount",
-          "totalRemaining",
-          "collectibleRemaining",
-          "hasOverdue",
-          "maxOverdueDays",
-          "earliestDueDate"
-        ]
-      },
-      "PaginatedLeaseBillGroupDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LeaseBillGroupDto"
-            }
-          },
-          "total": {
-            "type": "number"
-          }
-        },
-        "required": ["items", "total"]
-      },
       "PendingSummaryDto": {
         "type": "object",
         "properties": {
@@ -13623,6 +15529,11 @@
       "BillStatementDto": {
         "type": "object",
         "properties": {
+          "dueDate": {
+            "type": "string",
+            "format": "date",
+            "description": "交租日，按业务日历返回，不做时区转换"
+          },
           "id": {
             "type": "string"
           },
@@ -13636,10 +15547,6 @@
             "type": "string"
           },
           "issuedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "dueDate": {
             "format": "date-time",
             "type": "string"
           },
@@ -13669,12 +15576,12 @@
           }
         },
         "required": [
+          "dueDate",
           "id",
           "ref",
           "leaseId",
           "billingMonth",
           "issuedAt",
-          "dueDate",
           "refundAmount",
           "offsetAmount",
           "totalAmount",
@@ -14305,6 +16212,18 @@
           "createdAt"
         ]
       },
+      "VoidBillDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "作废原因，随费用变更记录保存。",
+            "maxLength": 500,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["reason"]
+      },
       "VoidBillResponseDto": {
         "type": "object",
         "properties": {
@@ -14591,16 +16510,26 @@
       "UtilityReadingDto": {
         "type": "object",
         "properties": {
-          "previousReading": {
-            "type": "number",
-            "minimum": 0
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
-          "currentReading": {
-            "type": "number",
-            "minimum": 0
+          "water": {
+            "$ref": "#/components/schemas/DialDto"
+          },
+          "power": {
+            "$ref": "#/components/schemas/DialDto"
+          },
+          "previousId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
           }
         },
-        "required": ["currentReading"]
+        "required": ["day", "water", "power"]
       },
       "RecordRefundDto": {
         "type": "object",
@@ -14983,6 +16912,9 @@
             "nullable": true,
             "description": "有记录的初始表盘读数，未知时为空。"
           },
+          "initialDate": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -15325,31 +17257,6 @@
         },
         "required": ["requestId", "amount", "method"]
       },
-      "PaginatedPayment": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Payment"
-            }
-          },
-          "total": {
-            "type": "number"
-          }
-        },
-        "required": ["items", "total"]
-      },
-      "PaymentSummaryDto": {
-        "type": "object",
-        "properties": {
-          "amount": {
-            "type": "number",
-            "description": "上海业务月的经营净实收，计入当月收款、冲正和退款中的非押金部分。"
-          }
-        },
-        "required": ["amount"]
-      },
       "PaymentRefund": {
         "type": "object",
         "properties": {
@@ -15369,8 +17276,8 @@
             "type": "number"
           },
           "method": {
-            "type": "string",
-            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
+            "type": "string"
           },
           "refundedAt": {
             "format": "date-time",
@@ -15404,6 +17311,154 @@
           "createdAt"
         ]
       },
+      "PaymentListItemDto": {
+        "type": "object",
+        "properties": {
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentRefund"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "billId": {
+            "type": "string",
+            "nullable": true,
+            "description": "首个核销账单，仅作展示兼容；完整多对多关系见 allocations。"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string",
+            "nullable": true
+          },
+          "transactionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "第三方支付交易号，全局唯一；重复回调直接返回本笔处理结果。"
+          },
+          "refundId": {
+            "type": "string",
+            "nullable": true
+          },
+          "recordedById": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "description": "本笔实际收到的全部金额，不随核销或退款改写。"
+          },
+          "discountAmount": {
+            "type": "number"
+          },
+          "unallocatedAmount": {
+            "type": "number",
+            "description": "尚未核销的实收余额；多付部分保留在这里，不增加账单已收。"
+          },
+          "method": {
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
+            "type": "string"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "reversalOfId": {
+            "type": "string",
+            "nullable": true
+          },
+          "reversedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "reversedById": {
+            "type": "string",
+            "nullable": true
+          },
+          "bill": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Bill"
+              }
+            ]
+          },
+          "lease": {
+            "$ref": "#/components/schemas/Lease"
+          },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentAllocation"
+            }
+          },
+          "reversalOf": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Payment"
+              }
+            ]
+          },
+          "recordedBy": {
+            "$ref": "#/components/schemas/User"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "refunds",
+          "id",
+          "leaseId",
+          "recordedById",
+          "amount",
+          "discountAmount",
+          "unallocatedAmount",
+          "method",
+          "paidAt",
+          "lease",
+          "allocations",
+          "recordedBy",
+          "createdAt"
+        ]
+      },
+      "PaginatedPaymentListItemDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentListItemDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
+      },
+      "PaymentSummaryDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "上海业务月的经营净实收，计入当月收款、冲正和退款中的非押金部分。"
+          }
+        },
+        "required": ["amount"]
+      },
       "ReversePaymentDto": {
         "type": "object",
         "properties": {
@@ -15428,6 +17483,181 @@
           }
         },
         "required": ["items", "total"]
+      },
+      "CheckoutCancellationDto": {
+        "type": "object",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "terminateDate": {
+            "type": "string"
+          }
+        },
+        "required": ["createdAt", "terminateDate"]
+      },
+      "VisitDto": {
+        "type": "object",
+        "properties": {
+          "closedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "roomNo": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^1\\d{10}$"
+          },
+          "startsAt": {
+            "type": "string",
+            "description": "按上海时间选择的带看时刻，精确到分钟。",
+            "pattern": "T\\d\\d:\\d\\d:00(?:\\.000)?Z$"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "closedAt",
+          "id",
+          "roomNo",
+          "version",
+          "roomId",
+          "contactName",
+          "phone",
+          "startsAt",
+          "note"
+        ]
+      },
+      "PaginatedVisitDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VisitDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
+      },
+      "VisitInputDto": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^1\\d{10}$"
+          },
+          "startsAt": {
+            "type": "string",
+            "description": "按上海时间选择的带看时刻，精确到分钟。",
+            "pattern": "T\\d\\d:\\d\\d:00(?:\\.000)?Z$"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": ["roomId", "contactName", "phone", "startsAt", "note"]
+      },
+      "UpdateVisitDto": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^1\\d{10}$"
+          },
+          "startsAt": {
+            "type": "string",
+            "description": "按上海时间选择的带看时刻，精确到分钟。",
+            "pattern": "T\\d\\d:\\d\\d:00(?:\\.000)?Z$"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "version": {
+            "type": "number",
+            "minimum": 1
+          },
+          "closed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "roomId",
+          "contactName",
+          "phone",
+          "startsAt",
+          "note",
+          "version",
+          "closed"
+        ]
+      },
+      "BookingEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "previous": {
+            "type": "string"
+          },
+          "checkInDate": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "createdAt", "action"]
       },
       "Booking": {
         "type": "object",
@@ -15486,8 +17716,23 @@
             "nullable": true,
             "description": "定金签约后对应的唯一租约收款流水。"
           },
+          "refundedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
           "id": {
             "type": "string"
+          },
+          "withoutDeposit": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "number"
+          },
+          "refundedById": {
+            "type": "string",
+            "nullable": true
           },
           "createdAt": {
             "format": "date-time",
@@ -15508,6 +17753,7 @@
           "recordedById",
           "paymentId",
           "id",
+          "revision",
           "createdAt"
         ]
       },
@@ -15529,6 +17775,11 @@
       "CreateBookingDto": {
         "type": "object",
         "properties": {
+          "visitId": {
+            "type": "string",
+            "description": "来源带看，与预订或签约一起结束。",
+            "format": "uuid"
+          },
           "requestId": {
             "type": "string",
             "description": "同一次定金登记重试时复用，兼作预订编号。",
@@ -15575,6 +17826,1086 @@
           "roomId",
           "checkInDate"
         ]
+      },
+      "ReserveRoomDto": {
+        "type": "object",
+        "properties": {
+          "contactName": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^1\\d{10}$"
+          },
+          "checkInDate": {
+            "type": "string",
+            "description": "计划入住日期（YYYY-MM-DD），入住日结束后自动取消。",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "同一次定金登记重试时复用，兼作预订编号。",
+            "format": "uuid"
+          },
+          "visitId": {
+            "type": "string",
+            "description": "来源带看，与预订或签约一起结束。",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "contactName",
+          "phone",
+          "checkInDate",
+          "roomId",
+          "requestId"
+        ]
+      },
+      "ChangeBookingDto": {
+        "type": "object",
+        "properties": {
+          "contactName": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^1\\d{10}$"
+          },
+          "checkInDate": {
+            "type": "string",
+            "description": "计划入住日期（YYYY-MM-DD），入住日结束后自动取消。",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "revision": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": ["contactName", "phone", "checkInDate", "revision"]
+      },
+      "RefundBookingDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "number",
+            "minimum": 1
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0.01
+          }
+        },
+        "required": ["revision", "amount"]
+      },
+      "GroupApartmentDto": {
+        "type": "object",
+        "properties": {
+          "apartmentId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["apartmentId", "name"]
+      },
+      "ApartmentGroupDto": {
+        "type": "object",
+        "properties": {
+          "apartments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupApartmentDto"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "sortOrder": {
+            "type": "number"
+          },
+          "apartmentCount": {
+            "type": "number"
+          },
+          "roomCount": {
+            "type": "number",
+            "description": "仅统计有房源查看权限的公寓。"
+          },
+          "roomScopeCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "apartments",
+          "id",
+          "name",
+          "version",
+          "sortOrder",
+          "apartmentCount",
+          "roomCount",
+          "roomScopeCount"
+        ]
+      },
+      "CreateApartmentGroupDto": {
+        "type": "object",
+        "properties": {
+          "apartmentIds": {
+            "description": "按显示顺序提交，空数组表示清空可见公寓。",
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 50,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["apartmentIds", "name"]
+      },
+      "OrderedGroupDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": ["id", "version"]
+      },
+      "ReorderApartmentGroupsDto": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "description": "全部自定义组合及各自的当前版本。",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderedGroupDto"
+            }
+          }
+        },
+        "required": ["groups"]
+      },
+      "RenameApartmentGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 50,
+            "pattern": "\\S"
+          },
+          "version": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": ["name", "version"]
+      },
+      "ReplaceGroupItemsDto": {
+        "type": "object",
+        "properties": {
+          "apartmentIds": {
+            "description": "按显示顺序提交，空数组表示清空可见公寓。",
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "version": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": ["apartmentIds", "version"]
+      },
+      "ResolveOperatingScopeDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": ["ALL", "GROUP", "APARTMENT"],
+            "type": "string",
+            "description": "全部公寓、自定义组合或单个公寓"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "组合或公寓 ID，选择全部公寓时不传"
+          },
+          "apartmentIds": {
+            "uniqueItems": true,
+            "description": "页面筛选，省略表示不限制，空数组表示不选任何公寓",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "permission": {
+            "enum": [
+              "bill:adjust",
+              "expense:adjust",
+              "disbursement:pay",
+              "disbursement:correct",
+              "meter:record",
+              "payment:collect",
+              "payment:refund",
+              "checkout:void",
+              "work_order:accept",
+              "master_lease:exit",
+              "ownership:transfer",
+              "contract_photo:delete",
+              "apartment:view",
+              "apartment:manage",
+              "room:view",
+              "room:manage",
+              "lease:view",
+              "lease:manage",
+              "bill:view",
+              "bill:manage",
+              "bill:void",
+              "bill:write_off",
+              "contract:void",
+              "meter:transition_confirm",
+              "deposit:view",
+              "landlord:view",
+              "landlord:manage",
+              "master_lease:view",
+              "master_lease:manage",
+              "expense:view",
+              "expense:manage",
+              "ledger:view",
+              "work_order:view",
+              "work_order:manage",
+              "settings:manage",
+              "user:manage",
+              "role:manage",
+              "import:manage",
+              "data:purge",
+              "data:export",
+              "outbox:replay"
+            ],
+            "type": "string",
+            "description": "预览指定操作的可用公寓，业务接口独立校验所需权限"
+          }
+        },
+        "required": ["type", "permission"]
+      },
+      "OperatingApartmentDto": {
+        "type": "object",
+        "properties": {
+          "apartmentId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "membershipId": {
+            "type": "string"
+          },
+          "memberVersion": {
+            "type": "number"
+          },
+          "accessVersion": {
+            "type": "number"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "apartmentId",
+          "name",
+          "membershipId",
+          "memberVersion",
+          "accessVersion",
+          "permissions"
+        ]
+      },
+      "OperatingScopeDto": {
+        "type": "object",
+        "properties": {
+          "groupVersion": {
+            "type": "number",
+            "description": "仅自定义组合返回组合版本"
+          },
+          "apartments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatingApartmentDto"
+            }
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "sessionVersion": {
+            "type": "number"
+          }
+        },
+        "required": ["apartments", "accountId", "sessionVersion"]
+      },
+      "WorkspaceSummaryQueryDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": ["ALL", "GROUP", "APARTMENT"],
+            "type": "string",
+            "description": "全部公寓、自定义组合或单个公寓"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "组合或公寓 ID，选择全部公寓时不传"
+          },
+          "apartmentIds": {
+            "uniqueItems": true,
+            "description": "页面筛选，省略表示不限制，空数组表示不选任何公寓",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "requireComplete": {
+            "type": "boolean",
+            "description": "完整对账模式，任一授权公寓失败即返回 503"
+          },
+          "billingMonth": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "keyword": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": ["type"]
+      },
+      "WorkspaceCardDto": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "有公寓查看权限时返回"
+          },
+          "status": {
+            "enum": ["PREPARING", "OPERATING", "CLOSED"],
+            "type": "string"
+          },
+          "rooms": {
+            "type": "number"
+          },
+          "occupiedRooms": {
+            "type": "number"
+          },
+          "vacant": {
+            "type": "number"
+          },
+          "occupiedLeases": {
+            "type": "number"
+          },
+          "expiring": {
+            "type": "number"
+          },
+          "plannedCheckouts": {
+            "type": "number"
+          },
+          "collectibleCount": {
+            "type": "number"
+          },
+          "collectibleAmount": {
+            "type": "number"
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "apartmentName": {
+            "type": "string"
+          }
+        },
+        "required": ["apartmentId", "apartmentName"]
+      },
+      "WorkspaceSummaryDto": {
+        "type": "object",
+        "properties": {
+          "businessDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "scopeCount": {
+            "type": "number",
+            "description": "本次有权访问的公寓数量，含加载失败的公寓"
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "为 true 时数量与金额仅覆盖读取成功的公寓，不可作为完整对账结果"
+          },
+          "failedApartmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "apartments": {
+            "description": "无对应权限的指标不返回",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceCardDto"
+            }
+          },
+          "rooms": {
+            "type": "number"
+          },
+          "occupiedRooms": {
+            "type": "number"
+          },
+          "vacant": {
+            "type": "number"
+          },
+          "occupiedLeases": {
+            "type": "number"
+          },
+          "expiring": {
+            "type": "number"
+          },
+          "plannedCheckouts": {
+            "type": "number"
+          },
+          "collectibleCount": {
+            "type": "number"
+          },
+          "collectibleAmount": {
+            "type": "number"
+          },
+          "roomScopeCount": {
+            "type": "number"
+          },
+          "leaseScopeCount": {
+            "type": "number"
+          },
+          "billScopeCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "businessDay",
+          "scopeCount",
+          "partial",
+          "failedApartmentIds",
+          "apartments",
+          "rooms",
+          "occupiedRooms",
+          "vacant",
+          "occupiedLeases",
+          "expiring",
+          "plannedCheckouts",
+          "collectibleCount",
+          "collectibleAmount",
+          "roomScopeCount",
+          "leaseScopeCount",
+          "billScopeCount"
+        ]
+      },
+      "WorkspaceRoomsQueryDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": ["ALL", "GROUP", "APARTMENT"],
+            "type": "string",
+            "description": "全部公寓、自定义组合或单个公寓"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "组合或公寓 ID，选择全部公寓时不传"
+          },
+          "apartmentIds": {
+            "uniqueItems": true,
+            "description": "页面筛选，省略表示不限制，空数组表示不选任何公寓",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "requireComplete": {
+            "type": "boolean",
+            "description": "完整对账模式，任一授权公寓失败即返回 503"
+          },
+          "limit": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "沿用上一页返回的游标，409 时清空列表并重新查询"
+          },
+          "vacantOnly": {
+            "type": "boolean"
+          },
+          "keyword": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": ["type"]
+      },
+      "WorkspaceRoomDto": {
+        "type": "object",
+        "properties": {
+          "floor": {
+            "type": "number",
+            "nullable": true
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoomDayDto"
+            }
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "roomId": {
+            "type": "string"
+          },
+          "roomNo": {
+            "type": "string"
+          },
+          "apartmentName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "floor",
+          "days",
+          "apartmentId",
+          "roomId",
+          "roomNo",
+          "apartmentName"
+        ]
+      },
+      "WorkspaceRoomsDto": {
+        "type": "object",
+        "properties": {
+          "businessDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "scopeCount": {
+            "type": "number",
+            "description": "本次有权访问的公寓数量，含加载失败的公寓"
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "为 true 时数量与金额仅覆盖读取成功的公寓，不可作为完整对账结果"
+          },
+          "failedApartmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "末页或部分结果不返回游标"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceRoomDto"
+            }
+          },
+          "vacant": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "businessDay",
+          "scopeCount",
+          "partial",
+          "failedApartmentIds",
+          "items",
+          "vacant",
+          "total"
+        ]
+      },
+      "WorkspaceLeasesQueryDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": ["ALL", "GROUP", "APARTMENT"],
+            "type": "string",
+            "description": "全部公寓、自定义组合或单个公寓"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "组合或公寓 ID，选择全部公寓时不传"
+          },
+          "apartmentIds": {
+            "uniqueItems": true,
+            "description": "页面筛选，省略表示不限制，空数组表示不选任何公寓",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "requireComplete": {
+            "type": "boolean",
+            "description": "完整对账模式，任一授权公寓失败即返回 503"
+          },
+          "limit": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "沿用上一页返回的游标，409 时清空列表并重新查询"
+          },
+          "view": {
+            "enum": [
+              "ALL",
+              "PENDING_MOVE_IN",
+              "IN_EFFECT",
+              "ENDING_SOON",
+              "PENDING_CHECKOUT",
+              "EXPIRED",
+              "ENDED",
+              "OCCUPIED",
+              "EXPIRING",
+              "CHECKOUT",
+              "URGENT",
+              "DEPOSITS",
+              "HELD",
+              "RETURNED",
+              "UNCHARGED"
+            ],
+            "type": "string",
+            "default": "OCCUPIED"
+          },
+          "keyword": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": ["type"]
+      },
+      "LeaseRowDto": {
+        "type": "object",
+        "properties": {
+          "roomNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "tenantName": {
+            "type": "string",
+            "nullable": true
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "checkoutDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "transferDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "roomId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "occupiesRoom": {
+            "type": "boolean"
+          },
+          "expiring": {
+            "type": "boolean"
+          },
+          "expiringSoon": {
+            "type": "boolean"
+          },
+          "monthlyRent": {
+            "type": "number"
+          },
+          "depositAmount": {
+            "type": "number"
+          },
+          "depositDueAmount": {
+            "type": "number"
+          },
+          "roomBalance": {
+            "type": "number"
+          },
+          "keyBalance": {
+            "type": "number"
+          },
+          "received": {
+            "type": "number"
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "apartmentName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "roomNo",
+          "tenantName",
+          "startDate",
+          "endDate",
+          "checkoutDate",
+          "transferDate",
+          "id",
+          "ref",
+          "roomId",
+          "status",
+          "occupiesRoom",
+          "expiring",
+          "expiringSoon",
+          "monthlyRent",
+          "apartmentId",
+          "apartmentName"
+        ]
+      },
+      "WorkspaceLeasesDto": {
+        "type": "object",
+        "properties": {
+          "businessDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "scopeCount": {
+            "type": "number",
+            "description": "本次有权访问的公寓数量，含加载失败的公寓"
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "为 true 时数量与金额仅覆盖读取成功的公寓，不可作为完整对账结果"
+          },
+          "failedApartmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "末页或部分结果不返回游标"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseRowDto"
+            }
+          },
+          "expiringSoon": {
+            "type": "number"
+          },
+          "roomTotal": {
+            "type": "number"
+          },
+          "keyTotal": {
+            "type": "number"
+          },
+          "expiring": {
+            "type": "number"
+          },
+          "plannedCheckouts": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "businessDay",
+          "scopeCount",
+          "partial",
+          "failedApartmentIds",
+          "items",
+          "expiringSoon",
+          "expiring",
+          "plannedCheckouts",
+          "total"
+        ]
+      },
+      "WorkspaceStatementsQueryDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": ["ALL", "GROUP", "APARTMENT"],
+            "type": "string",
+            "description": "全部公寓、自定义组合或单个公寓"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "组合或公寓 ID，选择全部公寓时不传"
+          },
+          "apartmentIds": {
+            "uniqueItems": true,
+            "description": "页面筛选，省略表示不限制，空数组表示不选任何公寓",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "requireComplete": {
+            "type": "boolean",
+            "description": "完整对账模式，任一授权公寓失败即返回 503"
+          },
+          "limit": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "沿用上一页返回的游标，409 时清空列表并重新查询"
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "COLLECTIBLE",
+              "UNPAID",
+              "PARTIAL",
+              "PAID",
+              "REFUND",
+              "PENDING",
+              "VOID",
+              "WRITTEN_OFF",
+              "ALL"
+            ],
+            "default": "COLLECTIBLE"
+          },
+          "leaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "billingMonth": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "keyword": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": ["type"]
+      },
+      "StatementRowDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "PARTIAL",
+              "UNPAID",
+              "PENDING",
+              "REFUND",
+              "WRITTEN_OFF",
+              "VOID"
+            ]
+          },
+          "roomNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "tenantName": {
+            "type": "string",
+            "nullable": true
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "collectibleAmount": {
+            "type": "number"
+          },
+          "refundAmount": {
+            "type": "number"
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "apartmentName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "roomNo",
+          "tenantName",
+          "dueDate",
+          "id",
+          "ref",
+          "leaseId",
+          "totalAmount",
+          "paidAmount",
+          "collectibleAmount",
+          "refundAmount",
+          "apartmentId",
+          "apartmentName"
+        ]
+      },
+      "WorkspaceStatementsDto": {
+        "type": "object",
+        "properties": {
+          "businessDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "scopeCount": {
+            "type": "number",
+            "description": "本次有权访问的公寓数量，含加载失败的公寓"
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "为 true 时数量与金额仅覆盖读取成功的公寓，不可作为完整对账结果"
+          },
+          "failedApartmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "末页或部分结果不返回游标"
+          },
+          "collectibleAmount": {
+            "type": "number",
+            "description": "全筛选范围待收金额，部分结果仅计成功公寓"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementRowDto"
+            }
+          },
+          "refundAmount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "businessDay",
+          "scopeCount",
+          "partial",
+          "failedApartmentIds",
+          "collectibleAmount",
+          "items",
+          "refundAmount",
+          "total"
+        ]
+      },
+      "LeaseHistoryItemDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          }
+        },
+        "required": ["title", "date"]
       },
       "MonthlyFixedFeeItemDto": {
         "type": "object",
@@ -15634,6 +18965,13 @@
                 "$ref": "#/components/schemas/LeaseCheckoutPlanDto"
               }
             ]
+          },
+          "history": {
+            "description": "仅在查询办理记录时返回。",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseHistoryItemDto"
+            }
           },
           "monthlyFixedAmount": {
             "type": "number",
@@ -15868,8 +19206,13 @@
         "type": "object",
         "properties": {
           "rentCycle": {
-            "enum": ["MONTHLY"],
+            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
             "type": "string"
+          },
+          "visitId": {
+            "type": "string",
+            "description": "来源带看，与预订或签约一起结束。",
+            "format": "uuid"
           },
           "bookingId": {
             "type": "string",
@@ -15888,6 +19231,11 @@
           },
           "endDate": {
             "type": "string"
+          },
+          "expectedInitialRent": {
+            "type": "number",
+            "description": "经办人核对的首期房租，季付及年付签约必传，月付兼容原客户端。",
+            "minimum": 0
           },
           "paymentDay": {
             "type": "number",
@@ -15947,6 +19295,42 @@
           "powerUnitPrice"
         ]
       },
+      "InitialRentDto": {
+        "type": "object",
+        "properties": {
+          "rent": {
+            "type": "number",
+            "description": "首期按实际覆盖天数折算的房租，不含押金及按期附加费。"
+          },
+          "feeAmount": {
+            "type": "number",
+            "description": "首期合同内附加费合计。"
+          },
+          "roomDepositAmount": {
+            "type": "number",
+            "description": "单列的房租押金，不计入房租。"
+          },
+          "bookingCredit": {
+            "type": "number",
+            "description": "本次转入的实收预订定金。"
+          },
+          "netAmount": {
+            "type": "number",
+            "description": "首期房租、附加费及押金扣除定金后的净额，负数表示剩余预收。"
+          },
+          "periodEnd": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rent",
+          "feeAmount",
+          "roomDepositAmount",
+          "bookingCredit",
+          "netAmount",
+          "periodEnd"
+        ]
+      },
       "CheckoutRentPeriodDto": {
         "type": "object",
         "properties": {
@@ -15967,7 +19351,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "合同照片 ID"
+            "description": "合同影像 ID"
           },
           "leaseId": {
             "type": "string",
@@ -15984,7 +19368,7 @@
           },
           "contentType": {
             "type": "string",
-            "description": "图片 MIME 类型"
+            "description": "文件 MIME 类型"
           },
           "size": {
             "type": "number",
@@ -16348,6 +19732,16 @@
           "planNote": {
             "type": "string"
           },
+          "plannedWaterReading": {
+            "type": "number"
+          },
+          "plannedPowerReading": {
+            "type": "number"
+          },
+          "canVoid": {
+            "type": "boolean",
+            "description": "仅存量草稿和待首款合同，作废时仍需核验实收。"
+          },
           "canEdit": {
             "type": "boolean"
           },
@@ -16539,6 +19933,11 @@
       "LeaseAmendmentDto": {
         "type": "object",
         "properties": {
+          "endDate": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
           "effectiveDate": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
@@ -16560,6 +19959,15 @@
           },
           "expectedEffectiveDate": {
             "type": "string"
+          },
+          "leaseRevision": {
+            "type": "string",
+            "description": "核对时的租约版本。"
+          },
+          "cancelCheckoutDate": {
+            "type": "string",
+            "description": "同意随本次变更撤销的退房预约日期。",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
           "waterUnitPrice": {
             "type": "number",
@@ -16762,6 +20170,46 @@
         },
         "required": ["remaining"]
       },
+      "VoidLeaseDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "\\S"
+          }
+        }
+      },
+      "RenewalPreviewDto": {
+        "type": "object",
+        "properties": {
+          "currentEndDate": {
+            "type": "string"
+          },
+          "minimumEndDate": {
+            "type": "string"
+          },
+          "maximumEndDate": {
+            "type": "string"
+          },
+          "suggestedEndDate": {
+            "type": "string"
+          },
+          "monthlyRent": {
+            "type": "number"
+          },
+          "checkoutDate": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "currentEndDate",
+          "minimumEndDate",
+          "maximumEndDate",
+          "suggestedEndDate",
+          "monthlyRent"
+        ]
+      },
       "RenewLeaseDto": {
         "type": "object",
         "properties": {
@@ -16779,7 +20227,8 @@
           },
           "endDate": {
             "type": "string",
-            "description": "新租约结束日"
+            "description": "新租约结束日",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
           "paymentDay": {
             "type": "number",
@@ -16805,6 +20254,23 @@
             "type": "number",
             "description": "房租押金，续约时须与原合同一致。",
             "minimum": 0
+          },
+          "renewalNote": {
+            "type": "string",
+            "description": "仅记录在本次续租快照中，保留原合同备注。",
+            "maxLength": 300
+          },
+          "expectedEndDate": {
+            "type": "string",
+            "description": "页面已核对的原到期日和折算月租。"
+          },
+          "expectedMonthlyRent": {
+            "type": "number",
+            "minimum": 0
+          },
+          "cancelCheckoutDate": {
+            "type": "string",
+            "description": "仅取消明确核对过的退房预约。"
           },
           "autoRenew": {
             "type": "boolean",
@@ -16850,13 +20316,21 @@
         "properties": {
           "handoverDate": {
             "type": "string",
-            "description": "约定换房日，也是新房起租日。",
+            "description": "约定换房日，实际交接时确认新房起租日。",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
           "targetRoomId": {
             "type": "string",
             "description": "约定换入的房间。",
             "format": "uuid"
+          },
+          "initialWaterReading": {
+            "type": "number",
+            "minimum": 0
+          },
+          "initialPowerReading": {
+            "type": "number",
+            "minimum": 0
           },
           "planNote": {
             "type": "string",
@@ -16933,7 +20407,7 @@
           },
           "handoverDate": {
             "type": "string",
-            "description": "约定换房日，也是新房起租日。",
+            "description": "约定换房日，实际交接时确认新房起租日。",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
           "finalWaterReading": {
@@ -16954,6 +20428,11 @@
           "collectFirst": {
             "type": "boolean"
           },
+          "depositOffsetAmount": {
+            "type": "number",
+            "description": "明确选择以原房押金抵清的原账单余额。",
+            "minimum": 0
+          },
           "newEndDate": {
             "type": "string",
             "nullable": true
@@ -16965,6 +20444,18 @@
         "type": "object",
         "properties": {
           "firstAmount": {
+            "type": "number"
+          },
+          "waterAmount": {
+            "type": "number"
+          },
+          "powerAmount": {
+            "type": "number"
+          },
+          "carriedDepositAmount": {
+            "type": "number"
+          },
+          "depositOffsetAmount": {
             "type": "number"
           },
           "roomDepositDifference": {
@@ -16981,6 +20472,10 @@
           }
         },
         "required": [
+          "waterAmount",
+          "powerAmount",
+          "carriedDepositAmount",
+          "depositOffsetAmount",
           "roomDepositDifference",
           "rentAdjustmentAmount",
           "netAmount"
@@ -16999,6 +20494,16 @@
             "nullable": true,
             "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
             "minimum": 0
+          },
+          "handoverToday": {
+            "type": "string",
+            "description": "无预约直接交接，必须与服务器当天一致。",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "handoverReason": {
+            "description": "当天提前退房的责任归属。",
+            "enum": ["TENANT", "LANDLORD", "MUTUAL"],
+            "type": "string"
           },
           "extraFees": {
             "description": "卫生费等临时结算费用，与押金合并轧差。",
@@ -17026,6 +20531,27 @@
             "type": "number",
             "description": "独立日租金（元/天），DAILY 必填，不由月租推算",
             "minimum": 0.01
+          },
+          "waterTransition": {
+            "description": "水表换表或回零的原始衔接依据。",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeterTransitionDto"
+              }
+            ]
+          },
+          "powerTransition": {
+            "description": "电表换表或回零的原始衔接依据。",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeterTransitionDto"
+              }
+            ]
+          },
+          "meterNote": {
+            "type": "string",
+            "description": "尾期抄表备注，同时保留在交接单。",
+            "maxLength": 300
           },
           "expectedNetAmount": {
             "type": "number",
@@ -17092,7 +20618,7 @@
           },
           "handoverDate": {
             "type": "string",
-            "description": "约定换房日，也是新房起租日。",
+            "description": "约定换房日，实际交接时确认新房起租日。",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
           "targetRoomId": {
@@ -17126,6 +20652,11 @@
           },
           "collectFirst": {
             "type": "boolean"
+          },
+          "depositOffsetAmount": {
+            "type": "number",
+            "description": "明确选择以原房押金抵清的原账单余额。",
+            "minimum": 0
           },
           "transferFeeAmount": {
             "type": "number",
@@ -17263,19 +20794,63 @@
         },
         "required": ["checkout", "renewal"]
       },
-      "ListOptionDto": {
+      "MoveInDto": {
+        "type": "object",
+        "properties": {
+          "receivedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "operatorId": {
+            "type": "string"
+          },
+          "operatorName": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["receivedAt", "operatorId", "note"]
+      },
+      "MoveInInputDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["note"]
+      },
+      "FeeOptionDto": {
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
-            "description": "选项值"
+            "type": "string"
           },
           "name": {
-            "type": "string",
-            "description": "选项显示名"
+            "type": "string"
+          },
+          "defaultPrice": {
+            "type": "number",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string"
+          },
+          "cycle": {
+            "enum": ["MONTHLY", "ONCE"],
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
           }
         },
-        "required": ["id", "name"]
+        "required": ["id", "name", "defaultPrice", "unit", "cycle", "enabled"]
       },
       "FeeTypeNameDto": {
         "type": "object",
@@ -17283,9 +20858,60 @@
           "name": {
             "type": "string",
             "maxLength": 50
+          },
+          "defaultPrice": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0.01,
+            "maximum": 9999999999.99
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 12,
+            "pattern": "^\\S+$"
+          },
+          "cycle": {
+            "enum": ["ONCE", "MONTHLY"],
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
           }
         },
         "required": ["name"]
+      },
+      "MergedCheckoutBill": {
+        "type": "object",
+        "properties": {
+          "previousLock": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "billId": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "previousOffset": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "previousLock",
+          "billId",
+          "ref",
+          "name",
+          "amount",
+          "previousOffset"
+        ]
       },
       "MasterLeaseRentPeriod": {
         "type": "object",
@@ -17556,7 +21182,7 @@
             "type": "string"
           },
           "exitProgress": {
-            "enum": ["NONE", "PENDING", "CLEARING", "COMPLETED"],
+            "enum": ["NONE", "PENDING", "COMPLETED"],
             "type": "string"
           },
           "exitIncome": {
@@ -17585,10 +21211,6 @@
             "type": "string",
             "nullable": true,
             "description": "实际确认接管时间。"
-          },
-          "isTerminating": {
-            "type": "boolean",
-            "description": "后台清退任务进行中；这是操作进度，不是合同状态。"
           },
           "id": {
             "type": "string"
@@ -17682,7 +21304,6 @@
         "required": [
           "performanceStatus",
           "exitProgress",
-          "isTerminating",
           "id",
           "apartmentId",
           "landlordId",
@@ -17813,6 +21434,13 @@
       "Settlement": {
         "type": "object",
         "properties": {
+          "mergedBills": {
+            "description": "本次合并结清的原账单余额",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MergedCheckoutBill"
+            }
+          },
           "id": {
             "type": "string"
           },
@@ -17938,6 +21566,7 @@
           }
         },
         "required": [
+          "mergedBills",
           "id",
           "checkoutId",
           "rentSettlementMode",
@@ -18141,6 +21770,44 @@
           "unitPrice"
         ]
       },
+      "TransferHandoverDto": {
+        "type": "object",
+        "properties": {
+          "keyHolding": {
+            "type": "number",
+            "nullable": true,
+            "description": "历史记录可能缺少钥匙数量"
+          },
+          "handoverDate": {
+            "type": "string"
+          },
+          "water": {
+            "$ref": "#/components/schemas/FinalMeterContextDto"
+          },
+          "power": {
+            "$ref": "#/components/schemas/FinalMeterContextDto"
+          },
+          "unpaidAmount": {
+            "type": "number",
+            "description": "已出账且需要结清的余额，试算会补齐到退房日的费用。"
+          },
+          "roomDepositBalance": {
+            "type": "number"
+          },
+          "keyDepositBalance": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "keyHolding",
+          "handoverDate",
+          "water",
+          "power",
+          "unpaidAmount",
+          "roomDepositBalance",
+          "keyDepositBalance"
+        ]
+      },
       "TransferUtilityContextDto": {
         "type": "object",
         "properties": {
@@ -18152,6 +21819,40 @@
           }
         },
         "required": ["water", "power"]
+      },
+      "CheckoutMeterBalanceDto": {
+        "type": "object",
+        "properties": {
+          "keyHolding": {
+            "type": "number",
+            "nullable": true,
+            "description": "历史记录可能缺少钥匙数量"
+          },
+          "water": {
+            "$ref": "#/components/schemas/FinalMeterContextDto"
+          },
+          "power": {
+            "$ref": "#/components/schemas/FinalMeterContextDto"
+          },
+          "unpaidAmount": {
+            "type": "number",
+            "description": "已出账且需要结清的余额，试算会补齐到退房日的费用。"
+          },
+          "roomDepositBalance": {
+            "type": "number"
+          },
+          "keyDepositBalance": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "keyHolding",
+          "water",
+          "power",
+          "unpaidAmount",
+          "roomDepositBalance",
+          "keyDepositBalance"
+        ]
       },
       "SettleCheckoutDto": {
         "type": "object",
@@ -18179,6 +21880,16 @@
             "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
             "minimum": 0
           },
+          "handoverToday": {
+            "type": "string",
+            "description": "无预约直接交接，必须与服务器当天一致。",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "handoverReason": {
+            "description": "当天提前退房的责任归属。",
+            "enum": ["TENANT", "LANDLORD", "MUTUAL"],
+            "type": "string"
+          },
           "extraFees": {
             "description": "卫生费等临时结算费用，与押金合并轧差。",
             "type": "array",
@@ -18205,6 +21916,27 @@
             "type": "number",
             "description": "独立日租金（元/天），DAILY 必填，不由月租推算",
             "minimum": 0.01
+          },
+          "waterTransition": {
+            "description": "水表换表或回零的原始衔接依据。",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeterTransitionDto"
+              }
+            ]
+          },
+          "powerTransition": {
+            "description": "电表换表或回零的原始衔接依据。",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeterTransitionDto"
+              }
+            ]
+          },
+          "meterNote": {
+            "type": "string",
+            "description": "尾期抄表备注，同时保留在交接单。",
+            "maxLength": 300
           },
           "expectedNetAmount": {
             "type": "number",
@@ -18251,12 +21983,25 @@
               "$ref": "#/components/schemas/CheckoutQuoteItemDto"
             }
           },
+          "mergedAmount": {
+            "type": "number",
+            "description": "本次纳入结算的原账单待收余额，已计入明细和净额。"
+          },
+          "depositOffsetAmount": {
+            "type": "number",
+            "description": "可退押金中用于抵扣本次费用的金额，已在净额内。"
+          },
           "netAmount": {
             "type": "number",
             "description": "正数为补收，负数为退付，零表示两清。"
           }
         },
-        "required": ["items", "netAmount"]
+        "required": [
+          "items",
+          "mergedAmount",
+          "depositOffsetAmount",
+          "netAmount"
+        ]
       },
       "PaginatedLandlord": {
         "type": "object",
@@ -18771,9 +22516,78 @@
         },
         "required": ["token", "periods", "depositDifference"]
       },
+      "ImpactLeaseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "room": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "checkout": {
+            "type": "string"
+          },
+          "transfer": {
+            "type": "string"
+          },
+          "arrears": {
+            "type": "number"
+          },
+          "deposit": {
+            "type": "number"
+          },
+          "prepaid": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "ref",
+          "room",
+          "start",
+          "arrears",
+          "deposit",
+          "prepaid"
+        ]
+      },
+      "ExitImpactDto": {
+        "type": "object",
+        "properties": {
+          "rooms": {
+            "type": "number"
+          },
+          "transfers": {
+            "type": "number"
+          },
+          "leases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImpactLeaseDto"
+            }
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": ["rooms", "transfers", "leases", "token"]
+      },
       "ApartmentExitDto": {
         "type": "object",
         "properties": {
+          "previewToken": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
           "exitedAt": {
             "type": "string"
           },
@@ -18788,7 +22602,7 @@
             "maximum": 9999999999.99
           }
         },
-        "required": ["exitedAt", "income", "expense"]
+        "required": ["previewToken", "exitedAt", "income", "expense"]
       },
       "LandlordDeposit": {
         "type": "object",
@@ -18989,6 +22803,82 @@
         },
         "required": ["items", "total"]
       },
+      "UtilityBase": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "water": {
+            "type": "number"
+          },
+          "power": {
+            "type": "number"
+          }
+        },
+        "required": ["day", "water", "power"]
+      },
+      "DialSnapshot": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "number"
+          },
+          "usage": {
+            "type": "number"
+          },
+          "cost": {
+            "type": "number"
+          },
+          "readingId": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9999999999
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999
+          },
+          "transition": {
+            "$ref": "#/components/schemas/MeterTransitionDto"
+          }
+        },
+        "required": ["start", "usage", "cost", "readingId", "value"]
+      },
+      "UtilitySnapshot": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string"
+          },
+          "water": {
+            "$ref": "#/components/schemas/DialSnapshot"
+          },
+          "power": {
+            "$ref": "#/components/schemas/DialSnapshot"
+          },
+          "estimate": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "operatorId": {
+            "type": "string"
+          },
+          "replaced": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id", "day", "water", "power", "estimate", "operatorId"]
+      },
       "ExpenseItem": {
         "type": "object",
         "properties": {
@@ -19131,6 +23021,19 @@
       "Expense": {
         "type": "object",
         "properties": {
+          "utilityContractId": {
+            "type": "string"
+          },
+          "utilityMonth": {
+            "type": "string"
+          },
+          "voucherName": {
+            "type": "string",
+            "nullable": true
+          },
+          "fromWorkOrder": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -19272,6 +23175,7 @@
           }
         },
         "required": [
+          "voucherName",
           "id",
           "masterLeaseId",
           "source",
@@ -19298,6 +23202,68 @@
           "createdAt",
           "updatedAt"
         ]
+      },
+      "UtilityMeterDto": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/UtilityBase"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UtilitySnapshot"
+            }
+          },
+          "expenses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Expense"
+            }
+          },
+          "operating": {
+            "type": "boolean"
+          }
+        },
+        "required": ["records", "expenses", "operating"]
+      },
+      "DialDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9999999999
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999
+          },
+          "transition": {
+            "$ref": "#/components/schemas/MeterTransitionDto"
+          }
+        },
+        "required": ["value"]
+      },
+      "UtilityBillDto": {
+        "type": "object",
+        "properties": {
+          "readingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 999999999
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": ["readingId", "amount"]
       },
       "PaginatedExpense": {
         "type": "object",
@@ -19380,6 +23346,83 @@
           }
         },
         "required": ["apartmentId", "expenseCategory", "amount", "occurredDate"]
+      },
+      "VoucherExpenseDto": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary"
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0.01
+          },
+          "paid": {
+            "type": "boolean",
+            "description": "是否登记时同步付款；缺省为已付款"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "同一笔登记重试时保持不变，旧客户端可省略。",
+            "format": "uuid"
+          },
+          "apartmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payee": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "expenseCategory": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S"
+          },
+          "expenseType": {
+            "enum": [
+              "装修改造",
+              "卫生清洁",
+              "商务活动",
+              "其他",
+              "水电费用",
+              "维修维护",
+              "清洁保洁",
+              "中介服务",
+              "赔偿与损失",
+              "其他支出"
+            ],
+            "type": "string"
+          },
+          "method": {
+            "description": "登记时付款的支付方式",
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
+            "type": "string"
+          },
+          "occurredDate": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string",
+            "description": "截止日期；缺省与发生日期一致（单人经营不需要单独维护应付账龄）"
+          },
+          "voucher": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "file",
+          "amount",
+          "apartmentId",
+          "expenseCategory",
+          "occurredDate"
+        ]
       },
       "AdjustManualExpenseDto": {
         "type": "object",
@@ -19732,6 +23775,72 @@
         },
         "required": ["note"]
       },
+      "FlowEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "original": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "reference",
+          "at",
+          "amount",
+          "kind",
+          "method",
+          "title"
+        ]
+      },
+      "FlowResultDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlowEntryDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "income": {
+            "type": "number"
+          },
+          "expense": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total", "income", "expense"]
+      },
       "BillProgressDto": {
         "type": "object",
         "properties": {
@@ -19859,6 +23968,49 @@
           "occupiedRoomCount",
           "effectiveLeaseCount"
         ]
+      },
+      "JournalEntryDto": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "description": "仅在可查看原单时展示房号或费用类别。"
+          },
+          "day": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "sourceType": {
+            "type": "string"
+          },
+          "transactionId": {
+            "type": "string"
+          }
+        },
+        "required": ["day", "category", "amount"]
+      },
+      "MonthlyJournalDto": {
+        "type": "object",
+        "properties": {
+          "totals": {
+            "$ref": "#/components/schemas/ApartmentPeriodResultDto"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JournalEntryDto"
+            }
+          }
+        },
+        "required": ["totals", "entries"]
       },
       "LedgerOverviewResponseDto": {
         "type": "object",
@@ -20014,9 +24166,6 @@
           "description": {
             "type": "string"
           },
-          "path": {
-            "type": "string"
-          },
           "dueDate": {
             "format": "date-time",
             "type": "string",
@@ -20034,7 +24183,6 @@
           "windowDays",
           "title",
           "description",
-          "path",
           "dueDate",
           "metadata"
         ]
@@ -20173,6 +24321,18 @@
           }
         }
       },
+      "AssignmentDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["at", "name"]
+      },
       "WorkOrderApartmentDto": {
         "type": "object",
         "properties": {
@@ -20231,6 +24391,12 @@
             "nullable": true,
             "format": "date-time"
           },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssignmentDto"
+            }
+          },
           "id": {
             "type": "string"
           },
@@ -20281,6 +24447,7 @@
         },
         "required": [
           "cost",
+          "assignments",
           "id",
           "apartmentId",
           "apartment",

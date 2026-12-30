@@ -1,0 +1,43 @@
+{
+  "name": "@rental-hub/client",
+  "version": "0.0.1",
+  "description": "RentalHub 新版响应式客户端",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --logLevel warn",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "lint": "eslint \"src/**/*.{ts,tsx}\" --fix",
+    "lint:ci": "eslint \"src/**/*.{ts,tsx}\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "docs:dev": "vite --config vite.guide.config.ts",
+    "docs:build": "tsc -p guide/tsconfig.json && vite build --config vite.guide.config.ts",
+    "docs:preview": "vite preview --config vite.guide.config.ts",
+    "test": "node --experimental-strip-types --test test/*.test.mjs",
+    "test:browser": "pnpm build && pnpm test:browser:built",
+    "test:browser:built": "node test/browser.mjs",
+    "test:components": "node test/modal.mjs"
+  },
+  "dependencies": {
+    "@rental-hub/api-client": "workspace:*",
+    "@tanstack/react-query": "^5.101.4",
+    "antd-mobile-icons": "^0.3.0",
+    "clsx": "2.1.1",
+    "fflate": "^0.8.3",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-router-dom": "^7.18.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@vitejs/plugin-react": "^6.0.5",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.7.3",
+    "vite": "^8.2.1",
+    "playwright": "1.61.1"
+  }
+}

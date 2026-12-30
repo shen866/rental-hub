@@ -1,10 +1,7 @@
 import { RentCycle } from '../../../shared/rent-cycle';
-import { datedTermOn } from '../../../common/utils/dated-rates';
+import { datedTermOn } from '../../../shared/dated-rates';
 import { roundMoney } from '../../../common/utils/money.util';
-import {
-  cycleMonthsOn,
-  cycleRentOn,
-} from '../../../common/utils/billing-cycle';
+import { cycleMonthsOn, cycleRentOn } from '../../../shared/billing-cycle';
 export { CYCLE_MONTHS, RentCycle } from '../../../shared/rent-cycle';
 import { RentChangeRecord } from '../../../shared/rent-change.dto';
 import { ManagementHandover } from '../../master-leases/entities/management-handover.entity';
@@ -51,6 +48,10 @@ export enum LegacyLeaseStage {
   VOID = 'VOID',
 }
 
+export const canVoidContract = (stage?: LegacyLeaseStage | null) =>
+  stage === LegacyLeaseStage.DRAFT ||
+  stage === LegacyLeaseStage.PENDING_PAYMENT;
+
 export const TRANSFER_OUT_STAGES = [
   LegacyLeaseStage.TRANSFER_OUT,
   LegacyLeaseStage.TRANSFER_OUT_EARLY,
@@ -59,9 +60,6 @@ export const TRANSFER_OUT_STAGES = [
 export const isHandedOver = (
   lease?: Pick<Lease, 'managementHandoverId'> | null,
 ) => !!lease?.managementHandoverId;
-
-export const isOpenEndedLease = (lease: { endDate: Date | null }) =>
-  lease.endDate === null;
 
 /** 现场业务须同时核对本租约的占用和历史已结算交接。 */
 export const canSettleLease = (lease: Lease) =>

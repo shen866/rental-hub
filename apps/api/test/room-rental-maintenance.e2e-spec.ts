@@ -1,3 +1,4 @@
+import * as businessDates from '../src/common/utils/date.util';
 import {
   activateApartment,
   createMember,
@@ -116,6 +117,219 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     };
     return { req, apartmentId, rooms, lease };
   }
+
+  const statePath = '/api/v1/staff/rooms/states';
+
+  it('统一房态按日读取，历史缺口不推断，越权和越界不返回数据', async () => {
+    enterFixture(app, headers);
+    const other = await fixture();
+    const f = await fixture();
+    const roomId = f.rooms[0].id;
+    const read = (query: object, auth = headers) =>
+      f.req.get(statePath).set(auth).query(query);
+    await read({ from: '2026-02-30' }).expect(400);
+    await read({ from: '0000-01-01' }).expect(400);
+    for (const path of ['/api/v1/staff/rooms', '/api/v1/staff/rooms/options']) {
+      const result = await f.req
+        .get(path)
+        .set(headers)
+        .query({ availableFrom: key(0), availableTo: key(3650) })
+        .expect(200);
+      expect(result.body.data.total).toBe(0);
+    }
+    await read({ from: key(1), to: key(0) }).expect(400);
+    await read({ from: key(0), to: key(62) }).expect(400);
+    await read({ to: key(60), pageSize: 1000 }).expect(400);
+    const denied = await createMember(app, headers, ['bill:view']);
+    await read({}, denied.headers).expect(403);
+    expect(
+      (await read({ roomId: other.rooms[0].id }).expect(200)).body.data,
+    ).toMatchObject({ total: 0, items: [] });
+    expect(
+      (await read({ pageSize: 1, page: 2 }).expect(200)).body.data,
+    ).toMatchObject({ total: 2, items: [{ roomNo: '102' }] });
+    await dataSource.query(
+      `INSERT INTO room_operating_history ("roomId",since,status,"handoverOn")
+      VALUES ($1,$2,'PENDING_MOVE_IN',$3),($1,$4,'VACANT',NULL)`,
+      [roomId, key(-4), key(-3), key(-1)],
+    );
+    const page = (await read({ roomId, from: key(-5), to: key(1) }).expect(200))
+      .body.data;
+    expect(page.businessDay).toBe(key(0));
+    expect(page.items[0].days).toMatchObject([
+      { source: 'MISSING', occupancy: 'UNKNOWN', signing: 'UNKNOWN' },
+      {
+        source: 'HISTORY',
+        occupancy: 'OCCUPIED',
+        fulfillment: 'PENDING_MOVE_IN',
+      },
+      { source: 'HISTORY', occupancy: 'OCCUPIED', fulfillment: 'ONGOING' },
+      {
+        source: 'HISTORY',
+        occupancy: 'OCCUPIED',
+        booking: 'UNKNOWN',
+        maintenance: 'UNKNOWN',
+      },
+      { source: 'HISTORY', occupancy: 'VACANT' },
+      {
+        source: 'CURRENT',
+        operation: 'OPERATING',
+        occupancy: 'VACANT',
+        signing: 'DIRECT',
+      },
+      { source: 'PROJECTED', signing: 'DIRECT' },
+    ]);
+    expect(
+      (await read({ roomId, from: key(-2) }).expect(200)).body.data.items[0]
+        .days[0].occupancy,
+    ).toBe('OCCUPIED');
+  });
+
+  it('统一房态区分起租、到期及维修限制，房源岗位不返回租约标识和日期', async () => {
+    enterFixture(app, headers);
+    const f = await fixture();
+    const roomId = f.rooms[0].id;
+    const sign = await f.req
+      .post('/api/v1/staff/leases')
+      .set(headers)
+      .send({ ...f.lease, startDate: key(1) })
+      .expect(201);
+    const leaseId = sign.body.data.id;
+    const read = async (auth = headers) =>
+      (
+        await f.req
+          .get(statePath)
+          .set(auth)
+          .query({ roomId, to: key(31) })
+          .expect(200)
+      ).body.data.items[0].days;
+    const days = await read();
+    expect(days[0]).toMatchObject({
+      leaseId,
+      fulfillment: 'PENDING_MOVE_IN',
+      occupancy: 'OCCUPIED',
+      expiry: 'EXPIRING',
+      plan: 'NONE',
+      signing: 'BLOCKED',
+    });
+    expect(days[1].fulfillment).toBe('ONGOING');
+    expect(days[30].expiry).toBe('EXPIRING');
+    expect(days[31]).toMatchObject({
+      expiry: 'EXPIRED',
+      occupancy: 'OCCUPIED',
+      signing: 'BLOCKED',
+    });
+    for (const path of ['/api/v1/staff/rooms', '/api/v1/staff/rooms/options']) {
+      const result = await f.req
+        .get(path)
+        .set(headers)
+        .query({ availableFrom: key(0) })
+        .expect(200);
+      expect(result.body.data.total).toBe(1);
+      expect(result.body.data.items[0].roomNo).toBe('102');
+    }
+    const viewer = await createMember(app, headers, ['room:view']);
+    const limited = (await read(viewer.headers))[0];
+    for (const key of ['leaseId', 'expiry', 'endDate', 'planDate'])
+      expect(limited).not.toHaveProperty(key);
+    await createRenovation(f);
+    expect((await read())[5]).toMatchObject({
+      maintenance: 'BLOCKING',
+      occupancy: 'OCCUPIED',
+    });
+  });
+
+  it('统一房态中签约、定金预订和换入竞争同一空房只有一个成功', async () => {
+    enterFixture(app, headers);
+    const f = await fixture();
+    const leaseId = (
+      await f.req
+        .post('/api/v1/staff/leases')
+        .set(headers)
+        .send(f.lease)
+        .expect(201)
+    ).body.data.id;
+    const roomId = f.rooms[1].id;
+    const post = (path: string, dto: object) =>
+      f.req
+        .post('/api/v1/staff/' + path)
+        .set(headers)
+        .send(dto);
+    const results = await Promise.all([
+      post('leases', {
+        ...f.lease,
+        roomId,
+        tenant: { name: '另一位租客', phone: nextPhone() },
+      }),
+      post('bookings', {
+        roomId,
+        requestId: randomUUID(),
+        contactName: '预订',
+        phone: nextPhone(),
+        checkInDate: key(1),
+        depositAmount: 500,
+        depositMethod: 'WECHAT',
+      }),
+      post('leases/' + leaseId + '/transfer-plan', {
+        targetRoomId: roomId,
+        handoverDate: key(1),
+      }),
+    ]);
+    const statuses = results.map((r) => r.status);
+    expect(statuses.filter((s) => s === 201)).toHaveLength(1);
+    expect(statuses.every((s) => [201, 400, 409].includes(s))).toBe(true);
+    const day = (
+      await f.req.get(statePath).set(headers).query({ roomId }).expect(200)
+    ).body.data.items[0].days[0];
+    expect(day).toMatchObject(
+      [
+        {
+          occupancy: 'OCCUPIED',
+          booking: 'NONE',
+          plan: 'NONE',
+          signing: 'BLOCKED',
+        },
+        {
+          occupancy: 'VACANT',
+          booking: 'RESERVED',
+          plan: 'NONE',
+          signing: 'BOOKING_ONLY',
+        },
+        {
+          occupancy: 'VACANT',
+          booking: 'NONE',
+          plan: 'TRANSFER_IN',
+          signing: 'BLOCKED',
+        },
+      ][statuses.indexOf(201)],
+    );
+    const [counts] = await dataSource.query(
+      `SELECT
+      (SELECT count(*) FROM leases WHERE "roomId"=$1 AND "occupiesRoom" AND "deletedAt" IS NULL)+
+      (SELECT count(*) FROM bookings WHERE "roomId"=$1 AND "closedAt" IS NULL)+
+      (SELECT count(*) FROM lease_transfer_plans WHERE "targetRoomId"=$1) AS winners`,
+      [roomId],
+    );
+    expect(Number(counts.winners)).toBe(1);
+    const signed = statuses[0] === 201;
+    const reserved = statuses[1] === 201;
+    const leases = await dataSource.getRepository(Lease).find();
+    expect(leases).toHaveLength(signed ? 2 : 1);
+    expect(await dataSource.getRepository(Tenant).count()).toBe(leases.length);
+    const bills = await dataSource.getRepository(Bill).find();
+    expect(new Set(bills.map((b) => b.leaseId))).toEqual(
+      new Set(leases.map((l) => l.id)),
+    );
+    expect(await dataSource.getRepository(Payment).count()).toBe(0);
+    expect(await dataSource.getRepository(Booking).find()).toMatchObject(
+      reserved
+        ? [{ roomId, depositAmount: 500, refundedAt: null, paymentId: null }]
+        : [],
+    );
+    expect(
+      await dataSource.query('SELECT "targetRoomId" FROM lease_transfer_plans'),
+    ).toEqual(statuses[2] === 201 ? [{ targetRoomId: roomId }] : []);
+  });
 
   it('当前公寓新增单间并整批定价，拒绝重复、越权和跨公寓房间', async () => {
     enterFixture(app, headers);
@@ -299,7 +513,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     const signed = await req
       .post('/api/v1/staff/leases')
       .set(headers)
-      .send(lease)
+      .send({ ...lease, endDate: key(100) })
       .expect(201);
     await req
       .patch(path)
@@ -319,8 +533,55 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       waterUnitPrice: lease.waterUnitPrice,
       powerUnitPrice: lease.powerUnitPrice,
     });
-  });
 
+    const defaults = room.body.data.apartment;
+    await req.patch(path).set(headers).send(rates).expect(200);
+    const standard = await req
+      .post('/api/v1/staff/leases')
+      .set(headers)
+      .send({
+        ...lease,
+        endDate: key(100),
+        roomId: rooms[1].id,
+        tenant: { name: '标准价', phone: nextPhone() },
+        waterUnitPrice: defaults.defaultWaterUnitPrice,
+        powerUnitPrice: defaults.defaultPowerUnitPrice,
+      })
+      .expect(201);
+    await req
+      .patch(path)
+      .set(headers)
+      .send({ defaultWaterUnitPrice: null, defaultPowerUnitPrice: null })
+      .expect(200);
+    const horizon = today.add(1, 'month');
+    for (const [index, contract] of [signed, standard].entries()) {
+      const leaseId = contract.body.data.id;
+      await app
+        .get(BillingEngineService)
+        .billUpTo(leaseId, { horizon: horizon.toDate() });
+      await req
+        .post('/api/v1/staff/meter-readings')
+        .set(headers)
+        .send({
+          leaseId,
+          roomId: rooms[index].id,
+          month: horizon.format('YYYY-MM'),
+          waterValue: 10,
+          powerValue: 10,
+        })
+        .expect(201);
+      const bills = await dataSource.getRepository(Bill).findBy({ leaseId });
+      expect(
+        bills
+          .filter((b) => b.meterType)
+          .map((b) => [b.meterType, b.totalAmount])
+          .sort(),
+      ).toEqual([
+        ['POWER', index ? 11 : 8],
+        ['WATER', index ? 46.5 : 40],
+      ]);
+    }
+  });
   it('房间接口以数量保存户型，区分零和未知并校验整数', async () => {
     enterFixture(app, headers);
     const f = await fixture();
@@ -330,6 +591,18 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .set(headers)
       .send({ rooms: [{ roomNo: '103', bedroomCount: -1 }] })
       .expect(400);
+    await f.req
+      .post(batchPath)
+      .set(headers)
+      .send({
+        rooms: [{ roomNo: '103' }, { roomNo: '104', bedroomCount: 1.5 }],
+      })
+      .expect(400);
+    expect(
+      await dataSource
+        .getRepository(Room)
+        .countBy({ apartmentId: f.apartmentId }),
+    ).toBe(2);
     const { body } = await f.req
       .post(batchPath)
       .set(headers)
@@ -350,7 +623,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       livingRoomCount: 1,
       bathroomCount: 0,
     });
-    expect(room).not.toHaveProperty('layout');
+    expect(room.layout).toBeNull();
 
     const roomPath = `/api/v1/staff/rooms/${room.id}`;
     await f.req
@@ -361,13 +634,15 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     await f.req
       .patch(roomPath)
       .set(headers)
-      .send({ bathroomCount: null })
+      .send({ bathroomCount: null, layout: '两室一厅', direction: '南' })
       .expect(200);
     const detail = await f.req.get(roomPath).set(headers).expect(200);
     expect(detail.body.data).toMatchObject({
       bedroomCount: 2,
       livingRoomCount: 1,
       bathroomCount: null,
+      layout: '两室一厅',
+      direction: '南',
     });
   });
 
@@ -393,6 +668,26 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     expect(detail.body.data).toMatchObject({ floor: null, area: 20 });
   });
 
+  it('数据库时间点按 UTC 还原，上海跨日不改变合同日历日', async () => {
+    for (const db of [dataSource, await migrationDatabase()]) {
+      const [row] = await db.query(
+        `SELECT current_setting('TimeZone') AS zone,
+          timestamp '2026-12-25 16:08:15.123456' AS recorded,
+          timestamptz '2026-12-26 00:08:15.123456+08' AS paid,
+          date '2026-12-26' AS day`,
+      );
+      expect(row.recorded.toISOString()).toBe('2026-12-25T16:08:15.123Z');
+      expect(row.paid).toEqual(row.recorded);
+      expect(businessToday(row.recorded)).toBe('2026-12-26');
+      expect([
+        row.day.getFullYear(),
+        row.day.getMonth(),
+        row.day.getDate(),
+      ]).toEqual([2026, 11, 26]);
+      expect(row.zone).toBe('UTC');
+    }
+  });
+
   it('统一工单支持多房间、筛选和相同的执行验收流程', async () => {
     enterFixture(app, headers);
     const f = await fixture();
@@ -411,7 +706,15 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       })
       .expect(201);
     const id = created.body.data.id as string;
+    const [stored] = await dataSource.query(
+      `SELECT "createdAt" AT TIME ZONE 'UTC' AS instant
+       FROM maintenance_work_orders WHERE id=$1`,
+      [id],
+    );
     expect(created.body.data).toMatchObject({
+      createdAt: stored.instant.toISOString(),
+      updatedAt: stored.instant.toISOString(),
+      expectedCompletionAt: `${key(3)}T23:59:00.000Z`,
       status: 'IN_PROGRESS',
       assigneeId: userId,
       affectsRental: false,
@@ -424,6 +727,15 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .query({ apartmentId: f.apartmentId, pageSize: 1 })
       .expect(200);
     expect(firstPage.body.data.total).toBe(1);
+    expect(firstPage.body.data.items).toMatchObject([
+      { id, rooms: f.rooms.map(({ id, roomNo }) => ({ id, roomNo })) },
+    ]);
+    const beyond = await f.req
+      .get(url)
+      .set(headers)
+      .query({ apartmentId: f.apartmentId, page: 2, pageSize: 1 })
+      .expect(200);
+    expect(beyond.body.data).toMatchObject({ items: [], total: 1 });
     const filtered = await f.req
       .get(url)
       .set(headers)
@@ -513,10 +825,28 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .send({ cost: 0 })
       .expect(201);
     expect(await availableRooms(f, 0, 30)).toEqual([]);
+    const state = async () =>
+      (
+        await f.req
+          .get(statePath)
+          .set(headers)
+          .query({ roomId: f.rooms[0].id })
+          .expect(200)
+      ).body.data.items[0].days[0];
+    expect(await state()).toMatchObject({
+      maintenance: 'BLOCKING',
+      occupancy: 'VACANT',
+      signing: 'BLOCKED',
+    });
     await f.req
       .post(`/api/v1/staff/work-orders/${id}/accept`)
       .set(headers)
       .expect(201);
+    expect(await state()).toMatchObject({
+      maintenance: 'NONE',
+      occupancy: 'VACANT',
+      signing: 'DIRECT',
+    });
     expect(await availableRooms(f, 0, 30)).toEqual([f.rooms[0].id]);
   });
 
@@ -576,7 +906,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it.each(['QUARTERLY', 'YEARLY'])(
-    '拒绝新签 %s 付款周期',
+    '拒绝新签 %s 付款周期时缺少首期房租确认的请求',
     async (rentCycle) => {
       enterFixture(app, headers);
       const f = await fixture();
@@ -594,9 +924,19 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     const result = await f.req
       .post('/api/v1/staff/leases')
       .set(headers)
-      .send({ ...f.lease, startDate: key(30), endDate: key(60) })
+      .send({
+        ...f.lease,
+        startDate: key(30),
+        endDate: key(60),
+        autoRenew: false,
+      })
       .expect(201);
     expect(result.body.data.status).toBe('ACTIVE');
+    const keys = '/api/v1/staff/leases/' + result.body.data.id + '/move-in';
+    await f.req.post(keys).set(headers).send({ note: '提前交接' }).expect(409);
+    expect((await f.req.get(keys).set(headers).expect(200)).body.data).toEqual(
+      [],
+    );
     const room = await f.req
       .get(`/api/v1/staff/rooms/${f.rooms[0].id}`)
       .set(headers)
@@ -619,6 +959,23 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
         .getRepository(Room)
         .findOneByOrFail({ id: f.rooms[0].id }),
     ).toMatchObject({ status: 'OCCUPIED', handoverOn: null });
+    const clock = jest
+      .spyOn(businessDates, 'businessToday')
+      .mockReturnValue(key(30));
+    try {
+      await f.req
+        .post(keys)
+        .set(headers)
+        .send({ note: '两把钥匙' })
+        .expect(201);
+      await f.req
+        .post(keys)
+        .set(headers)
+        .send({ note: '重复交接' })
+        .expect(409);
+    } finally {
+      clock.mockRestore();
+    }
     const leaseId = result.body.data.id as string;
     expect(await dataSource.getRepository(Bill).countBy({ leaseId })).toBe(0);
     await app.get(BillingEngineService).billUpTo(leaseId, {
@@ -633,6 +990,27 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     for (const deposit of detail.body.data.deposits) {
       expect(deposit.transactions).toEqual([]);
     }
+
+    for (const offset of [60, 61]) {
+      await lifecycle.expireLeases(today.add(offset, 'day').toDate());
+      expect(
+        await dataSource.getRepository(Lease).findOneByOrFail({ id: leaseId }),
+      ).toMatchObject({
+        status: offset === 60 ? 'ACTIVE' : 'EXPIRED',
+        occupiesRoom: true,
+      });
+      expect(
+        await dataSource
+          .getRepository(Room)
+          .findOneByOrFail({ id: f.rooms[0].id }),
+      ).toMatchObject({ status: 'OCCUPIED' });
+    }
+    expect(
+      (await f.req.get(keys).set(headers).expect(200)).body.data,
+    ).toMatchObject([{ note: '两把钥匙' }]);
+    expect(await dataSource.getRepository(Checkout).countBy({ leaseId })).toBe(
+      0,
+    );
   });
 
   it.each(['initialWaterReading', 'initialPowerReading'])(
@@ -1032,6 +1410,18 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .send(plan)
       .expect(201);
     expect(started.body.data).toEqual(plan);
+    const timeline = await f.req
+      .get(statePath)
+      .set(headers)
+      .query({ roomId: f.rooms[0].id, to: key(2) })
+      .expect(200);
+    expect(timeline.body.data.items[0].days[2]).toMatchObject({
+      plan: 'CHECKOUT',
+      planDate: key(1),
+      expiry: 'NORMAL',
+      occupancy: 'OCCUPIED',
+      signing: 'BLOCKED',
+    });
     expect(await bills.countBy({ leaseId: id })).toBe(beforeBills);
     expect(
       await dataSource.getRepository(Checkout).countBy({ leaseId: id }),
@@ -1082,6 +1472,37 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       checkoutPlan: null,
     });
     expect(await bills.countBy({ leaseId: id })).toBe(afterBilling);
+
+    const schedule = (days: number) =>
+      f.req
+        .post(path + '/checkout-plan')
+        .set(headers)
+        .send({ ...plan, terminateDate: key(days) });
+    await schedule(2).expect(201);
+    await schedule(3).expect(400);
+    await f.req
+      .delete(path + '/checkout-plan')
+      .set(headers)
+      .expect(204);
+    await schedule(3).expect(201);
+    const due = today.add(3, 'day').toDate();
+    await app.get(LeaseLifecycleService).completeDueHandovers(due);
+    await app.get(LeaseLifecycleService).expireLeases(due);
+    expect(
+      (await f.req.get(path).set(headers).expect(200)).body.data,
+    ).toMatchObject({
+      status: 'ACTIVE',
+      checkoutPlan: { ...plan, terminateDate: key(3) },
+    });
+    expect(
+      await dataSource
+        .getRepository(Room)
+        .findOneByOrFail({ id: f.rooms[0].id }),
+    ).toMatchObject({ status: 'PENDING_MOVE_OUT' });
+    expect(
+      await dataSource.getRepository(Checkout).countBy({ leaseId: id }),
+    ).toBe(0);
+    expect(await bills.countBy({ leaseId: id })).toBe(afterBilling);
   });
 
   it('预订要求完整的联系人、手机号、房间和当天或未来的入住日期，到期后退出待签列表并自动取消', async () => {
@@ -1129,6 +1550,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     expect(await bookings.findOneByOrFail({ id })).toMatchObject({
       closedAt: null,
       depositAmount: 500,
+      refundedAt: null,
       paymentId: null,
     });
     await app.get(BookingsService).cancelExpired();
@@ -1167,6 +1589,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     await app.get(BookingsService).cancelExpired();
     expect(await bookings.findOneByOrFail({ id })).toMatchObject({
       depositAmount: 500,
+      refundedAt: null,
       paymentId: null,
     });
     expect(await availableRooms(f, 0, 30)).toContain(data.roomId);
@@ -1274,6 +1697,20 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     expect(results.map((r) => r.status).sort()).toEqual([201, 400]);
     const booking = results.find((r) => r.status === 201)!.body.data as Booking;
     const id = booking.id;
+    const timeline = await f.req
+      .get(statePath)
+      .set(headers)
+      .query({ roomId, to: key(1) })
+      .expect(200);
+    expect(timeline.body.data.items[0].days).toMatchObject([
+      {
+        booking: 'RESERVED',
+        bookingId: id,
+        occupancy: 'VACANT',
+        signing: 'BOOKING_ONLY',
+      },
+      { booking: 'NONE', signing: 'DIRECT' },
+    ]);
     await reserve(results[0].status === 201 ? data.requestId : secondId).expect(
       201,
     );
@@ -1353,4 +1790,276 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     );
     expect(await payments.countBy({ leaseId })).toBe(1);
   });
+
+  it.each([0, 300])(
+    '预订定金 %i 元锁房，核对取消或签约后首期及现金',
+    async (amount) => {
+      enterFixture(app, headers);
+      const f = await fixture();
+      const path = '/api/v1/staff/bookings';
+      const reserved = await f.req
+        .post(path + (amount ? '' : '/reserve'))
+        .set(headers)
+        .send({
+          requestId: randomUUID(),
+          roomId: f.lease.roomId,
+          phone: f.lease.tenant.phone,
+          contactName: '预订租客',
+          checkInDate: key(0),
+          ...(amount ? { depositAmount: amount, depositMethod: 'CASH' } : {}),
+        })
+        .expect(201);
+      const id = reserved.body.data.id;
+      const sign = (bookingId?: string) =>
+        f.req
+          .post('/api/v1/staff/leases')
+          .set(headers)
+          .send({ ...f.lease, bookingId });
+      await sign().expect(409);
+      expect(await dataSource.getRepository(Tenant).count()).toBe(0);
+      if (!amount)
+        await f.req
+          .patch(path + '/' + id + '/close')
+          .set(headers)
+          .expect(200);
+      const signed = await sign(amount ? id : undefined).expect(201);
+      const leaseId = signed.body.data.id;
+      if (amount) await sign(id).expect(400);
+      const payments = await dataSource.getRepository(Payment).find();
+      expect(payments).toMatchObject(
+        amount ? [{ leaseId, amount, unallocatedAmount: 0 }] : [],
+      );
+      expect(
+        await dataSource.getRepository(Booking).findOneByOrFail({ id }),
+      ).toMatchObject({
+        closedAt: expect.any(Date),
+        paymentId: payments[0]?.id ?? null,
+        depositAmount: amount || null,
+      });
+      const bills = await dataSource.getRepository(Bill).findBy({ leaseId });
+      expect(
+        bills.reduce((sum, b) => {
+          expect(b.totalAmount).not.toBeNull();
+          return sum + Number(b.totalAmount) - b.paidAmount;
+        }, 0),
+      ).toBe(2000 - amount);
+      expect(await dataSource.getRepository(Lease).count()).toBe(1);
+    },
+  );
+
+  it('维修 80 元完工、并发验收、实付和工单来源回查', async () => {
+    enterFixture(app, headers);
+    const f = await fixture();
+    const base = '/api/v1/staff/';
+    const post = (path: string, data = {}) =>
+      f.req
+        .post(base + path)
+        .set(headers)
+        .send(data);
+    const order = await post('work-orders', {
+      type: 'REPAIR',
+      description: '换锁',
+      apartmentId: f.apartmentId,
+      roomIds: [f.rooms[0].id],
+      affectsRental: false,
+      expectedCompletionAt: key(2) + 'T12:00:00Z',
+    }).expect(201);
+    const id = order.body.data.id;
+    const path = 'work-orders/' + id;
+    const expenses = () =>
+      dataSource.query(
+        'SELECT id,"totalAmount"::int AS total,"paidAmount"::int AS paid FROM expenses WHERE "sourceWorkOrderId"=$1',
+        [id],
+      );
+    await post(path + '/complete', { cost: 80 }).expect(201);
+    expect(await expenses()).toEqual([]);
+    const attempts = await Promise.all([
+      post(path + '/accept'),
+      post(path + '/accept'),
+    ]);
+    expect(attempts.map((r) => r.status).sort()).toEqual([201, 400]);
+    const expenseId = attempts.find((r) => r.status === 201)!.body.data
+      .expenseId;
+    expect(await expenses()).toEqual([{ id: expenseId, total: 80, paid: 0 }]);
+    await post('expenses/' + expenseId + '/pay', {
+      requestId: randomUUID(),
+      amount: 80,
+      method: 'CASH',
+    }).expect(201);
+    expect(await expenses()).toEqual([{ id: expenseId, total: 80, paid: 80 }]);
+    const orders = await f.req
+      .get(base + 'work-orders')
+      .query({ status: 'COMPLETED' })
+      .set(headers)
+      .expect(200);
+    expect(orders.body.data.items).toMatchObject([
+      { id, expenseId, status: 'COMPLETED', cost: 80 },
+    ]);
+  });
+
+  it('整栋退出释放在租及到期占用，保留已退房合同、押金、预付与欠款', async () => {
+    enterFixture(app, headers);
+    const f = await fixture();
+    const post = (path: string, input: object) =>
+      f.req
+        .post('/api/v1/staff/' + path)
+        .set(headers)
+        .send(input);
+    const sign = async (roomId: string, past: boolean) => {
+      const result = await post('leases', {
+        ...f.lease,
+        roomId,
+        tenant: { name: '退出核账', phone: nextPhone() },
+        ...(past
+          ? {
+              startDate: key(-3),
+              endDate: key(-1),
+              autoRenew: false,
+              roomDepositAmount: 0,
+            }
+          : {}),
+      }).expect(201);
+      return result.body.data.id as string;
+    };
+    const ended = await sign(f.rooms[0].id, true);
+    const plan = 'leases/' + ended + '/checkout-plan';
+    await post(plan, { terminateDate: key(0) }).expect(201);
+    const pay = (id: string, amount: number) =>
+      post('leases/' + id + '/payments', {
+        requestId: randomUUID(),
+        amount,
+        method: 'CASH',
+      }).expect(201);
+    await pay(ended, 1000);
+    await post(plan + '/settle', {
+      finalWaterReading: 0,
+      finalPowerReading: 0,
+      refundMethod: 'CASH',
+      paymentMethod: 'CASH',
+    }).expect(201);
+    const current = await sign(f.rooms[0].id, false);
+    await pay(current, 2150);
+    const expired = await sign(f.rooms[1].id, true);
+    const lease = (id: string) =>
+      dataSource.getRepository(Lease).findOneByOrFail({ id });
+    const history = await lease(ended);
+    expect(history.occupiesRoom).toBe(false);
+    expect(await lease(expired)).toMatchObject({
+      status: 'EXPIRED',
+      occupiesRoom: true,
+    });
+    const snapshot = async () => ({
+      bills: await dataSource
+        .getRepository(Bill)
+        .find({ order: { id: 'ASC' } }),
+      payments: await dataSource
+        .getRepository(Payment)
+        .find({ order: { id: 'ASC' } }),
+      deposits: await dataSource
+        .getRepository(Deposit)
+        .find({ order: { id: 'ASC' } }),
+    });
+    const before = await snapshot();
+    expect(before.payments).toContainEqual(
+      expect.objectContaining({ leaseId: current, unallocatedAmount: 150 }),
+    );
+    expect(before.deposits).toContainEqual(
+      expect.objectContaining({
+        leaseId: current,
+        paidAmount: 1000,
+        deductedAmount: 0,
+        refundedAmount: 0,
+      }),
+    );
+    expect(before.bills).toContainEqual(
+      expect.objectContaining({
+        leaseId: expired,
+        paidAmount: 0,
+        totalAmount: 1000,
+      }),
+    );
+    const url =
+      'master-leases/' + (await lease(current)).masterLeaseId + '/exit';
+    const preview = await f.req
+      .get('/api/v1/staff/' + url + '/preview')
+      .set(headers)
+      .expect(200);
+    const input = {
+      previewToken: preview.body.data.token,
+      exitedAt: new Date().toISOString(),
+      income: 250,
+      expense: 80,
+    };
+    const ledger = () =>
+      app.get(LedgerService).apartmentPeriod(f.apartmentId, key(0).slice(0, 7));
+    const original = await ledger();
+    await post(url, input).expect(204);
+    await post(url, input).expect(204);
+    expect(await ledger()).toMatchObject({
+      received: original.received + 250,
+      paid: original.paid + 80,
+    });
+    expect(await lease(ended)).toEqual(history);
+    expect(await lease(current)).toMatchObject({
+      status: 'TERMINATED',
+      occupiesRoom: false,
+    });
+    expect((await lease(expired)).occupiesRoom).toBe(false);
+    expect(await snapshot()).toEqual(before);
+    const denied = await post('leases', f.lease);
+    expect([400, 409]).toContain(denied.status);
+    expect(await dataSource.getRepository(Lease).count()).toBe(3);
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it.each([true, false])(
+    '零费维修跳过验收=%s，完成后不生成支出',
+    async (skip) => {
+      enterFixture(app, headers);
+      const f = await fixture();
+      const base = '/api/v1/staff/';
+      await f.req
+        .patch(base + 'apartment-admin/settings')
+        .set(headers)
+        .send({
+          billingLeadDays: 2,
+          meterReadingReminderDays: 0,
+          skipWorkOrderAcceptance: skip,
+        })
+        .expect(200);
+      const order = await f.req
+        .post(base + 'work-orders')
+        .set(headers)
+        .send({
+          type: 'REPAIR',
+          description: '换锁',
+          apartmentId: f.apartmentId,
+          roomIds: [f.rooms[0].id],
+          affectsRental: false,
+          expectedCompletionAt: key(2) + 'T12:00:00Z',
+        })
+        .expect(201);
+      const id = order.body.data.id;
+      const path = base + 'work-orders/' + id;
+      const done = await f.req
+        .post(path + '/complete')
+        .set(headers)
+        .send({ cost: 0 })
+        .expect(201);
+      expect(done.body.data.status).toBe(
+        skip ? 'COMPLETED' : 'PENDING_ACCEPTANCE',
+      );
+      await f.req
+        .post(path + '/accept')
+        .set(headers)
+        .send({})
+        .expect(skip ? 400 : 201);
+      expect(
+        await dataSource.query(
+          'SELECT id FROM expenses WHERE "sourceWorkOrderId"=$1',
+          [id],
+        ),
+      ).toEqual([]);
+    },
+  );
 });

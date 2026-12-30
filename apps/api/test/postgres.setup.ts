@@ -15,8 +15,18 @@ export async function useApartmentRuntime(
     manager: import('typeorm').EntityManager,
     role: string,
   ) => Promise<void>,
+  durationSeconds = 0,
 ) {
   if (runtimeRole) return;
+  // 长稳期间连接池会重建连接，临时账号必须覆盖测试时长和收尾时间。
+  if (
+    !Number.isInteger(durationSeconds) ||
+    durationSeconds < 0 ||
+    durationSeconds > 72 * 3600
+  )
+    throw new Error('测试时长必须在 0 至 72 小时内');
+  const lifetimeSeconds = Math.max(3600, durationSeconds + 600);
+  const expiresAt = new Date(jest.getRealSystemTime() + lifetimeSeconds * 1000);
   const role = 'rh_test_' + randomBytes(12).toString('hex');
   const password = randomBytes(32).toString('hex');
   const url = new URL(process.env.DATABASE_URL!);
@@ -24,7 +34,7 @@ export async function useApartmentRuntime(
   try {
     await AppDataSource.transaction(async (manager) => {
       await manager.query(
-        `CREATE ROLE "${role}" LOGIN PASSWORD '${password}' VALID UNTIL '${new Date(jest.getRealSystemTime() + 3600000).toISOString()}'`,
+        `CREATE ROLE "${role}" LOGIN PASSWORD '${password}' VALID UNTIL '${expiresAt.toISOString()}'`,
       );
       if (convert) await convert(manager, role);
       else await prepareApartmentRuntime(manager, role);

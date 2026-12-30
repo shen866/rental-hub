@@ -102,13 +102,9 @@ export class RoomLifecycleService extends PropertyRoomRecords {
     if (reserved.length) throw new ConflictException('该房间已为换房预留');
     if (
       leaseStart &&
-      (
-        await this.workOrderAvailability.blockedRoomIds(
-          leaseStart,
-          undefined,
-          manager,
-        )
-      ).includes(roomId)
+      (await this.workOrderAvailability.blockedRoomIds(manager)).includes(
+        roomId,
+      )
     )
       throw new ConflictException('该房间有影响出租的未完成工单，不能出租');
     if (room.status !== RoomStatus.VACANT)

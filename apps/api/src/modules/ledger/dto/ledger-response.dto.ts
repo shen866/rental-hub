@@ -74,3 +74,19 @@ export class LedgerOverviewResponseDto {
   occupiedRoomCount: number;
   rows: ApartmentPeriodResultDto[];
 }
+
+/** 当月单据和现金按不同日期归集，押金含期初余额。 */
+export class JournalEntryDto {
+  /** 仅在可查看原单时展示房号或费用类别。 */
+  subject?: string;
+  day: string;
+  category: string;
+  amount: number;
+  sourceId?: string;
+  sourceType?: string;
+  transactionId?: string;
+}
+export class MonthlyJournalDto {
+  totals: ApartmentPeriodResultDto;
+  entries: JournalEntryDto[];
+}

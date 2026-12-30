@@ -1,7 +1,5 @@
 import { SessionScope } from '../../../common/decorators/session-scope.decorator';
-import { LeaseContractSide } from '../entities/lease-contract.entity';
 import {
-  BadRequestException,
   Controller,
   Delete,
   Get,
@@ -28,7 +26,6 @@ import type { Response } from 'express';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { User } from '../../identity/entities/user.entity';
-import { ForbiddenException } from '@nestjs/common';
 import {
   hasPermission,
   PERMISSIONS,
@@ -42,7 +39,7 @@ import {
   LeaseContractsService,
 } from '../services/lease-contracts.service';
 
-/** 租约合同照片：租客侧 / 房东侧合同影像件的上传、预览与删除 */
+/** 租约合同影像：租客侧 / 房东侧合同影像件的上传、预览与删除 */
 @ApiTags('Leases')
 @SessionScope('business')
 @Controller('staff/leases/:leaseId/contracts')
@@ -51,7 +48,7 @@ export class LeaseContractsController {
 
   @Get()
   @RequirePermissions(PERMISSIONS.LEASE_VIEW)
-  @ApiOperation({ summary: '租约合同照片列表（不含文件内容）' })
+  @ApiOperation({ summary: '租约合同影像列表（不含文件内容）' })
   @ApiOkResponse({ type: [LeaseContractResponseDto] })
   @ApiNotFoundResponse({ description: '租约不存在' })
   list(
@@ -70,7 +67,7 @@ export class LeaseContractsController {
   @Post()
   @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
   @ApiOperation({
-    summary: '上传租约合同照片（租客侧/房东侧，jpg/png/webp，≤10MB）',
+    summary: '上传租约合同影像（租客侧/房东侧，jpg/png/webp/pdf，≤10MB）',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -81,7 +78,7 @@ export class LeaseContractsController {
         file: {
           type: 'string',
           format: 'binary',
-          description: '合同照片（jpg / png / webp，不超过 10MB）',
+          description: '合同影像（jpg / png / webp / pdf，不超过 10MB）',
         },
       },
     },
@@ -100,23 +97,22 @@ export class LeaseContractsController {
     @CurrentUser() user: User,
     @UploadedFile() file: Express.Multer.File,
   ) {
-    if (
-      query.side === LeaseContractSide.LANDLORD &&
-      !hasPermission(
+    return this.leaseContractsService.upload(
+      leaseId,
+      query.side,
+      hasPermission(
         user.role?.permissions ?? [],
         PERMISSIONS.MASTER_LEASE_MANAGE,
-      )
-    )
-      throw new ForbiddenException('需要拿房合同管理权限');
-    if (!file) throw new BadRequestException('请选择要上传的合同照片');
-    return this.leaseContractsService.upload(leaseId, query.side, file);
+      ),
+      file,
+    );
   }
 
   @Get(':contractId/file')
   @RequirePermissions(PERMISSIONS.LEASE_VIEW)
-  @ApiOperation({ summary: '预览/下载合同照片原图' })
-  @ApiProduces('image/jpeg', 'image/png', 'image/webp')
-  @ApiNotFoundResponse({ description: '合同照片不存在' })
+  @ApiOperation({ summary: '预览/下载合同影像原图' })
+  @ApiProduces('image/jpeg', 'image/png', 'image/webp', 'application/pdf')
+  @ApiNotFoundResponse({ description: '合同影像不存在' })
   async getFile(
     @Param('leaseId', ParseUUIDPipe) leaseId: string,
     @Param('contractId', ParseUUIDPipe) contractId: string,
@@ -131,21 +127,23 @@ export class LeaseContractsController {
         PERMISSIONS.MASTER_LEASE_VIEW,
       ),
     );
+    if (file.contentType === 'application/pdf')
+      res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
     res.setHeader('Content-Type', file.contentType);
     res.setHeader('Content-Length', file.size);
     // inline = 浏览器直接预览；下载时浏览器按 originalName 建议文件名
     res.setHeader(
       'Content-Disposition',
-      `inline; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
+      `${file.contentType === 'application/pdf' ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
     );
     res.send(file.data);
   }
 
   @Delete(':contractId')
   @RequirePermissions(PERMISSIONS.CONTRACT_PHOTO_DELETE)
-  @ApiOperation({ summary: '删除合同照片' })
+  @ApiOperation({ summary: '删除合同影像' })
   @ApiOkResponse({ description: '删除成功（无返回体）' })
-  @ApiNotFoundResponse({ description: '合同照片不存在' })
+  @ApiNotFoundResponse({ description: '合同影像不存在' })
   async remove(
     @Param('leaseId', ParseUUIDPipe) leaseId: string,
     @Param('contractId', ParseUUIDPipe) contractId: string,

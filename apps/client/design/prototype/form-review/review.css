@@ -1,0 +1,54 @@
+.review {
+  max-width: var(--room-manager-width);
+  margin: auto;
+  padding: var(--xl) var(--gutter);
+  display: grid;
+  gap: var(--lg);
+}
+.review h1 {
+  margin-top: var(--xl);
+}
+.review p,
+.tools {
+  color: var(--secondary);
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  background: var(--selected);
+  color: var(--accent);
+  border-radius: var(--control-radius);
+}
+.cases,
+.entries {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--lg);
+}
+.cases > article {
+  grid-template-rows: auto 1fr auto;
+}
+.entries {
+  gap: var(--sm);
+}
+.entries > button:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sm);
+  font-size: var(--caption);
+}
+.tools input {
+  accent-color: var(--accent);
+}
+@media (max-width: 760px) {
+  .cases {
+    grid-template-columns: 1fr;
+  }
+}

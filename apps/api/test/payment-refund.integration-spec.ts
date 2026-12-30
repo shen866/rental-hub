@@ -1,4 +1,11 @@
-import { createTestApp, createUser, enterFixture, nextPhone } from './helpers';
+import request from 'supertest';
+import {
+  createMember,
+  createTestApp,
+  createUser,
+  enterFixture,
+  nextPhone,
+} from './helpers';
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
@@ -220,5 +227,46 @@ describe('Payment refunds with PostgreSQL (integration)', () => {
     expect(await app.get(PaymentsService).monthSummary(summaryMonth)).toEqual({
       amount: 1076,
     });
+
+    await dataSource.query(
+      `INSERT INTO payments ("leaseId","recordedById",method,amount,"paidAt") SELECT $1,$2,'CASH',1,'2090-01-01' FROM generate_series(1,20001)`,
+      [lease.id, operatorId],
+    );
+    const flows = (from: string, to: string, page = 1) =>
+      request(app.getHttpServer())
+        .get('/api/v1/staff/ledger/flows')
+        .set(headers)
+        .query({ from, to, page, pageSize: 100 })
+        .expect(200);
+    const march = await flows('2090-03-01', '2090-03-31');
+    expect(march.body.data).toMatchObject({
+      total: 2,
+      income: 99,
+      expense: 10,
+    });
+    expect(march.body.data.items).toContainEqual(
+      expect.objectContaining({ original: payment.id, amount: -10 }),
+    );
+    const member = await createMember(app, headers, ['apartment:view']);
+    const filtered = () =>
+      request(app.getHttpServer()).get('/api/v1/staff/ledger/flows').query({
+        from: '2090-03-01',
+        to: '2090-03-31',
+        direction: '支出',
+        kind: '原款退款',
+        method: 'CASH',
+        keyword: '101',
+      });
+    await filtered().set(member.headers).expect(403);
+    expect((await filtered().set(headers).expect(200)).body.data).toMatchObject(
+      { total: 1, income: 0, expense: 10 },
+    );
+    const jan = await flows('2090-01-01', '2090-01-31', 201);
+    expect(jan.body.data).toMatchObject({
+      total: 20001,
+      income: 20001,
+      expense: 0,
+    });
+    expect(jan.body.data.items).toHaveLength(1);
   });
 });

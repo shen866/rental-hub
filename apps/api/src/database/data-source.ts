@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { DataSource } from 'typeorm';
+import { postgresTime } from '../shared/database/postgres-time';
 
 /**
  * TypeORM 迁移基础设施（单一事实来源）。
@@ -31,6 +32,7 @@ function createDataSource(url: string): DataSource {
   return new DataSource({
     type: 'postgres',
     url,
+    extra: postgresTime,
     entities,
     migrations,
     synchronize: false,

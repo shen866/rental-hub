@@ -183,11 +183,18 @@ export class SmsAuthService {
             user.account,
             'old:' + suffix,
             dto.oldCode,
+            true,
           )))
       )
         return false;
       if (!(await this.consume(manager, dto.phone, 'new:' + suffix, dto.code)))
         return false;
+      if (user.smsRegistered) {
+        await manager.query(
+          'UPDATE sms_challenges SET digest=NULL WHERE recipient=$1 AND purpose=$2',
+          [this.digest(user.account), 'old:' + suffix],
+        );
+      }
       await this.users.bindPhone(manager, user, dto.phone);
       await this.audit.record(
         {
@@ -275,27 +282,29 @@ export class SmsAuthService {
     );
   }
 
-  /** 原子计次并在匹配时清空摘要，保留重发冷却窗口。 */
+  /** 换绑时先锁定旧码，待新码也正确后在同一事务清除旧码。错误尝试仍计次。 */
   private async consume(
     manager: EntityManager,
     phone: string,
     purpose: string,
     code: string,
+    deferConsumption = false,
   ) {
     await this.gateway.requireEnabled(manager);
     const [row] = await manager.query<{ valid: boolean }[]>(
       `WITH checked AS (
         UPDATE sms_challenges SET attempts=attempts+1,
-        digest=CASE WHEN digest=$3 THEN NULL ELSE digest END
+        digest=CASE WHEN digest=$3 AND NOT $5 THEN NULL ELSE digest END
         WHERE recipient=$1 AND purpose=$2 AND digest IS NOT NULL
           AND attempts<$4 AND "expiresAt">clock_timestamp()
-        RETURNING digest IS NULL AS valid
+        RETURNING (digest IS NULL OR digest=$3) AS valid
       ) SELECT valid FROM checked`,
       [
         this.digest(phone),
         purpose,
         this.digest(phone, purpose, code),
         MAX_ATTEMPTS,
+        deferConsumption,
       ],
     );
     return row?.valid ?? false;

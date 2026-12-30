@@ -6,16 +6,15 @@ import { BillCategory } from '../bills/entities/receivable.types';
 import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
 import { DepositTransactionType } from '../deposit-accounts/entities/deposit-transaction.entity';
 import { LeaseStatus, RentCycle, Lease } from '../leases/entities/lease.entity';
-import { ExpenseCategory } from '../expenses/entities/expense-item.entity';
-import { Expense } from '../expenses/entities/expense.entity';
 import { LandlordDepositTransactionType } from '../deposit-accounts/entities/landlord-deposit-transaction.entity';
 import { LandlordDeposit } from '../deposit-accounts/entities/landlord-deposit.entity';
 import {
   MasterLease,
   MasterLeaseStatus,
 } from '../master-leases/entities/master-lease.entity';
-import { LedgerService } from './ledger.service';
 import { ExpenseEngineService } from '../expenses';
+import { expectedLeaseAmounts } from './lease-projection';
+import { LedgerService } from './ledger.service';
 
 const utc = (value: string) => new Date(`${value}T00:00:00Z`);
 
@@ -55,11 +54,17 @@ describe('LedgerService historical snapshots', () => {
     ]);
     const service = new LedgerService(
       {
+        transaction(_level: string, read: (manager: unknown) => unknown) {
+          return read(this);
+        },
         getRepository: (entity: unknown) => ({
           findOne: () => Promise.resolve(room),
           find: () => Promise.resolve(rows.get(entity) ?? []),
         }),
-        query: () => Promise.resolve([]),
+        query: (sql: string) =>
+          Promise.resolve(
+            sql.includes('receipts WHERE') ? [{ received: '550.00' }] : [],
+          ),
       } as unknown as DataSource,
       {
         resolveBillingOrigin: () => utc('2025-02-01'),
@@ -69,6 +74,8 @@ describe('LedgerService historical snapshots', () => {
     const snapshot = () => service.roomPeriod(room.id, '2025-01');
     jest.setSystemTime(new Date('2025-01-15T15:59:59Z'));
     expect(await snapshot()).toMatchObject({
+      received: 550,
+      remaining: 0,
       effectiveLeaseCount: 1,
       rentCoverage: 2,
     });
@@ -130,19 +137,6 @@ describe('LedgerService historical snapshots', () => {
       status: MasterLeaseStatus.TERMINATED,
       rentCycle: RentCycle.YEARLY,
       rentAmount: 12000,
-    };
-    const expense = {
-      masterLeaseId: 'ml1',
-      billingDate: utc('2025-02-01'),
-      totalAmount: 500,
-      items: [
-        {
-          category: ExpenseCategory.UTILITY,
-          amount: 80,
-          periodStart: utc('2025-01-01'),
-          periodEnd: utc('2025-01-31'),
-        },
-      ],
     };
     const tenantTransactions = [
       { type: DepositTransactionType.CHARGE, amount: 1000 },
@@ -215,7 +209,6 @@ describe('LedgerService historical snapshots', () => {
           ]),
         },
       ],
-      [Expense, { find: jest.fn().mockResolvedValue([expense]) }],
       [
         LandlordDeposit,
         { find: jest.fn().mockResolvedValue([landlordDeposit]) },
@@ -223,7 +216,14 @@ describe('LedgerService historical snapshots', () => {
     ]);
     const service = new LedgerService(
       {
+        transaction(_level: string, read: (manager: unknown) => unknown) {
+          return read(this);
+        },
         query: jest.fn((sql: string) => {
+          if (sql.includes('FROM expense_items'))
+            return [
+              { apartmentId: 'a1', payable: '80', utility: '80', rents: [] },
+            ];
           if (sql.includes('FROM deposit_transactions'))
             return tenantTransactions.map((t) => ({ ...t, apartmentId: 'a1' }));
           if (sql.includes('room_operating_history'))
@@ -292,10 +292,6 @@ describe('LedgerService historical snapshots', () => {
 
 /** 所有附加费使用同一计划与账期补齐规则。 */
 describe('LedgerService 附加费计划', () => {
-  const service = new LedgerService(
-    {} as DataSource,
-    {} as ExpenseEngineService,
-  );
   const lease = Object.assign(new Lease(), {
     id: 'fee-lease',
     startDate: utc('2026-01-01'),
@@ -310,14 +306,40 @@ describe('LedgerService 附加费计划', () => {
       { name: '其他费用', amount: 20 },
     ],
   });
+  it('复用同一出账日时，各约的已出账租金、单价和费用仍独立，到期合同不补算', () => {
+    const other = Object.assign(new Lease(), lease, {
+      id: 'other',
+      rentAmount: 1750,
+      fees: [{ name: '网费', amount: 45 }],
+    });
+    const ended = Object.assign(new Lease(), lease, {
+      id: 'ended',
+      endDate: utc('2026-04-30'),
+    });
+    const issued = Object.assign(new Bill(), {
+      leaseId: lease.id,
+      name: '房租',
+      category: BillCategory.RENT,
+      periodStart: utc('2026-05-01'),
+      status: BillStatus.PAID,
+    });
+    for (const contracts of [
+      [lease, other, ended],
+      [ended, other, lease],
+    ]) {
+      expect(
+        expectedLeaseAmounts(
+          contracts,
+          [issued],
+          utc('2026-05-01'),
+          utc('2026-06-01'),
+        ),
+      ).toEqual({ rent: 1750, feeIncome: 145 });
+    }
+  });
   it('未出账计划包含管理费、网费及其他附加费', () => {
     expect(
-      service['expectedLeaseAmounts'](
-        [lease],
-        [],
-        utc('2026-05-01'),
-        utc('2026-06-01'),
-      ),
+      expectedLeaseAmounts([lease], [], utc('2026-05-01'), utc('2026-06-01')),
     ).toEqual({ rent: 1000, feeIncome: 100 });
   });
   it('季度交租日为 31 日、逢短月时，当期预计只计入二月', () => {
@@ -326,7 +348,7 @@ describe('LedgerService 附加费计划', () => {
       rentCycle: RentCycle.QUARTERLY,
     });
     expect(
-      service['expectedLeaseAmounts'](
+      expectedLeaseAmounts(
         [quarterly],
         [],
         utc('2026-02-01'),
@@ -334,7 +356,7 @@ describe('LedgerService 附加费计划', () => {
       ),
     ).toEqual({ rent: 1000, feeIncome: 100 });
     expect(
-      service['expectedLeaseAmounts'](
+      expectedLeaseAmounts(
         [quarterly],
         [],
         utc('2026-03-01'),
@@ -352,7 +374,7 @@ describe('LedgerService 附加费计划', () => {
       periodStart: utc('2026-05-01'),
     });
     expect(
-      service['expectedLeaseAmounts'](
+      expectedLeaseAmounts(
         [lease],
         [bill],
         utc('2026-05-01'),

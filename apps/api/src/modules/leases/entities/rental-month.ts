@@ -1,4 +1,4 @@
-import { cycleMonthsOn } from '../../../common/utils/billing-cycle';
+import { cycleMonthsOn } from '../../../shared/billing-cycle';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import {

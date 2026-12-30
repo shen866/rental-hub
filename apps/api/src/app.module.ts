@@ -1,3 +1,4 @@
+import { WorkspaceModule } from './modules/workspace/workspace.module';
 import { RateLimitStorage } from './common/guards/rate-limit-storage';
 import { BusinessConnections } from './shared/database/business-context';
 import { BusinessInterceptor } from './common/interceptors/business.interceptor';
@@ -17,6 +18,8 @@ import { RentalPropertiesModule } from './modules/rental-properties/rental-prope
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BillsModule } from './modules/bills/bills.module';
+import { OperatingScopeModule } from './modules/operating-scope/operating-scope.module';
+import { ApartmentGroupsModule } from './modules/apartment-groups/apartment-groups.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { CheckoutsModule } from './modules/checkouts/checkouts.module';
 import { ExpensesModule } from './modules/expenses/expenses.module';
@@ -60,6 +63,9 @@ import { WorkOrderAccountingModule } from './modules/accounting/work-orders-acco
     TenantsModule,
     BillsModule,
     BookingsModule,
+    ApartmentGroupsModule,
+    OperatingScopeModule,
+    WorkspaceModule,
     TenantAccountingModule,
     CheckoutsModule,
     LandlordsModule,
@@ -75,7 +81,8 @@ import { WorkOrderAccountingModule } from './modules/accounting/work-orders-acco
     { provide: APP_GUARD, useClass: SystemReadyGuard },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     BusinessConnections,
-    { provide: APP_INTERCEPTOR, useClass: BusinessInterceptor },
+    BusinessInterceptor,
+    { provide: APP_INTERCEPTOR, useExisting: BusinessInterceptor },
     { provide: APP_INTERCEPTOR, useClass: OperationAuditInterceptor },
   ],
 })

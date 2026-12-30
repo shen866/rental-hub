@@ -29,7 +29,6 @@ export async function lockRentableMasterLease(
   if (
     contract.status !== MasterLeaseStatus.ACTIVE ||
     contract.performanceStatus !== 'OPERATING' ||
-    contract.isTerminating ||
     contract.exitMethod ||
     dateKeyOf(contract.endDate) < businessToday()
   )
@@ -37,4 +36,19 @@ export async function lockRentableMasterLease(
       '承包合同未接管、已过期或正在退出，无法新增出租',
     );
   return contract;
+}
+
+/** 只取锁定的主行，保留缺失结果，由各用例决定报错或跳过。 */
+export function lockMasterLeaseRow(manager: EntityManager, id: string) {
+  return manager
+    .getRepository(MasterLease)
+    .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+}
+
+export function holdMasterLeaseForRead(manager: EntityManager, id: string) {
+  return manager.findOneOrFail(MasterLease, {
+    where: { id },
+    select: { id: true },
+    lock: { mode: 'pessimistic_read' },
+  });
 }

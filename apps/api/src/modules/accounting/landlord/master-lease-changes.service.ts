@@ -1,8 +1,11 @@
 import {
-  Expense,
-  ExpenseBillKind,
-  ExpenseSource,
-} from '../../expenses/entities/expense.entity';
+  lockMasterLeaseRow,
+  MasterLeaseAmendmentDto,
+  UpdateMasterLeaseAmendmentDto,
+  MasterLeasesService,
+  activeMasterRentChanges,
+  correctedMasterRentPeriods,
+} from '../../master-leases';
 import {
   contractEndBeforeChanges,
   correctPendingRentChange,
@@ -18,7 +21,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
-import { DataSource, EntityManager, IsNull } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import {
   businessToday,
   dateKeyOf,
@@ -27,14 +30,7 @@ import {
 import { RentChangeRevisionDto } from '../../../shared/rent-change.dto';
 import { ExpenseEngineService } from '../../expenses';
 import {
-  MasterLeaseAmendmentDto,
-  UpdateMasterLeaseAmendmentDto,
-  MasterLeasesService,
-} from '../../master-leases';
-import {
   MasterLease,
-  activeMasterRentChanges,
-  correctedMasterRentPeriods,
   MasterLeaseStatus,
   type MasterLeaseRentChangeRecord,
 } from '../../master-leases/entities/master-lease.entity';
@@ -530,16 +526,7 @@ export class MasterLeaseChangesService {
     manager: EntityManager,
     lease: MasterLease,
   ) {
-    const expenses = await manager.getRepository(Expense).find({
-      withDeleted: true,
-      select: { id: true, periodStart: true },
-      where: [ExpenseBillKind.RENT, IsNull()].map((billKind) => ({
-        masterLeaseId: lease.id,
-        source: ExpenseSource.CONTRACT,
-        adjustsExpenseId: IsNull(),
-        billKind,
-      })),
-    });
+    const expenses = await this.expenses.contractRentPeriods(manager, lease.id);
     const revised = new Map(
       correctedMasterRentPeriods(lease).map((period) => [
         period.expenseId,
@@ -657,13 +644,8 @@ export class MasterLeaseChangesService {
   }
 
   private async lock(manager: EntityManager, id: string) {
-    const lease = await manager.getRepository(MasterLease).findOne({
-      where: { id },
-      lock: { mode: 'pessimistic_write' },
-    });
+    const lease = await lockMasterLeaseRow(manager, id);
     if (!lease) throw new NotFoundException('拿房合同不存在');
-    if (lease.isTerminating)
-      throw new ConflictException('合同正在清算，请在清算完成后办理');
     return lease;
   }
 }

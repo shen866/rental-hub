@@ -13,6 +13,7 @@ import {
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
+  VirtualColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
@@ -56,9 +57,21 @@ export enum ExpenseBillKind {
 )
 @Index(['masterLeaseId', 'billingDate'])
 export class Expense {
+  @Column({ type: 'uuid', nullable: true }) utilityContractId?: string;
+  @Column({ type: 'varchar', nullable: true }) utilityMonth?: string;
+  @Column({ type: 'varchar', length: 255, nullable: true }) voucherName:
+    string | null;
+  @ApiHideProperty()
+  @Column({ type: 'bytea', nullable: true, select: false })
+  voucherData?: Buffer;
   @ApiHideProperty()
   @Column({ type: 'uuid', nullable: true, select: false })
   sourceWorkOrderId?: string;
+  @VirtualColumn({
+    type: 'boolean',
+    query: (alias) => `${alias}."sourceWorkOrderId" IS NOT NULL`,
+  })
+  fromWorkOrder?: boolean;
 
   @PrimaryGeneratedColumn('uuid')
   id: string;

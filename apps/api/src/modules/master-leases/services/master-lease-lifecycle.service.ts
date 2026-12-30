@@ -1,3 +1,4 @@
+import { lockMasterLeaseRow } from './lock-master-lease';
 import {
   insertMasterLease,
   type MasterLeaseTerms,
@@ -19,7 +20,7 @@ import {
 } from '../entities/master-lease.entity';
 
 /**
- * 拿房合同生命周期：强制清退任务的状态流转与终止、结算作废后的恢复。
+ * 拿房合同生命周期：公寓退出、结算作废后的恢复。
  * 拿房合同状态只由本服务或 MasterLeasesService 的状态机方法写入。
  */
 @Injectable()
@@ -46,7 +47,7 @@ export class MasterLeaseLifecycleService {
 
   /**
    * 办结退出并保存最终合同效力，发布 MasterLeaseTerminated。
-   * 已是 TERMINATED 时幂等返回（供任务重试恢复），不重复发布事件。
+   * 已是 TERMINATED 时幂等返回，不重复发布事件。
    */
   async completeTermination(
     manager: EntityManager,
@@ -61,7 +62,6 @@ export class MasterLeaseLifecycleService {
       },
       {
         status: MasterLeaseStatus.TERMINATED,
-        isTerminating: false,
         terminatedAt: exitedAt,
       },
     );
@@ -88,7 +88,7 @@ export class MasterLeaseLifecycleService {
   }
 
   /**
-   * 结算作废恢复：TERMINATED 或清退中的合同 → ACTIVE/EXPIRED（按结束日是否已过）。
+   * 结算作废恢复：已办结退出的合同 → ACTIVE/EXPIRED（按结束日是否已过）。
    * 返回恢复后的完整合同供公寓重算状态；其他不可恢复状态直接冲突失败。
    */
   async restoreAfterTerminationVoid(
@@ -99,17 +99,13 @@ export class MasterLeaseLifecycleService {
     apartmentId: string;
     restoredMasterLease: MasterLease;
   }> {
-    const masterLease = await manager.getRepository(MasterLease).findOne({
-      where: { id: masterLeaseId },
-      lock: { mode: 'pessimistic_write' },
-    });
+    const masterLease = await lockMasterLeaseRow(manager, masterLeaseId);
     if (!masterLease) {
       throw new NotFoundException('拿房合同不存在，无法作废退房');
     }
     if (
       !masterLease.terminatedAt &&
-      masterLease.status !== MasterLeaseStatus.TERMINATED &&
-      !masterLease.isTerminating
+      masterLease.status !== MasterLeaseStatus.TERMINATED
     ) {
       throw new ConflictException('合同当前不允许恢复，不能作废退房');
     }
@@ -125,7 +121,6 @@ export class MasterLeaseLifecycleService {
       {
         status: restoredStatus,
         terminatedAt: null,
-        isTerminating: false,
       },
     );
     if (result.affected !== 1) {
@@ -138,7 +133,6 @@ export class MasterLeaseLifecycleService {
         ...masterLease,
         status: restoredStatus,
         terminatedAt: null,
-        isTerminating: false,
       },
     };
   }

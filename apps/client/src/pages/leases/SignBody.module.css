@@ -1,0 +1,39 @@
+@reference '../../global.css';
+
+.body > fieldset {
+  gap: var(--panel-gap);
+}
+.body [data-drawer-surface] {
+  padding-inline: var(--lg);
+  padding-block: calc(var(--tw-spacing) * 3.5);
+  gap: var(--md);
+  @variant max-compact-wide {
+    padding: var(--md);
+  }
+}
+.body b {
+  overflow-wrap: anywhere;
+}
+.body input {
+  min-width: 0;
+}
+.body:has(> [data-drawer-picker]) {
+  display: block;
+  padding: 0;
+}
+.body [data-drawer-filters] {
+  background-color: var(--page);
+}
+.body {
+  @variant max-compact-wide {
+    & input:not([type='checkbox']) {
+      padding-inline: calc(var(--tw-spacing) * 1.5);
+    }
+    & input {
+      font-size: theme(--text-label);
+    }
+    & div[data-columns='2'] {
+      gap: calc(var(--tw-spacing) * 1.5);
+    }
+  }
+}

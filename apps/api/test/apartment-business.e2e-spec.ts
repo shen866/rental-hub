@@ -136,6 +136,13 @@ describe('受限账号逐寓经营', () => {
     const due = (await get('bills/statements?view=COLLECTIBLE').expect(200))
       .body.data;
     expect(due.total).toBeGreaterThan(0);
+    const page = (await get('bills?pageSize=1').expect(200)).body.data;
+    const expectedRoom = {
+      id: room.id,
+      apartment: { id: apartmentId, name: '同名' },
+    };
+    expect(page.items[0].lease.room).toMatchObject(expectedRoom);
+    expect(due.items[0].fees[0].lease.room).toMatchObject(expectedRoom);
     expect(before).toMatchObject({
       apartmentId,
       rooms: 1,
@@ -559,6 +566,33 @@ describe('受限账号逐寓经营', () => {
       expect(
         ledger.rows.map((r: { apartmentId: string }) => r.apartmentId),
       ).toEqual([own.apartmentId]);
+    }
+  });
+  it('待处理工单在分页前按预计完工时间排序', async () => {
+    const a = await operate(2200);
+    const task = {
+      type: 'REPAIR',
+      description: '维修水管',
+      apartmentId: a.apartmentId,
+      roomIds: [a.room.id],
+      affectsRental: false,
+    };
+    const first = await a.create('work-orders', {
+      ...task,
+      expectedCompletionAt: '2098-01-01T00:00:00Z',
+    });
+    const second = await a.create('work-orders', {
+      ...task,
+      expectedCompletionAt: '2099-01-01T00:00:00Z',
+    });
+    for (const [index, order] of [first, second].entries()) {
+      const res = await a
+        .get('work-orders?scope=OPEN&pageSize=1&page=' + (index + 1))
+        .expect(200);
+      expect(res.body.data).toMatchObject({
+        total: 2,
+        items: [{ id: order.id }],
+      });
     }
   });
   it('跨寓工单、换房与预订押金不能串用', async () => {

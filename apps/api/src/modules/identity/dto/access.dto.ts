@@ -1,3 +1,4 @@
+import { StrongPassword } from '../../../common/decorators/strong-password.decorator';
 import {
   IsUUID,
   IsOptional,
@@ -107,6 +108,11 @@ export class CredentialDto {
 export class ReasonDto {
   @IsString() @Matches(/\S/) @MaxLength(300) reason: string;
 }
+export class CreatePlatformUserDto extends ReasonDto {
+  @IsString() @Matches(/^[a-zA-Z][a-zA-Z0-9_.-]{2,49}$/) account: string;
+  @IsString() @Matches(/\S/) @MaxLength(50) username: string;
+  @StrongPassword() password: string;
+}
 export class ToggleDto extends ReasonDto {
   @IsBoolean() enabled: boolean;
 }
@@ -166,6 +172,7 @@ export class SystemPermissionDto {
   requires: string[];
 }
 export class SystemRoleDto {
+  enabled: boolean;
   id: string;
   name: string;
   description: string;
@@ -177,6 +184,7 @@ export class SystemRolesDto {
   roles: SystemRoleDto[];
 }
 export class SaveSystemRoleDto extends ReasonDto {
+  @ValidateIf((_, v) => v !== undefined) @IsBoolean() enabled?: boolean;
   @ValidateIf((_, v) => v !== undefined) @IsUUID() id?: string;
   @IsString() @Matches(/\S/) @MaxLength(100) name: string;
   @IsString() @MaxLength(300) description: string;
@@ -210,6 +218,7 @@ export class SystemOverviewDto {
   apartments: number;
   rooms: number;
   fullUsers: number;
+  exceededUsers: number;
   fullMembers: number;
   fullRooms: number;
   exceeded: number;
@@ -244,6 +253,8 @@ export class AcceptInvitationDto {
   @IsString() @Matches(/^[a-f0-9]{64}$/) token: string;
 }
 export class InvitationDto {
+  /** 受邀岗位当前可授予的权限并集，不包含单独委派的成员管理权。 */
+  permissions: string[];
   id: string;
   name: string;
   address: string;

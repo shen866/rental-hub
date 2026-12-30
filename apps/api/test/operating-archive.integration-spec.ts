@@ -322,6 +322,25 @@ it('正式工作簿迁入空库后保留公寓应付、月费进度、换房与�
       (3000 / month.daysInMonth()) * (10 * 0.5 + 3 * 0.25),
       2,
     );
+
+    const readPeriod = () =>
+      app.get(LedgerService).roomPeriod(rooms[0].id, month.format('YYYY-MM'));
+    await db.query(
+      'UPDATE room_operating_history SET "shareRatio"=NULL WHERE "roomId"=$1 AND since=$2',
+      [rooms[0].id, date(1)],
+    );
+    expect(await readPeriod()).toMatchObject({
+      vacancyDays: 13,
+      vacancyCost: null,
+    });
+    await db.query(
+      'UPDATE room_operating_history SET since=$3,"shareRatio"=0.5 WHERE "roomId"=$1 AND since=$2',
+      [rooms[0].id, date(1), date(2)],
+    );
+    expect(await readPeriod()).toMatchObject({
+      vacancyDays: null,
+      vacancyCost: null,
+    });
   } finally {
     await app.close();
   }

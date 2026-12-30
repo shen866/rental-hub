@@ -1,10 +1,14 @@
+import { InspectionQueryService } from '../../inspections';
 import { LeaseCheckoutPlansService, LeaseLifecycleService } from '../../leases';
 import { KeyDepositsService, DepositService } from '../../deposit-accounts';
 import { WorkOrderAvailabilityService } from '../../work-orders';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
-import { ApartmentManagementService } from '../../master-leases';
+import {
+  ApartmentManagementService,
+  MasterLeaseLifecycleService,
+} from '../../master-leases';
 import { RoomLifecycleService } from '../../rental-properties';
 import { Room } from '../../apartments/entities/room.entity';
 import { Bill, BillStatus } from '../../bills/entities/bill.entity';
@@ -20,7 +24,6 @@ import { LandlordDepositTransaction } from '../../deposit-accounts/entities/land
 import { Disbursement } from '../../expenses/entities/disbursement.entity';
 import { Payment } from '../../bills/entities/payment.entity';
 import { PaymentAllocation } from '../../bills/entities/payment-allocation.entity';
-import { MasterLeaseLifecycleService } from '../../master-leases';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { AuditService } from '../../audit';
 import { CheckoutService } from '../checkout.service';
@@ -143,7 +146,7 @@ export type CheckoutTestHarness = {
   paymentsService: {
     refreshBillTotals: jest.Mock;
     recordLeasePayment: jest.Mock;
-    recordRefund: jest.Mock;
+    refundSettlement: jest.Mock;
   };
   apartmentsService: {
     restore: jest.Mock;
@@ -183,8 +186,10 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
     if (bill) Object.assign(bill, patch);
     return Promise.resolve({ affected: 1 });
   });
-  repos.bill.findOneByOrFail.mockImplementation(({ id }: { id: string }) =>
-    Promise.resolve(savedBills.get(id)),
+  repos.bill.findBy.mockImplementation(({ id }: { id?: { value: string[] } }) =>
+    Promise.resolve(
+      id?.value.flatMap((key) => savedBills.get(key) ?? []) ?? [],
+    ),
   );
   const settlementQueryBuilder = createQueryBuilderMock();
   repos.settlement.createQueryBuilder.mockReturnValue(settlementQueryBuilder);
@@ -225,13 +230,15 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
         return Promise.resolve([{ id: 'payment-1' }]);
       },
     ),
-    recordRefund: jest.fn((id: string) => {
-      const bill = savedBills.get(id);
-      if (bill)
-        Object.assign(bill, {
-          paidAmount: bill.totalAmount,
-          status: BillStatus.PAID,
-        });
+    refundSettlement: jest.fn((_manager, _leaseId, ids: string[]) => {
+      for (const id of ids) {
+        const bill = savedBills.get(id);
+        if (bill)
+          Object.assign(bill, {
+            paidAmount: bill.totalAmount,
+            status: BillStatus.PAID,
+          });
+      }
       return Promise.resolve({ id: 'refund-1' });
     }),
   };
@@ -287,6 +294,7 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
         useValue: { prepareCheckout: jest.fn(), reverseCheckout: jest.fn() },
       },
       CheckoutService,
+      InspectionQueryService,
       CheckoutQueryService,
       LeaseCheckoutPlansService,
       LeaseCheckoutService,

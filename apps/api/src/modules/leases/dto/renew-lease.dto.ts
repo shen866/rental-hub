@@ -4,6 +4,9 @@ import { ArrayMaxSize, IsArray, ValidateNested } from 'class-validator';
 import { LeaseFeeInputDto } from './create-lease.dto';
 import {
   IsBoolean,
+  IsString,
+  MaxLength,
+  Matches,
   IsDateString,
   Equals,
   IsInt,
@@ -28,7 +31,8 @@ export class RenewLeaseDto {
   fees?: LeaseFeeInputDto[];
 
   /** 新租约结束日 */
-  @IsDateString()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
   endDate: string;
 
   @IsOptional()
@@ -66,8 +70,31 @@ export class RenewLeaseDto {
   @Min(0)
   roomDepositAmount?: number;
 
+  /** 仅记录在本次续租快照中，保留原合同备注。 */
+  @IsOptional() @IsString() @MaxLength(300) renewalNote?: string;
+
+  /** 页面已核对的原到期日和折算月租。 */
+  @IsOptional() @IsDateString({ strict: true }) expectedEndDate?: string;
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  expectedMonthlyRent?: number;
+
+  /** 仅取消明确核对过的退房预约。 */
+  @IsOptional() @IsDateString({ strict: true }) cancelCheckoutDate?: string;
+
   /** 新租约到期是否自动续租（F-21，缺省沿用旧租约设置） */
   @IsOptional()
   @IsBoolean()
   autoRenew?: boolean;
+}
+
+/** 延长原合同，不产生即时收退款。 */
+export class RenewalPreviewDto {
+  currentEndDate: string;
+  minimumEndDate: string;
+  maximumEndDate: string;
+  suggestedEndDate: string;
+  monthlyRent: number;
+  checkoutDate?: string;
 }

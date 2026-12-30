@@ -1,20 +1,29 @@
-import { ApartmentManagementService } from '../../master-leases';
+import {
+  landlordsNamed,
+  landlordByName,
+  LandlordsService,
+} from '../../landlords';
+import {
+  occupyingContract,
+  ApartmentManagementService,
+  MasterLeaseLifecycleService,
+} from '../../master-leases';
+import {
+  findApartmentByCode,
+  apartmentsNamed,
+  findApartmentByName,
+  ApartmentsService,
+} from '../../apartments';
 import { firstImportedCycle } from '../billing/billing-month';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { EntityManager, In } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { businessToday } from '../../../common/utils/date.util';
 import { Apartment } from '../../apartments/entities/apartment.entity';
-import { ApartmentsService } from '../../apartments';
 import { Landlord } from '../../landlords/entities/landlord.entity';
 import { RentCycle } from '../../leases/entities/lease.entity';
 import { LandlordDepositTransactionType } from '../../deposit-accounts/entities/landlord-deposit-transaction.entity';
-import {
-  MasterLease,
-  OCCUPYING_MASTER_LEASE_STATUSES,
-} from '../../master-leases/entities/master-lease.entity';
+import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { LandlordDepositService } from '../../deposit-accounts';
-import { MasterLeaseLifecycleService } from '../../master-leases';
-import { LandlordsService } from '../../landlords';
 import type {
   ApartmentImportOutcome,
   ApartmentImportRow,
@@ -156,15 +165,6 @@ export class ApartmentMasterLeaseImporter {
     return { rowNumber: row.rowNumber, field, message };
   }
 
-  /** 编号不区分大小写命中（apartments.code 部分唯一索引的查询口径） */
-  private findApartmentByCode(manager: EntityManager, code: string) {
-    return manager
-      .getRepository(Apartment)
-      .createQueryBuilder('a')
-      .where('LOWER(a.code) = LOWER(:code)', { code })
-      .getOne();
-  }
-
   /**
    * 公寓解析：编号优先命中直接复用；未命中按名称查找——
    * 多命中报错、编号不一致报错、编号为空复用（execute 时回填），不存在须填地址方可新建。
@@ -176,19 +176,18 @@ export class ApartmentMasterLeaseImporter {
   ): Promise<Apartment | null> {
     if (!row.apartmentName) return null;
     const byCode = row.apartmentCode
-      ? await this.findApartmentByCode(manager, row.apartmentCode)
+      ? await findApartmentByCode(manager, row.apartmentCode)
       : null;
     let apartment = byCode;
     if (!apartment) {
-      apartment = await this.checkApartmentByName(manager, row, errors);
+      apartment = await this.checkApartmentByName(
+        manager,
+        { ...row, apartmentName: row.apartmentName },
+        errors,
+      );
       if (!apartment) return null;
     }
-    const effective = await manager.getRepository(MasterLease).findOne({
-      where: {
-        apartmentId: apartment.id,
-        status: In(OCCUPYING_MASTER_LEASE_STATUSES),
-      },
-    });
+    const effective = await occupyingContract(manager, apartment.id);
     if (effective)
       errors.push(
         this.error(
@@ -203,14 +202,10 @@ export class ApartmentMasterLeaseImporter {
   /** 编号未命中时的名称解析（check 只读）：复用时校验编号一致性，回填在 execute 落库 */
   private async checkApartmentByName(
     manager: EntityManager,
-    row: ApartmentImportRow,
+    row: ApartmentImportRow & { apartmentName: string },
     errors: ImportRowError[],
   ): Promise<Apartment | null> {
-    const matches = await manager
-      .getRepository(Apartment)
-      .createQueryBuilder('a')
-      .where('LOWER(a.name) = LOWER(:name)', { name: row.apartmentName })
-      .getMany();
+    const matches = await apartmentsNamed(manager, row.apartmentName);
     if (matches.length > 1) {
       errors.push(
         this.error(
@@ -257,11 +252,7 @@ export class ApartmentMasterLeaseImporter {
     errors: ImportRowError[],
   ): Promise<void> {
     if (!row.landlordName) return;
-    const matches = await manager
-      .getRepository(Landlord)
-      .createQueryBuilder('l')
-      .where('LOWER(l.name) = LOWER(:name)', { name: row.landlordName })
-      .getMany();
+    const matches = await landlordsNamed(manager, row.landlordName);
     if (matches.length > 1)
       errors.push(
         this.error(
@@ -280,15 +271,11 @@ export class ApartmentMasterLeaseImporter {
     manager: EntityManager,
     row: ApartmentImportRow,
   ): Promise<{ apartment: Apartment; created: boolean }> {
-    const repo = manager.getRepository(Apartment);
     if (row.apartmentCode) {
-      const byCode = await this.findApartmentByCode(manager, row.apartmentCode);
+      const byCode = await findApartmentByCode(manager, row.apartmentCode);
       if (byCode) return { apartment: byCode, created: false };
     }
-    const existing = await repo
-      .createQueryBuilder('a')
-      .where('LOWER(a.name) = LOWER(:name)', { name: row.apartmentName! })
-      .getOne();
+    const existing = await findApartmentByName(manager, row.apartmentName!);
     if (existing) {
       if (!existing.code && row.apartmentCode) {
         await this.apartmentsService.setImportedApartmentCode(
@@ -311,11 +298,7 @@ export class ApartmentMasterLeaseImporter {
     manager: EntityManager,
     row: ApartmentImportRow,
   ): Promise<{ landlord: Landlord; created: boolean }> {
-    const existing = await manager
-      .getRepository(Landlord)
-      .createQueryBuilder('l')
-      .where('LOWER(l.name) = LOWER(:name)', { name: row.landlordName! })
-      .getOne();
+    const existing = await landlordByName(manager, row.landlordName!);
     if (existing) return { landlord: existing, created: false };
     const landlord = await this.landlords.createImportedLandlord(manager, {
       name: row.landlordName!,

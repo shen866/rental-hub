@@ -1,6 +1,6 @@
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { PaymentMethod } from '../../../shared/payment-method.enum';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
 import {
   Column,
   CreateDateColumn,
@@ -13,6 +13,10 @@ import {
 export class Booking {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  @ApiHideProperty()
+  @Column({ type: 'uuid', nullable: true, select: false, update: false })
+  sourceVisitId?: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   @Column({ type: 'varchar', length: 100, nullable: true })
@@ -73,6 +77,17 @@ export class Booking {
   @ApiProperty({ type: String, nullable: true })
   @Column({ type: 'uuid', nullable: true, unique: true })
   paymentId: string | null;
+
+  @Column({ type: 'boolean', default: false }) withoutDeposit?: boolean;
+  @Column({ type: 'integer', default: 1 })
+  revision: number;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
+  refundedAt?: Date | null;
+
+  @Column({ type: 'uuid', nullable: true, select: false })
+  refundedById?: string | null;
 
   @CreateDateColumn()
   createdAt: Date;

@@ -1,3 +1,9 @@
+import type { ReserveRoomDto } from './dto/change-booking.dto';
+import { AuditService } from '../audit';
+import type {
+  ChangeBookingDto,
+  RefundBookingDto,
+} from './dto/change-booking.dto';
 import { requestRecordId } from '../../shared/database/request-record';
 import {
   businessContext,
@@ -31,10 +37,24 @@ export class BookingsService {
     private readonly bookings: Repository<Booking>,
     private readonly rooms: RoomsService,
     private readonly roomLifecycle: RoomLifecycleService,
+    private readonly audit: AuditService,
   ) {}
 
+  async history(id: string) {
+    if (!(await this.bookings.existsBy({ id })))
+      throw new NotFoundException('预订不存在');
+    return this.audit.bookingEvents(id);
+  }
+
   /** 按预订状态与联系人信息筛选后分页。 */
-  list({ page, pageSize, status, keyword }: ListBookingsQueryDto) {
+  list({
+    page,
+    pageSize,
+    status,
+    keyword,
+    bookingId,
+    requestId,
+  }: ListBookingsQueryDto) {
     const where =
       status === 'OPEN'
         ? {
@@ -48,6 +68,20 @@ export class BookingsService {
             ),
           }
         : {};
+    if (bookingId && requestId)
+      throw new BadRequestException('预订编号和请求号只能选一个查询');
+    const matchId = bookingId
+      ? { id: bookingId }
+      : requestId
+        ? {
+            id: Raw(
+              (alias) =>
+                alias +
+                ' IN (SELECT "recordId" FROM apartment_request_records WHERE kind=\'bookings\' AND "requestId"=:requestId)',
+              { requestId },
+            ),
+          }
+        : {};
     const term = keyword?.trim();
     const match = ILike(`%${term}%`);
     return paginate(
@@ -55,11 +89,11 @@ export class BookingsService {
       {
         where: term
           ? [
-              { ...where, contactName: match },
-              { ...where, phone: match },
-              { ...where, note: match },
+              { ...where, ...matchId, contactName: match },
+              { ...where, ...matchId, phone: match },
+              { ...where, ...matchId, note: match },
             ]
-          : where,
+          : { ...where, ...matchId },
         order: { createdAt: 'DESC', id: 'DESC' },
       },
       page,
@@ -67,8 +101,25 @@ export class BookingsService {
     );
   }
 
+  /** 仅结束与本次办理对应的同寓、同房、同手机号意向。 */
+  async finishVisit(
+    manager: EntityManager,
+    id: string,
+    roomId: string,
+    phone: string,
+  ) {
+    const [, count] = await manager.query<[unknown[], number]>(
+      'UPDATE leasing_visits SET "closedAt"=now(),version=version+1 WHERE id=$1 AND "roomId"=$2 AND phone=$3 AND "closedAt" IS NULL',
+      [id, roomId, phone],
+    );
+    if (!count)
+      throw new ConflictException('来源带看已变化，请核对房间和手机号');
+  }
   /** 实收登记与房间锁定同事务提交，重试同一次收款返回原预订。 */
-  async create(dto: CreateBookingDto, userId: string) {
+  async create(dto: CreateBookingDto | ReserveRoomDto, userId: string) {
+    const paid = 'depositAmount' in dto;
+    const depositAmount = paid ? dto.depositAmount : null;
+    const depositMethod = paid ? dto.depositMethod : null;
     const note = dto.note?.trim() || null;
     return this.bookings.manager.transaction(async (manager) => {
       const recordId = await requestRecordId(
@@ -81,19 +132,26 @@ export class BookingsService {
         'SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))',
         [recordId],
       );
-      const existing = await bookings.findOneBy({ id: recordId });
+      const sourceVisitId = dto.visitId?.toLowerCase() ?? null;
+      const existing = await bookings
+        .createQueryBuilder('booking')
+        .addSelect('booking.sourceVisitId')
+        .where('booking.id = :recordId', { recordId })
+        .getOne();
       if (existing) {
         if (
+          existing.sourceVisitId !== sourceVisitId ||
           existing.roomId !== dto.roomId ||
           existing.contactName !== dto.contactName ||
           existing.phone !== dto.phone ||
           existing.checkInDate !== dto.checkInDate ||
-          existing.depositAmount !== dto.depositAmount ||
-          existing.depositMethod !== dto.depositMethod ||
-          existing.recordedById !== userId ||
+          existing.depositAmount !== depositAmount ||
+          existing.depositMethod !== depositMethod ||
+          existing.recordedById !== (paid ? userId : null) ||
           existing.note !== note
         )
           throw new ConflictException('该收款编号已用于其他预订信息');
+        delete existing.sourceVisitId;
         return existing;
       }
       await this.roomLifecycle.lockRoom(manager, dto.roomId);
@@ -112,9 +170,12 @@ export class BookingsService {
       );
       if (!room)
         throw new BadRequestException('该房间当前不可预订，请重新选择空房');
-      return bookings.save(
+      if (dto.visitId)
+        await this.finishVisit(manager, dto.visitId, dto.roomId, dto.phone);
+      const saved = await bookings.save(
         bookings.create({
           id: recordId,
+          sourceVisitId,
           contactName: dto.contactName,
           phone: dto.phone,
           roomId: room.id,
@@ -122,13 +183,114 @@ export class BookingsService {
           checkInDate: dto.checkInDate,
           note,
           closedAt: null,
-          depositAmount: dto.depositAmount,
-          depositMethod: dto.depositMethod,
-          recordedById: userId,
-          depositPaidAt: new Date(),
+          depositAmount,
+          withoutDeposit: !paid,
+          depositMethod,
+          recordedById: paid ? userId : null,
+          depositPaidAt: paid ? new Date() : null,
           paymentId: null,
         }),
       );
+      delete saved.sourceVisitId;
+      return saved;
+    });
+  }
+
+  /** 修改入住日与签约采用房间在前、预订在后的锁顺序。 */
+  async change(id: string, input: ChangeBookingDto, actorId: string) {
+    return this.bookings.manager.transaction(async (manager) => {
+      const found = await manager.findOneBy(Booking, { id });
+      if (!found?.roomId) throw new NotFoundException('未找到预订房间');
+      await this.roomLifecycle.lockRoom(manager, found.roomId);
+      const booking = await manager.findOne(Booking, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (
+        !booking ||
+        booking.roomId !== found.roomId ||
+        booking.closedAt ||
+        booking.revision !== input.revision ||
+        (booking.checkInDate && booking.checkInDate < businessToday())
+      )
+        throw new ConflictException('预订已变化，请重新核对');
+      if (input.checkInDate < businessToday())
+        throw new BadRequestException('入住日期不能早于今天');
+      if (booking.checkInDate !== input.checkInDate) {
+        const options = await this.rooms.listOptions(
+          {
+            roomId: found.roomId,
+            bookingId: id,
+            status: RoomStatus.VACANT,
+            availableFrom: input.checkInDate,
+            pageSize: 1,
+          },
+          manager,
+        );
+        if (!options.items.length)
+          throw new ConflictException('该日期房间不可预订');
+      }
+      await manager.update(Booking, id, {
+        contactName: input.contactName,
+        phone: input.phone,
+        checkInDate: input.checkInDate,
+        note: input.note?.trim() || null,
+        revision: input.revision + 1,
+      });
+      await this.audit.record(
+        {
+          actorId,
+          action: 'booking.change',
+          targetId: id,
+          details: {
+            previous: booking.checkInDate,
+            note: input.note?.trim(),
+            checkInDate: input.checkInDate,
+          },
+        },
+        manager,
+      );
+      return { success: true };
+    });
+  }
+
+  /** 原路全额退款只登记一次，退款与关闭预订、审计同事务完成。 */
+  async refund(id: string, input: RefundBookingDto, actorId: string) {
+    return this.bookings.manager.transaction(async (manager) => {
+      const booking = await manager.findOne(Booking, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!booking) throw new NotFoundException('预订不存在');
+      if (
+        booking.revision !== input.revision ||
+        booking.depositAmount !== input.amount
+      )
+        throw new ConflictException('定金或预订已变化，请重新核对');
+      if (booking.refundedAt) return { success: true };
+      if (
+        booking.closedAt ||
+        booking.paymentId ||
+        !booking.checkInDate ||
+        booking.checkInDate < businessToday()
+      )
+        throw new ConflictException('已结束的预订不能退款');
+      const now = new Date();
+      await manager.update(Booking, id, {
+        closedAt: now,
+        refundedAt: now,
+        refundedById: actorId,
+      });
+      await this.audit.record(
+        {
+          actorId,
+          action: 'booking.refund',
+          targetId: id,
+          details: { amount: input.amount, method: booking.depositMethod },
+        },
+        manager,
+      );
+      return { success: true };
     });
   }
 
@@ -172,6 +334,13 @@ export class BookingsService {
       .execute();
   }
 
+  /** 只预览当前房间可转入的实收定金，签约时仍需加锁复验。 */
+  async signingCredit(id: string, room: Room) {
+    const booking = await this.bookings.findOneBy({ id });
+    this.assertSigningBooking(booking, room);
+    return booking.depositAmount ?? 0;
+  }
+
   /** 锁定并结束来源预订；有实收定金时只能签预订房间。 */
   async closeForSigning(manager: EntityManager, id: string, room: Room) {
     const bookings = manager.getRepository(Booking);
@@ -179,14 +348,7 @@ export class BookingsService {
       where: { id },
       lock: { mode: 'pessimistic_write' },
     });
-    if (
-      !booking ||
-      booking.closedAt ||
-      (booking.checkInDate && booking.checkInDate < businessToday())
-    )
-      throw new ConflictException('预订已结束或已到期，请返回预订列表');
-    if (booking.depositAmount !== null && booking.roomId !== room.id)
-      throw new ConflictException('定金仅可转入预订房间的租约');
+    this.assertSigningBooking(booking, room);
     await bookings.update(id, {
       closedAt: new Date(),
       roomId: room.id,
@@ -210,5 +372,30 @@ export class BookingsService {
     if (!booking) throw new NotFoundException('预订不存在');
     if (!booking.closedAt)
       throw new ConflictException('已收取定金，请从该预订签约或等待到期');
+  }
+
+  /** 预览和签约使用相同的归属、有效期与收款凭证校验。 */
+  private assertSigningBooking(
+    booking: Booking | null,
+    room: Room,
+  ): asserts booking is Booking {
+    if (
+      !booking ||
+      booking.closedAt ||
+      (booking.checkInDate && booking.checkInDate < businessToday())
+    )
+      throw new ConflictException('预订已结束或已到期，请返回预订列表');
+    if (
+      (booking.withoutDeposit || booking.depositAmount !== null) &&
+      booking.roomId !== room.id
+    )
+      throw new ConflictException('定金仅可转入预订房间的租约');
+    if (
+      booking.depositAmount &&
+      (!booking.depositMethod ||
+        !booking.recordedById ||
+        !booking.depositPaidAt)
+    )
+      throw new ConflictException('预订定金收款信息不完整，请先核对');
   }
 }

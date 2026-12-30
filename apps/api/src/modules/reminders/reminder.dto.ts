@@ -15,7 +15,6 @@ export class ReminderItemDto {
   windowDays: number | null;
   title: string;
   description: string;
-  path: string;
   dueDate: Date | null;
   metadata: Record<string, unknown>;
 }

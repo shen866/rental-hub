@@ -55,6 +55,7 @@ export async function activateApartment(
   headers: Record<string, string>,
   apartmentId: string,
   rentStartDate?: string,
+  depositAmount = 0,
 ): Promise<string> {
   const req = request(app.getHttpServer());
   const landlord = await req
@@ -75,7 +76,7 @@ export async function activateApartment(
       rentStartDate,
       rentCycle: 'MONTHLY',
       rentAmount: 3000,
-      depositAmount: 0,
+      depositAmount,
       waterUnitPrice: 4,
       powerUnitPrice: 0.8,
       status: 'ACTIVE',

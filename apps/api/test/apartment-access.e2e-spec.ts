@@ -170,6 +170,23 @@ describe('平台、账号与公寓授权', () => {
       return { token, invitationId };
     };
     const expired = await issueForMember();
+    const inbox = await client()
+      .get(auth + '/invitations')
+      .set(member)
+      .expect(200);
+    expect(inbox.body.data).toContainEqual(
+      expect.objectContaining({
+        id: expired.invitationId,
+        permissions: ['room:view'],
+      }),
+    );
+    const unrelated = await client()
+      .get(auth + '/invitations')
+      .set(root)
+      .expect(200);
+    expect(unrelated.body.data).not.toContainEqual(
+      expect.objectContaining({ id: expired.invitationId }),
+    );
     await redeem(expired, root).expect(409);
     await app
       .get(DataSource)
@@ -807,7 +824,30 @@ describe('平台、账号与公寓授权', () => {
       .expect(409);
     await client().get('/api/v1/staff/imports/model').set(ma).expect(403);
     await client().get('/api/v1/staff/imports/model').set(member).expect(403);
+    const setTechEnabled = async (enabled: boolean) => {
+      const current = (
+        await client()
+          .get(platform + '/roles')
+          .set(root)
+          .expect(200)
+      ).body.data.roles.find((row: { id: string }) => row.id === tech.id);
+      return client()
+        .put(platform + '/roles')
+        .set(root)
+        .send({
+          id: tech.id,
+          name: current.name,
+          description: current.description,
+          permissions: current.permissions,
+          reason: '核对停用状态',
+          enabled,
+        });
+    };
+    expect((await setTechEnabled(false)).status).toBe(200);
+    await assign(memberId, [tech.id]).expect(409);
+    expect((await setTechEnabled(true)).status).toBe(200);
     await assign(memberId, [tech.id]).expect(200);
+    expect((await setTechEnabled(false)).status).toBe(409);
     await client().get('/api/v1/staff/imports/model').set(member).expect(200);
     await assign(memberId, []).expect(200);
     await client().get('/api/v1/staff/imports/model').set(member).expect(403);

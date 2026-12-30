@@ -1,9 +1,9 @@
 import { addMoney, roundMoney } from '../../../common/utils/money.util';
-import { lockTransferLease } from '../../leases';
+import { leaseById, lockTransferLease, leaseDepositOn } from '../../leases';
 import { settlementCashPermissions } from '../../identity/permissions.constants';
 import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
-import { Lease, leaseDepositOn } from '../../leases/entities/lease.entity';
+import { Lease } from '../../leases/entities/lease.entity';
 import { LeaseChargesService } from '../../bills';
 import {
   BadRequestException,
@@ -18,7 +18,7 @@ import {
   TransferSettlementPreviewDto,
 } from './transfer-lease.dto';
 import { SignTransferLeaseService } from './sign-transfer-lease.service';
-import { Room } from '../../apartments/entities/room.entity';
+import { roomWithApartment } from '../../apartments';
 import { lockRentableMasterLease } from '../../master-leases';
 
 @Injectable()
@@ -32,9 +32,7 @@ export class TransferLeaseService {
 
   /** 只在约定日到达后，按原房计租末日试算收退。 */
   async preview(leaseId: string, dto: TransferSettlementPreviewDto) {
-    const lease = await this.dataSource
-      .getRepository(Lease)
-      .findOneBy({ id: leaseId });
+    const lease = await leaseById(this.dataSource, leaseId);
     if (!lease) throw new NotFoundException('原租约不存在');
     this.assertDuePlan(lease, dto.handoverDate);
     const quote = await this.checkout.previewTransfer(
@@ -76,10 +74,7 @@ export class TransferLeaseService {
   ) {
     const result = await this.dataSource.transaction(async (manager) => {
       // 统一按上游合同→旧租约加锁，避免换房与合同编辑/续租形成反向锁序。
-      const targetRoom = await manager.getRepository(Room).findOne({
-        where: { id: dto.targetRoomId },
-        relations: { apartment: true },
-      });
+      const targetRoom = await roomWithApartment(manager, dto.targetRoomId);
       if (!targetRoom) throw new NotFoundException('目标房间不存在');
       const masterLeaseId = targetRoom.apartment?.currentMasterLeaseId;
       if (!masterLeaseId) {
@@ -108,7 +103,7 @@ export class TransferLeaseService {
           operatorId,
           manager,
         );
-        await this.charges.transfer(leaseId, renewal.leaseId, manager);
+        await this.charges.transfer(oldLease, renewal.leaseId, manager);
         return renewal.leaseId;
       };
       const checkout = await this.checkout.terminateInTransaction(
@@ -138,14 +133,20 @@ export class TransferLeaseService {
     return result;
   }
 
+  /** 预约仅用于预留房源，逾期和跨日重试均按实际办理日重新试算。 */
   private assertDuePlan(lease: Lease, handoverDate: string) {
-    if (
-      !lease.plannedTransferDate ||
-      lease.plannedTransferDate !== handoverDate
-    )
+    const today = businessToday();
+    if (!lease.plannedTransferDate)
       throw new BadRequestException('请先核对已登记的换房计划');
-    if (handoverDate > businessToday())
+    if (lease.plannedTransferDate > today)
       throw new BadRequestException('尚未到约定换房日，不能办理换房结算');
+    if (handoverDate !== today)
+      throw new BadRequestException('请按实际交接日重新核对换房结算');
+    if (
+      lease.endDate &&
+      startOfDay(lease.endDate).isBefore(startOfDay(handoverDate), 'day')
+    )
+      throw new BadRequestException('换房日不能晚于原租约到期日');
   }
 }
 

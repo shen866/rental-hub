@@ -16,6 +16,9 @@ import {
 import { PaymentMethod } from '../../../shared/payment-method.enum';
 
 export class CreateBookingDto {
+  /** 来源带看，与预订或签约一起结束。 */
+  @IsOptional() @IsUUID() visitId?: string;
+
   /** 同一次定金登记重试时复用，兼作预订编号。 */
   @IsUUID()
   requestId: string;

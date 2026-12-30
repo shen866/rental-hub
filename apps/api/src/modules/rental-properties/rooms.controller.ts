@@ -34,6 +34,8 @@ import {
   UpdateRoomDto,
 } from '../apartments';
 import { Room } from '../apartments/entities/room.entity';
+import { RoomStateService } from './room-state.service';
+import { RoomStatePageDto, RoomStateQueryDto } from './dto/room-state.dto';
 import { RemoveRoomsDto } from './dto/apartment-room.dto';
 import { RoomsService } from './rooms.service';
 
@@ -44,6 +46,7 @@ import { RoomsService } from './rooms.service';
 export class RoomsController {
   constructor(
     private readonly deletion: OperatingRecordDeletionService,
+    private readonly states: RoomStateService,
     private readonly roomsService: RoomsService,
   ) {}
 
@@ -63,6 +66,14 @@ export class RoomsController {
   @ApiOkResponse({ type: ListOptionsResponse(RoomOptionDto) })
   listOptions(@Query() query: ListRoomOptionsQueryDto) {
     return this.roomsService.listOptions(query);
+  }
+
+  @Get('states')
+  @RequirePermissions(PERMISSIONS.ROOM_VIEW)
+  @ApiOperation({ summary: '按房间分页查询当前房态或业务日时间轴' })
+  @ApiOkResponse({ type: RoomStatePageDto })
+  statesByDay(@Query() query: RoomStateQueryDto, @CurrentUser() user: User) {
+    return this.states.list(query, user.role?.permissions ?? []);
   }
 
   @Post('batch-delete')

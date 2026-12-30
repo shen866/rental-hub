@@ -184,7 +184,7 @@ export function inspectLayout(
       )
     ) {
       throw new BadRequestException(
-        `「${name}」第 ${r + 1} 行无法识别为字段名，分区登记表每组字段下只能填写一行数据`,
+        `「${name}」第 ${r + 1} 行无法识别为字段名，分区登记表每组字段下只能填写一行数据${name === '公寓台账' ? '，多栋公寓请按公寓拆分文件' : ''}`,
       );
     }
     if (bands.has(r + 1))

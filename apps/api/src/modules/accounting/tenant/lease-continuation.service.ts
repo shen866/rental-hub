@@ -1,19 +1,13 @@
 import {
+  LeaseQueryService,
+  isImportedLeaseManaged,
   continueLeaseContract,
   expireBeforeMove,
   LeaseLifecycleService,
 } from '../../leases';
 import { transferDepositAccounts } from '../../deposit-accounts';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import {
-  DataSource,
-  EntityManager,
-  In,
-  IsNull,
-  LessThan,
-  Repository,
-} from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import {
   businessDateStart,
   dateKeyOf,
@@ -25,13 +19,11 @@ import {
 } from '../../bills';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
-import { Lease, LeaseStatus } from '../../leases/entities/lease.entity';
 
 @Injectable()
 export class LeaseContinuationService {
   constructor(
-    @InjectRepository(Lease)
-    private readonly leasesRepository: Repository<Lease>,
+    private readonly leases: LeaseQueryService,
     private readonly dataSource: DataSource,
     private readonly billing: BillingEngineService,
     private readonly lifecycle: LeaseLifecycleService,
@@ -42,17 +34,7 @@ export class LeaseContinuationService {
   /** 锁后重查期限与办理计划，防止重复生成新约或覆盖经办人登记的意向。 */
   async autoRenewExpiredLeases(today: Date = businessDateStart()) {
     const cutoff = startOfDay(today).toDate();
-    const candidates = await this.leasesRepository.find({
-      where: {
-        status: In([LeaseStatus.ACTIVE, LeaseStatus.EXPIRED]),
-        occupiesRoom: true,
-        autoRenew: true,
-        endDate: LessThan(cutoff),
-        legacyStage: IsNull(),
-      },
-      select: { id: true },
-      order: { id: 'ASC' },
-    });
+    const candidates = await this.leases.autoRenewCandidates(cutoff);
     const leaseIds: string[] = [];
     for (const { id } of candidates) {
       const successor = await this.dataSource.transaction((manager) =>
@@ -69,26 +51,8 @@ export class LeaseContinuationService {
     id: string,
     cutoff = businessDateStart(),
   ) {
-    const repo = manager.getRepository(Lease);
-    const locked = await repo.findOne({
-      where: {
-        id,
-        status: In([LeaseStatus.ACTIVE, LeaseStatus.EXPIRED]),
-        occupiesRoom: true,
-        autoRenew: true,
-        legacyStage: IsNull(),
-        endDate: LessThan(cutoff),
-      },
-      select: { id: true },
-      lock: { mode: 'pessimistic_write' },
-    });
-    if (!locked) return;
-    const old = await repo.findOneByOrFail({ id });
-    if (
-      !old.endDate ||
-      (old.importHandover && old.importHandover.managementStatus !== 'MANAGED')
-    )
-      return;
+    const old = await this.leases.lockAutoRenewCandidate(manager, id, cutoff);
+    if (!old?.endDate || !isImportedLeaseManaged(old.importHandover)) return;
     const startDate = startOfDay(old.endDate).add(1, 'day').toDate();
     const nextDay = dateKeyOf(startDate);
     // 已约定在固定期内退房，或期满次日直接换入新房时，没有原房续住的租期。
@@ -111,7 +75,7 @@ export class LeaseContinuationService {
       startDate,
     );
     await transferDepositAccounts(manager, id, successor.id);
-    await this.agreements.transfer(manager, old.id, successor);
+    await this.agreements.transfer(manager, old, successor);
     if (old.importHandover)
       await this.lifecycle.updateImportedLease(manager, successor.id, {
         importHandover: {

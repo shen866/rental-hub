@@ -1,6 +1,14 @@
+import { isImportedLeaseManaged } from '../entities/import-handover';
+import {
+  holdMasterLeaseForRead,
+  lockMasterLeaseRow,
+  MasterLeaseQueryService,
+  requireMasterLease,
+} from '../../master-leases';
+import { managedLeaseHandover } from './lease-query.service';
 import { billingMonthsOn } from '../entities/rental-month';
 import { leaseFeesOn } from '../entities/dated-lease-fees';
-import { datedTermOn } from '../../../common/utils/dated-rates';
+import { datedTermOn } from '../../../shared/dated-rates';
 import { randomUUID } from 'node:crypto';
 import {
   ConflictException,
@@ -20,7 +28,11 @@ import {
 } from '../../../common/utils/date.util';
 import { resolvePagination } from '../../../common/utils/paginate';
 import { mulMoney } from '../../../common/utils/money.util';
-import { ApartmentsService } from '../../apartments';
+import {
+  lockRoomMeters,
+  roomWithApartment,
+  ApartmentsService,
+} from '../../apartments';
 import { RoomLifecycleService } from '../../rental-properties';
 import { LeaseAmendment } from '../entities/lease-amendment.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
@@ -41,6 +53,7 @@ import {
   RentCycle,
   monthlyLeaseAmount,
   canSettleLease,
+  canVoidContract,
   LegacyLeaseStage,
   leaseRentOn,
   rentChangesForVersion,
@@ -81,7 +94,7 @@ export async function replaceLeaseFees(
   const inheritedByName = new Map(inherited.map((fee) => [fee.name, fee]));
   const types = fees.length
     ? await manager.getRepository(FeeType).find({
-        where: { name: In(fees.map((fee) => fee.name.trim())) },
+        where: { enabled: true, name: In(fees.map((fee) => fee.name.trim())) },
         lock: { mode: 'pessimistic_read' },
       })
     : [];
@@ -119,13 +132,13 @@ export async function replaceLeaseFees(
   }
 }
 
+const MAX_AMENDMENT_FEE = 99_999_999.99;
 @Injectable()
 export class LeasesService {
   constructor(
     @InjectRepository(Lease)
     private readonly leasesRepository: Repository<Lease>,
-    @InjectRepository(Room)
-    private readonly roomsRepository: Repository<Room>,
+    private readonly masters: MasterLeaseQueryService,
     private readonly dataSource: DataSource,
     private readonly apartmentsService: ApartmentsService,
     private readonly lifecycle: LeaseLifecycleService,
@@ -190,13 +203,53 @@ export class LeasesService {
       .skip(skip)
       .take(take)
       .getManyAndCount();
+    const history =
+      filters?.includeHistory === 'true'
+        ? await this.listHistory(items)
+        : undefined;
     return {
       items: this.lifecycle.withLeaseExpiredFlag(items).map((lease) => ({
+        ...(history && { history: history.get(lease.id) }),
         ...lease,
         monthlyContractItems: this.monthlyContractItems(lease),
       })),
       total,
     };
+  }
+
+  /** 仅按已授权页面的租约 ID 取时间和动作，不带入更正快照和操作人资料。 */
+  private async listHistory(items: Lease[]) {
+    const rows = new Map<string, { title: string; date: string }[]>();
+    if (!items.length) return rows;
+    for (const l of items) {
+      rows.set(l.id, [
+        {
+          title: l.transferFromLeaseId
+            ? '换房签入'
+            : l.renewedFromLeaseId
+              ? '续签'
+              : '签约',
+          date: l.createdAt.toISOString(),
+        },
+        ...rentChangesForVersion(l).map((c) => ({
+          title: c.cancelledAt ? '撤销变更' : '变更合同',
+          date: c.cancelledAt ?? c.recordedAt ?? c.effectiveDate,
+        })),
+      ]);
+    }
+    const events = await this.dataSource.query<
+      { leaseId: string; title: string; at: Date }[]
+    >(
+      `
+    SELECT "leaseId", '入住交接' AS title, "receivedAt" AS at FROM lease_move_ins WHERE "leaseId"=ANY($1::uuid[])
+    UNION ALL
+    SELECT "leaseId", CASE WHEN correction IS NULL THEN '续租' ELSE '合同更正' END, "createdAt" FROM lease_amendments WHERE "leaseId"=ANY($1::uuid[])
+    `,
+      [items.map((l) => l.id)],
+    );
+    for (const e of events)
+      rows.get(e.leaseId)?.push({ title: e.title, date: e.at.toISOString() });
+    return rows;
   }
 
   /** 按累计金额折月取整到分，避免逐项四舍五入使明细与合同月均总额相差一分。 */
@@ -245,10 +298,7 @@ export class LeasesService {
     const lease = await this.leasesRepository.findOne({
       where: {
         id,
-        importHandover: Raw(
-          (alias) =>
-            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
-        ),
+        importHandover: managedLeaseHandover(),
       },
       relations: {
         room: { apartment: true },
@@ -275,10 +325,7 @@ export class LeasesService {
     },
   ): Promise<{ room: Room; masterLease: MasterLease }> {
     if (dto.endDate !== null) this.assertDateOrder(dto.startDate, dto.endDate);
-    const room = await this.roomsRepository.findOne({
-      where: { id: dto.roomId },
-      relations: { apartment: true },
-    });
+    const room = await roomWithApartment(this.dataSource.manager, dto.roomId);
     if (!room) throw new NotFoundException('房间不存在');
     if (room.status !== RoomStatus.VACANT)
       throw new BadRequestException('仅空置房间可以签约');
@@ -310,13 +357,9 @@ export class LeasesService {
     const masterLeaseId = room.apartment?.currentMasterLeaseId;
     if (!masterLeaseId)
       throw new BadRequestException('公寓无生效拿房合同，不能分租');
-    const masterLease = await this.dataSource
-      .getRepository(MasterLease)
-      .findOne({ where: { id: masterLeaseId } });
+    const masterLease = await this.masters.findById(masterLeaseId);
     if (!masterLease)
       throw new BadRequestException('当前拿房合同不存在，不能分租');
-    if (masterLease.isTerminating)
-      throw new BadRequestException('拿房合同正在清退，不能新增出租');
     if (
       startOfDay(startDate).isBefore(
         startOfDay(masterLease.startDate),
@@ -346,6 +389,17 @@ export class LeasesService {
     };
   }
 
+  /** 首期预览与落库共用约定押金，未约定时按月租折算。 */
+  signingDeposit(dto: CreateLeaseDto) {
+    return (
+      dto.roomDepositAmount ??
+      mulMoney(
+        dto.rentAmount / CYCLE_MONTHS[dto.rentCycle],
+        DEFAULT_DEPOSIT_MULTIPLIER,
+      )
+    );
+  }
+
   /** 签署合同即生效并生成账单，是否收款由账单独立记录。 */
   async createLeaseRecord(
     manager: EntityManager,
@@ -373,12 +427,7 @@ export class LeasesService {
         rentCycle: dto.rentCycle,
         paymentDay: dto.paymentDay ?? startOfDay(dto.startDate).date(),
         rentAmount: dto.rentAmount,
-        depositAmount:
-          dto.roomDepositAmount ??
-          mulMoney(
-            dto.rentAmount / CYCLE_MONTHS[dto.rentCycle],
-            DEFAULT_DEPOSIT_MULTIPLIER,
-          ),
+        depositAmount: this.signingDeposit(dto),
         waterUnitPrice: terms.waterUnitPrice,
         powerUnitPrice: terms.powerUnitPrice,
         note: dto.note ?? null,
@@ -423,9 +472,7 @@ export class LeasesService {
   ) {
     if (endDate && endDate <= startDate)
       throw new BadRequestException('结束日期须晚于起租日期');
-    const upstream = await manager
-      .getRepository(MasterLease)
-      .findOneByOrFail({ id: lease.masterLeaseId });
+    const upstream = await requireMasterLease(manager, lease.masterLeaseId);
     if (
       startDate < dateKeyOf(upstream.startDate) ||
       (endDate && endDate > dateKeyOf(upstream.endDate))
@@ -502,28 +549,18 @@ export class LeasesService {
     const lease = await this.getById(id);
     if (lease.status !== LeaseStatus.ACTIVE || !canSettleLease(lease))
       throw new BadRequestException('仅生效租约可以变更');
-    const endDate = dto.endDate ? startOfDay(dto.endDate) : null;
-    if (endDate) {
-      if (!endDate.isAfter(startOfDay(lease.startDate), 'day'))
-        throw new BadRequestException('结束日期必须晚于起租日期');
-      if (endDate.isBefore(startOfDay(businessDateStart()), 'day'))
-        throw new BadRequestException('结束日期不能早于今天');
-      await this.assertWithinMasterLease(
-        lease.room,
-        startOfDay(lease.startDate).isAfter(startOfDay(businessDateStart()))
-          ? lease.startDate
-          : businessDateStart(),
-        endDate.toDate(),
-      );
-    }
-    const masterLease = await this.dataSource
-      .getRepository(MasterLease)
-      .findOneOrFail({
-        where: {
-          id:
-            lease.room?.apartment?.currentMasterLeaseId ?? lease.masterLeaseId,
-        },
-      });
+    const endDate = startOfDay(dto.endDate);
+    if (!endDate.isAfter(startOfDay(lease.startDate), 'day'))
+      throw new BadRequestException('结束日期必须晚于起租日期');
+    if (endDate.isBefore(startOfDay(businessDateStart()), 'day'))
+      throw new BadRequestException('结束日期不能早于今天');
+    const masterLease = await this.assertWithinMasterLease(
+      lease.room,
+      dateKeyOf(lease.startDate) > businessToday()
+        ? lease.startDate
+        : businessDateStart(),
+      endDate.toDate(),
+    );
     const terms = this.resolveLeaseTerms({
       rentAmount:
         dto.rentAmount ??
@@ -550,23 +587,27 @@ export class LeasesService {
         ),
     });
     await this.dataSource.transaction(async (manager) => {
-      const currentMasterLease = await manager
-        .getRepository(MasterLease)
-        .findOne({
-          where: { id: masterLease.id },
-          lock: { mode: 'pessimistic_write' },
-        });
+      const currentMasterLease = await lockMasterLeaseRow(
+        manager,
+        masterLease.id,
+      );
       if (
         !currentMasterLease ||
-        !EFFECTIVE_MASTER_LEASE_STATUSES.includes(currentMasterLease.status) ||
-        currentMasterLease.isTerminating
+        !EFFECTIVE_MASTER_LEASE_STATUSES.includes(currentMasterLease.status)
       ) {
         throw new BadRequestException('上游拿房合同状态已变化，请刷新后重试');
       }
-      const currentLease = await manager.getRepository(Lease).findOne({
+      if (endDate.isAfter(startOfDay(currentMasterLease.endDate), 'day'))
+        throw new ConflictException('拿房合同期限已变化，请重新核对续租日期');
+      const repo = manager.getRepository(Lease);
+      const locked = await repo.findOne({
         where: { id },
+        select: { id: true },
         lock: { mode: 'pessimistic_write' },
       });
+      if (!locked) throw new NotFoundException('租约不存在');
+      // 等待租约行锁后重新读取独立存储的退房、换房计划。
+      const currentLease = await repo.findOne({ where: { id } });
       if (!currentLease) throw new NotFoundException('租约不存在');
       if (
         currentLease.status !== LeaseStatus.ACTIVE ||
@@ -583,12 +624,34 @@ export class LeasesService {
         throw new ConflictException('固定租期已满，不能修改原租约');
       if (
         currentLease.endDate &&
-        endDate &&
         !endDate.isAfter(startOfDay(currentLease.endDate), 'day')
       )
         throw new BadRequestException('合同已被续约，请刷新后确认新的到期日');
       if (currentLease.updatedAt?.getTime() !== lease.updatedAt?.getTime())
         throw new ConflictException('合同条款已变化，请刷新后重新续约');
+      if (currentLease.plannedTransferDate)
+        throw new ConflictException('请先取消换房预约再续租');
+      if (
+        (dto.expectedEndDate &&
+          (!currentLease.endDate ||
+            dto.expectedEndDate !== dateKeyOf(currentLease.endDate))) ||
+        (dto.expectedMonthlyRent != null &&
+          dto.expectedMonthlyRent !== terms.rentAmount) ||
+        (dto.cancelCheckoutDate ?? undefined) !==
+          currentLease.checkoutPlan?.terminateDate
+      )
+        throw new ConflictException(
+          '原租期、月租或退房预约已变化，请重新核对续租',
+        );
+      if (currentLease.checkoutPlan) {
+        await this.lifecycle.setCheckoutPlan(manager, id, null);
+        await this.roomLifecycle.setCheckoutPlanned(
+          manager,
+          currentLease.roomId,
+          currentLease.startDate,
+          false,
+        );
+      }
       const versionId = randomUUID();
       const futureAgreements = new Set(
         rentChangesForVersion(currentLease)
@@ -615,15 +678,11 @@ export class LeasesService {
         {
           termsVersionId: versionId,
           rentChanges,
-          ...(endDate
-            ? {
-                status: LeaseStatus.ACTIVE,
-                masterLeaseId: masterLease.id,
-                endDate: endDate.toDate(),
-                originalEndDate: null,
-                autoRenewedAt: null,
-              }
-            : {}),
+          status: LeaseStatus.ACTIVE,
+          masterLeaseId: masterLease.id,
+          endDate: endDate.toDate(),
+          originalEndDate: null,
+          autoRenewedAt: null,
           ...(dto.autoRenew !== undefined ? { autoRenew: dto.autoRenew } : {}),
           rentCycle: RentCycle.MONTHLY,
           depositAmount: renewedDeposit,
@@ -682,9 +741,12 @@ export class LeasesService {
           fees: currentFees,
         },
         after: {
+          renewalNote: dto.renewalNote?.trim() || null,
+          cancelledCheckoutDate:
+            currentLease.checkoutPlan?.terminateDate ?? null,
           note: currentLease.note ?? null,
           startDate: lease.startDate,
-          endDate: dto.endDate ?? lease.endDate,
+          endDate: dto.endDate,
           rentCycle: RentCycle.MONTHLY,
           depositAmount: renewedDeposit,
           paymentDay:
@@ -720,10 +782,7 @@ export class LeasesService {
       lock: { mode: 'pessimistic_write' },
     });
     if (!lease) throw new NotFoundException('租约不存在');
-    if (
-      lease.legacyStage !== LegacyLeaseStage.DRAFT &&
-      lease.legacyStage !== LegacyLeaseStage.PENDING_PAYMENT
-    ) {
+    if (!canVoidContract(lease.legacyStage)) {
       throw new BadRequestException('仅草稿或待首款租约可以作废');
     }
     return lease;
@@ -750,5 +809,83 @@ export class LeasesService {
   private assertDateOrder(startDate: Date | string, endDate: Date | string) {
     if (!startOfDay(endDate).isAfter(startOfDay(startDate), 'day'))
       throw new BadRequestException('结束日期必须晚于起租日期');
+  }
+  /** 换房前后双方均可查询关联合同，预留备注只在计划有效时展示。 */
+  async transferDetails(lease: Lease) {
+    const successor = lease.terminatedAt
+      ? await this.leasesRepository.findOne({
+          select: { id: true },
+          where: { transferFromLeaseId: lease.id },
+        })
+      : null;
+    const [plan] = lease.plannedTransferDate
+      ? await this.dataSource.manager.query<
+          { note: string | null; water: number | null; power: number | null }[]
+        >(
+          'SELECT note, "initialWaterReading"::float8 AS water, "initialPowerReading"::float8 AS power FROM lease_transfer_plans WHERE "leaseId"=$1',
+          [lease.id],
+        )
+      : [];
+    return {
+      transferSuccessorId: successor?.id,
+      planNote: plan?.note ?? undefined,
+      plannedWaterReading: plan?.water ?? undefined,
+      plannedPowerReading: plan?.power ?? undefined,
+    };
+  }
+  /** 核对合同约定费用名称与金额，兼容已有的历史附加费名称。 */
+  async validateAmendmentFees(
+    manager: EntityManager,
+    before: { name: string }[],
+    after: { name: string; amount: number }[],
+  ) {
+    const allowed = new Set(
+      [
+        ...before,
+        ...(await manager.getRepository(FeeType).findBy({ enabled: true })),
+      ].map((f) => f.name),
+    );
+    if (
+      new Set(after.map((f) => f.name.toLowerCase())).size !== after.length ||
+      after.some(
+        (f) =>
+          !allowed.has(f.name) ||
+          isNetworkFee(f.name) ||
+          f.amount > MAX_AMENDMENT_FEE,
+      )
+    )
+      throw new BadRequestException('请核对附加费类型、重复名称和金额');
+  }
+
+  /** 先锁表计再锁租约，防止与抄表和收款并发覆盖。 */
+  async lockForAmendment(manager: EntityManager, id: string) {
+    const repo = manager.getRepository(Lease);
+    const first = await repo.findOneBy({ id });
+    if (!first) throw new NotFoundException('租约不存在');
+    await holdMasterLeaseForRead(manager, first.masterLeaseId);
+    await lockRoomMeters(manager, first.roomId);
+    await repo.findOneOrFail({
+      where: { id },
+      select: { id: true },
+      lock: { mode: 'pessimistic_write' },
+    });
+    const lease = await repo.findOneOrFail({
+      where: { id },
+      relations: { fees: true },
+    });
+    if (
+      !isImportedLeaseManaged(lease.importHandover) ||
+      lease.legacyStage ||
+      !lease.occupiesRoom ||
+      lease.status !== LeaseStatus.ACTIVE ||
+      lease.terminatedAt ||
+      (lease.endDate && dateKeyOf(lease.endDate) < businessToday())
+    )
+      throw new BadRequestException('当前租约不能变更');
+    return lease;
+  }
+
+  hasAmendments(manager: EntityManager, leaseId: string) {
+    return manager.existsBy(LeaseAmendment, { leaseId });
   }
 }

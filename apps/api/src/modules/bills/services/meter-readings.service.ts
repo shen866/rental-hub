@@ -1,6 +1,11 @@
 import { diagnostic } from '../../../common/utils/diagnostic';
-import { datedTermOn } from '../../../common/utils/dated-rates';
-import { rentChangesForVersion } from '../../leases/entities/lease.entity';
+import { datedTermOn } from '../../../shared/dated-rates';
+import { CYCLE_MONTHS, Lease } from '../../leases/entities/lease.entity';
+import {
+  rentChangesForVersion,
+  isImportedLeaseManaged,
+  LeaseQueryService,
+} from '../../leases';
 import { randomUUID } from 'node:crypto';
 import {
   businessDateStart,
@@ -10,21 +15,27 @@ import {
   parseMonthKey,
 } from '../../../common/utils/date.util';
 import {
+  type MeterReadingFilters,
+  meterReadingPage,
+  roomWithApartment,
+  latestLeaseReading,
+  previousPhysicalReading,
+  readingWithMeter,
   findTenancyReadingAtMonth,
   findTenancyReadingBeforeMonth,
-} from '../../../common/utils/meter-readings';
+  MeterTransitionDto,
+  correctMeterReading,
+  saveMeterReading,
+  nextUsageOffset,
+  billingValue,
+  MetersService,
+  lockRoomMeters,
+} from '../../apartments';
 import {
   MeterReadingTaskStatus,
   readingTaskStatusRank,
   resolveReadingTaskStatus,
-} from '../../../common/utils/reading-task-status';
-import {
-  MeterTransitionDto,
-  correctMeterReading,
-  saveMeterReading,
-  billingValue,
-  MetersService,
-} from '../../apartments';
+} from '../utils/reading-task-status';
 import { CorrectMeterReadingDto } from '../dto/correct-meter-reading.dto';
 import { CorrectMeterReadingResultDto } from '../dto/correct-meter-reading-result.dto';
 import {
@@ -37,7 +48,6 @@ import {
   toMeterReadingResponse,
 } from '../dto/meter-reading-response.dto';
 import { MeterReadingTaskDto } from '../dto/meter-reading-task.dto';
-import { lockRoomMeters } from '../utils/lock-meter-bills';
 import { utilityAmount } from '../utils/utility-amount';
 import {
   BadRequestException,
@@ -47,49 +57,19 @@ import {
 } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import {
-  Between,
-  MoreThanOrEqual,
-  LessThanOrEqual,
-  LessThan,
-  DataSource,
-  EntityManager,
-  In,
-  type FindOptionsWhere,
-} from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
-import { paginate } from '../../../common/utils/paginate';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
-import {
-  MeterScope,
-  MeterType,
-  type Meter,
-} from '../../apartments/entities/meter.entity';
-import { Room } from '../../apartments/entities/room.entity';
-import { CYCLE_MONTHS, Lease } from '../../leases/entities/lease.entity';
-import { isImportedLeaseManaged, LeaseQueryService } from '../../leases';
+import { MeterType } from '../../apartments/entities/meter.entity';
 import { BillingEngineService } from './billing-engine.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { AmountConfirmation, BillCategory } from '../entities/receivable.types';
-import { MeterReading } from '../../apartments/entities/meter-reading.entity';
 import {
   hasPermission,
   PERMISSIONS,
 } from '../../identity/permissions.constants';
 
 dayjs.extend(utc);
-
-/** 抄表查询条件 */
-export type MeterReadingFilters = {
-  leaseId?: string;
-  roomId?: string;
-  apartmentId?: string;
-  masterLeaseId?: string;
-  meterType?: MeterType;
-  meterScope?: MeterScope;
-  startMonth?: string;
-  endMonth?: string;
-};
 
 /** 录入抄表入参（每表计每租约每月一条） */
 export type RecordMeterReadingInput = {
@@ -144,6 +124,7 @@ function calendarKey(lease: Lease) {
 function buildMeterReadingTask(input: {
   lease: Lease;
   byType: ReadingHistory | undefined;
+  previousHistory?: ReadingHistory;
   month: Date;
   billingDate: Date;
   previousMonth: Date | null;
@@ -153,7 +134,10 @@ function buildMeterReadingTask(input: {
   const previousKey = previousMonth ? monthKeyOf(previousMonth) : null;
   const month = monthKeyOf(input.month);
   const previous = (type: MeterType) =>
-    previousKey ? (input.byType?.get(type)?.get(previousKey) ?? null) : null;
+    previousKey
+      ? ((input.previousHistory ?? input.byType)?.get(type)?.get(previousKey) ??
+        null)
+      : null;
   const next = (type: MeterType) => {
     let found: string | null = null;
     const history = input.byType?.get(type);
@@ -207,51 +191,9 @@ export class MeterReadingsService {
     page?: number,
     pageSize?: number,
   ): Promise<PaginatedResult<MeterReadingResponseDto>> {
-    const meterWhere: FindOptionsWhere<Meter> = {
-      ...(filters.roomId ? { roomId: filters.roomId } : {}),
-      ...(filters.meterType ? { type: filters.meterType } : {}),
-      ...(filters.meterScope ? { scope: filters.meterScope } : {}),
-    };
-    const where: FindOptionsWhere<MeterReading> = {
-      ...(filters.leaseId ? { leaseId: filters.leaseId } : {}),
-      ...(filters.masterLeaseId
-        ? { masterLeaseId: filters.masterLeaseId }
-        : {}),
-      ...(Object.keys(meterWhere).length ? { meter: meterWhere } : {}),
-    };
-    if (filters.startMonth && filters.endMonth)
-      where.month = Between(
-        parseMonthKey(filters.startMonth),
-        parseMonthKey(filters.endMonth),
-      );
-    else if (filters.startMonth)
-      where.month = MoreThanOrEqual(parseMonthKey(filters.startMonth));
-    else if (filters.endMonth)
-      where.month = LessThanOrEqual(parseMonthKey(filters.endMonth));
-    const result = await paginate(
-      this.meterReadings(),
-      {
-        where: filters.apartmentId
-          ? [
-              {
-                ...where,
-                meter: {
-                  ...meterWhere,
-                  room: { apartmentId: filters.apartmentId },
-                },
-              },
-              {
-                ...where,
-                meter: { ...meterWhere, apartmentId: filters.apartmentId },
-              },
-            ]
-          : where,
-        relations: {
-          meter: { room: { apartment: true }, apartment: true },
-          lease: true,
-        },
-        order: { month: 'DESC', createdAt: 'DESC' },
-      },
+    const result = await meterReadingPage(
+      this.dataSource,
+      filters,
       page,
       pageSize,
     );
@@ -271,10 +213,7 @@ export class MeterReadingsService {
       )
     )
       throw new BadRequestException('换表或回零必须由管理员确认');
-    const room = await this.rooms().findOne({
-      where: { id: input.roomId },
-      relations: { apartment: true },
-    });
+    const room = await roomWithApartment(this.dataSource, input.roomId);
     if (!room) throw new NotFoundException('房间不存在');
 
     const month = parseMonthKey(input.month);
@@ -388,17 +327,14 @@ export class MeterReadingsService {
         previousMonth: null,
         billingStartValue: null,
       };
-    const repo = manager.getRepository(MeterReading);
     const finalMonth = monthOf(terminateDate);
     const lastBilledMonth = monthOf(tailStart);
-    const latest = await repo.findOne({
-      where: {
-        meterId: meter.id,
-        leaseId: lease.id,
-        month: LessThanOrEqual(finalMonth),
-      },
-      order: { month: 'DESC', createdAt: 'DESC' },
-    });
+    const latest = await latestLeaseReading(
+      manager,
+      meter.id,
+      lease.id,
+      finalMonth,
+    );
     const current =
       latest && monthKeyOf(latest.month) === monthKeyOf(finalMonth)
         ? latest
@@ -410,7 +346,7 @@ export class MeterReadingsService {
         : await this.previousTailReading(
             manager,
             meter.id,
-            lease.id,
+            lease,
             finalMonth,
             lastBilledMonth,
           );
@@ -419,15 +355,16 @@ export class MeterReadingsService {
     const offsetSource =
       current ??
       (!sameMonth
-        ? await repo.findOne({
-            where: { meterId: meter.id, month: LessThan(finalMonth) },
-            order: { month: 'DESC', createdAt: 'DESC' },
-          })
+        ? await previousPhysicalReading(manager, meter.id, finalMonth)
         : null);
     return {
       unitPrice,
-      previousValue: latest?.value ?? meter.initialValue,
-      previousMonth: latest ? monthKeyOf(latest.month) : null,
+      previousValue: latest?.value ?? base?.value ?? meter.initialValue,
+      previousMonth: latest
+        ? monthKeyOf(latest.month)
+        : base
+          ? monthKeyOf(base.month)
+          : null,
       billingStartValue:
         baseline == null
           ? null
@@ -439,23 +376,40 @@ export class MeterReadingsService {
   private async previousTailReading(
     manager: EntityManager,
     meterId: string,
-    leaseId: string,
+    lease: Lease,
     finalMonth: Date,
     lastBilledMonth: Date,
   ) {
-    const repo = manager.getRepository(MeterReading);
+    const leaseId = lease.id;
     if (finalMonth > lastBilledMonth) {
       const billed = await findTenancyReadingAtMonth(
-        repo,
+        manager,
         meterId,
         lastBilledMonth,
         { leaseId },
       );
       if (billed) return billed;
     }
-    return findTenancyReadingBeforeMonth(repo, meterId, finalMonth, {
-      leaseId,
-    });
+    const prior = await findTenancyReadingBeforeMonth(
+      manager,
+      meterId,
+      finalMonth,
+      { leaseId },
+    );
+    // 自动接续首月终读只能沿用明确关联的旧约末期，不能回退到其他租客的读数。
+    if (
+      prior ||
+      !lease.renewedFromLeaseId ||
+      !lease.openingUsageFrom ||
+      monthKeyOf(finalMonth) !== monthKeyOf(lease.startDate)
+    )
+      return prior;
+    return findTenancyReadingAtMonth(
+      manager,
+      meterId,
+      monthOf(lease.openingUsageFrom),
+      { leaseId: lease.renewedFromLeaseId },
+    );
   }
 
   /**
@@ -470,6 +424,8 @@ export class MeterReadingsService {
     type: MeterType;
     tailStart: Date;
     finalValue: number;
+    transition?: MeterTransitionDto;
+    note?: string;
     terminateDate: Date;
     manager: EntityManager;
   }): Promise<number> {
@@ -480,7 +436,6 @@ export class MeterReadingsService {
       type,
       manager,
     );
-    const repo = manager.getRepository(MeterReading);
     const tenancy = { leaseId: lease.id };
     const finalMonth = monthOf(terminateDate);
     const lastBilledMonth = monthOf(tailStart);
@@ -495,7 +450,7 @@ export class MeterReadingsService {
 
     if (finalMonth <= lastBilledMonth) {
       const monthReading = await findTenancyReadingAtMonth(
-        repo,
+        manager,
         meter.id,
         finalMonth,
         tenancy,
@@ -503,27 +458,37 @@ export class MeterReadingsService {
       if (monthReading)
         return utilityAmount(
           billingValue(monthReading),
-          addMoney(finalValue, monthReading.usageOffset ?? 0),
+          addMoney(
+            finalValue,
+            nextUsageOffset(monthReading, finalValue, input.transition),
+          ),
           unitPrice,
         );
     }
 
-    const current = await saveMeterReading(manager, {
-      meterId: meter.id,
-      leaseId: lease.id,
-      month: finalMonth,
-      value: finalValue,
-    });
+    const current = await saveMeterReading(
+      manager,
+      {
+        meterId: meter.id,
+        leaseId: lease.id,
+        month: finalMonth,
+        value: finalValue,
+        note: input.note,
+      },
+      input.transition,
+    );
     const previous = await this.previousTailReading(
       manager,
       meter.id,
-      lease.id,
+      lease,
       finalMonth,
       lastBilledMonth,
     );
     return utilityAmount(
       previous ? billingValue(previous) : meter.initialValue,
-      finalMonth <= lastBilledMonth ? finalValue : billingValue(current),
+      finalMonth <= lastBilledMonth && !input.transition
+        ? finalValue
+        : billingValue(current),
       unitPrice,
     );
   }
@@ -540,10 +505,7 @@ export class MeterReadingsService {
     if (input.value === undefined && input.month === undefined)
       throw new BadRequestException('请至少修改读数或月份');
 
-    const target = await this.meterReadings().findOne({
-      where: { id: readingId },
-      relations: { meter: true },
-    });
+    const target = await readingWithMeter(this.dataSource, readingId);
     if (!target) throw new NotFoundException('抄表读数不存在');
     if (target.masterLeaseId || !target.meter?.roomId)
       throw new BadRequestException('仅房间分表读数支持更正');
@@ -622,7 +584,21 @@ export class MeterReadingsService {
     // 待抄表账单反查：把非生效租约、出账日历外的缺读数月份也纳入任务，并识别读数异常
     const relevantBills = (
       await this.bills().find({
-        where: { status: BillStatus.PENDING },
+        // 先读待抄费用，再批量载入关联。避免为少量或空结果编译所有账单、合同的虚拟列。
+        select: {
+          id: true,
+          leaseId: true,
+          billingDate: true,
+          billingCycleStart: true,
+          meterCycleMonths: true,
+          category: true,
+          confirmation: true,
+        },
+        where: {
+          status: BillStatus.PENDING,
+          ...(query.leaseId ? { leaseId: query.leaseId } : {}),
+        },
+        relationLoadStrategy: 'query',
         relations: { lease: { room: { apartment: true } } },
       })
     ).filter((bill) => {
@@ -653,11 +629,10 @@ export class MeterReadingsService {
 
     // 续租首期上期读数仍归原租约。先批量补齐原租约，不将它们加入本期出账日历。
     const previousIds = new Set<string>();
-    for (const { lease, billingCycleStart } of relevantBills) {
+    for (const lease of leases) {
       if (
         lease.renewedFromLeaseId &&
         lease.openingUsageFrom &&
-        monthKeyOf(lease.startDate) === monthKeyOf(billingCycleStart) &&
         !leaseById.has(lease.renewedFromLeaseId)
       )
         previousIds.add(lease.renewedFromLeaseId);
@@ -709,16 +684,27 @@ export class MeterReadingsService {
         const month = entry.month.toISOString().slice(0, 7);
         if (billableTypes.every((type) => byType?.get(type)?.has(month)))
           return;
+        const opening =
+          lease.renewedFromLeaseId &&
+          lease.openingUsageFrom &&
+          monthKeyOf(lease.startDate) === month;
         push(
           buildMeterReadingTask({
             lease,
             byType,
+            previousHistory: opening
+              ? historyByLease.get(lease.renewedFromLeaseId!)
+              : undefined,
             month: entry.month,
             billingDate: entry.billingDate,
             // 上一期参照取应抄序列的前一期（首期无参照），连续缺抄时不回落到更早旧读数
-            previousMonth: index > 0 ? required[index - 1].month : null,
+            previousMonth: opening
+              ? monthOf(lease.openingUsageFrom!)
+              : index > 0
+                ? required[index - 1].month
+                : null,
             status: resolveReadingTaskStatus({
-              missingInitial: !hasAnyReading && index === 0,
+              missingInitial: !opening && !hasAnyReading && index === 0,
               overdue: dayjs.utc(entry.billingDate).isBefore(today, 'day'),
               ready: false,
             }),
@@ -775,6 +761,7 @@ export class MeterReadingsService {
             lease,
             byType,
             month: currentMonth,
+            previousHistory: historyByLease.get(previousId),
             billingDate: bill.billingDate,
             previousMonth,
             status,
@@ -792,6 +779,7 @@ export class MeterReadingsService {
             lease,
             byType,
             month: currentMonth,
+            previousHistory: historyByLease.get(previousId),
             billingDate: bill.billingDate,
             previousMonth,
             status: MeterReadingTaskStatus.INVALID,
@@ -823,6 +811,7 @@ export class MeterReadingsService {
        AND r."deletedAt" IS NULL AND m."deletedAt" IS NULL`,
       [leaseIds],
     );
+
     const history = new Map<string, ReadingHistory>();
     for (const row of readings) {
       const types =
@@ -833,14 +822,6 @@ export class MeterReadingsService {
       history.set(row.leaseId, types);
     }
     return history;
-  }
-
-  private meterReadings() {
-    return this.dataSource.getRepository(MeterReading);
-  }
-
-  private rooms() {
-    return this.dataSource.getRepository(Room);
   }
 
   private bills() {
@@ -863,12 +844,14 @@ export class MeterReadingsService {
     if (!lease) throw new NotFoundException('目标租约不存在');
     if (lease.roomId !== roomId)
       throw new BadRequestException('目标租约不属于该房间');
-    if (
-      month < monthOf(lease.startDate) ||
-      (lease.endDate &&
-        !lease.occupiesRoom &&
-        month > monthOf(lease.terminatedAt ?? lease.endDate))
-    )
+    // 占用结束时刻不含在原租约内，上海月初零点交接时当月归新约。
+    const pastEnd =
+      lease.endDate &&
+      !lease.occupiesRoom &&
+      (lease.terminatedAt
+        ? lease.terminatedAt <= new Date(input.month + '-01T00:00:00+08:00')
+        : month > monthOf(lease.endDate));
+    if (month < monthOf(lease.startDate) || pastEnd)
       throw new BadRequestException('读数月份不在目标租约合同区间内');
     return lease;
   }

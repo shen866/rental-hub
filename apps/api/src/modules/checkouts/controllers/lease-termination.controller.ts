@@ -15,6 +15,8 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import {
+  TransferHandoverDto,
+  CheckoutMeterBalanceDto,
   TransferUtilityContextDto,
   TransferUtilityContextQueryDto,
 } from '../dto/transfer-utility-context.dto';
@@ -24,10 +26,7 @@ import { CheckoutPaymentQuoteDto } from '../dto/checkout-payment-quote.dto';
 import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
-import {
-  settlementCashPermissions,
-  PERMISSIONS,
-} from '../../identity/permissions.constants';
+import { PERMISSIONS } from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import { CheckoutService } from '../checkout.service';
 import { TerminateLeaseResultDto } from '../dto/terminate-lease-result.dto';
@@ -41,6 +40,17 @@ export class LeaseTerminationController {
     private readonly rentSettlement: RentSettlementService,
   ) {}
 
+  @Post(':id/transfer/prepare')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiOperation({
+    operationId: 'LeasesController_prepareTransfer',
+    summary: '补齐原房账单并核对押金和表计',
+  })
+  @ApiCreatedResponse({ type: TransferHandoverDto })
+  prepareTransfer(@Param('id', ParseUUIDPipe) id: string) {
+    return this.checkoutService.prepareTransfer(id);
+  }
+
   @Get(':id/transfer/utility-context')
   @RequirePermissions(PERMISSIONS.LEASE_MANAGE, PERMISSIONS.BILL_VIEW)
   @ApiOperation({ summary: '查询换房时原房水电试算依据' })
@@ -50,6 +60,17 @@ export class LeaseTerminationController {
     @Query() query: TransferUtilityContextQueryDto,
   ) {
     return this.rentSettlement.transferUtilityContext(id, query.terminateDate);
+  }
+
+  @Get(':id/checkout-plan/balance')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiOperation({
+    operationId: 'LeasesController_checkoutBalance',
+    summary: '查看退房前待收、持有押金和钥匙数量',
+  })
+  @ApiOkResponse({ type: CheckoutMeterBalanceDto })
+  checkoutBalance(@Param('id', ParseUUIDPipe) id: string) {
+    return this.checkoutService.checkoutBalance(id);
   }
 
   @Post(':id/checkout-plan/bills')
@@ -67,7 +88,7 @@ export class LeaseTerminationController {
   @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
   @ApiOperation({
     operationId: 'LeasesController_quoteCheckoutPayment',
-    summary: '按验收与当前账单试算现场结算净额',
+    summary: '按退房日补账并合并试算原待收和交接费用，试算不落账',
   })
   @ApiCreatedResponse({ type: CheckoutPaymentQuoteDto })
   quoteCheckoutPayment(
@@ -75,7 +96,7 @@ export class LeaseTerminationController {
     @CurrentUser() user: User,
     @Body() dto: SettleCheckoutDto,
   ) {
-    return this.checkoutService.quoteCheckoutPayment(id, dto, user.id);
+    return this.checkoutService.quoteCheckoutPayment(id, dto, user);
   }
 
   @Post(':id/checkout-plan/settle')
@@ -90,11 +111,6 @@ export class LeaseTerminationController {
     @CurrentUser() user: User,
     @Body() dto: SettleCheckoutDto,
   ) {
-    return this.checkoutService.settleCheckoutPlan(
-      id,
-      dto,
-      user.id,
-      settlementCashPermissions(user.role?.permissions),
-    );
+    return this.checkoutService.settleCheckoutPlan(id, dto, user);
   }
 }

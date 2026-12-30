@@ -6,7 +6,7 @@ import {
   IsArray,
   IsBoolean,
   IsDateString,
-  Equals,
+  IsEnum,
   IsObject,
   IsInt,
   IsNotEmpty,
@@ -35,6 +35,9 @@ export class LeaseFeeInputDto {
 }
 
 export class CreateLeaseDto {
+  /** 来源带看，与预订或签约一起结束。 */
+  @IsOptional() @IsUUID() visitId?: string;
+
   /** 从预订签约时，在签约事务中结束该预订。 */
   @IsOptional()
   @IsUUID()
@@ -54,9 +57,15 @@ export class CreateLeaseDto {
   @IsDateString()
   endDate: string;
 
-  @ApiProperty({ enum: [RentCycle.MONTHLY] })
-  @Equals(RentCycle.MONTHLY)
+  @ApiProperty({ enum: RentCycle })
+  @IsEnum(RentCycle)
   rentCycle: RentCycle;
+
+  /** 经办人核对的首期房租，季付及年付签约必传，月付兼容原客户端。 */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  expectedInitialRent?: number;
 
   /** 付款日；缺省取起租日的“日”，无需用户单独填写 */
   @IsOptional()

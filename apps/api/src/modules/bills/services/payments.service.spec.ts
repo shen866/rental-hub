@@ -926,6 +926,16 @@ describe('PaymentsService', () => {
     const input = { amount: 40, method: PaymentMethod.BANK_TRANSFER };
 
     beforeEach(() => {
+      Object.assign(allocationsRepo, {
+        createQueryBuilder: () => ({
+          leftJoin: jest.fn().mockReturnThis(),
+          where: jest.fn().mockReturnThis(),
+          setParameter: jest.fn().mockReturnThis(),
+          orderBy: jest.fn().mockReturnThis(),
+          addOrderBy: jest.fn().mockReturnThis(),
+          getMany: allocationsRepo.find,
+        }),
+      });
       paymentsRepo.findOne.mockResolvedValue(original);
       allocationsRepo.find.mockResolvedValue([
         { paymentId: 'p1', billId: 'b1', amount: 100, discountAmount: 0 },

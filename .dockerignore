@@ -17,3 +17,6 @@
 **/.DS_Store
 packages/api-client/src/generated
 apps/api/recognition/data/out
+
+apps/client/build
+apps/client/design

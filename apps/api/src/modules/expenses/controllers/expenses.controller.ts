@@ -1,7 +1,10 @@
 import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import {
   Body,
-  ForbiddenException,
+  Res,
+  UseInterceptors,
+  UploadedFile,
+  ParseFilePipe,
   Controller,
   Get,
   Param,
@@ -16,21 +19,23 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiConsumes,
+  ApiProduces,
 } from '@nestjs/swagger';
-import { ExpenseAudit } from '../entities/expense-audit.entity';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import {
+  VoucherExpenseDto,
   ManualExpenseDto,
   AdjustManualExpenseDto,
 } from '../dto/manual-expense.dto';
+import { ExpenseAudit } from '../entities/expense-audit.entity';
 import { ManualExpensesService } from '../services/manual-expenses.service';
 import { BillingAttempt } from '../../../shared/database/billing-attempt.entity';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
-import {
-  PERMISSIONS,
-  hasPermission,
-} from '../../identity/permissions.constants';
+import { PERMISSIONS } from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import { VoidExpenseResponseDto } from '../dto/expense-response.dto';
 import { ExpenseSummaryQueryDto } from '../dto/expense-summary-query.dto';
@@ -67,12 +72,44 @@ export class ExpensesController {
   @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
   @ApiCreatedResponse({ type: Expense })
   createManual(@Body() input: ManualExpenseDto, @CurrentUser() user: User) {
-    if (
-      input.paid !== false &&
-      !hasPermission(user.role?.permissions ?? [], PERMISSIONS.DISBURSEMENT_PAY)
-    )
-      throw new ForbiddenException('登记已付款支出需要登记付款权限');
-    return this.manualExpenses.create(input, user.id);
+    return this.manualExpenses.create(
+      input,
+      user.id,
+      user.role?.permissions ?? [],
+    );
+  }
+  @Post('manual/with-voucher')
+  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+    }),
+  )
+  @ApiCreatedResponse({ type: Expense })
+  withVoucher(
+    @Body() input: VoucherExpenseDto,
+    @CurrentUser() user: User,
+    @UploadedFile(new ParseFilePipe()) file: Express.Multer.File,
+  ) {
+    return this.manualExpenses.create(
+      input,
+      user.id,
+      user.role?.permissions ?? [],
+      file,
+    );
+  }
+  @Get(':id/voucher')
+  @RequirePermissions(PERMISSIONS.EXPENSE_VIEW)
+  @ApiProduces('application/octet-stream')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  async voucher(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
+    const data = await this.manualExpenses.voucher(id);
+    res
+      .set('Cache-Control', 'no-store')
+      .set('X-Content-Type-Options', 'nosniff')
+      .attachment('voucher.' + data.voucherName?.split('.').pop())
+      .send(data.voucherData);
   }
 
   @Post(':id/adjust')

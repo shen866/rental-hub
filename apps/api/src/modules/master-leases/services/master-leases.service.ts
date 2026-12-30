@@ -9,7 +9,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, Not, DataSource, EntityManager, Repository } from 'typeorm';
+import {
+  Between,
+  In,
+  Not,
+  DataSource,
+  EntityManager,
+  Repository,
+} from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import {
   businessDateStart,
@@ -201,13 +208,7 @@ export class MasterLeasesService {
     const existing = await (manager ?? this.dataSource)
       .getRepository(MasterLease)
       .findOne({
-        where: [
-          ...OCCUPYING_MASTER_LEASE_STATUSES.map((status) => ({
-            apartmentId,
-            status,
-          })),
-          { apartmentId, isTerminating: true },
-        ],
+        where: { apartmentId, status: In(OCCUPYING_MASTER_LEASE_STATUSES) },
       });
     if (existing && existing.id !== excludeId) {
       throw new BadRequestException('该公寓已存在生效中的拿房合同');

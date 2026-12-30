@@ -1,3 +1,5 @@
+import { UtilityMeterService } from './services/utility-meter.service';
+import { UtilityMeterController } from './controllers/utility-meter.controller';
 import { UtilityStatementsController } from './controllers/utility-statements.controller';
 import { UtilityStatementsService } from './services/utility-statements.service';
 import { UtilityStatement } from './entities/utility-statement.entity';
@@ -39,11 +41,13 @@ import { MasterLeaseExpenseSettlementService } from './services/master-lease-exp
     ]),
   ],
   controllers: [
+    UtilityMeterController,
     ExpensesController,
     UtilityStatementsController,
     DisbursementsController,
   ],
   providers: [
+    UtilityMeterService,
     ManualExpensesService,
     ExpenseEngineService,
     UtilityStatementsService,

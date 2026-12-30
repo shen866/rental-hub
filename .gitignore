@@ -19,6 +19,8 @@ lerna-debug.log*
 # Tests
 coverage/
 .nyc_output/
+# 手工测试工作簿、截图与复测报告
+/outputs/
 
 # 部署产物：数据库备份与发布状态（含环境相关信息，不入库）
 backups/

@@ -1,7 +1,8 @@
+import { Apartment } from '../../apartments/entities/apartment.entity';
 import { BillAudit } from '../entities/bill-audit.entity';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { DepositStatus } from '../../deposit-accounts/entities/deposit.entity';
 import { DepositService } from '../../deposit-accounts';
 import { LeaseBillingCursorService } from '../../leases';
@@ -70,6 +71,7 @@ const createQbMock = () => {
 describe('BillsService', () => {
   let service: BillsService;
   let billsRepo: RepoMock;
+  let apartmentsRepo: RepoMock;
   let paymentsRepo: RepoMock;
   let paymentRefundsRepo: RepoMock;
   let depositService: { listByBillId: jest.Mock; remove: jest.Mock };
@@ -77,6 +79,7 @@ describe('BillsService', () => {
 
   beforeEach(async () => {
     billsRepo = createRepoMock();
+    apartmentsRepo = createRepoMock();
     paymentsRepo = createRepoMock();
     paymentRefundsRepo = createRepoMock();
     paymentRefundsRepo.find.mockResolvedValue([]);
@@ -90,6 +93,7 @@ describe('BillsService', () => {
     const repoMap = new Map<unknown, RepoMock>([
       [BillAudit, createRepoMock()],
       [Bill, billsRepo],
+      [Apartment, apartmentsRepo],
 
       [PaymentAllocation, paymentsRepo],
       [PaymentRefund, paymentRefundsRepo],
@@ -133,6 +137,39 @@ describe('BillsService', () => {
       expect(result.items).toHaveLength(1);
       expect(result.total).toBe(1);
       expect(result.items[0]).toMatchObject({ id: 'b1', isOverdue: false });
+    });
+
+    it('当页按公寓去重补齐一次，保留账单分页顺序', async () => {
+      const rows = ['a', 'b', 'a'].map((apartmentId, i) => ({
+        id: 'b' + i,
+        status: BillStatus.UNPAID,
+        paidAmount: 0,
+        totalAmount: 10,
+        lease: { room: { apartmentId } },
+      }));
+      qb.getCount.mockResolvedValue(3);
+      qb.getRawMany.mockResolvedValue([
+        { id: 'b1' },
+        { id: 'b0' },
+        { id: 'b2' },
+      ]);
+      qb.getMany.mockResolvedValue(rows);
+      apartmentsRepo.find.mockResolvedValue([
+        { id: 'b', name: '乙' },
+        { id: 'a', name: '甲' },
+      ]);
+      const { items } = await service.list({});
+      expect(apartmentsRepo.find).toHaveBeenCalledTimes(1);
+      expect(apartmentsRepo.find).toHaveBeenCalledWith({
+        where: { id: In(['a', 'b']) },
+      });
+      expect(
+        items.map((bill) => [bill.id, bill.lease.room.apartment.name]),
+      ).toEqual([
+        ['b1', '乙'],
+        ['b0', '甲'],
+        ['b2', '甲'],
+      ]);
     });
 
     it('按状态过滤', async () => {
@@ -270,134 +307,6 @@ describe('BillsService', () => {
         '(room."roomNo" ILIKE :keyword OR tenant."name" ILIKE :keyword)',
         { keyword: '%101%' },
       );
-    });
-  });
-
-  describe('leaseGroups', () => {
-    it('无未结账单时直接返回空页', async () => {
-      qb.getRawOne.mockResolvedValue({ cnt: '0' });
-      const result = await service.leaseGroups({});
-      expect(result).toEqual({ items: [], total: 0 });
-      expect(qb.getRawMany).not.toHaveBeenCalled();
-    });
-
-    it('按分组排序键分页，汇总组内未结账单', async () => {
-      qb.getRawOne.mockResolvedValue({ cnt: '2' });
-      qb.getRawMany.mockResolvedValue([{ leaseId: 'l1' }, { leaseId: 'l2' }]);
-      qb.getMany.mockResolvedValue([
-        {
-          id: 'b1',
-          leaseId: 'l1',
-          status: BillStatus.UNPAID,
-          totalAmount: 2000,
-          paidAmount: 500,
-          dueDate: '2000-01-01', // 逾期
-          billingDate: '1999-12-01',
-          lease: {
-            room: { roomNo: '101', apartment: { name: '幸福公寓' } },
-            tenant: { name: '张三' },
-          },
-        },
-        {
-          id: 'b2',
-          leaseId: 'l1',
-          status: BillStatus.PENDING,
-          totalAmount: 100,
-          paidAmount: 0,
-          dueDate: '2099-01-10',
-          billingDate: '2099-01-01',
-          lease: {
-            room: { roomNo: '101', apartment: { name: '幸福公寓' } },
-            tenant: { name: '张三' },
-          },
-        },
-      ]);
-      const result = await service.leaseGroups({ page: 1, pageSize: 20 });
-      expect(result.total).toBe(2);
-      expect(result.items).toHaveLength(2);
-
-      const [g1, g2] = result.items;
-      expect(g1).toMatchObject({
-        leaseId: 'l1',
-        roomNo: '101',
-        apartmentName: '幸福公寓',
-        tenantName: '张三',
-        pendingCount: 1,
-        totalRemaining: 1600,
-        collectibleRemaining: 1600,
-        hasOverdue: true,
-        earliestDueDate: '2000-01-01',
-      });
-      expect(g1.unsettled.map((b) => b.id)).toEqual(['b1', 'b2']);
-      expect(g2).toMatchObject({
-        leaseId: 'l2',
-        roomNo: '租约 l2',
-        totalRemaining: 0,
-        hasOverdue: false,
-      });
-      expect(g2.unsettled).toEqual([]);
-
-      // 分组排序：逾期优先 → 逾期截止日升序 → 最早截止日升序 → 租约 id 兜底
-      expect(qb.orderBy).toHaveBeenCalledWith('"hasOverdue"', 'DESC');
-      expect(qb.addOrderBy).toHaveBeenCalledWith(
-        '"overdueDue"',
-        'ASC',
-        'NULLS LAST',
-      );
-      expect(qb.offset).toHaveBeenCalledWith(0);
-      expect(qb.limit).toHaveBeenCalledWith(20);
-    });
-
-    it('overdue=true 时只统计逾期账单', async () => {
-      qb.getRawOne.mockResolvedValue({ cnt: '1' });
-      qb.getRawMany.mockResolvedValue([{ leaseId: 'l1' }]);
-      qb.getMany.mockResolvedValue([]);
-      await service.leaseGroups({ overdue: true });
-      expect(qb.andWhere).toHaveBeenCalledWith(
-        expect.stringContaining('statement."dueDate" < :groupToday'),
-        expect.objectContaining({ groupToday: expect.any(Date) as Date }),
-      );
-    });
-
-    it('负净额结算账单不拉低合计待收（钳制为非负）', async () => {
-      qb.getRawOne.mockResolvedValue({ cnt: '1' });
-      qb.getRawMany.mockResolvedValue([{ leaseId: 'l1' }]);
-      qb.getMany.mockResolvedValue([
-        {
-          id: 'b1',
-          leaseId: 'l1',
-          status: BillStatus.UNPAID,
-          totalAmount: 200,
-          confirmedAmount: 200,
-          paidAmount: 0,
-          dueDate: '2099-01-10',
-          billingDate: '2099-01-01',
-          lease: {
-            room: { roomNo: '101', apartment: { name: '幸福公寓' } },
-            tenant: { name: '张三' },
-          },
-        },
-        {
-          // 退租结算负净额（租客应得退付）：状态仍为 UNPAID，单余额为负
-          id: 'b2',
-          leaseId: 'l1',
-          status: BillStatus.UNPAID,
-          totalAmount: -500,
-          confirmedAmount: -500,
-          paidAmount: 0,
-          dueDate: '2099-01-10',
-          billingDate: '2099-01-01',
-          lease: {
-            room: { roomNo: '101', apartment: { name: '幸福公寓' } },
-            tenant: { name: '张三' },
-          },
-        },
-      ]);
-      const result = await service.leaseGroups({ page: 1, pageSize: 20 });
-      expect(result.items[0]).toMatchObject({
-        totalRemaining: 200,
-        collectibleRemaining: 200,
-      });
     });
   });
 
@@ -608,7 +517,7 @@ describe('BillsService', () => {
           status: DepositStatus.UNPAID,
         },
       ]);
-      await service.void('b1');
+      await service.void('b1', null, '费用录入错误');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         status: BillStatus.VOID,
         revision: 1,
@@ -643,7 +552,7 @@ describe('BillsService', () => {
           status: DepositStatus.PAID,
         },
       ]);
-      await service.void('b1');
+      await service.void('b1', null, '费用录入错误');
       expect(depositService.remove).not.toHaveBeenCalled();
     });
 
@@ -654,14 +563,18 @@ describe('BillsService', () => {
         totalAmount: 0,
         paidAmount: 0,
       });
-      await expect(service.void('b1')).rejects.toThrow(BadRequestException);
+      await expect(service.void('b1', null, '费用录入错误')).rejects.toThrow(
+        BadRequestException,
+      );
       billsRepo.findOne.mockResolvedValue({
         id: 'b2',
         status: BillStatus.PAID,
         totalAmount: 100,
         paidAmount: 100,
       });
-      await expect(service.void('b2')).rejects.toThrow(BadRequestException);
+      await expect(service.void('b2', null, '费用录入错误')).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('零金额的已结清账单允许作废', async () => {
@@ -682,7 +595,7 @@ describe('BillsService', () => {
           items: [],
         });
       depositService.listByBillId.mockResolvedValue([]);
-      await service.void('b1');
+      await service.void('b1', null, '费用录入错误');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         status: BillStatus.VOID,
         revision: 1,
@@ -697,7 +610,7 @@ describe('BillsService', () => {
         paidAmount: 500,
       });
       paymentsRepo.existsBy.mockResolvedValue(true);
-      await expect(service.void('b1')).rejects.toThrow(
+      await expect(service.void('b1', null, '费用录入错误')).rejects.toThrow(
         '该账单存在已收 ¥500.00（含期初已收），不能作废；请先调整已收',
       );
     });
@@ -709,7 +622,7 @@ describe('BillsService', () => {
         totalAmount: 1000,
         paidAmount: 300,
       });
-      await expect(service.void('b1')).rejects.toThrow(
+      await expect(service.void('b1', null, '费用录入错误')).rejects.toThrow(
         '该账单存在已收 ¥300.00（含期初已收），不能作废；请先调整已收',
       );
     });
@@ -726,7 +639,7 @@ describe('BillsService', () => {
       paymentsRepo.existsBy.mockResolvedValue(true);
       depositService.listByBillId.mockResolvedValue([]);
 
-      await service.void('b1');
+      await service.void('b1', null, '费用录入错误');
 
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         status: BillStatus.VOID,

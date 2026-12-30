@@ -8,16 +8,16 @@
 
 `pnpm dev` 首次创建 `.env.local`，以后保留原值。终端已导出的同名变量优先。修改连接后要重启开发进程。不要把本地口令、数据库备份或真实导入文件提交到 Git。
 
-| 配置                         | 作用                                                            |
-| ---------------------------- | --------------------------------------------------------------- |
-| `DATABASE_URL`               | 仅供迁移和离线转换使用                                          |
-| `DEV_APARTMENT_DATABASE_URL` | 必填。API 使用同库的受限账号。模板默认口令由启动脚本随机生成    |
-| `TEST_DATABASE_URL`          | 测试实例和临时库名前缀，独立于日常开发库                        |
-| `DB_PORT`                    | Docker 映射到宿主机的端口，默认 5432。变更时同步调整以上连接    |
-| `API_PORT`、`WEB_HTTP_PORT`  | 默认 3006 和 5178。若设置了 `VITE_API_TARGET`，同时核对代理目标 |
-| `DB_SYNCHRONIZE`             | 保持 `false`，通过迁移维护表结构                                |
+| 配置                         | 作用                                                                                   |
+| ---------------------------- | -------------------------------------------------------------------------------------- |
+| `DATABASE_URL`               | 本地迁移、授权与离线转换使用。[启动脚本](../scripts/dev.mjs) 为 API 子进程换成受限连接 |
+| `DEV_APARTMENT_DATABASE_URL` | 必填。API 使用同库的受限账号。模板默认口令由启动脚本随机生成                           |
+| `TEST_DATABASE_URL`          | 测试实例和临时库名前缀，独立于日常开发库                                               |
+| `DB_PORT`                    | Docker 映射到宿主机的端口，默认 5432。变更时同步调整以上连接                           |
+| `API_PORT`、`WEB_HTTP_PORT`  | 默认 3006 和 5178。若设置了 `VITE_API_TARGET`，同时核对代理目标                        |
+| `DB_SYNCHRONIZE`             | 保持 `false`，通过迁移维护表结构                                                       |
 
-已配置的工作区直接运行 `pnpm dev`，再[检查启动结果](../README.md#4-验证启动结果)。以下步骤用于新建开发库或迁入数据，按需要选一条路径。
+确认两条连接均指向空库或已完成公寓隔离的开发库后，运行 `pnpm dev`，再[检查启动结果](../README.md#4-验证启动结果)。以下步骤用于新建开发库或迁入数据，按需要选一条路径。
 
 ## 准备本地数据库
 
@@ -25,14 +25,14 @@
 
 ```sh
 pnpm db:dev
-dev_db() {
+rental_dev_postgres() {
   docker compose --env-file .env.local -f docker-compose.dev.yml exec -T postgres "$@"
 }
-dev_db psql -U postgres -d postgres -c '\l'
-dev_db psql -U postgres -d postgres -c '\du'
+rental_dev_postgres psql -U postgres -d postgres -c '\l'
+rental_dev_postgres psql -U postgres -d postgres -c '\du'
 ```
 
-保持同一终端，后续命令会用到上面的 `dev_db` 函数。按目标选择下一步，已有库请保留。
+保持同一终端，后续命令会用到上面的 `rental_dev_postgres` 函数。按目标选择下一步，已有库请保留。
 
 - [新建多租户开发库](#新建多租户开发库)
 - [从备份恢复本地开发数据](#从备份恢复本地开发数据)
@@ -40,24 +40,26 @@ dev_db psql -U postgres -d postgres -c '\du'
 
 ## 新建多租户开发库
 
-先[启动本地数据库](#准备本地数据库)，再执行下列建库命令。已有恢复副本时跳过建库，直接[配置受限运行账号](#配置受限运行账号)。
+默认空库直接运行 `pnpm dev`。启动脚本会将模板中的 `GENERATE_RUNTIME_PASSWORD` 替换为随机口令，并在常规授权时按需创建默认角色。已有角色不会重置口令。
+
+另建独立库时，先[启动本地数据库](#准备本地数据库)，再执行下列建库命令。已有恢复副本时跳过建库，直接[配置受限运行账号](#配置受限运行账号)。
 
 ```sh
-dev_db createdb -U postgres -T template0 rental_hub_apartments_dev
+rental_dev_postgres createdb -U postgres -T template0 rental_hub_apartments_dev
 ```
 
 ### 配置受限运行账号
 
-仅在角色不存在时执行下面的命令。已有合规角色可以复用，无需重置口令。
+常规授权时，[准备脚本](../apps/api/src/database/prepare-apartment.ts) 可自动创建 `rental_hub_dev_app`，要求运行连接的口令为 64 位小写十六进制。已有合规角色可复用原口令。**带清单的离线转换不会自动建角色**。需要手动创建且角色不存在时，依次执行下列命令。
 
 ```sh
-dev_db psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+rental_dev_postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
   -c 'CREATE ROLE rental_hub_dev_app LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS'
 docker compose --env-file .env.local -f docker-compose.dev.yml exec postgres \
   psql -U postgres -d postgres -c '\password rental_hub_dev_app'
 ```
 
-按提示两次输入新口令。可用 `openssl rand -hex 32` 在本地生成。编辑根目录 `.env.local`，**替换**已有的同名键，每个键保留一行。将 `YOUR_RUNTIME_PASSWORD` 替换成刚设置的口令。若使用含保留字符的密码，在连接串中进行 URL 编码。
+按提示两次输入新口令。可用 `openssl rand -hex 32` 在本地生成。编辑根目录 `.env.local`，**替换**已有的同名键，每个键保留一行。将 `YOUR_RUNTIME_PASSWORD` 替换为实际运行口令。使用自动生成口令时保留原口令，只替换库名。若使用含保留字符的密码，在连接串中进行 URL 编码。
 
 ```dotenv
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/rental_hub_apartments_dev
@@ -65,17 +67,18 @@ DEV_APARTMENT_DATABASE_URL=postgresql://rental_hub_dev_app:YOUR_RUNTIME_PASSWORD
 DB_SYNCHRONIZE=false
 ```
 
-两个 URL 使用相同的本机地址、端口和库名，账号不同，不带查询参数。运行角色不能是数据库或表的所有者，也不能继承其他角色。如果目标是单组织数据副本，请转到[存量转换](#把现有单组织数据迁入独立库)，使用清单进行转换。
+两个 URL 使用相同的本机地址、端口和库名，账号不同，不带查询参数或片段。若配置了 `DB_NAME`，同步更新为目标库名。修改 Compose 配置不会重命名已有数据卷中的库。运行角色不能拥有目标数据库或公共 schema 中的表，不能是其他角色的成员，也不能拥有超级用户、建库、建角色、复制或绕过行级隔离的权限。如果目标是单组织数据副本，请转到[存量转换](#把现有单组织数据迁入独立库)，使用清单进行转换。
 
 ### 迁移表结构并授权
 
 下列命令适用于空库和已启用多租户的恢复副本。按顺序执行，任一步失败都先核对错误再继续。
 
 ```sh
-pnpm dev
+pnpm dev:setup
+pnpm db:show
 ```
 
-看到「公寓独立经营」和「API 已就绪」后，按[启动检查](../README.md#4-验证启动结果)确认运行模式。日常只运行 `pnpm dev`。
+确认没有待应用的迁移后运行 `pnpm dev`。看到「公寓独立经营」和「API 已就绪」后，按[启动检查](../README.md#4-验证启动结果)核对 API 和前端代理。日常只运行 `pnpm dev`。
 
 ## 从备份恢复本地开发数据
 
@@ -87,7 +90,7 @@ pnpm dev
 umask 077
 mkdir -p backups
 archive="backups/dev-$(date +%Y%m%d%H%M%S)-$$.dump"
-dev_db pg_dump -U postgres -d rental_hub -Fc > "$archive"
+rental_dev_postgres pg_dump -U postgres -d rental_hub -Fc > "$archive"
 ```
 
 **恢复到独立副本**时，若使用上一步的备份，请在同一终端继续。若已有归档，先设置 `archive=/实际路径/文件名.dump`。下面的命令会检查归档目录、创建新库并在单个事务中恢复数据。仅在全部成功后继续。
@@ -95,9 +98,9 @@ dev_db pg_dump -U postgres -d rental_hub -Fc > "$archive"
 ```bash
 target="rental_restore_$(date +%Y%m%d%H%M%S)_$$"
 echo "$target"
-dev_db pg_restore --list < "$archive" > /dev/null &&
-  dev_db createdb -U postgres -T template0 "$target" &&
-  dev_db pg_restore -U postgres -d "$target" --no-owner --no-privileges \
+rental_dev_postgres pg_restore --list < "$archive" > /dev/null &&
+  rental_dev_postgres createdb -U postgres -T template0 "$target" &&
+  rental_dev_postgres pg_restore -U postgres -d "$target" --no-owner --no-privileges \
     --exit-on-error --single-transaction < "$archive"
 ```
 
@@ -110,19 +113,19 @@ dev_db pg_restore --list < "$archive" > /dev/null &&
 
 ## 把现有单组织数据迁入独立库
 
-迁移会保留账号与密码，原登录会话失效。先确定平台管理员、每套公寓的所有者和成员，按 UUID 核对同名对象。建议先用脱敏副本演练。
+**仅在已初始化的单组织恢复副本上执行，保留原库和原备份。** 使用[转换器](../apps/api/src/database/snapshot-scope.ts)前核对恢复库名为 `rental_restore_<数字>_<数字>`。迁移会保留账号与密码，原登录会话失效。先确定平台管理员、每套公寓的所有者和成员，按 UUID 核对同名对象。建议先用脱敏副本演练。
 
-1. 先[从备份恢复本地开发数据](#从备份恢复本地开发数据)，保留同一终端里的 `target` 和 `dev_db`。已有独立恢复副本时无需再次建库。将 `target` 设为该副本的完整库名。
+1. 先[从备份恢复本地开发数据](#从备份恢复本地开发数据)，保留同一终端里的 `target` 和 `rental_dev_postgres`。已有独立恢复副本时无需再次建库。将 `target` 设为该副本的完整库名。
 
-2. [配置受限运行账号](#配置受限运行账号)，将 `.env.local` 中两个 URL 的库名都改为恢复库名。仅运行 `pnpm db:migrate` 补齐副本的表结构。转换前不要运行会自动执行授权的 `pnpm dev:setup`。此时不要启动 API。用以下只读查询核对名单。
+2. [配置受限运行账号](#配置受限运行账号)，将 `.env.local` 中两个 URL 的库名都改为恢复库名。确认终端没有覆盖配置的 `DATABASE_URL` 或 `APARTMENT_RUNTIME_URL`。仅运行 `pnpm db:migrate` 补齐副本的表结构。转换前不要运行会自动执行授权的 `pnpm dev:setup`。此时不要启动 API。用以下只读查询核对名单。
 
    ```bash
-   dev_db psql -U postgres -d "$target" -c 'SELECT id,account,"disabledAt" FROM users'
-   dev_db psql -U postgres -d "$target" -c 'SELECT id,name,address,"deletedAt" FROM apartments'
-   dev_db psql -U postgres -d "$target" -c 'SELECT code,name FROM roles'
+   rental_dev_postgres psql -U postgres -d "$target" -c 'SELECT id,account,"disabledAt" FROM users'
+   rental_dev_postgres psql -U postgres -d "$target" -c 'SELECT id,name,address,"deletedAt" FROM apartments'
+   rental_dev_postgres psql -U postgres -d "$target" -c 'SELECT code,name FROM roles'
    ```
 
-3. 确认已创建仅本地使用的 `backups/` 目录。按[迁移清单格式](../deploy/README.md#迁移清单)新建 `backups/plan.json`。填写本次恢复库名及已确认的授权。执行转换并保存输出。
+3. 若目录尚不存在，先运行 `mkdir -p backups`。按[迁移清单格式](../deploy/README.md#迁移清单)新建 `backups/plan.json`。填写本次恢复库名及已确认的授权。执行转换并保存输出。
 
    ```bash
    umask 077
@@ -138,38 +141,54 @@ dev_db pg_restore --list < "$archive" > /dev/null &&
 
 ## 开发与验证
 
-| 任务                                       | 根目录命令                                                               |
-| ------------------------------------------ | ------------------------------------------------------------------------ |
-| 准备依赖、数据库和客户端，不启动应用       | `pnpm dev:setup`                                                         |
-| 分开启动两端                               | 两个终端分别执行 `pnpm dev:api` 和 `pnpm dev:web`                        |
-| 查看数据库日志、停止数据库                 | `pnpm db:dev:logs`、`pnpm db:dev:down`                                   |
-| 全容器开发、查看日志、停止                 | `pnpm dev:docker`、`pnpm dev:logs`、`pnpm dev:down`                      |
-| 查看或执行迁移                             | `pnpm db:show`、`pnpm db:migrate`                                        |
-| 生成迁移草稿                               | `pnpm db:generate src/database/migrations/ChangeName`，审查 SQL 后再执行 |
-| 修改后端接口后重新生成客户端               | `pnpm codegen`                                                           |
-| 校验契约、静态检查、格式、类型、架构和单测 | `pnpm check`                                                             |
-| 后端架构、单测、真实数据库集成和 HTTP 测试 | `pnpm test:api`，也可单跑 `pnpm test:integration` 或 `pnpm test:e2e`     |
-| Excel 识别回归                             | `pnpm test:recognition`                                                  |
+| 场景                                     | 根目录命令                                          |
+| ---------------------------------------- | --------------------------------------------------- |
+| 启动完整开发环境                         | `pnpm dev`                                          |
+| 准备依赖、迁移、授权和客户端，不启动应用 | `pnpm dev:setup`                                    |
+| 完成准备后分终端启动                     | `pnpm dev:api` 和 `pnpm dev:client`                 |
+| 查看数据库日志或停止数据库               | `pnpm db:dev:logs`、`pnpm db:dev:down`              |
+| 全容器开发、查看日志、停止               | `pnpm dev:docker`、`pnpm dev:logs`、`pnpm dev:down` |
 
-全容器模式使用 [Compose Watch](../docker-compose.dev.yml) 和容器内的 `postgres` 地址，使用 `DB_NAME` 指定的库。启动时同样先迁移和授权，再以受限账号运行 API。两种模式默认占用相同端口，不要同时启动。
+[全容器模式](../docker-compose.dev.yml) 使用 Compose Watch，容器内通过 `postgres:5432` 连接数据库。使用自定义库名时将 `DB_NAME` 与两条连接的库名保持一致。两种模式默认占用相同端口，切换前停止原服务。
 
-**接口变更**从 NestJS 控制器和 DTO 开始。运行 `pnpm codegen` 后提交 [openapi.json](../apps/api/openapi.json) 和 [客户端入口](../packages/api-client/src/index.ts) 的变更。生成目录 `packages/api-client/src/generated/` 不入库，前端直接使用生成的类型和 hooks。用 `pnpm codegen:check` 检查一致性。
+### API 客户端与会话
 
-**数据库测试**通过 `TEST_DATABASE_URL` 在测试实例创建每个文件专属的临时库，结束后清理。测试账号需要连接维护库 `postgres` 并创建数据库，多租户测试还会创建临时角色。只使用本地或专用测试实例。
+[契约工作流](../AGENTS.md#api-契约工作流重要)中的 `pnpm codegen` 先构建后端并导出 OpenAPI，再由 [orval 配置](../packages/api-client/orval.config.ts)按标签生成 React Query 客户端，最后由[生成脚本](../packages/api-client/scripts/generate-index.mjs)更新包入口。
 
-**浏览器测试**先执行 `pnpm dev:setup`，然后运行以下命令。完整 CI 步骤见 [ci.yml](../.github/workflows/ci.yml)。
+[统一请求层](../packages/api-client/src/custom-instance.ts)根据请求范围选择账号或目标公寓的 Bearer 凭据，校验会话绑定，解包成功响应的 `data`，将 HTTP 错误转为 `ApiError`。排查 401 时先核对请求范围和错误码：
 
-```sh
-pnpm --filter @rental-hub/web exec playwright install --only-shell chromium
-pnpm --filter @rental-hub/web test:browser
-pnpm test:operations
-```
+- 只有请求对应的账号令牌仍是当前令牌时，才会清理本地登录信息并按应用基础路径跳转到登录页。
+- 当前账号收到 `ACCOUNT_SESSION_INVALID` 时触发上述处理。其他 401 仅对非公寓请求触发，且排除 `/api/v1/staff/auth/` 下除 `/auth/profile` 外的认证操作。
+- 公寓请求单独返回 401 时，若未报告账号会话失效，保留账号登录状态。检查目标公寓、会话绑定和授权上下文。
+
+### 提交前工具
+
+启用 [Git 提交钩子](../.husky/pre-commit)后，`lint-staged` 按[根目录配置](../package.json)处理匹配的暂存文件。TypeScript 文件运行 ESLint 自动修复和 Prettier，Markdown 等文件运行 Prettier。
+
+`pnpm lint:ci` 调用各工作区的同名脚本。当前脚本未设置 `--max-warnings=0`，仅有警告不会使 ESLint 失败。规则级别和下划线前缀豁免范围以 [ESLint 配置](../eslint.config.mjs)为准。
+
+## 测试环境
+
+- 单测与架构规则测试可按[后端验证示例](../apps/api/README.md#定向验证)单独运行。
+- PostgreSQL 集成和 HTTP E2E 使用 [TEST_DATABASE_URL](../apps/api/test/test-database.ts)。仅连接本地或专用测试实例，路径是临时库名前缀，须以字母或下划线开头，只含字母、数字和下划线。测试账号需能连接维护库 `postgres` 并创建数据库，涉及临时角色的测试还需相应建角色权限。不要给 API 运行账号增加这些权限。临时测试角色默认一小时有效，持续负载按测试时长加十分钟收尾时间与一小时取较大值，套件结束后随临时库清理。
+- [Jest 配置](../apps/api/test/jest-postgres.cjs) 默认最多两个 worker、超时 60 秒。测试使用模板库，每个文件有独立临时库，结束时清理。优先按文件选择，整套 `pnpm test:e2e` 还包含负载、规模、季度和年度经营场景。
+- 按[年度验收方案](acceptance/README.md)依次运行 `pnpm test:quarter` 和 `pnpm test:year`。季度用逐日任务验证调度，年度用固定合同及交易安排推进 12 个月，按业务日期调用出账服务和真实 HTTP 接口。两者各用独立临时库，均归入 CI 专项组。
+- 中、大规模回归用 `RENTAL_SCALE="medium large" pnpm test:scale`，每档独立临时库，预热后每个接口测量 20 次。造数事务按月出账，临时禁用位图扫描，保留触发器和外键。事务结束后用建库账号刷新临时库统计并断开，API 全程使用受限账号与默认查询配置。样本准备时间不计入接口 P95。失败时查看各项耗时、SQL 数和汇总的失败接口。
+- 轮换并发用 `pnpm test:load`，默认 300 秒，另含单独的连接耗尽恢复场景。复现 35 秒窗口可用 `RENTAL_LOAD_SECONDS=35 pnpm test:load`。停机回归见[客户端断开与事务等待](../apps/api/test/request-drain.e2e-spec.ts)。
+- 混合负载用 `pnpm test:mixed`，默认 300 秒。可用 `RENTAL_MIX_SECONDS=120 pnpm test:mixed` 短测，按完整窗口结束。每窗计划施压 20 秒，最后响应后至少留 10 秒低谷，慢轮延长窗口并记录超出预算的时间。可加 `RENTAL_MIX_EXPENSES=13340` 在同月预置已付费用（0 至 172800 笔，不计入新付款或投递量）。普通 CI 专项只跑一个不等待的窗口。完整长稳用 `pnpm test:soak`，固定连续 72 小时。使用不休眠的独立主机、独占测试库，保存标准输出和错误流，确认进程退出码。每个窗口五人分 20 轮并发共 100 次请求，目标 72 小时约 86.4 万次请求、17.28 万笔 1 元实付。预留数据库、日志和测试临时空间。
+- 五档同月费用基准命令见[第七批复测](acceptance/performance.md#第七批同月费用增长回归)，本地模拟云端配额的执行计划见[第八批回归](acceptance/performance.md#第八批数据库限额回归)，月度汇总效果见[第九批回归](acceptance/performance.md#第九批月度增量汇总)。独立打包测试时一并包含 `apps/api/test/expense-month-audit.ts` 和 [原表核对脚本](../apps/api/scripts/check-expense-months.sql)，维护操作见[汇总与核对](../apps/api/README.md#台账月度汇总与核对)。
+- 关注 JSON 行 `D5_SAMPLE`、`D5_DAY`、`D5_RESULT`。`routes` 按接口记录请求数、失败、超时及 P50、P95、最大耗时。`loadMs`、`overrunMs`、`recoveryMs` 分别为施压时长、超预算时长和采样前低谷时长。`dispatched`、`dispatchP95Ms`、`dispatchMaxMs` 按付款事件从创建至进程内投递统计，跨窗待投递在完成时计一次。`oldestPendingMs` 为全队列最老待投递年龄。按上海业务日归集，跨零点的窗口按发起日入账。超 60 秒无采样、事件积压超过五分钟、连续十个窗口连接或队列未回落、六个小时堆低值连续上升、日任务漏跑或重试、付款明细不符均需排查。结论须核对完整时长、三次跨日、主机监控与测试退出状态。进程被杀或休眠不能补拼短测。
+- 严格恢复演练用 `pnpm test:recovery`。依赖 Docker Compose、jq、age 和 age-keygen。仅使用脚本临时项目及合成业务，临时密钥不复用生产密钥。第三笔确认后等待一分钟再备份，第五分钟写第四笔，检查截点、增量、刷新及恢复库读写。正式验收另核验实际定时器、异地副本和密钥取回，使用上个发布版本与候选版本演练。
+- CI 取证用 `node scripts/check-release-jobs.mjs "$(git rev-parse HEAD)" jobs.json 补测.json`。每个输入为同一仓库同一提交的 GitHub Actions CI jobs 响应，含 jobs 数组、步骤和日志链接，分页逐文件传入。自动核对完整矩阵及契约、恢复、识别步骤，缺失退出非零。清单离线核对，仍需复查链接、失败和跳过原因，确认成功补测晚于失败，记录签字。
+- 浏览器测试按需运行 `pnpm --filter @rental-hub/client exec playwright install --only-shell chromium` 安装浏览器。命令和覆盖范围见[客户端开发指南](../apps/client/README.md#定向验证)。
+- 本地按[仓库测试规则](../AGENTS.md#agent-本地测试运行规则)选最小验证范围。CI 检查以[工作流](../.github/workflows/ci.yml)为准。
 
 ## 常见问题
 
-| 现象                         | 先检查                                                                                                                   |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| 页面仍是旧版本               | 对比 5178 与 3006 的 `/api/v1/setup/status`，确认代理连到本项目。检查启动日志、两条 URL 和终端导出的变量，重启后重新登录 |
-| 提示数据库授权模式不匹配     | 核对库名、独立角色和 `apartment:prepare` 结果。不要手改 `system_state` 或关闭行级隔离                                    |
-| 端口冲突或启动了另一份工作区 | 核对端口及 `VITE_API_TARGET`。需要独立实例时同时区分 `COMPOSE_PROJECT_NAME`、`DEV_DB_VOLUME` 和端口                      |
-| 找不到生成的客户端           | 在根目录执行 `pnpm dev:setup`，接口有变更时执行 `pnpm codegen`                                                           |
+| 现象                 | 排查                                                                                                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 连接到错误的库或服务 | 检查终端已导出的变量、根目录 `.env.local` 和端口映射。对比 API 与前端代理的 `/api/v1/setup/status`                                                          |
+| 运行角色登录失败     | 检查角色是否存在、口令与本地配置是否一致。重新生成环境文件不会更新 PostgreSQL 中的已有角色                                                                  |
+| 公寓授权失败         | 核对迁移状态、目标库和[运行角色限制](../apps/api/src/database/apartment-runtime.ts)。已初始化的单组织库须先离线转换，禁止手改 `system_state` 或关闭行级隔离 |
+| 恢复或对账失败       | 停止后续启动和切换。保留原备份、错误日志和失败副本，查明原因后另建新副本重试                                                                                |
+| 找不到生成的客户端   | 已完成数据库准备时可单独运行 `pnpm --filter @rental-hub/api-client codegen`，按已导出的契约生成                                                             |

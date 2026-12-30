@@ -39,6 +39,7 @@ export enum MeterScope {
   where: '"deletedAt" IS NULL AND "apartmentId" IS NOT NULL',
 })
 export class Meter {
+  @Column({ type: 'date', nullable: true }) initialDate?: string;
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

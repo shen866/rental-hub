@@ -1,7 +1,7 @@
 {
   "name": "rental-hub",
   "version": "0.0.1",
-  "description": "公寓租赁管理全栈 monorepo（NestJS API + React Web）",
+  "description": "公寓租赁管理全栈 monorepo（NestJS API + React Client）",
   "author": "",
   "private": true,
   "license": "UNLICENSED",
@@ -13,7 +13,6 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:api": "node scripts/dev.mjs api",
-    "dev:web": "pnpm --filter @rental-hub/web dev",
     "dev:docker": "node scripts/dev.mjs docker",
     "dev:down": "node scripts/dev.mjs down",
     "dev:logs": "node scripts/dev.mjs logs",
@@ -28,14 +27,19 @@
     "test": "pnpm -r --workspace-concurrency=1 test",
     "test:recognition": "cd apps/api/recognition && node --experimental-strip-types --test --test-concurrency=1 eval/*.test.ts eval/*.test.mjs",
     "test:e2e": "pnpm --filter @rental-hub/api test:e2e",
-    "test:operations": "pnpm --filter @rental-hub/web build && E2E_OPERATIONS_BROWSER=1 pnpm --filter @rental-hub/api exec jest --config ./test/jest-postgres.cjs --runInBand --runTestsByPath test/operations-browser.e2e-spec.ts test/apartment-browser.e2e-spec.ts",
+    "test:operations": "pnpm --filter @rental-hub/client build && E2E_OPERATIONS_BROWSER=1 pnpm --filter @rental-hub/api exec jest --config ./test/jest-postgres.cjs --runInBand --runTestsByPath test/operations-browser.e2e-spec.ts test/apartment-browser.e2e-spec.ts",
+    "test:components": "pnpm --filter @rental-hub/client test:components",
     "test:load": "RENTAL_LOAD_SECONDS=${RENTAL_LOAD_SECONDS:-300} pnpm --filter @rental-hub/api exec node --expose-gc node_modules/jest/bin/jest.js --config ./test/jest-postgres.cjs --runInBand --runTestsByPath test/load.e2e-spec.ts",
+    "test:mixed": "RENTAL_MIX_SECONDS=${RENTAL_MIX_SECONDS:-300} pnpm --filter @rental-hub/api exec node --expose-gc node_modules/jest/bin/jest.js --config ./test/jest-postgres.cjs --runInBand --runTestsByPath test/mixed-operation.e2e-spec.ts",
+    "test:soak": "RENTAL_MIX_SECONDS=259200 pnpm test:mixed",
+    "test:recovery": "RENTAL_RECOVERY_DRILL=1 bash scripts/test-deployment.sh",
     "test:scale": "for size in ${RENTAL_SCALE:-small medium large}; do RENTAL_SCALE=$size pnpm --filter @rental-hub/api exec jest --config ./test/jest-postgres.cjs --runInBand --runTestsByPath test/scale.e2e-spec.ts || exit 1; done",
     "test:quarter": "pnpm --filter @rental-hub/api exec jest --config ./test/jest-postgres.cjs --runInBand --runTestsByPath test/three-month-operation.e2e-spec.ts",
+    "test:year": "pnpm --filter @rental-hub/api exec jest --config ./test/jest-postgres.cjs --runInBand --runTestsByPath test/annual-operation.e2e-spec.ts",
     "test:architecture": "node --test eslint-rules/*.test.mjs",
     "lint": "pnpm -r lint",
     "lint:ci": "pnpm -r lint:ci",
-    "typecheck": "pnpm --filter @rental-hub/api typecheck && pnpm --filter @rental-hub/web typecheck",
+    "typecheck": "pnpm --filter @rental-hub/api typecheck && pnpm --filter @rental-hub/client typecheck",
     "format": "prettier --write \"apps/**/*.{ts,tsx}\" \"packages/**/*.ts\"",
     "format:check": "prettier --check \"apps/**/*.{ts,tsx}\" \"packages/**/*.ts\"",
     "codegen": "pnpm --filter @rental-hub/api generate:openapi && pnpm --filter @rental-hub/api-client codegen",
@@ -45,7 +49,8 @@
     "dev:setup": "node scripts/dev.mjs setup",
     "check": "pnpm codegen:check && pnpm lint:ci && pnpm format:check && pnpm typecheck && pnpm test:architecture && pnpm test",
     "test:integration": "pnpm --filter @rental-hub/api test:integration",
-    "test:api": "pnpm test:architecture && pnpm --filter @rental-hub/api test && pnpm test:integration && pnpm test:e2e"
+    "test:api": "pnpm test:architecture && pnpm --filter @rental-hub/api test && pnpm test:integration && pnpm test:e2e",
+    "dev:client": "pnpm --filter @rental-hub/client dev"
   },
   "lint-staged": {
     "*.{ts,tsx}": [

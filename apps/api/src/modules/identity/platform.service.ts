@@ -9,11 +9,13 @@ import {
 } from '@nestjs/common';
 import { reserveOwnership } from './quota';
 import { DataSource, EntityManager } from 'typeorm';
-import { verifyPassword } from '../../common/utils/password.util';
+import { ConfigService } from '@nestjs/config';
+import { hashPassword, verifyPassword } from '../../common/utils/password.util';
 import { AuditService } from '../audit';
 import { UsersService } from './users.service';
 import { User } from './entities/user.entity';
 import {
+  CreatePlatformUserDto,
   AccessStatusDto,
   catalog,
   requires,
@@ -49,6 +51,7 @@ const userProjection = `SELECT u.id,u.username,u.account,u."smsRegistered",u."di
 @Injectable()
 export class PlatformService {
   constructor(
+    private readonly config: ConfigService,
     private readonly db: DataSource,
     private readonly accounts: UsersService,
     private readonly audit: AuditService,
@@ -149,6 +152,7 @@ export class PlatformService {
     await this.authorize(this.db.manager, actor, 'overview');
     const [result] = await this.db.query<SystemOverviewDto[]>(`SELECT
  (SELECT count(*)::int FROM users) users,
+ (SELECT count(*)::int FROM effective_quotas WHERE apartments>=0 AND owned>apartments) "exceededUsers",
  (SELECT count(*)::int FROM effective_quotas WHERE apartments>=0 AND owned>=apartments) "fullUsers",
  count(*)::int apartments,coalesce(sum("roomCount"),0)::int rooms,
  count(*) FILTER(WHERE members>=0 AND "memberCount">=members)::int "fullMembers",
@@ -192,18 +196,32 @@ export class PlatformService {
         throw new BadRequestException('名称不可用或缺少依赖权限');
       const id = dto.id ?? randomUUID();
       const [old] = await manager.query<SystemRoleDto[]>(
-        'SELECT * FROM platform_roles WHERE id=$1',
+        'SELECT * FROM platform_roles WHERE id=$1 FOR UPDATE',
         [id],
       );
       if (dto.id && !old) throw new NotFoundException('角色不存在');
       if (old) this.checkDelegation(grants, old.permissions);
+      const enabled = dto.enabled ?? old?.enabled ?? true;
+      if (
+        old &&
+        !enabled &&
+        (
+          await manager.query<unknown[]>(
+            'SELECT 1 FROM platform_user_roles WHERE "roleId"=$1 LIMIT 1',
+            [id],
+          )
+        ).length
+      )
+        throw new ConflictException('请先取消成员分配再停用角色');
       await manager.query(
-        `INSERT INTO platform_roles(id,name,description,permissions) VALUES($1,$2,$3,$4)
- ON CONFLICT(id) DO UPDATE SET name=excluded.name,description=excluded.description,permissions=excluded.permissions`,
-        [id, dto.name.trim(), dto.description.trim(), dto.permissions],
+        `INSERT INTO platform_roles(id,name,description,permissions,enabled) VALUES($1,$2,$3,$4,$5)
+ ON CONFLICT(id) DO UPDATE SET name=excluded.name,description=excluded.description,permissions=excluded.permissions,enabled=excluded.enabled`,
+        [id, dto.name.trim(), dto.description.trim(), dto.permissions, enabled],
       );
       return this.record(manager, actor, 'system.role.save', id, dto.reason, {
         before: old?.permissions,
+        enabled,
+        previousEnabled: old?.enabled,
         after: dto.permissions,
         name: dto.name,
       });
@@ -262,7 +280,7 @@ export class PlatformService {
       if (!target.activated || target.disabled || !target.smsRegistered)
         throw new ConflictException('请先完成手机号验证并启用账号');
       const roles = await manager.query<SystemRoleDto[]>(
-        'SELECT permissions FROM platform_roles WHERE id=ANY($1::uuid[])',
+        'SELECT permissions FROM platform_roles WHERE enabled AND id=ANY($1::uuid[]) FOR SHARE',
         [dto.roleIds],
       );
       if (roles.length !== dto.roleIds.length)
@@ -396,6 +414,26 @@ export class PlatformService {
     return { success: true };
   }
 
+  /** 仅管理员可创建非手机号账号，授权独立办理，审计不保存密码。 */
+  async createUser(actor: User, input: CreatePlatformUserDto) {
+    await this.authorize(this.db.manager, actor, 'admin');
+    const hash = await hashPassword(input.password, this.config);
+    return this.db.transaction(async (manager) => {
+      await this.authorize(manager, actor, 'admin');
+      const [created] = await manager.query<{ id: string }[]>(
+        `INSERT INTO users(account,username,"passwordHash") VALUES ($1,$2,$3) ON CONFLICT(account) DO NOTHING RETURNING id`,
+        [input.account, input.username.trim(), hash],
+      );
+      if (!created) throw new ConflictException('账号已存在');
+      return this.record(
+        manager,
+        actor,
+        'user.create',
+        created.id,
+        input.reason,
+      );
+    });
+  }
   /** 仅查询公寓目录和容量统计，不暴露经营记录。 */
   async apartments(actor: User) {
     await this.authorize(this.db.manager, actor, 'access');

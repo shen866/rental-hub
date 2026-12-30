@@ -1,3 +1,8 @@
+import { MasterLeaseDataModule } from '../master-leases/master-lease-data.module';
+import { KeyRecord } from './entities/key-record.entity';
+import { MoveInController } from './controllers/move-in.controller';
+import { MemberDataModule } from '../identity/member-data.module';
+import { MoveInService } from './services/move-in.service';
 import { RenewLeaseService } from './services/renew-lease.service';
 import { LeaseContractsController } from './controllers/lease-contracts.controller';
 import { FeeTypesController } from './controllers/fee-types.controller';
@@ -6,7 +11,6 @@ import { FeeTypesService } from './services/fee-types.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { RentalPropertiesModule } from '../rental-properties/rental-properties.module';
-import { Room } from '../apartments/entities/room.entity';
 import { LeasesService } from './services/leases.service';
 import { FeeType } from './entities/fee-type.entity';
 import { LeaseFee } from './entities/lease-fee.entity';
@@ -19,19 +23,21 @@ import { LeaseLifecycleModule } from './lease-lifecycle.module';
 
 @Module({
   imports: [
+    MemberDataModule,
+    MasterLeaseDataModule,
     LeaseDataModule,
     LeaseLifecycleModule,
     RentalPropertiesModule,
     TypeOrmModule.forFeature([
       Lease,
+      KeyRecord,
       LeaseAmendment,
       LeaseFee,
       FeeType,
       LeaseContract,
-      Room,
     ]),
   ],
-  controllers: [LeaseContractsController, FeeTypesController],
+  controllers: [MoveInController, LeaseContractsController, FeeTypesController],
   exports: [
     RenewLeaseService,
     FeeTypesService,
@@ -40,6 +46,7 @@ import { LeaseLifecycleModule } from './lease-lifecycle.module';
     LeaseTransferPlansService,
   ],
   providers: [
+    MoveInService,
     RenewLeaseService,
     LeaseTransferPlansService,
     FeeTypesService,

@@ -1,5 +1,17 @@
 import { Transform } from 'class-transformer';
-import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsNumber,
+  Min,
+  Max,
+  ValidateIf,
+  Matches,
+  IsNotEmpty,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 
 export class FeeTypeNameDto {
   @Transform(({ value }: { value: unknown }) =>
@@ -9,4 +21,25 @@ export class FeeTypeNameDto {
   @IsNotEmpty()
   @MaxLength(50)
   name: string;
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(9999999999.99)
+  defaultPrice?: number | null;
+  @ValidateIf((_, v) => v !== undefined)
+  @IsString()
+  @MaxLength(12)
+  @Matches(/^\S+$/)
+  unit?: string;
+  @ValidateIf((_, v) => v !== undefined) @IsIn(['ONCE', 'MONTHLY']) cycle?:
+    'ONCE' | 'MONTHLY';
+  @ValidateIf((_, v) => v !== undefined) @IsBoolean() enabled?: boolean;
+}
+export class FeeOptionDto {
+  id: string;
+  name: string;
+  defaultPrice: number | null;
+  unit: string;
+  cycle: 'ONCE' | 'MONTHLY';
+  enabled: boolean;
 }

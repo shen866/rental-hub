@@ -1,6 +1,11 @@
+import { MeterTransitionDto } from '../../apartments';
+import { TerminationReason } from '../../../shared/termination-reason.enum';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  Matches,
+  MaxLength,
+  IsDateString,
   IsArray,
   IsInt,
   ValidateNested,
@@ -16,6 +21,14 @@ import { PaymentMethod } from '../../../shared/payment-method.enum';
 
 /** 现场验收与收退信息。 */
 export class SettleCheckoutDto {
+  /** 无预约直接交接，必须与服务器当天一致。 */
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  handoverToday?: string;
+  /** 当天提前退房的责任归属。 */
+  @IsOptional() @IsEnum(TerminationReason) handoverReason?: TerminationReason;
+
   /** 卫生费等临时结算费用，与押金合并轧差。 */
   @IsOptional()
   @IsArray()
@@ -67,6 +80,21 @@ export class SettleCheckoutDto {
   })
   damageDeduction?: number | null;
 
+  /** 水表换表或回零的原始衔接依据。 */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => MeterTransitionDto)
+  waterTransition?: MeterTransitionDto;
+  /** 电表换表或回零的原始衔接依据。 */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => MeterTransitionDto)
+  powerTransition?: MeterTransitionDto;
+  /** 尾期抄表备注，同时保留在交接单。 */
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  meterNote?: string;
   /** 终表水表读数（尾期水电实算依据） */
   @IsOptional()
   @IsNumber()

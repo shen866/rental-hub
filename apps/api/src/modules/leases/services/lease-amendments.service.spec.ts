@@ -3,7 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { ApartmentsService } from '../../apartments';
 import { RoomLifecycleService } from '../../rental-properties';
-import { Room } from '../../apartments/entities/room.entity';
+import { MasterLeaseQueryService } from '../../master-leases';
 import { LeaseAmendment } from '../entities/lease-amendment.entity';
 import { Lease, LeaseStatus, RentCycle } from '../entities/lease.entity';
 import { LeaseLifecycleService } from './lease-lifecycle.service';
@@ -52,6 +52,7 @@ describe('LeasesService 合同变更历史', () => {
             findOne: jest.fn().mockResolvedValue({
               id: 'master-1',
               status: MasterLeaseStatus.ACTIVE,
+              endDate: utc('2100-01-01'),
             }),
           };
         }
@@ -85,7 +86,11 @@ describe('LeasesService 合同变更历史', () => {
       providers: [
         LeasesService,
         { provide: getRepositoryToken(Lease), useValue: leaseRepo },
-        { provide: getRepositoryToken(Room), useValue: {} },
+        MasterLeaseQueryService,
+        {
+          provide: getRepositoryToken(MasterLease),
+          useValue: dataSource.getRepository(MasterLease),
+        },
         { provide: DataSource, useValue: dataSource },
         { provide: ApartmentsService, useValue: {} },
         { provide: RoomLifecycleService, useValue: {} },

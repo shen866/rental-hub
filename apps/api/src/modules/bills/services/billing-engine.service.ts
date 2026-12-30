@@ -1,13 +1,27 @@
-import { ContractDepositBillsService } from './contract-deposit-bills.service';
 import {
+  requireLockedLease,
+  lockLeaseRow,
+  leaseWithBillingTerms,
+  firstBillingMonthIndex,
+  LeaseBillingCursorService,
+  LeaseQueryService,
   billingMonthsOn,
   nextLeaseBillingDate,
   pendingLeaseBillingDay,
   previousLeaseBillingDate,
-} from '../../leases/entities/rental-month';
-import { leaseRentOn } from '../../leases/entities/lease.entity';
-import { leaseFeesOn } from '../../leases/entities/dated-lease-fees';
-import { datedTermOn } from '../../../common/utils/dated-rates';
+  leaseRentOn,
+  rentChangesForVersion,
+  leaseFeesOn,
+} from '../../leases';
+import { ContractDepositBillsService } from './contract-deposit-bills.service';
+import {
+  CYCLE_MONTHS,
+  Lease,
+  LegacyLeaseStage,
+  TRANSFER_OUT_STAGES,
+  LeaseStatus,
+} from '../../leases/entities/lease.entity';
+import { datedTermOn } from '../../../shared/dated-rates';
 import {
   dateKeyOf,
   businessDateStart,
@@ -24,14 +38,15 @@ import { BillDifferencesService } from './bill-differences.service';
 import {
   runBillingTarget,
   pendingBillingAttempts,
-} from '../../../common/utils/billing-attempt';
+} from '../../../shared/billing-attempt';
 import { paymentDateOf, rentMonthStart } from '../utils/rent-calculator';
-import { firstBillingMonthIndex } from '../../leases';
 import { utilityAmount } from '../utils/utility-amount';
 import {
   billingValue,
   saveMeterReading,
   MetersService,
+  findTenancyReadingAtMonth,
+  type UtilityReadings,
 } from '../../apartments';
 import {
   createReceivable,
@@ -42,7 +57,6 @@ import { roundMoney, subMoney } from '../../../common/utils/money.util';
 import {
   BadRequestException,
   Injectable,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Between, DataSource, EntityManager, In, Not } from 'typeorm';
@@ -51,15 +65,6 @@ import {
   DepositType,
 } from '../../deposit-accounts/entities/deposit.entity';
 import { DepositService } from '../../deposit-accounts';
-import { LeaseBillingCursorService, LeaseQueryService } from '../../leases';
-import {
-  CYCLE_MONTHS,
-  rentChangesForVersion,
-  Lease,
-  LegacyLeaseStage,
-  TRANSFER_OUT_STAGES,
-  LeaseStatus,
-} from '../../leases/entities/lease.entity';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
@@ -85,11 +90,7 @@ import {
   UtilityReadingDto,
 } from '../dto/utility-reading.dto';
 import { PaymentsService } from './payments.service';
-import {
-  findTenancyReadingAtMonth,
-  type UtilityReadings,
-} from '../../../common/utils/meter-readings';
-import type { RequiredReadingMonth } from '../../../common/utils/reading-task-status';
+import type { RequiredReadingMonth } from '../utils/reading-task-status';
 
 const DEFAULT_BILLING_LEAD_DAYS = 7;
 
@@ -168,8 +169,12 @@ function buildPrepaidItems(
 /** 账期计算与账单生成引擎（供 leases 模块复用，多表写操作可传外部事务） */
 @Injectable()
 export class BillingEngineService {
-  private readonly logger = new Logger(BillingEngineService.name);
-
+  /** 签约预览与实际出账共用预付周期和尾期折算，押金另列。 */
+  previewInitialRent(lease: Lease) {
+    const periods = this.calculateBillingPeriods(lease, lease.startDate);
+    const [rent] = buildPrepaidItems(lease, periods);
+    return { rent: rent.amount!, periodEnd: dateKeyOf(periods.prepaid.end) };
+  }
   constructor(
     private readonly dataSource: DataSource,
     private readonly paymentsService: PaymentsService,
@@ -317,16 +322,9 @@ export class BillingEngineService {
       );
     }
     const manager = options.manager;
-    const locked = await manager.getRepository(Lease).findOne({
-      where: { id: leaseId },
-      lock: { mode: 'pessimistic_write' },
-    });
+    const locked = await lockLeaseRow(manager, leaseId);
     if (!locked || !this.isBillable(locked)) return { billIds: [] };
-    // 行锁与关联加载分两步：Postgres 不允许对 LEFT JOIN 可空侧加 FOR UPDATE
-    const lease = await manager.getRepository(Lease).findOne({
-      where: { id: leaseId },
-      relations: { fees: true, room: { apartment: true } },
-    });
+    const lease = await leaseWithBillingTerms(manager, leaseId);
     if (!lease) return { billIds: [] };
 
     // 游标为空时按首个计费周期初始化。
@@ -505,14 +503,6 @@ export class BillingEngineService {
     );
   }
 
-  /** 统计某租约的抄表读数条数 */
-  async countLeaseReadings(
-    leaseId: string,
-    manager?: EntityManager,
-  ): Promise<number> {
-    return this.meterReadings(manager).count({ where: { leaseId } });
-  }
-
   /** 为账单录入水电读数：计算水电金额、PENDING→UNPAID、upsert 抄表读数 */
   async applyUtilityReadingToBill(
     billId: string,
@@ -643,7 +633,7 @@ export class BillingEngineService {
     );
     const previous = meter
       ? await findTenancyReadingAtMonth(
-          this.meterReadings(),
+          this.dataSource,
           meter.id,
           previousMonth,
           tenancy,
@@ -794,10 +784,7 @@ export class BillingEngineService {
     correction: { reason: string; userId: string },
   ) {
     if (!reading.leaseId) return [];
-    const lease = await manager.getRepository(Lease).findOneOrFail({
-      where: { id: reading.leaseId },
-      lock: { mode: 'pessimistic_write' },
-    });
+    const lease = await requireLockedLease(manager, reading.leaseId);
     const months = new Set([
       monthKeyOf(reading.month),
       monthKeyOf(reading.previousMonth ?? reading.month),
@@ -874,10 +861,6 @@ export class BillingEngineService {
     return (manager ?? this.dataSource).getRepository(Bill);
   }
 
-  private meterReadings(manager?: EntityManager) {
-    return (manager ?? this.dataSource).getRepository(MeterReading);
-  }
-
   /**
    * 查询出账读数：本期 = 出账日所在月的读数，上期 = 前推一个付款周期（N 个月）的读数，
    * 均限本租约归属；不再按时间区间对齐。同时返回分表存在性，供「按表计费读数未齐不出账」判定。
@@ -924,13 +907,13 @@ export class BillingEngineService {
         : null;
     if (waterMeter) {
       result.previousWater = await findTenancyReadingAtMonth(
-        this.meterReadings(manager),
+        manager ?? this.dataSource,
         waterMeter.id,
         previousMonth,
         previousTenancy,
       );
       result.currentWater = await findTenancyReadingAtMonth(
-        this.meterReadings(manager),
+        manager ?? this.dataSource,
         waterMeter.id,
         currentMonth,
         tenancy,
@@ -938,13 +921,13 @@ export class BillingEngineService {
     }
     if (powerMeter) {
       result.previousPower = await findTenancyReadingAtMonth(
-        this.meterReadings(manager),
+        manager ?? this.dataSource,
         powerMeter.id,
         previousMonth,
         previousTenancy,
       );
       result.currentPower = await findTenancyReadingAtMonth(
-        this.meterReadings(manager),
+        manager ?? this.dataSource,
         powerMeter.id,
         currentMonth,
         tenancy,
@@ -1386,7 +1369,7 @@ export class BillingEngineService {
         manager,
       );
     const existing = await findTenancyReadingAtMonth(
-      this.meterReadings(manager),
+      manager ?? this.dataSource,
       input.meterId,
       input.month,
       { leaseId: input.leaseId },

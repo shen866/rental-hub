@@ -1,3 +1,4 @@
+import { CheckoutBalanceDto } from './checkout-payment-quote.dto';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsDateString } from 'class-validator';
 
@@ -24,4 +25,13 @@ export class FinalMeterContextDto {
 export class TransferUtilityContextDto {
   water: FinalMeterContextDto;
   power: FinalMeterContextDto;
+}
+
+export class CheckoutMeterBalanceDto extends CheckoutBalanceDto {
+  water: FinalMeterContextDto;
+  power: FinalMeterContextDto;
+}
+
+export class TransferHandoverDto extends CheckoutMeterBalanceDto {
+  handoverDate: string;
 }

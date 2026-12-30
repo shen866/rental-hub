@@ -6,8 +6,8 @@ import {
 import { OperatingRecordDeletionService } from '../../rental-properties';
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { LeaseAccountQueryService } from './lease-account-query.service';
+import { VoidLeaseDto } from './void-lease.dto';
 import { VoidLeaseService } from '../void-lease.service';
-import { checkoutRentPeriod } from '../../leases/entities/rental-month';
 import { LeaseChangesService } from './lease-changes.service';
 import {
   EditLeaseDto,
@@ -19,9 +19,9 @@ import {
   CreateLeaseDto,
   ListLeasesQueryDto,
   RenewLeaseDto,
+  RenewalPreviewDto,
   RenewLeaseService,
 } from '../../leases';
-import { LeaseContractSide } from '../../leases/entities/lease-contract.entity';
 import {
   Body,
   Controller,
@@ -45,12 +45,10 @@ import {
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
-import {
-  hasPermission,
-  PERMISSIONS,
-} from '../../identity/permissions.constants';
+import { PERMISSIONS } from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import {
+  InitialRentDto,
   LeaseDetailResponseDto,
   DepositChangeResultDto,
   LeaseListItemResponseDto,
@@ -79,6 +77,14 @@ export class LeasesController {
     return { ...result, items: result.items.map((item) => presentLease(item)) };
   }
 
+  @Post('initial-rent')
+  @HttpCode(200)
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiOperation({ summary: '预览新签首期房租、附加费、押金和定金抵扣' })
+  @ApiOkResponse({ type: InitialRentDto })
+  initialRent(@Body() dto: CreateLeaseDto) {
+    return this.signLeaseService.preview(dto);
+  }
   @Post()
   @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
   @ApiOperation({ summary: '录入已签租客合同并生成账单' })
@@ -97,32 +103,8 @@ export class LeasesController {
   @RequirePermissions(PERMISSIONS.LEASE_VIEW)
   @ApiOkResponse({ type: LeaseDetailResponseDto })
   @ApiNotFoundResponse({ description: '租约不存在' })
-  async getById(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: User,
-  ) {
-    const lease = await this.leasesService.getById(id);
-    if (
-      !hasPermission(
-        user.role?.permissions ?? [],
-        PERMISSIONS.MASTER_LEASE_VIEW,
-      )
-    )
-      lease.contracts = lease.contracts?.filter(
-        (item) => item.side === LeaseContractSide.TENANT,
-      );
-    return presentLease({
-      ...lease,
-      ...(await this.changes.transferDetails(lease)),
-      transferDefaults: lease.plannedTransferDate
-        ? presentLease(lease, lease.plannedTransferDate)
-        : undefined,
-      canEdit: await this.changes.canEdit(lease),
-      billingDates: this.changes.billingDates(lease),
-      checkoutRentPeriod: lease.checkoutPlan
-        ? checkoutRentPeriod(lease, lease.checkoutPlan.terminateDate)
-        : undefined,
-    });
+  getById(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
+    return this.leasesService.detail(id, user.role?.permissions ?? []);
   }
 
   @Post(':id/amendments/preview')
@@ -214,9 +196,21 @@ export class LeasesController {
   @RequirePermissions(PERMISSIONS.CONTRACT_VOID)
   @ApiOperation({ summary: '作废草稿或待首款租约' })
   @ApiOkResponse({ description: '作废成功' })
-  async void(@Param('id', ParseUUIDPipe) id: string) {
-    await this.voids.void(id);
+  async void(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: VoidLeaseDto,
+    @CurrentUser() user: User,
+  ) {
+    await this.voids.void(id, user.id, input.reason);
     return { success: true };
+  }
+
+  @Get(':id/renew/preview')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiOperation({ summary: '核对续租月租、可续日期与待取消的退房预约' })
+  @ApiOkResponse({ type: RenewalPreviewDto })
+  previewRenewal(@Param('id', ParseUUIDPipe) id: string) {
+    return this.renewLeaseService.preview(id);
   }
 
   @Post(':id/renew')

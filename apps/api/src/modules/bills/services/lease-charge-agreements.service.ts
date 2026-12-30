@@ -12,10 +12,8 @@ import {
   LeaseStatus,
 } from '../../leases/entities/lease.entity';
 import { isNetworkFee } from '../../leases/entities/network-fee';
-import {
-  rentalMonthIndex,
-  rentMonthStart,
-} from '../../leases/entities/rental-month';
+import { rentMonthStart } from '../../leases/entities/rental-month';
+import { rentalMonthIndex } from '../../leases';
 @Injectable()
 export class LeaseChargeAgreementsService {
   /** 已核对的服务快照随新增租约落地，保留覆盖日和下一期，不触发出账。 */
@@ -174,11 +172,14 @@ export class LeaseChargeAgreementsService {
   }
 
   /** 交接时保留服务标识，按新租期重新定位游标。 */
-  async transfer(manager: EntityManager, oldLeaseId: string, lease: Lease) {
+  async transfer(
+    manager: EntityManager,
+    old: Pick<Lease, 'id' | 'startDate'>,
+    lease: Lease,
+  ) {
     const repo = manager.getRepository(LeaseCharge);
-    const charges = await repo.findBy({ leaseId: oldLeaseId });
+    const charges = await repo.findBy({ leaseId: old.id });
     if (!charges.length) return;
-    const old = await manager.findOneByOrFail(Lease, { id: oldLeaseId });
     const newStart = startOfDay(lease.startDate);
     for (const charge of charges) {
       if (

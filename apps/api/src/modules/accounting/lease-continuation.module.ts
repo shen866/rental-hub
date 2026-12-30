@@ -1,16 +1,12 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { LeaseDataModule } from '../leases/lease-data.module';
 import { BillsModule } from '../bills/bills.module';
-import { Lease } from '../leases/entities/lease.entity';
+
 import { LeaseLifecycleModule } from '../leases/lease-lifecycle.module';
 import { LeaseContinuationService } from './tenant/lease-continuation.service';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Lease]),
-    LeaseLifecycleModule,
-    BillsModule,
-  ],
+  imports: [LeaseDataModule, LeaseLifecycleModule, BillsModule],
   providers: [LeaseContinuationService],
   exports: [LeaseContinuationService],
 })

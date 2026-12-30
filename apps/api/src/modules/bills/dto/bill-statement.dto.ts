@@ -1,6 +1,6 @@
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsOptional, IsEnum } from 'class-validator';
-import { PickType } from '@nestjs/swagger';
+import { ApiProperty, PickType } from '@nestjs/swagger';
 import { ListBillsQueryDto } from './list-bills-query.dto';
 import { Bill } from '../entities/bill.entity';
 
@@ -50,7 +50,11 @@ export class BillStatementDto {
   leaseId: string;
   billingMonth: string;
   issuedAt: Date;
-  dueDate: Date;
+  @ApiProperty({
+    format: 'date',
+    description: '交租日，按业务日历返回，不做时区转换',
+  })
+  dueDate: string;
   refundAmount: number;
   offsetAmount: number;
   totalAmount: number;

@@ -1,3 +1,8 @@
+import { RoomDepositsService } from '../services/room-deposits.service';
+import {
+  RoomDepositInputDto,
+  RoomDepositSummaryDto,
+} from '../dto/room-deposit.dto';
 import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { RequireAny } from '../../../common/decorators/require-any-permissions.decorator';
@@ -40,7 +45,34 @@ import { LeaseChargesService } from '../services/lease-charges.service';
 @SessionScope('business')
 @Controller('staff/leases/:leaseId/charges')
 export class LeaseChargesController {
-  constructor(private readonly service: LeaseChargesService) {}
+  constructor(
+    private readonly service: LeaseChargesService,
+    private readonly deposits: RoomDepositsService,
+  ) {}
+  @Get('deposit')
+  @RequirePermissions(PERMISSIONS.LEASE_VIEW, PERMISSIONS.BILL_VIEW)
+  @ApiOkResponse({ type: RoomDepositSummaryDto })
+  deposit(
+    @Param('leaseId', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+  ) {
+    return this.deposits.summary(id, user.role?.permissions ?? []);
+  }
+  /** 按实际资金方向授权，抵扣也会减少持有押金。 */
+  @Post('deposit')
+  @RequirePermissions(
+    PERMISSIONS.LEASE_MANAGE,
+    PERMISSIONS.BILL_MANAGE,
+    PERMISSIONS.DEPOSIT_VIEW,
+  )
+  @ApiCreatedResponse({ type: SuccessResponseDto })
+  manageDeposit(
+    @Param('leaseId', ParseUUIDPipe) id: string,
+    @Body() dto: RoomDepositInputDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.deposits.post(id, dto, user.id, user.role?.permissions ?? []);
+  }
 
   @Get()
   @RequirePermissions(PERMISSIONS.LEASE_VIEW, PERMISSIONS.BILL_VIEW)
@@ -98,14 +130,19 @@ export class LeaseChargesController {
   }
 
   @Post('incidental')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE, PERMISSIONS.PAYMENT_COLLECT)
+  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
   @ApiCreatedResponse({ type: Bill })
   incidental(
     @Param('leaseId', ParseUUIDPipe) leaseId: string,
     @Body() dto: CreateIncidentalFeeDto,
     @CurrentUser() user: User,
   ) {
-    return this.service.incidental(leaseId, dto, user.id);
+    return this.service.incidental(
+      leaseId,
+      dto,
+      user.id,
+      user.role?.permissions ?? [],
+    );
   }
 
   @Post('keys')
@@ -116,7 +153,12 @@ export class LeaseChargesController {
     @Body() dto: IssueKeysDto,
     @CurrentUser() user: User,
   ) {
-    return this.service.issue(leaseId, dto, user.id);
+    return this.service.issue(
+      leaseId,
+      dto,
+      user.id,
+      user.role?.permissions ?? [],
+    );
   }
 
   @Post('keys/return')
@@ -127,6 +169,11 @@ export class LeaseChargesController {
     @Body() dto: ReturnKeysDto,
     @CurrentUser() user: User,
   ) {
-    return this.service.returnKeys(leaseId, dto, user.id);
+    return this.service.returnKeys(
+      leaseId,
+      dto,
+      user.id,
+      user.role?.permissions ?? [],
+    );
   }
 }

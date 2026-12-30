@@ -1,3 +1,4 @@
+import { Room } from '../../apartments/entities/room.entity';
 import { unzipSync } from 'fflate';
 import { apartmentArchive } from './apartment-archive';
 import { HistoryExcelParser } from '../parsers/history-excel.parser';
@@ -9,6 +10,7 @@ import { BillStatus, type Bill } from '../../bills/entities/bill.entity';
 it('迁移导出使用模板表头，回读后保留房号及已结清账单', () => {
   const contract = {
     id: 'contract',
+    takenOverAt: new Date('2026-08-14T16:00:00Z'),
     apartmentId: 'a1',
     apartment: { id: 'a1', name: '公寓' },
     landlord: { name: '房东' },
@@ -34,13 +36,21 @@ it('迁移导出使用模板表头，回读后保留房号及已结清账单', (
   const parser = new HistoryExcelParser();
   const rows = migrationRows(
     [contract],
-    [],
+    [
+      Object.assign(new Room(), {
+        apartmentId: 'a1',
+        roomNo: '002',
+        vacantSince: new Date('2026-08-14T16:00:00Z'),
+      }),
+    ],
     [lease],
     [],
     [bill, { ...bill, paidAmount: 1100, status: BillStatus.PAID }],
     [],
     [],
   );
+  expect(rows.apartments[0].takenOverOn).toBe('2026-08-15');
+  expect(rows.rooms?.[0].vacantSince).toBe('2026-08-15');
   const exported = parser.buildMigrationWorkbook(rows);
   const book = parser.readWorkbook(exported);
   const template = parser.readWorkbook(parser.buildMigrationTemplate());

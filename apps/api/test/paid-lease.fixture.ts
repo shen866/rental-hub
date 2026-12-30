@@ -1,4 +1,3 @@
-import { SignLeaseService } from '../src/modules/accounting/tenant/sign-lease.service';
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -23,6 +22,11 @@ export async function createPaidLease(
     paymentAmount?: number;
     billingHorizon?: Date;
     currentApartment?: boolean;
+    landlordDeposit?: number;
+    waterUnitPrice?: number;
+    initialWaterReading?: number;
+    initialPowerReading?: number;
+    roomDepositAmount?: number;
     fees?: { name: string; amount: number }[];
     autoRenew?: boolean;
     rentCycle?: 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
@@ -50,6 +54,7 @@ export async function createPaidLease(
       headers,
       apartmentId,
       now.format('YYYY-MM-DD'),
+      options.landlordDeposit,
     );
   const roomNo = String(101 + index * 2);
   const rooms = await req
@@ -67,23 +72,29 @@ export async function createPaidLease(
     rentAmount: 1000,
     rentCycle: RentCycle[options.rentCycle ?? 'MONTHLY'],
     fees,
-    waterUnitPrice: 4,
+    waterUnitPrice: options.waterUnitPrice ?? 4,
     powerUnitPrice: 0.8,
-    roomDepositAmount: 1000,
-    initialWaterReading: 0,
-    initialPowerReading: 0,
+    roomDepositAmount: options.roomDepositAmount ?? 1000,
+    initialWaterReading: options.initialWaterReading ?? 0,
+    initialPowerReading: options.initialPowerReading ?? 0,
   };
-  // 历史周期夹具复原旧版签约时的账单，新约经当前 HTTP 入口签订。
-  const id =
+  const expectedInitialRent =
     contract.rentCycle === RentCycle.MONTHLY
-      ? ((
+      ? undefined
+      : ((
           await req
-            .post('/api/v1/staff/leases')
+            .post('/api/v1/staff/leases/initial-rent')
             .set(headers)
             .send(contract)
-            .expect(201)
-        ).body.data.id as string)
-      : (await app.get(SignLeaseService).execute(contract)).id;
+            .expect(200)
+        ).body.data.rent as number);
+  const id = (
+    await req
+      .post('/api/v1/staff/leases')
+      .set(headers)
+      .send({ ...contract, expectedInitialRent })
+      .expect(201)
+  ).body.data.id as string;
   if (options.billingHorizon)
     await app
       .get(BillingEngineService)

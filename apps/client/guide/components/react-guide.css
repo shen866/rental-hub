@@ -1,0 +1,238 @@
+#guide {
+  --primary: var(--accent);
+  --rule: var(--divider);
+  --subtle: var(--page);
+}
+@scope (#guide) to (.preview) {
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  #detail > a,
+  #clear {
+    color: var(--accent);
+  }
+  #intro a {
+    color: var(--accent);
+  }
+  .related-pattern {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin: 10px 0 0;
+    color: var(--secondary);
+    font-size: 14px;
+  }
+  .related-pattern a {
+    color: var(--accent);
+  }
+  #detail h1 {
+    margin-top: 24px;
+  }
+  #detail small,
+  .origin,
+  #result {
+    color: var(--secondary);
+    font-size: 14px;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+  #clear {
+    cursor: pointer;
+    min-height: 42px;
+  }
+  #detail h2 {
+    font-size: 18px;
+    margin: 28px 0 14px;
+  }
+  #groups section {
+    margin-top: 38px;
+  }
+  h2 {
+    font-size: 24px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 24px;
+    font-weight: 650;
+  }
+  h2 span {
+    padding: 2px 8px;
+    font-size: 13px;
+    line-height: 18px;
+    background: var(--subtle);
+    border-radius: 5px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, max(198px, 22%)), 1fr)
+    );
+    gap: 22px;
+  }
+  article {
+    position: relative;
+    border: 1px solid var(--rule);
+    border-radius: 9px;
+    overflow: hidden;
+    transition:
+      box-shadow 0.18s,
+      border-color 0.18s;
+  }
+  article:hover,
+  article:focus-within {
+    border-color: var(--primary);
+    box-shadow: 0 5px 18px #1677ff18;
+  }
+  h3 {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0;
+    border-bottom: 1px solid var(--rule);
+    padding: 11px 13px;
+  }
+  h3 a {
+    display: block;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    font-weight: inherit;
+  }
+  h3 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+  }
+  .stage {
+    height: 176px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+
+#detail .doc-example {
+  margin: 16px 0 20px;
+  overflow: hidden;
+  border: 1px solid var(--divider);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.doc-example-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--divider);
+}
+.doc-example-title {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  font-size: 15px !important;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.doc-example-reset {
+  min-height: 36px;
+  padding: 0 4px;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 14px;
+}
+#detail .doc-example-preview {
+  padding: clamp(18px, 4vw, 36px);
+  border-radius: 0;
+  background: var(--page);
+  overflow: auto;
+}
+.doc-example-code {
+  padding: 14px 18px 18px;
+  border-top: 1px solid var(--divider);
+  background: var(--surface);
+}
+.doc-example-code-label {
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.doc-example-code .source-code {
+  margin-top: 8px;
+}
+.doc-example-code .source-code:focus-visible {
+  outline-offset: 3px;
+}
+.miniLayer {
+  height: 148px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--dialog-mask);
+  font-size: 14px;
+}
+.miniLayer > div {
+  padding: 12px 16px;
+  width: 75%;
+  border-radius: 12px;
+  background: var(--surface);
+}
+.miniLayer[data-kind='Drawer'] > div {
+  align-self: end;
+  width: 100%;
+  border-radius: 16px 16px 0 0;
+}
+.miniLayer p {
+  margin: 8px 0;
+  color: var(--secondary);
+}
+.miniLayer span {
+  display: block;
+  color: var(--accent);
+  text-align: right;
+}
+.preview {
+  min-width: 0;
+  color: var(--ink);
+  font:
+    var(--body-size)/1.45 -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    sans-serif;
+}
+.stage > .preview {
+  width: 270px;
+  pointer-events: none;
+  transform-origin: center;
+}
+.preview > div {
+  min-width: 0;
+}
+#demo {
+  background: var(--page);
+  padding: 18px;
+  border-radius: 12px;
+  overflow: auto;
+}
+.guide-icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(85px, 1fr));
+  gap: 18px 8px;
+}
+.guide-icons > div {
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+  text-align: center;
+}
+
+#category-0 .stage > .preview {
+  width: 200px;
+}
+#groups h3 a:active {
+  transform: none;
+}

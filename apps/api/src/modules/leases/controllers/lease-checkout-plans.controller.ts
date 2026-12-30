@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
   Param,
   ParseUUIDPipe,
@@ -10,19 +11,33 @@ import {
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
+  ApiOkResponse,
   ApiNoContentResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PERMISSIONS } from '../../identity/permissions.constants';
-import { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
+import {
+  LeaseCheckoutPlanDto,
+  CheckoutCancellationDto,
+} from '../../../shared/lease-checkout-plan.dto';
 import { LeaseCheckoutPlansService } from '../services/lease-checkout-plans.service';
 @ApiTags('Leases')
 @SessionScope('business')
 @Controller('staff/leases')
 export class LeaseCheckoutPlansController {
   constructor(private readonly plans: LeaseCheckoutPlansService) {}
+  @Get(':id/checkout-cancellations')
+  @RequirePermissions(PERMISSIONS.LEASE_VIEW)
+  @ApiOperation({
+    operationId: 'LeasesController_checkoutCancellations',
+    summary: '查询取消退房预约记录',
+  })
+  @ApiOkResponse({ type: [CheckoutCancellationDto] })
+  cancellations(@Param('id', ParseUUIDPipe) id: string) {
+    return this.plans.cancellations(id);
+  }
   @Post(':id/checkout-plan')
   @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
   @ApiOperation({

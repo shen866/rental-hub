@@ -1,3 +1,5 @@
+import { SettleCheckoutDto } from './dto/settle-checkout.dto';
+import { MeterTransitionDto } from '../apartments';
 import { CheckoutStatus } from '../inspections/entities/checkout.entity';
 import { CheckoutService } from './checkout.service';
 import { User } from '../identity/entities/user.entity';
@@ -17,6 +19,20 @@ describe('CheckoutService（控制器统一入口）', () => {
     service = harness.services.checkout;
   });
 
+  it.each(['quoteCheckoutPayment', 'settleCheckoutPlan'] as const)(
+    '%s 对换表权限和必填终读数执行一致校验',
+    (method) => {
+      const dto = new SettleCheckoutDto();
+      dto.waterTransition = new MeterTransitionDto();
+      const denied = Object.assign(new User(), { id: 'u2' });
+      expect(() => service[method]('l1', dto, denied)).toThrow(
+        '换表或回零须有抄表和衔接确认权限',
+      );
+      expect(() => service[method]('l1', dto, user)).toThrow(
+        '请填写换表或回零后的终读数',
+      );
+    },
+  );
   it('list / getById 转发到 CheckoutQueryService', async () => {
     const list = jest
       .spyOn(harness.services.queries, 'list')

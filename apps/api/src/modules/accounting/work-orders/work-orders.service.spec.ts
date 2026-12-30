@@ -1,3 +1,5 @@
+import { MemberQueryService } from '../../identity';
+import { PropertyQueryService } from '../../apartments';
 import {
   businessContext,
   systemContext,
@@ -33,6 +35,7 @@ describe('WorkOrdersService', () => {
       description: '维修水管',
       assigneeId: 'u1',
       assignee: '管家',
+      assignments: [],
       status: initialStatus,
       affectsRental: false,
       expectedCompletionAt: new Date('2026-11-18T10:00:00Z'),
@@ -45,10 +48,10 @@ describe('WorkOrdersService', () => {
       update: jest.fn().mockResolvedValue({ affected: 1 }),
     };
     const userRepo = {
-      findOneBy: jest.fn().mockResolvedValue({ id: 'u2', username: '维修员' }),
+      find: jest.fn().mockResolvedValue([{ id: 'u1', username: '管家' }]),
     };
     const manager = {
-      query: jest.fn().mockResolvedValue([{}]),
+      query: jest.fn().mockResolvedValue([{ username: '维修员' }]),
       getRepository: (entity: unknown) => {
         if (entity === WorkOrder) return workOrderRepo;
         if (entity === User) return userRepo;
@@ -76,6 +79,8 @@ describe('WorkOrdersService', () => {
     const service = new WorkOrdersService(
       dataSource,
       settings as unknown as SystemSettingsService,
+      new MemberQueryService(),
+      new PropertyQueryService(),
     );
     const acceptance = new AcceptWorkOrderService(
       dataSource,
@@ -138,7 +143,11 @@ describe('WorkOrdersService', () => {
     await service.transfer('wo1', 'u2');
     expect(workOrderRepo.update).toHaveBeenCalledWith(
       { id: 'wo1', status: expect.anything() },
-      { assigneeId: 'u2', assignee: '维修员' },
+      {
+        assigneeId: 'u2',
+        assignee: '维修员',
+        assignments: [{ at: expect.any(String), name: '维修员' }],
+      },
     );
   });
 

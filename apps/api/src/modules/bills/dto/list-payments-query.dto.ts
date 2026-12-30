@@ -4,6 +4,12 @@ import { PaymentMethod } from '../../../shared/payment-method.enum';
 
 /** 收款记录列表查询参数 */
 export class ListPaymentsQueryDto extends PaginationQueryDto {
+  @IsOptional() @IsUUID() paymentId?: string;
+  /** 按原收款请求号核对交易结果。 */
+  @IsOptional()
+  @IsUUID()
+  requestId?: string;
+
   /** 所属公寓 ID */
   @IsOptional()
   @IsUUID()

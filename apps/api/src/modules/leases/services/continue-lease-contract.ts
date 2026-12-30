@@ -1,6 +1,6 @@
 import { leaseFeesOn } from '../entities/dated-lease-fees';
 import { replaceLeaseFees } from './leases.service';
-import { datedTermOn } from '../../../common/utils/dated-rates';
+import { datedTermOn } from '../../../shared/dated-rates';
 import { EntityManager } from 'typeorm';
 import {
   Lease,

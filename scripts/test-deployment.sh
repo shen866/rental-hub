@@ -3,6 +3,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 baseline=${1:-.}
+strict_recovery=${RENTAL_RECOVERY_DRILL:-0}
+[[ $strict_recovery == 0 || $strict_recovery == 1 ]] || exit 2
+if [[ $strict_recovery == 1 ]]; then
+  command -v age >/dev/null && command -v age-keygen >/dev/null || {
+    echo '严格恢复演练需要 age 和 age-keygen' >&2
+    exit 1
+  }
+fi
 command -v jq >/dev/null
 unset APARTMENT_PASSWORD APARTMENT_DATABASE_URL
 unset API_IMAGE WEB_IMAGE POSTGRES_IMAGE DB_USER DB_NAME DB_PASSWORD JWT_SECRET SETUP_TOKEN
@@ -59,7 +67,7 @@ login() {
 check_payment() {
   local query='SELECT e."totalAmount", e."paidAmount", count(d.id), sum(d.amount)
     FROM expenses e JOIN disbursements d ON d."expenseId" = e.id
-    WHERE e.source = $$MANUAL$$ GROUP BY e.id'
+    WHERE e.source = $$MANUAL$$ AND e.payee IS DISTINCT FROM $$演练标记$$ GROUP BY e.id'
   [[ $(sql "$1" "$query") == '123.45|123.45|1|123.45' ]]
 }
 check_release() {
@@ -112,6 +120,30 @@ after=$(sql rental_hub 'SELECT count(*) FROM migrations')
 echo "迁移记录 $before → $after"
 [[ "$after" -ge "$before" ]]
 
+# 标记走真实付款接口，保存凭证号、付款号、实际日期和金额，回退与恢复后逐笔核对。
+marker_rows() {
+  sql "$1" 'SELECT e."totalAmount",e.id,d.id,d."paidAt",d.amount
+    FROM expenses e LEFT JOIN disbursements d ON d."expenseId"=e.id
+    WHERE e.payee=$$演练标记$$ ORDER BY e."totalAmount",d.id'
+}
+write_marker() {
+  local n=$1 key
+  key=$(sql rental_hub 'SELECT gen_random_uuid()')
+  post staff/expenses/manual <<EOF_MARKER | jq -e '.data.id != null' >/dev/null
+{"apartmentId":"$apt","payee":"演练标记","expenseCategory":"维修费","amount":$n,"occurredDate":"2026-01-01","paid":true,"method":"CASH","requestId":"$key"}
+EOF_MARKER
+}
+verify_markers() {
+  local db=$1 n=$2
+  marker_rows "$db" >"$site/actual"
+  head -n "$n" "$site/markers" >"$site/expected"
+  diff -u "$site/expected" "$site/actual"
+  awk -F'|' -v n="$n" 'NR!=$1 || !$2 || !$3 || !$4 || NR!=$5 {exit 1} END {if(NR!=n) exit 1}' "$site/actual"
+}
+write_marker 1
+marker_rows rental_hub >"$site/markers"
+verify_markers rental_hub 1
+echo "新版已写入第一笔，暂停演练写入 $(date -u +%FT%TZ)"
 echo '验证发布互斥、备份失败、迁移失败及切换失败自动回退'
 mkdir "$site/.deploy.lock"
 expect_failure '已有发布锁' "$new/deploy/deploy.sh"
@@ -129,14 +161,21 @@ cp "$old/images.env" "$fault/"
 echo /invalid-prefix >"$fault/base-path"
 expect_failure '前端资源路径异常' "$fault/deploy/deploy.sh"
 check_release "$new"
+verify_markers rental_hub 1
 
 echo '手动回退后保留迁移，再切回新版'
 "$new/deploy/deploy.sh" rollback
 check_release "$old"
+verify_markers rental_hub 1
+echo "回退核账通过，恢复演练写入 $(date -u +%FT%TZ)"
+write_marker 2
+marker_rows rental_hub | tail -1 >>"$site/markers"
+verify_markers rental_hub 2
 [[ $(sql rental_hub 'SELECT count(*) FROM migrations') == "$after" ]]
 "$old/deploy/deploy.sh" rollback
 check_release "$new"
 
+verify_markers rental_hub 2
 echo '候选版本建房、签约、收款、续租、终表结算与重启'
 base=$(origin)
 today=$(sql rental_hub "SELECT (now() AT TIME ZONE 'Asia/Shanghai')::date")
@@ -220,6 +259,15 @@ echo '轮换过期归档，保留同名前缀的其他文件'
 expired=$BACKUP_DIR/backup-20200101T000000Z-1.dump
 touch -t 202001010000 "$expired" "$expired.age" "$expired.notes" "$BACKUP_DIR/backup-manual.dump"
 BACKUP_RETAIN_DAYS=-1 expect_failure 'BACKUP_RETAIN_DAYS' "$new/deploy/backup.sh"
+write_marker 3
+marker_rows rental_hub | tail -1 >>"$site/markers"
+verify_markers rental_hub 3
+last_confirmed=$(date +%s)
+inventory() {
+  cat deploy/restore-balances.sql deploy/restore-inventory.sql |
+    compose exec -T postgres psql -XqAt -v ON_ERROR_STOP=1 -U postgres -d "$1" \
+      -c "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL TIME ZONE 'Asia/Shanghai'" -f - -c COMMIT
+}
 echo '隔离计时器触发当前发布版本的备份'
 ( sleep 1; exec "$(current)/deploy/backup.sh" ) &
 backup_pid=$!
@@ -239,19 +287,47 @@ if command -v age >/dev/null && command -v age-keygen >/dev/null; then
   echo '验证加密备份与错误私钥'
   age-keygen -o "$site/key" 2>/dev/null
   age-keygen -o "$site/wrong" 2>/dev/null
-  AGE_RECIPIENT=$(age-keygen -y "$site/key") "$new/deploy/backup.sh"
+  if [[ $strict_recovery == 1 ]]; then
+    echo "第 3 笔已确认，等待隔离备份定时触发 $(date -u +%FT%TZ)"
+    sleep 60
+    inventory rental_hub >"$site/checkpoint"
+  fi
+  AGE_RECIPIENT=$(age-keygen -y "$site/key") "$(current)/deploy/backup.sh"
   encrypted=("$BACKUP_DIR"/*.dump.age)
   archive=${encrypted[0]}
   AGE_KEY_FILE="$site/wrong" expect_failure '恢复失败，清理隔离数据库' "$new/deploy/restore.sh" "$archive"
   [[ $(sql rental_hub "SELECT count(*) FROM pg_database WHERE datname LIKE 'rental_restore_%'") == 0 ]]
   export AGE_KEY_FILE="$site/key"
+  if [[ $strict_recovery == 1 ]]; then
+    [[ ${#encrypted[@]} == 1 && -s $archive ]]
+    head -c 1024 "$archive" >"$site/truncated.dump.age"
+    expect_failure '恢复失败，清理隔离数据库' "$new/deploy/restore.sh" "$site/truncated.dump.age"
+    [[ $(sql rental_hub "SELECT count(*) FROM pg_database WHERE datname LIKE 'rental_restore_%'") == 0 ]]
+    remaining=$((last_confirmed+300-$(date +%s)))
+    (( remaining > 0 )) || { echo '备份及负向演练超过五分钟窗口'; exit 1; }
+    sleep "$remaining"
+    token=$(enter)
+  fi
 fi
 
 echo '备份后追加数据，验证恢复时间点、原库隔离与恢复库启动'
+write_marker 4
+marker_rows rental_hub | tail -1 >>"$site/markers"
+verify_markers rental_hub 4
 later=$(provision 备份后新增)
+fault_time=$(date +%s)
+echo "模拟故障并停止演练写入 $(date -u +%FT%TZ)"
 expect_failure '存在数据差异' "$new/deploy/restore.sh" "$archive"
 restored=$(sql rental_hub "SELECT datname FROM pg_database WHERE datname LIKE 'rental_restore_%'")
 [[ $restored =~ ^rental_restore_[0-9]+_[0-9]+$ ]]
+verify_markers "$restored" 3
+if [[ $strict_recovery == 1 ]]; then
+  inventory "$restored" >"$site/recovered"
+  diff -u "$site/checkpoint" "$site/recovered"
+  echo "截点账务及逐表摘要一致，共 $(wc -l <"$site/recovered") 行"
+fi
+echo "截点后增量（金额、应付号、付款号、付款日期和实付）"
+tail -1 "$site/markers"
 check_payment "$restored"
 check_business "$restored"
 [[ $(sql "$restored" 'SELECT id FROM apartment_overview') == "$apt" ]]
@@ -262,6 +338,7 @@ refreshed=$(sql rental_hub "SELECT datname FROM pg_database WHERE datname LIKE '
 [[ $refreshed =~ ^rental_restore_[0-9]+_[0-9]+$ ]]
 [[ $(sql "$refreshed" 'SELECT count(*) FROM apartment_overview') == 2 ]]
 check_payment "$refreshed"
+verify_markers "$refreshed" 4
 printf 'DB_NAME=%s\n' "$restored" >>"$site/.env"
 "$new/deploy/deploy.sh"
 token=$(enter)
@@ -271,4 +348,15 @@ curl -fsS --max-time 10 -H "Authorization: Bearer $token" "$endpoint/$apt" | jq 
 check_payment "$restored"
 check_business "$restored"
 [[ $(sql rental_hub 'SELECT count(*) FROM apartment_overview') == 2 ]]
+verify_markers "$restored" 3
+verify_markers rental_hub 4
+# 恢复库按同一金额追加独立凭证，确认写入只落在恢复库。
+write_marker 4
+[[ $(marker_rows "$restored" | wc -l) -eq 4 ]]
+[[ $(marker_rows "$restored" | tail -1) != "$(tail -1 "$site/markers")" ]]
+verify_markers rental_hub 4
+rpo=$((fault_time-last_confirmed))
+rto=$(($(date +%s)-fault_time))
+echo "恢复读写并核账 $(date -u +%FT%TZ)，本地演练 RPO=${rpo}s RTO=${rto}s"
+(( rpo >= 0 && rpo <= 3600 && rto >= 0 && rto <= 7200 ))
 echo '部署、升级、故障回退与备份恢复演练通过'

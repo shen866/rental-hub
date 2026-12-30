@@ -1,4 +1,5 @@
 import {
+  createMember,
   createTestApp,
   createUser,
   enterFixture,
@@ -9,7 +10,10 @@ import { OutboxEvent } from '../src/modules/events/outbox-event.entity';
 import { DomainEventType } from '../src/modules/events/domain-event';
 import * as businessDates from '../src/common/utils/date.util';
 import { LandlordDeposit } from '../src/modules/deposit-accounts/entities/landlord-deposit.entity';
-import { ExpenseEngineService } from '../src/modules/expenses';
+import {
+  ExpenseEngineService,
+  masterPaymentSince,
+} from '../src/modules/expenses';
 import {
   Expense,
   ExpenseSource,
@@ -96,6 +100,110 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     };
   }
 
+  it('总表更正保留原单、双表快照，退出后拒绝写入', async () => {
+    enterFixture(app, headers);
+    const { id } = await recordContract();
+    const api = request(app.getHttpServer());
+    const path = '/api/v1/staff/utility-meters/' + id;
+    const day = today.format('YYYY-MM-DD');
+    const post = (data: object) =>
+      api
+        .post(path)
+        .set(headers)
+        .send({ day, ...data });
+    await post({ water: { value: 10 }, power: { value: 50 } }).expect(201);
+    const data = {
+      water: { value: 12, price: 3 },
+      power: { value: 60, price: 1 },
+    };
+    const viewer = await createMember(app, headers, ['expense:view']);
+    await api.get(path).set(viewer.headers).expect(200);
+    await api
+      .post(path)
+      .set(viewer.headers)
+      .send({ day, ...data })
+      .expect(403);
+    await post({ ...data, power: { value: 4, price: 1 } }).expect(400);
+    await post(data).expect(201);
+    const read = async () =>
+      (await api.get(path).set(headers).expect(200)).body.data;
+    const row = (await read()).records[0];
+    expect(row.estimate).toBe(16);
+    const bill = () =>
+      api
+        .post(path + '/confirm')
+        .set(headers)
+        .send({ readingId: row.id, amount: 16 });
+    const actual = await bill().expect(201);
+    await api
+      .post('/api/v1/staff/expenses/' + actual.body.data.id + '/pay')
+      .set(headers)
+      .send({ requestId: randomUUID(), amount: 16, method: 'CASH' })
+      .expect(201);
+    await bill().expect(400);
+    await post({
+      ...data,
+      previousId: row.id,
+      water: { value: 13, price: 3 },
+      reason: '校正',
+    }).expect(201);
+    const history = await read();
+    expect(
+      history.records.map((r: { estimate: number }) => r.estimate),
+    ).toEqual([19, 16]);
+    expect(history.expenses[0]).toMatchObject({
+      totalAmount: 16,
+      paidAmount: 16,
+    });
+    const reset = {
+      day,
+      previousId: history.records[0].id,
+      reason: '回零核对',
+      power: data.power,
+      water: {
+        value: 2,
+        price: 3,
+        transition: {
+          kind: 'RESET',
+          oldFinalValue: 20,
+          newInitialValue: 0,
+          reason: '回零',
+        },
+      },
+    };
+    const recorder = await createMember(app, headers, [
+      'expense:view',
+      'meter:record',
+    ]);
+    await api.post(path).set(recorder.headers).send(reset).expect(403);
+    await post(reset).expect(201);
+    const latest = await read();
+    expect(latest.records[0].water.usage).toBe(12);
+    expect(latest.expenses[0]).toMatchObject({
+      totalAmount: 16,
+      paidAmount: 16,
+    });
+    await api
+      .post(path)
+      .set(recorder.headers)
+      .send({
+        ...data,
+        day,
+        previousId: latest.records[0].id,
+        reason: '取消回零',
+      })
+      .expect(403);
+    await app
+      .get(ApartmentManagementService)
+      .exit(
+        id,
+        new Date(),
+        0,
+        0,
+        (await app.get(ApartmentManagementService).previewExit(id)).token,
+      );
+    await post(data).expect(400);
+  });
   it('纯押金更正沿用原归期，预览后支付租金仍可按一次押金计划确认', async () => {
     enterFixture(app, headers);
     const { id, payload } = await recordContract(100);
@@ -1282,6 +1390,14 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
       .set(headers)
       .send({ requestId: randomUUID(), method: 'CASH', amount: 600 })
       .expect(201);
+    const [stored] = await dataSource.query<{ instant: Date }[]>(
+      `SELECT "createdAt" AT TIME ZONE 'UTC' AS instant FROM disbursements WHERE id=$1`,
+      [payment.body.data.id],
+    );
+    const since = (date: Date) =>
+      masterPaymentSince(dataSource.manager, id, date);
+    expect(await since(stored.instant)).toEqual({ id: payment.body.data.id });
+    expect(await since(new Date(stored.instant.getTime() + 1))).toBeNull();
     expect((await detail()).body.data).toMatchObject({
       grossProfit: before.grossProfit,
       paid: 0,
@@ -1427,9 +1543,15 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
 
   it('到期后可录入新合同，旧合同终止不能清空新合同或释放其房间', async () => {
     enterFixture(app, headers);
-    const fixture = await recordContract();
+    const originalStart = today
+      .subtract(1, 'month')
+      .startOf('month')
+      .format('YYYY-MM-DD');
+    const fixture = await recordContract(0, true, originalStart, {
+      startDate: originalStart,
+      paymentDay: 1,
+    });
     await dataSource.getRepository(MasterLease).update(fixture.id, {
-      startDate: today.subtract(1, 'year').toDate(),
       endDate: today.subtract(1, 'day').toDate(),
     });
     await app.get(ExpireMasterLeasesService).expireMasterLeases(today.toDate());
@@ -1441,16 +1563,125 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     await expect(
       app.get(ApartmentsService).assertApartmentRentable(fixture.apartmentId),
     ).rejects.toThrow('拿房合同尚未生效或已到期');
+    const meters = '/api/v1/staff/utility-meters/';
+    for (const value of [10, 20]) {
+      const dial = { value, price: value === 10 ? undefined : 1 };
+      await request(app.getHttpServer())
+        .post(meters + fixture.id)
+        .set(headers)
+        .send({
+          day: today.subtract(1, 'day').format('YYYY-MM-DD'),
+          water: dial,
+          power: dial,
+        })
+        .expect(201);
+    }
+    const meterPath = meters + fixture.id;
+    const api = request(app.getHttpServer());
+    const [reading] = (await api.get(meterPath).set(headers).expect(200)).body
+      .data.records;
+    const confirmed = await api
+      .post(meterPath + '/confirm')
+      .set(headers)
+      .send({ readingId: reading.id, amount: 20 })
+      .expect(201);
+    await api
+      .post('/api/v1/staff/expenses/' + confirmed.body.data.id + '/pay')
+      .set(headers)
+      .send({ requestId: randomUUID(), amount: 20, method: 'CASH' })
+      .expect(201);
+    const expenses = dataSource.getRepository(Expense);
+    const previousBills = () =>
+      expenses.find({
+        where: [
+          { masterLeaseId: fixture.id },
+          { utilityContractId: fixture.id },
+        ],
+        order: { id: 'ASC' },
+      });
+    const previous = await previousBills();
+    expect(previous).toContainEqual(
+      expect.objectContaining({
+        id: confirmed.body.data.id,
+        totalAmount: 20,
+        paidAmount: 20,
+      }),
+    );
+    const first = today.add(1, 'month').startOf('month');
+    const second = first.add(1, 'month');
     const successor = await request(app.getHttpServer())
       .post('/api/v1/staff/master-leases')
       .set(headers)
-      .send({ ...fixture.payload, confirmTakeover: false })
+      .send({
+        ...fixture.payload,
+        startDate: today.format('YYYY-MM-DD'),
+        confirmTakeover: false,
+        rentStartDate: first.format('YYYY-MM-DD'),
+        escalations: [{ startCycle: 2, type: 'AMOUNT', value: 150 }],
+      })
       .expect(201);
     expect(successor.body.data).toMatchObject({
       performanceStatus: 'OPERATING',
       exitProgress: 'NONE',
     });
+    const renewedId = successor.body.data.id;
+    const engine = app.get(ExpenseEngineService);
+    for (let attempt = 0; attempt < 2; attempt++)
+      await engine.billExpensesUpTo(renewedId, { horizon: second.toDate() });
+    expect(
+      await expenses.find({
+        where: { masterLeaseId: renewedId, source: ExpenseSource.CONTRACT },
+        order: { periodStart: 'ASC' },
+      }),
+    ).toMatchObject([
+      { periodStart: first.format('YYYY-MM-DD'), totalAmount: 1000 },
+      { periodStart: second.format('YYYY-MM-DD'), totalAmount: 1150 },
+    ]);
+    expect(await previousBills()).toEqual(previous);
+    const continued = await request(app.getHttpServer())
+      .get(meters + successor.body.data.id)
+      .set(headers)
+      .expect(200);
+    expect(continued.body.data).toMatchObject({
+      base: { power: 20, water: 20 },
+      records: [],
+    });
     expect(successor.body.data.id).not.toBe(fixture.id);
+    // 旧表从 20 走到 25，换表后从 0 走到 4，续签首期用量应为 9。
+    const nextPath = meters + successor.body.data.id;
+    const transition = {
+      kind: 'REPLACEMENT',
+      oldFinalValue: 25,
+      newInitialValue: 0,
+      reason: '接管换表',
+    };
+    await request(app.getHttpServer())
+      .post(nextPath)
+      .set(headers)
+      .send({
+        day: today.format('YYYY-MM-DD'),
+        water: { value: 4, price: 2, transition },
+        power: { value: 30, price: 1 },
+      })
+      .expect(201);
+    const next = await request(app.getHttpServer())
+      .get(nextPath)
+      .set(headers)
+      .expect(200);
+    expect(next.body.data.records).toMatchObject([
+      {
+        water: { start: 20, usage: 9, transition },
+        power: { start: 20, usage: 10 },
+        estimate: 28,
+      },
+    ]);
+    const prior = await request(app.getHttpServer())
+      .get(meters + fixture.id)
+      .set(headers)
+      .expect(200);
+    expect(prior.body.data.records).toMatchObject([
+      { water: { value: 20 }, power: { value: 20 }, estimate: 20 },
+    ]);
     expect(
       await dataSource
         .getRepository(MasterLease)
@@ -1460,7 +1691,9 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
       performanceStatus: 'ENDED',
     });
     await expect(
-      app.get(ApartmentManagementService).exit(fixture.id, new Date(), 0, 0),
+      app
+        .get(ApartmentManagementService)
+        .exit(fixture.id, new Date(), 0, 0, '0'.repeat(64)),
     ).rejects.toThrow('合同已结束');
     await expect(
       dataSource.transaction((manager) =>
@@ -1490,7 +1723,17 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     await req
       .post(path + '/exit')
       .set(headers)
-      .send({ exitedAt: new Date().toISOString(), income: 125, expense: 30 })
+      .send({
+        previewToken: (
+          await req
+            .get(path + '/exit/preview')
+            .set(headers)
+            .expect(200)
+        ).body.data.token,
+        exitedAt: new Date().toISOString(),
+        income: 125,
+        expense: 30,
+      })
       .expect(204);
     const lease = (await req.get(path).set(headers).expect(200)).body.data;
     const input = {
@@ -1525,7 +1768,14 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     await request(app.getHttpServer())
       .post(`/api/v1/staff/master-leases/${fixture.id}/exit`)
       .set(headers)
-      .send({ exitedAt: new Date().toISOString(), income: 125, expense: 30 })
+      .send({
+        previewToken: (
+          await app.get(ApartmentManagementService).previewExit(fixture.id)
+        ).token,
+        exitedAt: new Date().toISOString(),
+        income: 125,
+        expense: 30,
+      })
       .expect(204);
     expect(
       await dataSource
@@ -1533,7 +1783,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
         .findOneByOrFail({ id: fixture.id }),
     ).toMatchObject({
       status: MasterLeaseStatus.TERMINATED,
-      isTerminating: false,
+      exitProgress: 'COMPLETED',
     });
     expect(
       await dataSource
@@ -1548,5 +1798,173 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
         .getRepository(Room)
         .findOneByOrFail({ apartmentId: fixture.apartmentId }),
     ).toMatchObject({ status: RoomStatus.EXITED });
+  });
+
+  it('总表估算与应付差额须说明，跨月仅能改最近一期且租客原单不动', async () => {
+    enterFixture(app, headers);
+    const last = today
+      .subtract(1, 'month')
+      .startOf('month')
+      .format('YYYY-MM-DD');
+    const day = today.format('YYYY-MM-DD');
+    const { id, apartmentId } = await recordContract(0, true, last, {
+      startDate: last,
+      paymentDay: 1,
+    });
+    const api = request(app.getHttpServer());
+    const path = '/api/v1/staff/utility-meters/' + id;
+    const room = await dataSource
+      .getRepository(Room)
+      .findOneByOrFail({ apartmentId });
+    const tenant = await api
+      .post('/api/v1/staff/leases')
+      .set(headers)
+      .send({
+        roomId: room.id,
+        tenant: { name: '总表核对', phone: nextPhone() },
+        startDate: day,
+        endDate: today.add(6, 'month').format('YYYY-MM-DD'),
+        rentAmount: 1500,
+        rentCycle: 'MONTHLY',
+        roomDepositAmount: 1500,
+        waterUnitPrice: 4,
+        powerUnitPrice: 1,
+        initialWaterReading: 0,
+        initialPowerReading: 0,
+      })
+      .expect(201);
+    const bills = () =>
+      dataSource.query('SELECT * FROM bills WHERE "leaseId"=$1 ORDER BY id', [
+        tenant.body.data.id,
+      ]);
+    const before = await bills();
+    expect(before.length).toBeGreaterThan(0);
+    const read = async () =>
+      (await api.get(path).set(headers).expect(200)).body.data;
+    const post = (input: object) => api.post(path).set(headers).send(input);
+    await post({
+      day: last,
+      water: { value: 100 },
+      power: { value: 90 },
+    }).expect(201);
+    const old = {
+      day: last,
+      water: { value: 120, price: 2.5 },
+      power: { value: 100, price: 1 },
+    };
+    await post(old).expect(201);
+    const prior = (await read()).records[0];
+    expect(prior.estimate).toBe(60);
+    const current = {
+      day,
+      previousId: prior.id,
+      water: { value: 130, price: 2.5 },
+      power: { value: 105, price: 1 },
+    };
+    await post(current).expect(201);
+    const latest = (await read()).records[0];
+    expect(latest.estimate).toBe(30);
+    const confirm = (reason?: string) =>
+      api
+        .post(path + '/confirm')
+        .set(headers)
+        .send({ readingId: latest.id, amount: 32, reason });
+    const denied = await confirm().expect(400);
+    expect(denied.body.message).toContain('差额原因');
+    expect((await read()).expenses).toHaveLength(0);
+    const paid = await confirm('房东另计公摊').expect(201);
+    await api
+      .post('/api/v1/staff/expenses/' + paid.body.data.id + '/pay')
+      .set(headers)
+      .send({ amount: 32, method: 'CASH', requestId: randomUUID() })
+      .expect(201);
+    const priorState = await read();
+    await post({ ...old, previousId: prior.id, reason: '更正旧期' }).expect(
+      409,
+    );
+    expect(await read()).toEqual(priorState);
+    await post({
+      ...current,
+      previousId: latest.id,
+      water: { value: 132, price: 2.5 },
+      reason: '复核水表',
+    }).expect(201);
+    const final = await read();
+    expect(final.records[0].estimate).toBe(35);
+    expect(final.expenses).toMatchObject([
+      {
+        totalAmount: 32,
+        paidAmount: 32,
+        note: expect.stringContaining('房东另计公摊'),
+      },
+    ]);
+    expect(await bills()).toEqual(before);
+  });
+
+  it('同一空房仅在拿房接管后且经营权未过期时可签', async () => {
+    enterFixture(app, headers);
+    const day = today.format('YYYY-MM-DD');
+    const { id, apartmentId } = await recordContract(0, false, day);
+    const room = await dataSource
+      .getRepository(Room)
+      .findOneByOrFail({ apartmentId });
+    const api = request(app.getHttpServer());
+    const post = (path: string, data = {}) =>
+      api
+        .post('/api/v1/staff/' + path)
+        .set(headers)
+        .send(data);
+    const sign = () =>
+      post('leases', {
+        roomId: room.id,
+        tenant: { name: '接管验收', phone: nextPhone() },
+        startDate: day,
+        endDate: today.add(1, 'month').format('YYYY-MM-DD'),
+        rentAmount: 1000,
+        rentCycle: 'MONTHLY',
+        waterUnitPrice: 4,
+        powerUnitPrice: 1,
+        roomDepositAmount: 0,
+        initialWaterReading: 0,
+        initialPowerReading: 0,
+      });
+    const occupied = () =>
+      dataSource.query(
+        'SELECT id FROM leases WHERE "roomId"=$1 AND "occupiesRoom"',
+        [room.id],
+      );
+    expect([400, 409]).toContain((await sign()).status);
+    expect(await occupied()).toEqual([]);
+    await post('master-leases/' + id + '/takeover').expect(204);
+    const lease = (await sign().expect(201)).body.data;
+    expect(await occupied()).toEqual([{ id: lease.id }]);
+    const plan = 'leases/' + lease.id + '/checkout-plan';
+    await post(plan, {
+      terminateDate: day,
+      terminationReason: 'MUTUAL',
+    }).expect(201);
+    const readings = { finalWaterReading: 0, finalPowerReading: 0 };
+    const { netAmount } = (
+      await post(plan + '/payment-quote', readings).expect(201)
+    ).body.data;
+    await post(plan + '/settle', {
+      ...readings,
+      expectedNetAmount: netAmount,
+      paymentAmount: netAmount,
+      paymentMethod: 'CASH',
+    }).expect(201);
+    expect(await occupied()).toEqual([]);
+    await dataSource.getRepository(MasterLease).update(id, {
+      startDate: today.subtract(1, 'year').toDate(),
+      rentStartDate: today.subtract(1, 'year').toDate(),
+      endDate: today.subtract(1, 'day').toDate(),
+    });
+    await app.get(ExpireMasterLeasesService).expireMasterLeases(today.toDate());
+    expect(
+      (await dataSource.getRepository(MasterLease).findOneByOrFail({ id }))
+        .status,
+    ).toBe(MasterLeaseStatus.EXPIRED);
+    expect([400, 409]).toContain((await sign()).status);
+    expect(await occupied()).toEqual([]);
   });
 });

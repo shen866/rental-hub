@@ -1,3 +1,10 @@
+import { reportingApartments } from '../../apartments';
+import {
+  visibleFees,
+  statementAmounts,
+  statementViews,
+  OPEN_BILL_STATUSES,
+} from './statement-amounts';
 import { isHandedOver } from '../../leases/entities/lease.entity';
 import {
   BillStatementDto,
@@ -45,10 +52,6 @@ import {
   isImportedLeaseManaged,
 } from '../../leases';
 import { BillStatusCountsDto } from '../dto/bill-status-counts.dto';
-import {
-  LeaseBillGroupDto,
-  LeaseBillGroupsQueryDto,
-} from '../dto/lease-bill-group.dto';
 import { ListBillsQueryDto } from '../dto/list-bills-query.dto';
 import {
   LeasePendingSummaryDto,
@@ -63,24 +66,6 @@ import {
 import { PaymentRefund } from '../entities/payment-refund.entity';
 
 dayjs.extend(utc);
-
-/** 逾期派生口径（T3 决策：不落库、不依赖 cron）：未结清且 dueDate 早于今天 */
-const OPEN_BILL_STATUSES = [
-  BillStatus.UNPAID,
-  BillStatus.PARTIAL,
-  BillStatus.PENDING,
-];
-
-const statementViews: Record<StatementView, string> = {
-  COLLECTIBLE: 'collectible > 0',
-  UNPAID: 'collectible > 0 AND NOT partial',
-  PARTIAL: 'collectible > 0 AND partial',
-  REFUND: 'refund > 0',
-  VOID: 'voided',
-  WRITTEN_OFF: 'collectible=0 AND refund=0 AND written',
-  PENDING: 'collectible=0 AND refund=0 AND NOT written AND pending',
-  PAID: 'collectible=0 AND refund=0 AND NOT voided AND NOT written AND NOT pending',
-};
 
 /** 账单列表/计数/分组共用的筛选条件 */
 interface BillFilters {
@@ -110,74 +95,6 @@ export const isBillOverdue = (
     .isBefore(dayjs.utc(today).startOf('day')) &&
   subMoney(bill.confirmedAmount ?? bill.totalAmount ?? 0, bill.paidAmount) > 0;
 
-/**
- * 汇总单个租约的未结账单为一个分组（bills 需已按未结清/逾期口径过滤）。
- * 金额合计用 addMoney 避免浮点误差；最早截止日按日期字符串比较（date 列形如 YYYY-MM-DD）。
- * 单笔余额钳制为非负：负净额结算账单（退付）与超收账单不应拉低合计待收。
- */
-const summarizeLeaseGroup = (
-  leaseId: string,
-  bills: Bill[],
-): LeaseBillGroupDto => {
-  const today = dayjs.utc(businessToday()).startOf('day');
-  const group: LeaseBillGroupDto = {
-    leaseId,
-    roomNo: bills[0]?.lease?.room?.roomNo ?? `租约 ${leaseId.slice(0, 8)}`,
-    apartmentName: bills[0]?.lease?.room?.apartment?.name ?? '',
-    tenantName: bills[0]?.lease?.tenant?.name ?? null,
-    unsettled: bills,
-    collectibleStatements: [],
-    pendingCount: 0,
-    totalRemaining: 0,
-    collectibleRemaining: 0,
-    hasOverdue: false,
-    maxOverdueDays: 0,
-    earliestDueDate: null,
-  };
-  const statements = new Map<
-    string,
-    LeaseBillGroupDto['collectibleStatements'][number]
-  >();
-  for (const bill of bills) {
-    const dueDate = bill.issuance?.statement?.dueDate ?? bill.dueDate;
-    const amount = collectibleAmount(bill);
-    if (bill.issuance?.statement && amount > 0) {
-      const { id, ref } = bill.issuance.statement;
-      const statement = statements.get(id) ?? { id, ref, amount: 0 };
-      statement.amount = addMoney(statement.amount, amount);
-      statements.set(id, statement);
-    }
-    const remaining = Math.max(
-      0,
-      subMoney(bill.confirmedAmount ?? bill.totalAmount ?? 0, bill.paidAmount),
-    );
-    group.totalRemaining = addMoney(group.totalRemaining, remaining);
-    if (bill.status === BillStatus.PENDING) {
-      group.pendingCount += 1;
-    }
-    group.collectibleRemaining = addMoney(
-      group.collectibleRemaining,
-      remaining,
-    );
-    if (isBillOverdue(bill)) {
-      group.hasOverdue = true;
-      group.maxOverdueDays = Math.max(
-        group.maxOverdueDays,
-        today.diff(dayjs.utc(dueDate), 'day'),
-      );
-    }
-    if (
-      dueDate &&
-      (group.earliestDueDate === null ||
-        String(dueDate) < group.earliestDueDate)
-    ) {
-      group.earliestDueDate = String(dueDate);
-    }
-  }
-  group.collectibleStatements = [...statements.values()];
-  return group;
-};
-
 /** 账单查询与管理：列表、详情、作废、删除 */
 @Injectable()
 export class BillsService {
@@ -198,8 +115,10 @@ export class BillsService {
   ): Promise<PaginatedResult<Bill & { isOverdue: boolean }>> {
     const { skip, take } = resolvePagination(query.page, query.pageSize);
 
+    // 期初待核对费用仅供显式查阅，不能参与通常应收或整单汇总。
+    const onlyUnverified = query.status === BillStatus.UNVERIFIED;
     const filtered = () => {
-      const qb = this.filteredBills(query);
+      const qb = this.filteredBills(query, onlyUnverified);
       this.applyStatusFilters(qb, query);
       return qb;
     };
@@ -221,9 +140,10 @@ export class BillsService {
     if (idRows.length === 0) return { items: [], total };
 
     const ids = idRows.map((row) => row.id);
-    const bills = await this.baseBillQuery()
+    const bills = await this.baseBillQuery(onlyUnverified)
       .andWhere('bill.id IN (:...ids)', { ids })
       .getMany();
+    await this.loadBillApartments(bills);
     const byId = new Map(bills.map((bill) => [bill.id, bill]));
     return {
       items: ids
@@ -269,143 +189,9 @@ export class BillsService {
     };
   }
 
-  /**
-   * 按租约分组的未结账单（账单「按房间」视图）：服务端按组分页，
-   * 逾期分组置顶（逾期越久越靠前），其余按最早截止日升序。
-   */
-  async leaseGroups(
-    query: LeaseBillGroupsQueryDto,
-  ): Promise<PaginatedResult<LeaseBillGroupDto>> {
-    const { skip, take } = resolvePagination(query.page, query.pageSize);
-    const today = dayjs.utc(businessToday()).startOf('day').toDate();
-
-    /** 组内逾期判定（基础查询已限定未结清状态，只需截止日与余额条件） */
-    const groupOverdueSql = `statement."dueDate" < :groupToday AND (bill."confirmedAmount" - bill."paidAmount") > 0`;
-
-    const base = () => {
-      const qb = this.bills()
-        .createQueryBuilder('bill')
-        .innerJoin('bill.lease', 'lease')
-        .leftJoin('bill.issuance', 'issuance')
-        .leftJoin('issuance.statement', 'statement')
-        .leftJoin('lease.room', 'room')
-        .leftJoin('lease.tenant', 'tenant')
-        .where(
-          `lease."managementHandoverId" IS NULL AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
-        )
-        .andWhere('bill.status IN (:...openStatuses)', {
-          openStatuses: OPEN_BILL_STATUSES,
-        });
-      this.applyBillFilters(qb, query);
-      if (query.overdue === true) {
-        qb.andWhere(groupOverdueSql, { groupToday: today });
-      }
-      return qb;
-    };
-
-    const countRow = await base()
-      .select('COUNT(DISTINCT bill."leaseId")', 'cnt')
-      .getRawOne<{ cnt: string }>();
-    const total = Number(countRow?.cnt ?? 0);
-    if (total === 0) return { items: [], total: 0 };
-
-    // 当前页的租约 id 与排序键：逾期分组在前（最早逾期截止日越小越靠前），其后按最早截止日升序
-    const groupRows = await base()
-      .select('bill."leaseId"', 'leaseId')
-      .addSelect(
-        `MAX(CASE WHEN ${groupOverdueSql} THEN 1 ELSE 0 END)`,
-        'hasOverdue',
-      )
-      .addSelect(
-        `MIN(CASE WHEN ${groupOverdueSql} THEN statement."dueDate" END)`,
-        'overdueDue',
-      )
-      .addSelect('MIN(statement."dueDate")', 'earliestDue')
-      .setParameter('groupToday', today)
-      .groupBy('bill."leaseId"')
-      .orderBy('"hasOverdue"', 'DESC')
-      .addOrderBy('"overdueDue"', 'ASC', 'NULLS LAST')
-      .addOrderBy('"earliestDue"', 'ASC', 'NULLS LAST')
-      .addOrderBy('bill."leaseId"', 'ASC')
-      .offset(skip)
-      .limit(take)
-      .getRawMany<{ leaseId: string }>();
-
-    // 拉取当前页租约的全部未结账单（与分组筛选口径一致），组内按账期从旧到新
-    const leaseIds = groupRows.map((row) => row.leaseId);
-    const billsQb = this.bills()
-      .createQueryBuilder('bill')
-      .leftJoinAndSelect('bill.issuance', 'issuance')
-      .leftJoinAndSelect('issuance.statement', 'statement')
-      .leftJoinAndSelect('bill.lease', 'lease')
-      .leftJoinAndSelect('lease.room', 'room')
-      .leftJoinAndSelect('room.apartment', 'apartment')
-      .leftJoinAndSelect('lease.tenant', 'tenant')
-      .leftJoinAndSelect('bill.payments', 'payments')
-      .where('bill."leaseId" IN (:...leaseIds)', { leaseIds })
-      .andWhere('bill.status IN (:...openStatuses)', {
-        openStatuses: OPEN_BILL_STATUSES,
-      })
-      .orderBy('bill."billingDate"', 'ASC')
-      .addOrderBy('bill.id', 'ASC');
-    if (query.excludeSource) {
-      billsQb.andWhere('bill.source != :excludeSource', {
-        excludeSource: query.excludeSource,
-      });
-    }
-    if (query.overdue === true) {
-      billsQb.andWhere(groupOverdueSql, { groupToday: today });
-    }
-    const bills = await billsQb.getMany();
-
-    const billsByLease = new Map<string, Bill[]>();
-    for (const bill of bills) {
-      const list = billsByLease.get(bill.leaseId) ?? [];
-      list.push(bill);
-      billsByLease.set(bill.leaseId, list);
-    }
-    return {
-      items: groupRows.map((row) =>
-        summarizeLeaseGroup(row.leaseId, billsByLease.get(row.leaseId) ?? []),
-      ),
-      total,
-    };
-  }
-
-  /** 先按整单归集，不展开核销明细，避免多次收款重复计算同一项费用。 */
-  private statementAmounts(month?: string) {
-    const fees = this.filteredBills({}).andWhere('statement.id IS NOT NULL');
-    if (month)
-      fees.andWhere(`to_char(statement."dueDate",'YYYY-MM') = :summaryMonth`, {
-        summaryMonth: month,
-      });
-    return fees
-      .select('statement.id', 'id')
-      .addSelect(
-        `SUM(CASE WHEN bill.status IN (:...openStatuses) AND bill."totalAmount">0
-        THEN GREATEST(0,COALESCE(bill."confirmedAmount",bill."totalAmount")-bill."paidAmount") ELSE 0 END)`,
-        'collectible',
-      )
-      .addSelect(
-        `SUM(CASE WHEN bill.status NOT IN ('VOID','WRITTEN_OFF','UNVERIFIED','PENDING')
-        THEN GREATEST(0,bill."paidAmount"-bill."totalAmount") ELSE 0 END)`,
-        'refund',
-      )
-      .addSelect(
-        `SUM(bill."paidAmount"-bill."settlementOffsetAmount"-COALESCE((SELECT sum(a."discountAmount") FROM payment_allocations a WHERE a."billId"=bill.id),0))`,
-        'paid',
-      )
-      .addSelect(`bool_or(bill."paidAmount">0)`, 'partial')
-      .addSelect(`bool_and(bill.status='VOID')`, 'voided')
-      .addSelect(`bool_or(bill.status='WRITTEN_OFF')`, 'written')
-      .addSelect(`bool_or(bill.status='PENDING')`, 'pending')
-      .setParameter('openStatuses', OPEN_BILL_STATUSES)
-      .groupBy('statement.id');
-  }
-
   /** 与清单共用同一个状态判断。应收与应退独立统计，不能互相抵销。 */
   async statementSummary(month?: string) {
-    const statements = this.statementAmounts(month);
+    const statements = statementAmounts(this.bills(), month);
     const views = Object.values(StatementView);
     const totals = await this.dataSource
       .createQueryBuilder()
@@ -446,7 +232,7 @@ export class BillsService {
         month: query.billingMonth,
       });
     if (query.view) {
-      const amounts = this.statementAmounts(query.billingMonth);
+      const amounts = statementAmounts(this.bills(), query.billingMonth);
       match.andWhere(
         `statement.id IN (SELECT s.id FROM (${amounts.getQuery()}) s WHERE ${statementViews[query.view]})`,
         amounts.getParameters(),
@@ -467,7 +253,7 @@ export class BillsService {
       .select('statement.id', 'id')
       .addSelect('statement.ref', 'ref')
       .addSelect('statement."leaseId"', 'leaseId')
-      .addSelect('statement."dueDate"', 'dueDate')
+      .addSelect(`to_char(statement."dueDate", 'YYYY-MM-DD')`, 'dueDate')
       .addSelect(`to_char(statement."dueDate", 'YYYY-MM')`, 'billingMonth')
       .addSelect('statement."issuedAt"', 'issuedAt')
       .groupBy('statement.id');
@@ -499,6 +285,7 @@ export class BillsService {
           .addOrderBy('bill.ref', 'ASC')
           .getMany()
       : [];
+    await this.loadBillApartments(details);
     const byStatement = new Map<string, Bill[]>();
     for (const bill of details) {
       const items = byStatement.get(bill.statementId!) ?? [];
@@ -792,11 +579,28 @@ export class BillsService {
     };
   }
 
-  /** 作废账单：保留原费用金额、状态置 VOID，联动删除未支付的押金记录；已有收退款流水的账单不允许作废 */
+  /** 调用方已锁定待首款租约。初始与周期账单均未核销时才允许整批作废。 */
+  async voidInitialContractBills(manager: EntityManager, id: string) {
+    const repository = manager.getRepository(Bill);
+    const contractBills = {
+      leaseId: id,
+      source: In([BillSource.INITIAL, BillSource.PERIODIC]),
+    };
+    if (await repository.existsBy({ ...contractBills, paidAmount: Not(0) }))
+      throw new BadRequestException('已发生首款核销，请先冲正后再作废');
+    const bills = await repository.findBy({
+      ...contractBills,
+      status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
+    });
+    for (const bill of bills)
+      await this.void(bill.id, null, '管理员作废待首款租约', manager);
+  }
+
+  /** 作废时保留原额、原因及冲正历史，同一事务内清理未收押金记录。 */
   async void(
     id: string,
-    operatorId: string | null = null,
-    reason = '经办人作废',
+    operatorId: string | null,
+    reason: string,
     manager?: EntityManager,
   ): Promise<Bill | null> {
     if (!manager)
@@ -822,7 +626,7 @@ export class BillsService {
         status: BillStatus.VOID,
         revision: (bill.revision ?? 0) + 1,
       });
-      // 首期/周期账单作废：出账游标回滚到该出账日，允许后续 billUpTo 重出（已有现金流账单上方已拦截）
+      // 首期或周期费用作废后，允许所属租约下次出账时补齐缺项。
       if ([BillSource.INITIAL, BillSource.PERIODIC].includes(bill.source)) {
         await this.billingCursor.resetIfAfter(
           manager,
@@ -864,6 +668,30 @@ export class BillsService {
         revision: (bill.revision ?? 0) + 1,
       });
       return manager.getRepository(Bill).findOneBy({ id });
+    });
+  }
+
+  /** 恢复未追回的核销余额，保留历史实收和追缴流水。 */
+  async restore(id: string, note: string, operatorId: string) {
+    return this.dataSource.transaction(async (manager) => {
+      const bill = await this.loadBillForUpdate(manager, id);
+      this.assertBillNotInImport(bill);
+      if (!note.trim() || recoverableAmount(bill) <= 0)
+        throw new BadRequestException('请填写恢复原因并选择仍有核销余额的账单');
+      const change = {
+        status: bill.paidAmount > 0 ? BillStatus.PARTIAL : BillStatus.UNPAID,
+        revision: bill.revision + 1,
+      };
+      await recordBillAudit(
+        manager,
+        bill,
+        'RESTORE',
+        note.trim(),
+        operatorId,
+        change,
+      );
+      await manager.getRepository(Bill).update(id, change);
+      return manager.getRepository(Bill).findOneByOrFail({ id });
     });
   }
 
@@ -927,40 +755,47 @@ export class BillsService {
       .andWhere('s."dueDate" < :today', { today: businessToday() });
   }
 
-  /** 列表/分组共用的关联加载（含房间所属公寓，供展示与筛选） */
-  private baseBillQuery() {
+  /** 只为当页房间批量补公寓，避免租约与账单嵌套循环反复执行公寓视图。 */
+  private async loadBillApartments(bills: Bill[]) {
+    const rooms = bills.flatMap((bill) =>
+      bill.lease?.room ? [bill.lease.room] : [],
+    );
+    if (!rooms.length) return;
+    const ids = [...new Set(rooms.map((room) => room.apartmentId))];
+    const apartments = await reportingApartments(this.dataSource, ids);
+    const byId = new Map(apartments.map((a) => [a.id, a]));
+    for (const room of rooms) {
+      const apartment = byId.get(room.apartmentId);
+      if (apartment) room.apartment = apartment;
+    }
+  }
+
+  /** 列表和整单共用的关联加载。 */
+  private baseBillQuery(onlyUnverified = false) {
     return this.bills()
       .createQueryBuilder('bill')
       .leftJoinAndSelect('bill.issuance', 'issuance')
       .leftJoinAndSelect('issuance.statement', 'statement')
       .leftJoinAndSelect('bill.lease', 'lease')
       .leftJoinAndSelect('lease.room', 'room')
-      .leftJoinAndSelect('room.apartment', 'apartment')
       .leftJoinAndSelect('lease.tenant', 'tenant')
       .leftJoinAndSelect('bill.payments', 'payments')
       .where(
         `lease."managementHandoverId" IS NULL AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
       )
-      .andWhere('bill.status != :unverifiedStatus', {
-        unverifiedStatus: BillStatus.UNVERIFIED,
-      });
+      .andWhere(
+        onlyUnverified
+          ? 'bill.status = :unverifiedStatus'
+          : 'bill.status != :unverifiedStatus',
+        {
+          unverifiedStatus: BillStatus.UNVERIFIED,
+        },
+      );
   }
 
   /** 列表分页与分段计数共用可见范围，不连接收款等一对多明细。 */
-  private filteredBills(filters: BillFilters) {
-    const qb = this.bills()
-      .createQueryBuilder('bill')
-      .innerJoin('bill.lease', 'lease')
-      .leftJoin('bill.issuance', 'issuance')
-      .leftJoin('issuance.statement', 'statement')
-      .leftJoin('lease.room', 'room')
-      .leftJoin('lease.tenant', 'tenant')
-      .where(
-        `lease."managementHandoverId" IS NULL AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
-      )
-      .andWhere('bill.status != :unverifiedStatus', {
-        unverifiedStatus: BillStatus.UNVERIFIED,
-      });
+  private filteredBills(filters: BillFilters, onlyUnverified = false) {
+    const qb = visibleFees(this.bills(), onlyUnverified);
     this.applyBillFilters(qb, filters);
     return qb;
   }

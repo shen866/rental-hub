@@ -1,0 +1,18 @@
+/* 仅原生模态面板需要贴边的操作区，锚定浮层沿用紧凑布局。 */
+:where(.panel):modal .header {
+  min-height: calc(var(--tw-spacing) * 15.25);
+  padding: calc(var(--tw-spacing) * 2.5) 0;
+}
+:where(.panel):modal .title {
+  font-size: var(--section-title);
+}
+:where(.panel):modal .footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  flex: none;
+  margin-top: var(--md);
+  margin-inline: calc(-1 * var(--panel-x));
+  padding: var(--bar-y) var(--panel-x) var(--bar-bottom);
+  background-color: var(--surface);
+}

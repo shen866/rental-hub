@@ -1,6 +1,8 @@
 # Rental Hub
 
-公寓租赁管理系统，使用 pnpm 工作区管理 NestJS API、React Web 和共享 API 客户端。默认在本机运行前后端，Docker 运行 PostgreSQL 16。
+公寓租赁管理系统 用于管理公寓、房间、租约和账务。项目通过 pnpm 工作区管理 NestJS API、React 客户端和共享 API 客户端。默认在本机运行前后端，用 Docker 运行 PostgreSQL 16。
+
+[快速启动](#快速启动) · [常用命令](#常用命令) · [手工功能测试](#手工功能测试) · [上线验收](#上线验收)
 
 ## 快速启动
 
@@ -15,19 +17,19 @@ docker compose version
 
 Corepack 按 [package.json](package.json) 选择 pnpm 10。首次启动前，先确定要连接哪个开发库。
 
-| 当前环境                               | 启动方式                                                                   |
-| -------------------------------------- | -------------------------------------------------------------------------- |
-| 刚拿到代码，使用默认空库               | 直接执行下方命令，自动准备公寓库及受限账号                                 |
-| 本地已有配置，包括已迁移的多租户库     | 直接执行下方命令，复用已有的 `.env.local` 和数据                           |
-| 已有 PostgreSQL 备份，想在本地接着开发 | 先[从备份恢复到独立开发库](docs/development.md#从备份恢复本地开发数据)     |
-| 需要指定独立开发库                     | 先[新建独立开发库并授权](docs/development.md#新建多租户开发库)             |
-| 要将已有单组织数据转为多租户           | 先[备份原库并在副本上转换](docs/development.md#把现有单组织数据迁入独立库) |
+| 当前环境                                 | 启动方式                                                                   |
+| ---------------------------------------- | -------------------------------------------------------------------------- |
+| 刚拿到代码，使用默认空库                 | 直接执行下方命令，自动准备公寓库及受限账号                                 |
+| 已有配置，确认指向空库或已迁移的多租户库 | 直接执行下方命令，复用已有的 `.env.local` 和数据                           |
+| 已有 PostgreSQL 备份，想在本地接着开发   | 先[从备份恢复到独立开发库](docs/development.md#从备份恢复本地开发数据)     |
+| 需要指定独立开发库                       | 先[新建独立开发库并授权](docs/development.md#新建多租户开发库)             |
+| 要将已有单组织数据转为多租户             | 先[备份原库并在副本上转换](docs/development.md#把现有单组织数据迁入独立库) |
 
 ```sh
 pnpm dev
 ```
 
-[启动脚本](scripts/dev.mjs) 会在缺少 `.env.local` 时复制 [.env.example](.env.example)，按锁文件安装依赖，等待数据库就绪，执行待应用的迁移并准备公寓授权，按需生成 API 客户端，再并行启动 API 和 Web。看到「API 已就绪」后打开 [http://localhost:5178](http://localhost:5178)。
+[启动脚本](scripts/dev.mjs) 会在缺少 `.env.local` 时复制 [.env.example](.env.example)，按锁文件安装依赖，等待数据库就绪，执行待应用的迁移并准备公寓授权，按需生成 API 客户端，再并行启动 API 和客户端。看到「API 已就绪」后打开 [http://localhost:5178](http://localhost:5178)。
 
 ## 分步安装和启动
 
@@ -65,10 +67,10 @@ pnpm dev:setup
 
 在两个终端中分别执行以下命令，两个进程都支持热更新。
 
-| 终端 | 命令           | 默认地址                                       |
-| ---- | -------------- | ---------------------------------------------- |
-| 后端 | `pnpm dev:api` | [API 文档](http://localhost:3006/api/api-docs) |
-| 前端 | `pnpm dev:web` | [Web 开发服务器](http://localhost:5178/)       |
+| 终端 | 命令              | 默认地址                                       |
+| ---- | ----------------- | ---------------------------------------------- |
+| 后端 | `pnpm dev:api`    | [API 文档](http://localhost:3006/api/api-docs) |
+| 前端 | `pnpm dev:client` | [Web 开发服务器](http://localhost:5178/)       |
 
 ### 4. 验证启动结果
 
@@ -92,16 +94,30 @@ curl -fsS http://localhost:5178/api/v1/setup/status
 
 [开发指南](docs/development.md) 包含多租户建库、数据迁入、测试配置和常见故障处理。[部署与运维手册](deploy/README.md) 包含服务器安装、版本升级、备份、恢复和回滚。
 
+## 手工功能测试
+
+[手工功能测试用例](docs/acceptance/manual.md)共 570 条，包含 400 条 P0 和 170 条 P1。每条都列出前置条件、操作步骤和预期结果。日常回归可以从[功能索引](docs/acceptance/manual.md#功能索引)按页面或业务流程查找用例，优先验证 P0。
+
+1. 按[测试准备](docs/acceptance/manual.md#测试准备)在隔离环境准备账号和合成数据。标有「协同」的场景可能需要特殊数据或环境配合。
+2. 在浏览器中按步骤操作。例如验证收款时，提交后刷新页面，再从账单和收款记录核对金额与笔数。
+3. 按用例编号记录测试版本、终端、实际结果和问题。仓库保存用例定义，本地执行表、截图和复测报告放在根目录的 `outputs/`，该目录已由 Git 忽略。
+
+## 上线验收
+
+发布前按[系统测试与上线验收方案](docs/acceptance/README.md)准备候选版本和隔离环境，依据[业务测试用例矩阵](docs/acceptance/cases.md)填写[执行记录](docs/acceptance/runs.csv)，在[上线评估报告](docs/acceptance/report.md)分别记录试点和正式切换结论。
+
 ## 代码与协作
 
 | 路径                                        | 内容                                          |
 | ------------------------------------------- | --------------------------------------------- |
 | [apps/api](apps/api/)                       | NestJS 11、TypeORM、PostgreSQL 迁移及后台任务 |
-| [apps/web](apps/web/)                       | React 19、Vite、antd-mobile 响应式页面        |
+| [apps/client](apps/client/)                 | React 19、Vite、Tailwind CSS 响应式页面       |
 | [packages/api-client](packages/api-client/) | OpenAPI 生成的请求、类型与 React Query hooks  |
 | [scripts/dev.mjs](scripts/dev.mjs)          | 本地开发启动入口                              |
 | [deploy](deploy/)                           | 安装后的发布、备份、恢复和检查脚本            |
 
-日常开发先读[仓库约定](AGENTS.md)，再查[后端约定](apps/api/AGENTS.md)、[前端约定](apps/web/AGENTS.md)和[前端设计系统](apps/web/DESIGN-SYSTEM.md)。提交前运行 `pnpm check`，涉及数据库或业务流程时按[开发指南](docs/development.md)补跑对应测试。
+本地调试和定向验证见[后端说明](apps/api/README.md#定向验证)、[客户端开发指南](apps/client/README.md#定向验证)和[测试环境](docs/development.md#测试环境)。持续集成检查见 [CI 工作流](.github/workflows/ci.yml)。
+
+界面设计见[前端设计系统](apps/client/DESIGN-SYSTEM.md)。使用智能体协作时，可查阅[仓库规则](AGENTS.md)、[后端规则](apps/api/AGENTS.md)和[前端规则](apps/client/AGENTS.md)。
 
 业务术语、领域边界与状态转换见[领域模型](docs/domain/model.md)。需求和开发进度见 [Notion 项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)。

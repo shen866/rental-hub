@@ -1,9 +1,13 @@
-import { LandlordDepositService } from '../../deposit-accounts';
 import {
-  cycleMonthsOn,
-  cycleRentOn,
-} from '../../../common/utils/billing-cycle';
-import { datedTermOn } from '../../../common/utils/dated-rates';
+  lockMasterLeaseRow,
+  MasterLeaseLifecycleService,
+  MasterLeaseQueryService,
+  activeMasterRentChanges,
+  correctedMasterRentPeriods,
+} from '../../master-leases';
+import { LandlordDepositService } from '../../deposit-accounts';
+import { cycleMonthsOn, cycleRentOn } from '../../../shared/billing-cycle';
+import { datedTermOn } from '../../../shared/dated-rates';
 import {
   businessDateStart,
   businessToday,
@@ -13,7 +17,7 @@ import {
 import {
   runBillingTarget,
   pendingBillingAttempts,
-} from '../../../common/utils/billing-attempt';
+} from '../../../shared/billing-attempt';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   Between,
@@ -34,16 +38,10 @@ import {
   EFFECTIVE_MASTER_LEASE_STATUSES,
   EscalationType,
   MasterLease,
-  activeMasterRentChanges,
   type MasterLeaseRentChangeRecord,
-  correctedMasterRentPeriods,
   type MasterLeaseEscalation,
   type MasterLeaseRentPeriod,
 } from '../../master-leases/entities/master-lease.entity';
-import {
-  MasterLeaseLifecycleService,
-  MasterLeaseQueryService,
-} from '../../master-leases';
 import { ExpenseItem, ExpenseCategory } from '../entities/expense-item.entity';
 import {
   Expense,
@@ -80,6 +78,20 @@ type RentReconciliation = {
  */
 @Injectable()
 export class ExpenseEngineService {
+  /** 更正合同时包含已删除的原始租金期，排除后续调整单。 */
+  contractRentPeriods(manager: EntityManager, masterLeaseId: string) {
+    return manager.getRepository(Expense).find({
+      withDeleted: true,
+      select: { id: true, periodStart: true },
+      where: [ExpenseBillKind.RENT, IsNull()].map((billKind) => ({
+        masterLeaseId: masterLeaseId,
+        source: ExpenseSource.CONTRACT,
+        adjustsExpenseId: IsNull(),
+        billKind,
+      })),
+    });
+  }
+
   constructor(
     private readonly dataSource: DataSource,
     private readonly paymentsService: ExpensePaymentsService,
@@ -567,8 +579,8 @@ export class ExpenseEngineService {
    * 应付出账唯一入口（定时/手动/签约/续租/退房共用）：把合同出账推进到 horizon（缺省今天）。
    * 游标主幂等：应付与游标推进同事务提交，重复调用自然空转；
    * 存在性检查仅作废回滚窗口的兜底。上界钳 endDate（到期后不再出应付）。
-   * 日常调用最多补 12 期且不接受清退中的合同；forTermination 仅由终止结算传入，
-   * 允许清退中的合同 并完整推进到 horizon，避免未收敛账期随合同进入终态。
+   * 日常调用最多补 12 期，终止结算通过 forTermination 完整推进到 horizon，
+   * 避免未收敛账期随合同进入终态。
    */
   async billExpensesUpTo(
     masterLeaseId: string,
@@ -587,14 +599,8 @@ export class ExpenseEngineService {
       );
     }
     const manager = options.manager;
-    const masterLease = await manager.getRepository(MasterLease).findOne({
-      where: { id: masterLeaseId },
-      lock: { mode: 'pessimistic_write' },
-    });
-    if (
-      !masterLease ||
-      !this.isExpenseBillable(masterLease, options.forTermination)
-    ) {
+    const masterLease = await lockMasterLeaseRow(manager, masterLeaseId);
+    if (!masterLease || !this.isExpenseBillable(masterLease)) {
       return { expenseIds: [] };
     }
 
@@ -878,15 +884,11 @@ export class ExpenseEngineService {
     return (manager ?? this.dataSource).getRepository(ExpenseItem);
   }
 
-  /** 日常仅 ACTIVE/EXPIRED 可出账；终止结算显式允许清退中的合同 并完整补账。 */
-  private isExpenseBillable(
-    masterLease: MasterLease,
-    forTermination = false,
-  ): boolean {
+  /** 仅未办结退出的生效、到期合同可出账。 */
+  private isExpenseBillable(masterLease: MasterLease): boolean {
     return (
       EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status) &&
-      !masterLease.terminatedAt &&
-      (!masterLease.isTerminating || forTermination)
+      !masterLease.terminatedAt
     );
   }
 

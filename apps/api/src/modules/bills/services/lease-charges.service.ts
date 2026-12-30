@@ -1,23 +1,35 @@
-import { requestRecordId } from '../../../shared/database/request-record';
-import { AuditService } from '../../audit';
-import { rentalMonthIndex } from '../../leases/entities/rental-month';
-import { randomUUID } from 'node:crypto';
-import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
-import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
-import { serviceChargePeriod } from '../utils/service-charge';
-import { mulMoney } from '../../../common/utils/money.util';
 import {
+  ForbiddenException,
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { settlementCashPermissions } from '../../identity/permissions.constants';
+import {
+  leaseExists,
+  leaseWithBillingTerms,
+  lockLeaseRow,
+  requireLeaseLocation,
+  isImportedLeaseManaged,
+  rentalMonthIndex,
+} from '../../leases';
+import { requestRecordId } from '../../../shared/database/request-record';
+import { AuditService } from '../../audit';
+import { randomUUID } from 'node:crypto';
+import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
+import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
+import { serviceChargePeriod } from '../utils/service-charge';
+import { mulMoney } from '../../../common/utils/money.util';
 import { DataSource, EntityManager } from 'typeorm';
-import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
+import {
+  businessToday,
+  businessDateStart,
+  startOfDay,
+} from '../../../common/utils/date.util';
 import { canSettleLease, Lease } from '../../leases/entities/lease.entity';
 import { LeaseChargeAgreementsService } from './lease-charge-agreements.service';
 import { DepositService, KeyDepositsService } from '../../deposit-accounts';
-import { isImportedLeaseManaged } from '../../leases';
 import { LeaseCharge } from '../entities/lease-charge.entity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
@@ -44,11 +56,35 @@ export class LeaseChargesService {
     private readonly audit: AuditService,
   ) {}
 
+  /** 按本页在管租约批量读取当前生效的服务名称和月费。 */
+  async currentMonthlyItems(leaseIds: string[]) {
+    const byLease = new Map<string, { name: string; amount: number }[]>();
+    if (!leaseIds.length) return byLease;
+    const rows = await this.dataSource
+      .getRepository(LeaseCharge)
+      .createQueryBuilder('charge')
+      .select([
+        'charge.id',
+        'charge.leaseId',
+        'charge.name',
+        'charge.monthlyAmount',
+      ])
+      .where('charge.leaseId IN (:...leaseIds)', { leaseIds })
+      .andWhere('charge.startDate <= :today', { today: businessToday() })
+      .andWhere('(charge.stopDate IS NULL OR charge.stopDate > :today)')
+      .orderBy('charge.createdAt', 'ASC')
+      .addOrderBy('charge.id', 'ASC')
+      .getMany();
+    for (const row of rows) {
+      const items = byLease.get(row.leaseId) ?? [];
+      items.push({ name: row.name, amount: row.monthlyAmount });
+      byLease.set(row.leaseId, items);
+    }
+    return byLease;
+  }
   /** 费用和钥匙实际记录在同一详情查询，读取不产生收退款。 */
   async summary(leaseId: string) {
-    const exists = await this.dataSource
-      .getRepository(Lease)
-      .existsBy({ id: leaseId });
+    const exists = await leaseExists(this.dataSource.manager, leaseId);
     if (!exists) throw new NotFoundException('租约不存在');
     const [charges, keys] = await Promise.all([
       this.dataSource
@@ -117,29 +153,37 @@ export class LeaseChargesService {
     });
   }
 
-  /** 临时费用和对应实收在同一事务内登记，重试返回原单。 */
+  /** 临时费用可单独出账，已收款时同事务登记实收。重试校验收款状态。 */
   async incidental(
     leaseId: string,
     dto: CreateIncidentalFeeDto,
     operatorId: string,
+    grants: string[],
   ) {
+    if (!dto.deferred && !settlementCashPermissions(grants).canCollect)
+      throw new ForbiddenException('无收款权限');
     return this.dataSource.transaction(async (manager) => {
       const lease = await this.lockLease(leaseId, manager);
+      if (dto.deferred ? !!dto.method : !dto.method)
+        throw new BadRequestException('请核对临时收费的收款方式');
       const recordId = await requestRecordId(manager, 'bills', dto.requestId);
       const existing = await manager
         .getRepository(Bill)
         .findOneBy({ id: recordId });
       if (existing) {
-        const received = await manager.getRepository(Payment).existsBy({
+        const received = await manager.getRepository(Payment).findOneBy({
           requestId: dto.requestId,
           billId: existing.id,
-          method: dto.method,
-          amount: dto.amount,
         });
         if (
           existing.leaseId !== leaseId ||
           existing.source !== BillSource.EXTRA ||
-          !received ||
+          existing.totalAmount !== dto.amount ||
+          (dto.deferred
+            ? !!received
+            : !received ||
+              received.method !== dto.method ||
+              received.amount !== dto.amount) ||
           existing.name !== dto.name.trim() ||
           (existing.note ?? '') !== (dto.note?.trim() ?? '') ||
           !startOfDay(existing.periodStart).isSame(startOfDay(dto.date))
@@ -162,6 +206,7 @@ export class LeaseChargesService {
         manager,
         { source: BillSource.EXTRA, id: recordId },
       );
+      if (dto.deferred) return bill;
       await this.payments.recordLeasePayment(
         leaseId,
         operatorId,
@@ -169,7 +214,7 @@ export class LeaseChargesService {
           requestId: dto.requestId,
           statementIds: [bill.statementId!],
           amount: dto.amount,
-          method: dto.method,
+          method: dto.method!,
           note: dto.note?.trim(),
         },
         manager,
@@ -179,7 +224,14 @@ export class LeaseChargesService {
   }
 
   /** 发放直接填写数量和实收押金，零金额仅保留钥匙记录。 */
-  async issue(leaseId: string, dto: IssueKeysDto, operatorId: string) {
+  async issue(
+    leaseId: string,
+    dto: IssueKeysDto,
+    operatorId: string,
+    grants: string[],
+  ) {
+    if (dto.amount > 0 && !settlementCashPermissions(grants).canCollect)
+      throw new ForbiddenException('无钥匙押金收退权限');
     return this.dataSource.transaction(async (manager) => {
       const lease = await this.lockLease(leaseId, manager);
       const record = await this.keys.issue(leaseId, dto, operatorId, manager);
@@ -220,7 +272,14 @@ export class LeaseChargesService {
   }
 
   /** 退还只记录实际数量和退款，不再按单价或批次计算。 */
-  async returnKeys(leaseId: string, dto: ReturnKeysDto, operatorId: string) {
+  async returnKeys(
+    leaseId: string,
+    dto: ReturnKeysDto,
+    operatorId: string,
+    grants: string[],
+  ) {
+    if (dto.amount > 0 && !settlementCashPermissions(grants).canRefund)
+      throw new ForbiddenException('无钥匙押金收退权限');
     return this.dataSource.transaction(async (manager) => {
       await this.lockLease(leaseId, manager);
       const record = await this.keys.returnKeys(
@@ -230,10 +289,7 @@ export class LeaseChargesService {
         manager,
       );
       if (record.billId || record.amount === 0) return record;
-      const lease = await manager.getRepository(Lease).findOneOrFail({
-        where: { id: leaseId },
-        relations: { room: { apartment: true } },
-      });
+      const lease = await requireLeaseLocation(manager, leaseId);
       const date = businessDateStart();
       const { bill } = await this.extraBills.create(
         lease,
@@ -346,30 +402,24 @@ export class LeaseChargesService {
 
   /** 换房延续服务，在新合同下跳过原房已覆盖的租赁月。 */
   async transfer(
-    oldLeaseId: string,
+    oldLease: Pick<Lease, 'id' | 'startDate'>,
     newLeaseId: string,
     manager: EntityManager,
   ) {
-    const lease = await manager.getRepository(Lease).findOneOrFail({
-      where: { id: newLeaseId },
-      relations: { room: { apartment: true } },
-    });
-    await this.agreements.transfer(manager, oldLeaseId, lease);
+    const lease = await requireLeaseLocation(manager, newLeaseId);
+    await this.agreements.transfer(manager, oldLease, lease);
     await this.generate(lease, manager);
   }
 
   /** 统一锁定租约，阻止与退租和并发收费交错。 */
   private async lockLease(leaseId: string, manager: EntityManager) {
-    const lease = await manager
-      .getRepository(Lease)
-      .findOne({ where: { id: leaseId }, lock: { mode: 'pessimistic_write' } });
+    const lease = await lockLeaseRow(manager, leaseId);
     if (!lease) throw new NotFoundException('租约不存在');
     if (!isImportedLeaseManaged(lease.importHandover) || !canSettleLease(lease))
       throw new BadRequestException('仅生效租约可以操作费用');
-    return manager.getRepository(Lease).findOneOrFail({
-      where: { id: leaseId },
-      relations: { fees: true, room: { apartment: true } },
-    });
+    const terms = await leaseWithBillingTerms(manager, leaseId);
+    if (!terms) throw new NotFoundException('租约不存在');
+    return terms;
   }
 
   private assertDate(lease: Lease, date: string) {

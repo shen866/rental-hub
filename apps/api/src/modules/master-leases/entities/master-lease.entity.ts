@@ -93,10 +93,7 @@ export class MasterLeaseRentChangeRecord extends RentChangeRecord {
 @Entity('master_leases')
 @Unique('uq_master_lease_apartment', ['id', 'apartmentId'])
 // 公寓排他：同一公寓同一时间最多一份生效拿房合同
-@Index('IDX_master_leases_apartment_occupying', ['apartmentId'], {
-  unique: true,
-  where: 'status = \'ACTIVE\' OR "isTerminating" = true',
-})
+@Index('IDX_master_leases_apartment_occupying', { synchronize: false })
 export class MasterLease {
   @Column({ type: 'jsonb', default: () => "'[]'" })
   rentCorrections?: MasterLeaseRentCorrection[];
@@ -123,19 +120,15 @@ export class MasterLease {
   })
   performanceStatus: 'AWAITING_TAKEOVER' | 'OPERATING' | 'ENDED';
 
-  @ApiProperty({ enum: ['NONE', 'PENDING', 'CLEARING', 'COMPLETED'] })
+  @ApiProperty({ enum: ['NONE', 'PENDING', 'COMPLETED'] })
   @VirtualColumn({
     type: 'text',
     query: (
       m,
     ) => `SELECT CASE WHEN ${m}."terminatedAt" IS NOT NULL THEN 'COMPLETED'
-    WHEN ${m}."isTerminating" THEN 'CLEARING' WHEN ${m}."exitMethod" IS NOT NULL THEN 'PENDING' ELSE 'NONE' END`,
+    WHEN ${m}."exitMethod" IS NOT NULL THEN 'PENDING' ELSE 'NONE' END`,
   })
-  exitProgress: 'NONE' | 'PENDING' | 'CLEARING' | 'COMPLETED';
-
-  /** 后台清退任务进行中；这是操作进度，不是合同状态。 */
-  @Column({ default: false })
-  isTerminating: boolean;
+  exitProgress: 'NONE' | 'PENDING' | 'COMPLETED';
 
   @PrimaryGeneratedColumn('uuid')
   id: string;

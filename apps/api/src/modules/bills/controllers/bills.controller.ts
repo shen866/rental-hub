@@ -37,10 +37,6 @@ import {
   BillStatusCountsDto,
   BillStatusCountsQueryDto,
 } from '../dto/bill-status-counts.dto';
-import {
-  LeaseBillGroupDto,
-  LeaseBillGroupsQueryDto,
-} from '../dto/lease-bill-group.dto';
 import { ListBillsQueryDto } from '../dto/list-bills-query.dto';
 import { OverdueSummaryResponseDto } from '../dto/overdue-summary-response.dto';
 import {
@@ -56,6 +52,7 @@ import {
   ApplyUtilityReadingsBatchDto,
   UtilityReadingBatchItemResultDto,
 } from '../dto/utility-reading-batch.dto';
+import { VoidBillDto } from '../dto/void-bill.dto';
 import { WriteOffBillDto } from '../dto/write-off-bill.dto';
 import { Bill } from '../entities/bill.entity';
 import {
@@ -97,16 +94,6 @@ export class BillsController {
   @ApiOkResponse({ type: BillStatusCountsDto })
   statusCounts(@Query() query: BillStatusCountsQueryDto) {
     return this.billsService.statusCounts(query);
-  }
-
-  @Get('lease-groups')
-  @RequirePermissions(PERMISSIONS.BILL_VIEW)
-  @ApiOperation({
-    summary: '按租约分组的未结费用明细（按房间视图，服务端分页，逾期分组置顶）',
-  })
-  @ApiOkResponse({ type: PaginatedResponse(LeaseBillGroupDto) })
-  leaseGroups(@Query() query: LeaseBillGroupsQueryDto) {
-    return this.billsService.leaseGroups(query);
   }
 
   @Get('pending-summary')
@@ -205,8 +192,12 @@ export class BillsController {
   @ApiCreatedResponse({ type: VoidBillResponseDto })
   @ApiNotFoundResponse({ description: '账单不存在' })
   @ApiBadRequestResponse({ description: '当前账单状态不允许此操作' })
-  void(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
-    return this.billsService.void(id, user.id);
+  void(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: VoidBillDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.billsService.void(id, user.id, dto.reason.trim());
   }
 
   @Post(':id/write-off')
@@ -221,6 +212,18 @@ export class BillsController {
     @CurrentUser() user: User,
   ) {
     return this.billsService.writeOff(id, dto.note, user.id);
+  }
+
+  @Post(':id/restore')
+  @RequirePermissions(PERMISSIONS.BILL_WRITE_OFF)
+  @ApiOperation({ summary: '将尚未追回的核销余额恢复为应收' })
+  @ApiCreatedResponse({ type: BillResponseDto })
+  restore(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: WriteOffBillDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.billsService.restore(id, dto.note, user.id);
   }
 
   @Post('utility-readings/batch')

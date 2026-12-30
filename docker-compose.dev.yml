@@ -50,7 +50,7 @@ services:
     develop:
       watch:
         - { action: sync, path: apps/api/src, target: /app/apps/api/src }
-        - { action: sync, path: apps/web/src, target: /app/apps/web/src }
+        - { action: sync, path: apps/client/src, target: /app/apps/client/src }
         - action: sync
           path: packages/api-client/src
           target: /app/packages/api-client/src

@@ -36,6 +36,7 @@ export class SessionScopeGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<{
       user: User & { claims: JwtPayload };
       claims: JwtPayload;
+      headers: Record<string, string | string[] | undefined>;
       business?: BusinessContext;
       scopedPermissions?: string[];
       apartmentAuthorization?: ApartmentAuthorizationDto;
@@ -65,6 +66,20 @@ export class SessionScopeGuard implements CanActivate {
     }
     if (scope === 'apartment' || scope === 'business') {
       if (claims.scope !== 'apartment') throw invalidApartment();
+      const target = request.headers['x-target-apartment-id'];
+      if (target !== undefined && target !== claims.apartmentId)
+        throw new ForbiddenException('请求目标与公寓凭证不一致');
+      const expected = request.headers['x-target-authorization'];
+      if (
+        expected !== undefined &&
+        expected !==
+          [
+            claims.membershipId,
+            claims.memberVersion,
+            claims.accessVersion,
+          ].join('/')
+      )
+        throw invalidApartment();
       const member = await this.sessions.resolve(this.db.manager, claims);
       const { membershipId, roleId, role, isOwner, permissions } = member;
       request.apartmentAuthorization = {

@@ -400,6 +400,18 @@ describe('合同外收费 (e2e)', () => {
     const returned = await refund(key, 8).expect(201);
     const retried = await refund(key, 8).expect(201);
     expect(retried.body.data.id).toBe(returned.body.data.id);
+    const listed = await f.req
+      .get('/api/v1/staff/payments')
+      .query({ paymentId })
+      .set(headers)
+      .expect(200);
+    expect(listed.body.data.items).toMatchObject([
+      {
+        id: paymentId,
+        amount: 20,
+        refunds: [{ id: returned.body.data.id, amount: 8 }],
+      },
+    ]);
     await refund(key, 9).expect(409);
     await refund(randomUUID(), 12.01).expect(400);
     expect(await db.getRepository(PaymentRefund).findBy({ paymentId })).toEqual(
@@ -539,6 +551,44 @@ describe('合同外收费 (e2e)', () => {
     expect(await cash()).toEqual(before);
   });
 
+  it('作废首期租金必填原因，记录原单历史且仅回退所属租约的出账日', async () => {
+    enterFixture(app, headers);
+    const target = await fixture(date, 0);
+    const other = await fixture(now.subtract(5, 'day').format('YYYY-MM-DD'), 0);
+    const rent = await db.getRepository(Bill).findOneByOrFail({
+      leaseId: target.id,
+      category: BillCategory.RENT,
+      source: BillSource.INITIAL,
+    });
+    const cursor = async (id: string) =>
+      (await db.getRepository(Lease).findOneByOrFail({ id })).nextBillingDate;
+    const before = await cursor(other.id);
+    expect(before).toBeTruthy();
+    expect(
+      startOfDay(before!).isAfter(startOfDay(rent.billingCycleStart)),
+    ).toBe(true);
+    const path = `/api/v1/staff/bills/${rent.id}/void`;
+    for (const input of [{}, { reason: '   ' }, { reason: '字'.repeat(501) }])
+      await target.req.post(path).set(headers).send(input).expect(400);
+    await target.req
+      .post(path)
+      .set(headers)
+      .send({ reason: '  首期金额录错  ' })
+      .expect(201);
+    expect(
+      await db
+        .getRepository(BillAudit)
+        .findBy({ billId: rent.id, action: 'VOID' }),
+    ).toEqual([expect.objectContaining({ reason: '首期金额录错' })]);
+    expect(startOfDay((await cursor(target.id))!).format('YYYY-MM-DD')).toBe(
+      date,
+    );
+    expect(await cursor(other.id)).toEqual(before);
+    expect(
+      (await app.get(BillingEngineService).billUpTo(other.id)).billIds,
+    ).toEqual([]);
+  });
+
   it('水电各自补读数和结清，待抄表不阻塞租金出账，重出只补作废费用', async () => {
     enterFixture(app, headers);
     const f = await fixture(date, undefined, [{ name: '管理费', amount: 50 }]);
@@ -652,6 +702,7 @@ describe('合同外收费 (e2e)', () => {
     await f.req
       .post(`/api/v1/staff/bills/${fee.id}/void`)
       .set(headers)
+      .send({ reason: '重出管理费' })
       .expect(201);
     const recreated = await engine.billUpTo(f.id, { horizon });
     expect(recreated.billIds).toHaveLength(1);
@@ -1391,6 +1442,7 @@ describe('合同外收费 (e2e)', () => {
     await f.req
       .post(`/api/v1/staff/bills/${reduction.body.data.id}/void`)
       .set(headers)
+      .send({ reason: '重新核对减免金额' })
       .expect(201);
     await f.req
       .post(path)
@@ -2000,6 +2052,13 @@ describe('合同外收费 (e2e)', () => {
   });
   it('周期末换房结算协商费用，沿用网费，分别办理新旧房钥匙', async () => {
     enterFixture(app, headers);
+    // 交接日必须能在上月找到同一天，否则如 12 月 31 日回推会被截到 11 月 30 日，丢失周期末前提。
+    const now = startOfDay(businessDateStart()).date(15);
+    const date = now.format('YYYY-MM-DD');
+    jest
+      .spyOn(businessDates, 'businessDateStart')
+      .mockReturnValue(now.toDate());
+    jest.spyOn(businessDates, 'businessToday').mockReturnValue(date);
     const start = now.add(1, 'day').subtract(1, 'month').format('YYYY-MM-DD');
     const f = await fixture(start);
     await f.req
@@ -2223,7 +2282,7 @@ describe('合同外收费 (e2e)', () => {
     expect(reminders.body.data).toContainEqual(
       expect.objectContaining({
         type: 'CHECKOUT_PENDING',
-        path: `/leases/${f.id}`,
+        metadata: expect.objectContaining({ leaseId: f.id }),
       }),
     );
     const result = await f.req
@@ -2245,7 +2304,7 @@ describe('合同外收费 (e2e)', () => {
     expect(cleared.body.data).not.toContainEqual(
       expect.objectContaining({
         type: 'CHECKOUT_PENDING',
-        path: `/leases/${f.id}`,
+        metadata: expect.objectContaining({ leaseId: f.id }),
       }),
     );
     await f.req.delete(path).set(headers).expect(400);
@@ -2409,6 +2468,17 @@ describe('合同外收费 (e2e)', () => {
       .getRepository(Room)
       .findOneByOrFail({ id: lease.roomId });
     const bills = db.getRepository(Bill);
+    const previous = (
+      await f.req
+        .get(
+          '/api/v1/staff/master-leases/' +
+            lease.masterLeaseId +
+            '/exit/preview',
+        )
+        .set(headers)
+        .expect(200)
+    ).body.data;
+    await createUnpaidFee(app, f.id, '新增未收费用', 80);
     const count = await bills.countBy({ leaseId: f.id });
     expect(count).toBeGreaterThan(0);
     const url = `/api/v1/staff/master-leases/${lease.masterLeaseId}/exit`;
@@ -2418,12 +2488,27 @@ describe('合同外收费 (e2e)', () => {
         .query({ period: date.slice(0, 7) })
         .set(headers)
         .expect(200);
+    const preview = (
+      await f.req
+        .get(url + '/preview')
+        .set(headers)
+        .expect(200)
+    ).body.data;
+    expect(preview.leases).toContainEqual(
+      expect.objectContaining({ id: f.id }),
+    );
     const before = (await periodLedger()).body.data;
     const input = {
       exitedAt: new Date().toISOString(),
+      previewToken: preview.token,
       income: 250,
       expense: 80,
     };
+    await f.req
+      .post(url)
+      .set(headers)
+      .send({ ...input, previewToken: previous.token })
+      .expect(409);
     await f.req.post(url).set(headers).send(input).expect(204);
     await f.req.post(url).set(headers).send(input).expect(204);
     expect(
@@ -2439,5 +2524,279 @@ describe('合同外收费 (e2e)', () => {
       .set(headers)
       .expect(404);
     expect(await bills.countBy({ leaseId: f.id })).toBe(count);
+  });
+
+  it('分表换表及回零权限、跨段用量与重复出账', async () => {
+    enterFixture(app, headers);
+    const f = await createPaidLease(app, headers, {
+      startDate: date,
+      waterUnitPrice: 2.5,
+      initialWaterReading: 100,
+      initialPowerReading: 90,
+    });
+    const engine = app.get(BillingEngineService);
+    const horizon = now.add(1, 'month');
+    const run = () => engine.billUpTo(f.id, { horizon: horizon.toDate() });
+    await run();
+    const { roomId } = await db
+      .getRepository(Lease)
+      .findOneByOrFail({ id: f.id });
+    const recorder = await createMember(app, headers, ['meter:record']);
+    const input = {
+      roomId,
+      leaseId: f.id,
+      month: horizon.format('YYYY-MM'),
+      waterValue: 120,
+      powerValue: 15,
+      powerTransition: {
+        kind: 'REPLACEMENT',
+        oldFinalValue: 100,
+        newInitialValue: 0,
+        reason: '更换电表',
+      },
+    };
+    const record = (actor: Record<string, string>, kind: string) =>
+      f.req
+        .post('/api/v1/staff/meter-readings')
+        .set(actor)
+        .send({
+          ...input,
+          powerTransition: { ...input.powerTransition, kind },
+        });
+    const readings = () =>
+      db
+        .getRepository(MeterReading)
+        .find({ where: { leaseId: f.id }, order: { id: 'ASC' } });
+    const bills = () =>
+      db.getRepository(Bill).find({
+        where: { leaseId: f.id, category: BillCategory.UTILITY },
+        order: { id: 'ASC' },
+      });
+    const initial = await readings(),
+      pending = await bills();
+    expect(pending).toHaveLength(2);
+    for (const kind of ['RESET', 'REPLACEMENT']) {
+      const denied = await record(recorder.headers, kind).expect(400);
+      expect(denied.body.message).toContain('管理员确认');
+      expect(await readings()).toEqual(initial);
+      expect(await bills()).toEqual(pending);
+    }
+    await record(headers, 'REPLACEMENT').expect(201);
+    const issued = await bills();
+    expect(issued).toHaveLength(2);
+    expect(issued).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          meterType: 'WATER',
+          totalAmount: 50,
+          status: 'UNPAID',
+        }),
+        expect.objectContaining({
+          meterType: 'POWER',
+          totalAmount: 20,
+          status: 'UNPAID',
+        }),
+      ]),
+    );
+    const saved = await readings();
+    expect(saved).toHaveLength(initial.length + 2);
+    expect(saved).toContainEqual(
+      expect.objectContaining({
+        value: 15,
+        usageOffset: 100,
+        transition: expect.objectContaining(input.powerTransition),
+      }),
+    );
+    await run();
+    expect(await bills()).toEqual(issued);
+    expect(await readings()).toEqual(saved);
+  });
+
+  it('批量抄表缺值整批校验，跨期倒退只拒绝异常房，修正后不重算成功项', async () => {
+    enterFixture(app, headers);
+    const startDate = now
+      .subtract(1, 'month')
+      .startOf('month')
+      .format('YYYY-MM-DD');
+    const prepare = async () => {
+      const f = await createPaidLease(app, headers, {
+        startDate,
+        initialWaterReading: 20,
+        initialPowerReading: 30,
+        paymentAmount: 0,
+      });
+      const { roomId } = await db
+        .getRepository(Lease)
+        .findOneByOrFail({ id: f.id });
+      return {
+        leaseId: f.id,
+        roomId,
+        month: now.format('YYYY-MM'),
+        waterValue: 25,
+        powerValue: 35,
+      };
+    };
+    const a = await prepare(),
+      b = await prepare();
+    const post = (readings: object[]) =>
+      request(app.getHttpServer())
+        .post('/api/v1/staff/meter-readings/batch')
+        .set(headers)
+        .send({ readings });
+    const rows = (leaseId: string) =>
+      db
+        .getRepository(MeterReading)
+        .find({ where: { leaseId }, order: { id: 'ASC' } });
+    const beforeA = await rows(a.leaseId),
+      beforeB = await rows(b.leaseId);
+    await post([a, { ...b, waterValue: null }]).expect(400);
+    expect(await rows(a.leaseId)).toEqual(beforeA);
+    expect(await rows(b.leaseId)).toEqual(beforeB);
+    const mixed = await post([a, { ...b, powerValue: 29 }]).expect(201);
+    expect(mixed.body.data).toMatchObject([
+      { roomId: a.roomId, success: true },
+      {
+        roomId: b.roomId,
+        success: false,
+        error: expect.stringContaining('30'),
+      },
+    ]);
+    const successful = await rows(a.leaseId);
+    expect(successful).toHaveLength(beforeA.length + 2);
+    expect(await rows(b.leaseId)).toEqual(beforeB);
+    const next = {
+      ...a,
+      month: now.add(1, 'month').format('YYYY-MM'),
+      waterValue: 30,
+      powerValue: 40,
+    };
+    const retry = await post([b, next]).expect(201);
+    expect(retry.body.data).toMatchObject([
+      { roomId: b.roomId, success: true },
+      { roomId: a.roomId, success: true },
+    ]);
+    expect(await rows(b.leaseId)).toHaveLength(beforeB.length + 2);
+    const all = await rows(a.leaseId);
+    expect(all).toHaveLength(beforeA.length + 4);
+    expect(all).toEqual(expect.arrayContaining(successful));
+  });
+
+  it.each(['新收款', '历史收款'])(
+    '%s指定先收60后收100，多收20，原款退50先清预付再逆序退30',
+    async (kind) => {
+      enterFixture(app, headers);
+      const f = await fixture();
+      const a = await createUnpaidFee(app, f.id, '设备费', 100);
+      const b = await createUnpaidFee(app, f.id, '维修费', 60);
+      const result = await f.req
+        .post('/api/v1/staff/leases/' + f.id + '/payments')
+        .set(headers)
+        .send({
+          requestId: randomUUID(),
+          amount: 180,
+          method: 'CASH',
+          statementIds: [b.statementId, a.statementId],
+        })
+        .expect(201);
+      const id = result.body.data[0].id;
+      // 强制同一时间写入，且 UUID 升序与实际核销顺序相反。
+      const [low, high] = [randomUUID(), randomUUID()].sort();
+      await db.query(
+        `UPDATE payment_allocations SET "createdAt" = now(),
+        id = CASE WHEN "billId" = $2 THEN $3::uuid ELSE $4::uuid END
+        WHERE "paymentId" = $1`,
+        [id, a.id, low, high],
+      );
+      const originals = () =>
+        db.query(
+          `SELECT * FROM payment_allocations WHERE "paymentId"=$1 AND amount>0 ORDER BY id`,
+          [id],
+        );
+      expect(
+        (await originals()).map(
+          (row: { allocationOrder: string }) => row.allocationOrder,
+        ),
+      ).toEqual([expect.any(String), expect.any(String)]);
+      if (kind === '历史收款')
+        await db.query(
+          'UPDATE payment_allocations SET "allocationOrder"=NULL WHERE "paymentId"=$1',
+          [id],
+        );
+      const before = await originals();
+      const payment = () => db.getRepository(Payment).findOneByOrFail({ id });
+      const balances = () =>
+        Promise.all(
+          [a, b].map(
+            async (bill) =>
+              (await db.getRepository(Bill).findOneByOrFail({ id: bill.id }))
+                .paidAmount,
+          ),
+        );
+      expect(await payment()).toMatchObject({
+        amount: 180,
+        unallocatedAmount: 20,
+      });
+      expect(await balances()).toEqual([100, 60]);
+      const input = { requestId: randomUUID(), amount: 50, method: 'CASH' };
+      const refund = () =>
+        f.req
+          .post('/api/v1/staff/payments/' + id + '/refunds')
+          .set(headers)
+          .send(input)
+          .expect(201);
+      const first = await refund();
+      expect((await refund()).body.data.id).toBe(first.body.data.id);
+      expect(await payment()).toMatchObject({
+        amount: 180,
+        unallocatedAmount: 0,
+      });
+      expect(await balances()).toEqual([70, 60]);
+      input.requestId = randomUUID();
+      input.amount = 80;
+      await refund();
+      expect(await balances()).toEqual([0, 50]);
+      expect(await originals()).toEqual(before);
+    },
+  );
+
+  it('历史收款同刻三项按原勾选次序回退，首项之外也不按编号猜测', async () => {
+    enterFixture(app, headers);
+    const f = await fixture();
+    const a = await createUnpaidFee(app, f.id, '设备费', 100);
+    const b = await createUnpaidFee(app, f.id, '维修费', 60);
+    const c = await createUnpaidFee(app, f.id, '清洁费', 40);
+    const result = await f.req
+      .post('/api/v1/staff/leases/' + f.id + '/payments')
+      .set(headers)
+      .send({
+        requestId: randomUUID(),
+        amount: 200,
+        method: 'CASH',
+        statementIds: [c.statementId, b.statementId, a.statementId],
+      })
+      .expect(201);
+    const paymentId = result.body.data[0].id;
+    const [low, high] = [randomUUID(), randomUUID()].sort();
+    await db.query(
+      `UPDATE payment_allocations SET "allocationOrder"=NULL, "createdAt"=now(),
+      id=CASE "billId" WHEN $2 THEN $3::uuid WHEN $4 THEN $5::uuid ELSE id END
+      WHERE "paymentId"=$1`,
+      [paymentId, a.id, low, b.id, high],
+    );
+    await f.req
+      .post('/api/v1/staff/payments/' + paymentId + '/refunds')
+      .set(headers)
+      .send({ requestId: randomUUID(), amount: 110, method: 'CASH' })
+      .expect(201);
+    const bills = db.getRepository(Bill);
+    expect(await bills.findOneByOrFail({ id: a.id })).toMatchObject({
+      paidAmount: 0,
+    });
+    expect(await bills.findOneByOrFail({ id: b.id })).toMatchObject({
+      paidAmount: 50,
+    });
+    expect(await bills.findOneByOrFail({ id: c.id })).toMatchObject({
+      paidAmount: 40,
+    });
   });
 });

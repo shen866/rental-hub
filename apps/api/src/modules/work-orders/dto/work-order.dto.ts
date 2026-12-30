@@ -88,7 +88,12 @@ class WorkOrderRoomDto {
   roomNo: string;
 }
 
+export class AssignmentDto {
+  at: string;
+  name: string;
+}
 export class WorkOrderDto {
+  assignments: AssignmentDto[];
   id: string;
   apartmentId: string;
   apartment: WorkOrderApartmentDto;

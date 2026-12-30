@@ -1,0 +1,14 @@
+@reference '../../global.css';
+/* 工具栏内按钮提供低优先级默认值，允许单个按钮覆盖。 */
+:where(.flatButtons button) {
+  color: inherit;
+  min-width: 0;
+  font-weight: var(--tw-font-weight-normal);
+  padding: 0;
+  gap: calc(var(--tw-spacing) * 1.75);
+  border-radius: theme(--radius-button);
+}
+:where(.softButton) {
+  padding-inline: var(--lg);
+  min-height: calc(var(--tw-spacing) * 10.5);
+}

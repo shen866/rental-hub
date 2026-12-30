@@ -1,0 +1,12 @@
+/* 每列保留独立的吸顶范围，延伸到下一行标题覆盖当前标题为止。 */
+.group {
+  --overlap: calc(var(--submit) + var(--lg));
+  margin-bottom: calc(-1 * var(--overlap));
+}
+
+.group::after {
+  content: '';
+  display: block;
+  height: var(--overlap);
+  pointer-events: none;
+}

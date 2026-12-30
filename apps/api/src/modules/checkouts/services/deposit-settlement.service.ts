@@ -1,10 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import {
-  addMoney,
-  depositAvailable,
-  subMoney,
-} from '../../../common/utils/money.util';
+import { depositAvailable, DepositService } from '../../deposit-accounts';
+import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { SettlementBillService, type DepositBillSnapshot } from '../../bills';
 import {
   BillCategory,
@@ -16,7 +13,6 @@ import {
   DepositType,
 } from '../../deposit-accounts/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
-import { DepositService } from '../../deposit-accounts';
 import type { DepositSettlementResult } from './checkout-settlement.types';
 
 /**
@@ -30,6 +26,15 @@ export class DepositSettlementService {
     private readonly depositService: DepositService,
     private readonly settlementBills: SettlementBillService,
   ) {}
+
+  async roomBalance(leaseId: string, manager: EntityManager) {
+    const deposits = await this.depositService.findByLeaseId(leaseId, manager);
+    return addMoney(
+      ...deposits
+        .filter((d) => d.type === DepositType.ROOM)
+        .map(depositAvailable),
+    );
+  }
 
   /**
    * 押金退出：每笔可退余额记 REFUND 并产出结算账单负项。

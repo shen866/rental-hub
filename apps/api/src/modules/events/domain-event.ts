@@ -32,7 +32,7 @@ export const DomainEventType = {
   CheckoutSettled: 'checkout.settled',
   /** 押金清算完成（扣款或退还落定） */
   DepositSettled: 'deposit.settled',
-  /** 拿房合同终止（含强制清退） */
+  /** 拿房合同终止 */
   MasterLeaseTerminated: 'master-lease.terminated',
   /** 拿房合同到期（定时任务检测到结束日已过，状态转 EXPIRED，占用与合同指针保留） */
   MasterLeaseExpired: 'master-lease.expired',

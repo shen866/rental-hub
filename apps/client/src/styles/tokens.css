@@ -1,0 +1,701 @@
+/* RentalHub · 基础、语义、组件与布局变量 */
+
+:root {
+  --machine-limit: 310px;
+  --assistant-footer-width: 620px;
+  --assistant-answer-width: 580px;
+  --drawer-blur: 4px;
+  --group-radius: 13px;
+  --room-manager-width: 980px;
+  --room-manager-height: 880px;
+  --signing-width: 680px;
+  --signing-height: 850px;
+  --admin-width: 620px;
+  --progress-height-limit: 790px;
+  --sheet-width: 490px;
+  --date-panel-width: 370px;
+  --confirm-width: 336px;
+  --login-width: 390px;
+  --picker-height: 570px;
+  --feedback-width: 410px;
+  --sheet-header-height: 61px;
+  --sheet-header-content: 51px;
+  --dashboard-aside-min: 315px;
+  --dashboard-aside-width: 302px;
+  --grid-card-min: 340px;
+  --floor-min: 310px;
+  --viewbar-height: 58px;
+  --account-panel: #384966;
+  --on-dashboard: #e0eeff;
+  --on-apartment: #ffffffdf;
+  --on-banner: #e2eaf7;
+  --banner-line: #ffffff38;
+  --feedback-edge: #ffffff24;
+  --feedback-shadow: 0 6px 24px #071b3933;
+  --modal-shadow: 0 12px 42px #09173230;
+  --toggle-shadow: 0 1px 3px #0003;
+  --page-title: 28px;
+  --section-title: 18px;
+  --row-title: 16px;
+  --body-size: 15px;
+  --control-size: 16px;
+  --caption: 13px;
+  --micro: 12px;
+  --xs: 4px;
+  --sm: 8px;
+  --md: 12px;
+  --lg: 16px;
+  --xl: 20px;
+  --gutter: 20px;
+  --card-pad: 16px;
+  --row-pad: 12px 16px;
+  --card-radius: 16px;
+  --control-radius: 11px;
+  --sheet-radius: 24px;
+  --tag-radius: 6px;
+  --hit: 44px;
+  --submit: 48px;
+  --fast: 160ms;
+}
+@media (max-width: 940px) {
+  :root {
+    --page-title: 23px;
+    --gutter: 16px;
+  }
+}
+@media (max-width: 370px) {
+  :root {
+    --gutter: 12px;
+    --card-pad: 12px;
+    --row-pad: 10px 12px;
+    --row-title: 14px;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: light dark;
+}
+/* 1 · 基础色板 */
+:root {
+  --p-gray-0: #ffffff;
+  --p-gray-50: #f3f6fa;
+  --p-gray-100: #e5ebf3;
+  --p-gray-200: #b3c0d3;
+  --p-gray-300: #8798b1;
+  --p-gray-400: #607087;
+  --p-gray-500: #52637b;
+  --p-gray-600: #334259;
+  --p-gray-800: #1c2636;
+  --p-gray-900: #101621;
+  --p-blue-0: #f1f6ff;
+  --p-blue-50: #eaf2ff;
+  --p-blue-100: #c5dafe;
+  --p-blue-200: #8bb6ff;
+  --p-blue-300: #5896ff;
+  --p-blue-400: #3876e9;
+  --p-blue-500: #205ed6;
+  --p-blue-600: #194cb5;
+  --p-blue-800: #243e65;
+  --p-blue-900: #152849;
+  --p-green-0: #eefbf5;
+  --p-green-50: #def5eb;
+  --p-green-100: #b9f2d8;
+  --p-green-200: #80e7bd;
+  --p-green-300: #43ce9d;
+  --p-green-400: #179a72;
+  --p-green-500: #087454;
+  --p-green-600: #075940;
+  --p-green-800: #154639;
+  --p-green-900: #0d3027;
+  --p-amber-0: #fff9ee;
+  --p-amber-50: #fff0d8;
+  --p-amber-100: #ffe3ae;
+  --p-amber-200: #ffcb82;
+  --p-amber-300: #ffab47;
+  --p-amber-400: #e58a1d;
+  --p-amber-500: #945006;
+  --p-amber-600: #783e06;
+  --p-amber-800: #503711;
+  --p-amber-900: #332208;
+  --p-red-0: #fff4f4;
+  --p-red-50: #ffe7e6;
+  --p-red-100: #ffcac5;
+  --p-red-200: #ffaaa5;
+  --p-red-300: #ff7775;
+  --p-red-400: #e34b52;
+  --p-red-500: #b42a32;
+  --p-red-600: #921b2a;
+  --p-red-800: #542328;
+  --p-red-900: #391921;
+  --p-purple-0: #f6f3ff;
+  --p-purple-50: #e8e3fc;
+  --p-purple-100: #e2d9ff;
+  --p-purple-200: #d7c7ff;
+  --p-purple-300: #b092fc;
+  --p-purple-400: #8961de;
+  --p-purple-500: #7042be;
+  --p-purple-600: #503094;
+  --p-purple-800: #382960;
+  --p-purple-900: #231944;
+  --p-teal-0: #effcfc;
+  --p-teal-50: #d9f6f6;
+  --p-teal-100: #b2eeef;
+  --p-teal-200: #74dfe2;
+  --p-teal-300: #34c2c5;
+  --p-teal-400: #0b9b9e;
+  --p-teal-500: #08696c;
+  --p-teal-600: #075456;
+  --p-teal-800: #113f45;
+  --p-teal-900: #0b2e31;
+  --p-indigo-0: #f3f4ff;
+  --p-indigo-50: #e6e9ff;
+  --p-indigo-100: #cdd5ff;
+  --p-indigo-200: #b6bdff;
+  --p-indigo-300: #959aff;
+  --p-indigo-400: #7077dc;
+  --p-indigo-500: #5258bd;
+  --p-indigo-600: #41479f;
+  --p-indigo-800: #2b3266;
+  --p-indigo-900: #1b2047;
+  --p-navy: #204784;
+  --p-plum: #643365;
+  --p-copper: #87431e;
+  --p-forest: #105848;
+  --p-iris: #433d8d;
+  --p-slate: #374766;
+  --p-ink: #17263e;
+  --p-mist: #f2f6ff;
+  --p-cloud: #e6edf6;
+  --p-steel: #38465d;
+  --p-azure: #1e5dd2;
+  --p-royal: #1857cf;
+  --p-midnight: #14263f;
+  --p-scarlet: #db283e;
+  --p-crimson: #ff7e86;
+  --p-sky: #d6ebf7;
+  --p-glow: #82ffe3;
+  --p-veil: #08172f59;
+  --p-shade: #00091699;
+  --p-shadow: #152e5614;
+  --p-nightshadow: #00000045;
+  --p-white: #ffffff;
+}
+/* 2 · 语义与主题（深色由 color-scheme 驱动 light-dark()，只声明一次） */
+:root {
+  --page: light-dark(var(--p-gray-50), var(--p-gray-900));
+  --surface: light-dark(var(--p-gray-0), var(--p-gray-800));
+  --text: light-dark(var(--p-ink), var(--p-mist));
+  --secondary: light-dark(var(--p-gray-400), var(--p-gray-200));
+  --divider: light-dark(var(--p-gray-100), var(--p-gray-600));
+  --track: light-dark(var(--p-cloud), var(--p-steel));
+  --placeholder: light-dark(var(--p-gray-400), var(--p-gray-200));
+  --disabled: light-dark(var(--p-gray-500), var(--p-gray-200));
+  --inverse: var(--p-white);
+  --brand: var(--p-blue-500);
+  --accent: light-dark(var(--p-azure), var(--p-blue-200));
+  --selected: light-dark(var(--p-blue-50), var(--p-blue-800));
+  --focus: light-dark(var(--p-blue-500), var(--p-blue-200));
+  --hover: var(--p-blue-600);
+  --pressed: var(--p-blue-800);
+  --mask: light-dark(var(--p-veil), var(--p-shade));
+  --drop: light-dark(var(--p-shadow), var(--p-nightshadow));
+  --apt: var(--p-navy);
+  --lease: var(--p-plum);
+  --unit: var(--p-copper);
+  --fin: var(--p-forest);
+  --prospect: var(--p-iris);
+  --team: var(--p-slate);
+  --agent: light-dark(var(--p-sky), var(--p-blue-900));
+  --assistant: var(--p-glow);
+  --dashboard: var(--p-royal);
+  --notification: var(--p-scarlet);
+  --banner: var(--p-midnight);
+  --success-fg: light-dark(var(--p-green-500), var(--p-green-200));
+  --success-bg: light-dark(var(--p-green-50), var(--p-green-800));
+  --success-border: light-dark(var(--p-green-100), var(--p-green-600));
+  --success-solid: light-dark(var(--p-green-500), var(--p-green-300));
+  --success-on: light-dark(var(--p-green-0), var(--p-green-900));
+  --warning-fg: light-dark(var(--p-amber-500), var(--p-amber-200));
+  --warning-bg: light-dark(var(--p-amber-50), var(--p-amber-800));
+  --warning-border: light-dark(var(--p-amber-100), var(--p-amber-600));
+  --warning-solid: light-dark(var(--p-amber-500), var(--p-amber-300));
+  --warning-on: light-dark(var(--p-amber-0), var(--p-amber-900));
+  --error-fg: light-dark(var(--p-red-500), var(--p-red-200));
+  --error-bg: light-dark(var(--p-red-50), var(--p-red-800));
+  --error-border: light-dark(var(--p-red-100), var(--p-red-600));
+  --error-solid: light-dark(var(--p-red-500), var(--p-red-300));
+  --error-on: light-dark(var(--p-red-0), var(--p-red-900));
+  --info-fg: light-dark(var(--p-azure), var(--p-blue-200));
+  --info-bg: light-dark(var(--p-blue-50), var(--p-blue-800));
+  --info-border: light-dark(var(--p-blue-100), var(--p-blue-600));
+  --info-solid: light-dark(var(--p-blue-500), var(--p-blue-300));
+  --info-on: light-dark(var(--p-blue-0), var(--p-blue-900));
+  --neutral-fg: light-dark(var(--p-gray-500), var(--p-mist));
+  --neutral-bg: light-dark(var(--p-cloud), var(--p-steel));
+  --neutral-border: light-dark(var(--p-gray-100), var(--p-gray-600));
+  --neutral-solid: light-dark(var(--p-gray-500), var(--p-gray-300));
+  --neutral-on: light-dark(var(--p-gray-0), var(--p-gray-900));
+  --purple-fg: light-dark(var(--p-purple-500), var(--p-purple-200));
+  --booked-fg: var(--purple-fg);
+  --purple-bg: light-dark(var(--p-purple-50), var(--p-purple-800));
+  --booked-bg: var(--purple-bg);
+  --booked-border: light-dark(var(--p-purple-100), var(--p-purple-600));
+  --booked-solid: light-dark(var(--p-purple-500), var(--p-purple-300));
+  --booked-on: light-dark(var(--p-purple-0), var(--p-purple-900));
+  --refund-fg: light-dark(var(--p-indigo-500), var(--p-indigo-200));
+  --refund-bg: light-dark(var(--p-indigo-50), var(--p-indigo-800));
+  --refund-border: light-dark(var(--p-indigo-100), var(--p-indigo-600));
+  --refund-solid: light-dark(var(--p-indigo-500), var(--p-indigo-300));
+  --refund-on: light-dark(var(--p-indigo-0), var(--p-indigo-900));
+  --deposit-fg: light-dark(var(--p-teal-500), var(--p-teal-200));
+  --deposit-bg: light-dark(var(--p-teal-50), var(--p-teal-800));
+  --deposit-border: light-dark(var(--p-teal-100), var(--p-teal-600));
+  --deposit-solid: light-dark(var(--p-teal-500), var(--p-teal-300));
+  --deposit-on: light-dark(var(--p-teal-0), var(--p-teal-900));
+  --overdue-fg: light-dark(var(--p-red-600), var(--p-crimson));
+  --occupied-fg: var(--success-fg);
+  --occupied-bg: var(--success-bg);
+  --occupied-solid: var(--success-solid);
+  --occupied-border: var(--success-border);
+  --occupied-on: var(--success-on);
+  --vacant-fg: var(--warning-fg);
+  --vacant-bg: var(--warning-bg);
+  --vacant-solid: var(--warning-solid);
+  --vacant-border: var(--warning-border);
+  --vacant-on: var(--warning-on);
+  --reserved-fg: var(--booked-fg);
+  --reserved-bg: var(--booked-bg);
+  --reserved-solid: var(--booked-solid);
+  --reserved-border: var(--booked-border);
+  --reserved-on: var(--booked-on);
+  --arrival-fg: var(--info-fg);
+  --arrival-bg: var(--info-bg);
+  --arrival-solid: var(--info-solid);
+  --arrival-border: var(--info-border);
+  --arrival-on: var(--info-on);
+  --maintenance-fg: var(--error-fg);
+  --maintenance-bg: var(--error-bg);
+  --maintenance-solid: var(--error-solid);
+  --maintenance-border: var(--error-border);
+  --maintenance-on: var(--error-on);
+  --inactive-fg: var(--neutral-fg);
+  --inactive-bg: var(--neutral-bg);
+  --inactive-solid: var(--neutral-solid);
+  --inactive-border: var(--neutral-border);
+  --inactive-on: var(--neutral-on);
+  --income-fg: var(--success-fg);
+  --income-bg: var(--success-bg);
+  --income-solid: var(--success-solid);
+  --income-border: var(--success-border);
+  --income-on: var(--success-on);
+  --expense-fg: var(--error-fg);
+  --expense-bg: var(--error-bg);
+  --expense-solid: var(--error-solid);
+  --expense-border: var(--error-border);
+  --expense-on: var(--error-on);
+  --due-fg: var(--warning-fg);
+  --due-bg: var(--warning-bg);
+  --due-solid: var(--warning-solid);
+  --due-border: var(--warning-border);
+  --due-on: var(--warning-on);
+  --paid-fg: var(--success-fg);
+  --paid-bg: var(--success-bg);
+  --paid-solid: var(--success-solid);
+  --paid-border: var(--success-border);
+  --paid-on: var(--success-on);
+  --void-fg: var(--neutral-fg);
+  --void-bg: var(--neutral-bg);
+  --void-solid: var(--neutral-solid);
+  --void-border: var(--neutral-border);
+  --void-on: var(--neutral-on);
+  --overdue-bg: var(--error-bg);
+  --overdue-solid: var(--error-solid);
+  --overdue-border: var(--error-border);
+  --overdue-on: var(--error-on);
+  --series-1: light-dark(var(--p-blue-500), var(--p-blue-300));
+  --series-2: light-dark(var(--p-teal-500), var(--p-teal-300));
+  --series-3: light-dark(var(--p-purple-500), var(--p-purple-300));
+  --series-4: light-dark(var(--p-amber-500), var(--p-amber-300));
+  --series-5: light-dark(var(--p-green-500), var(--p-green-300));
+  --series-6: light-dark(var(--p-red-500), var(--p-red-300));
+  --scale-1: light-dark(var(--p-blue-50), var(--p-blue-800));
+  --scale-2: light-dark(var(--p-blue-100), var(--p-blue-600));
+  --scale-3: light-dark(var(--p-blue-200), var(--p-blue-400));
+  --scale-4: light-dark(var(--p-blue-400), var(--p-blue-300));
+  --scale-5: light-dark(var(--p-blue-600), var(--p-blue-100));
+}
+
+/* 深色显式覆盖；缺省跟随系统 */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+/* 3 · 组件：语义层与布局尺寸。旧短名仅设计文档兼容使用，业务源码只用右侧语义名。 */
+:root {
+  --label: var(--text);
+  --muted: var(--secondary);
+  --line: var(--divider);
+  --bg: var(--surface);
+  --blue: var(--accent);
+  --tint: var(--selected);
+  --green: var(--success-fg);
+  --mint: var(--success-bg);
+  --amber: var(--warning-fg);
+  --butter: var(--warning-bg);
+  --danger: var(--error-fg);
+  --planned: var(--booked-fg);
+  --bg-grouped: var(--page);
+  --danger-bg: var(--error-bg);
+  --planned-bg: var(--booked-bg);
+  --button-fill: var(--brand);
+  --button-text: var(--inverse);
+  --button-hover: var(--hover);
+  --button-down: var(--pressed);
+  --input-focus: var(--focus);
+  --input-error: var(--error-fg);
+  --pill-unread: var(--notification);
+  --dialog-mask: var(--mask);
+  --toast-surface: var(--banner);
+  --toast-ok: var(--p-green-500);
+  --toast-error: var(--p-red-500);
+  --toast-info: var(--p-blue-500);
+  --card-surface: var(--surface);
+  --flow-in: var(--income-fg);
+  --flow-out: var(--expense-fg);
+  --bill-open: var(--due-fg);
+  --bill-paid: var(--paid-fg);
+  --matrix-rent: var(--occupied-solid);
+  --matrix-free: var(--vacant-solid);
+  --chart-in: var(--income-solid);
+  --chart-out: var(--expense-solid);
+}
+:root {
+  --shadow: 0 1px 4px var(--drop);
+  --selection-shadow: 0 1px 4px var(--drop);
+}
+:root {
+  --panel-x: 16px;
+  --panel-gap: 16px;
+  --panel-field: 12px;
+  --bar-y: 10px;
+  --bar-bottom: max(12px, env(safe-area-inset-bottom));
+  --bar-top: max(10px, env(safe-area-inset-top));
+}
+@media (max-width: 374px) {
+  :root {
+    --panel-x: 12px;
+  }
+}
+:root {
+  --card-gap: var(--md);
+  --group-gap: var(--lg);
+  --action-gap: var(--sm);
+  --hover-opacity: 0.76;
+  --press-scale: 0.978;
+  --press-opacity: 0.62;
+  --card-shadow: 0 1px 4px var(--drop);
+  --card-edge: inset 0 0 0 1px var(--divider);
+  --action-pad: 10px 2px;
+  --matrix-pad: 12px;
+}
+@media (max-width: 500px) {
+  :root {
+    --matrix-pad: 10px 8px;
+  }
+}
+:root {
+  --ink: var(--text);
+  --paper: var(--surface);
+  --action: var(--button-fill);
+}
+[data-tone='occupied'] {
+  --tone: var(--occupied-bg);
+  --solid: var(--occupied-solid);
+}
+[data-tone='vacant'] {
+  --tone: var(--vacant-bg);
+  --solid: var(--vacant-solid);
+}
+[data-tone='repair'] {
+  --tone: var(--maintenance-bg);
+  --solid: var(--maintenance-solid);
+}
+[data-tone='inactive'] {
+  --tone: var(--neutral-bg);
+  --solid: var(--neutral-solid);
+}
+[data-tone='unknown'] {
+  --tone: var(--neutral-bg);
+  --solid: var(--neutral-solid);
+}
+
+@theme inline {
+  --color-on-apartment: var(--on-apartment);
+  --color-on-dashboard: var(--on-dashboard);
+  --color-feedback-edge: var(--feedback-edge);
+  --color-toast-ok: var(--toast-ok);
+  --color-toast-info: var(--toast-info);
+  --color-toast-error: var(--toast-error);
+  --shadow-feedback: var(--feedback-shadow);
+  --shadow-modal: var(--modal-shadow);
+  --shadow-toggle: var(--toggle-shadow);
+  --color-logo-door: #95dfff;
+
+  /* 小栖插画采用固定材质色，操作区跟随主题。 */
+  --color-bot-screen: #16334a;
+  --shadow-bot-screen: 0 0 0 2px #98b5d344;
+  --shadow-assistant-link: inset 0 0 0 1px #699cee42;
+  --shadow-assistant-panel: 0 5px 24px #25415e0b;
+  --color-machine-shell: #ede9dc;
+  --shadow-machine-shell:
+    inset 2px 3px 4px var(--p-white), inset -3px -5px 6px #958e7c80,
+    0 7px 0 #b4afa2, 0 11px 0 #938f83, 0 27px 30px #50463629;
+  --color-machine-foot: #c4beaf;
+  --shadow-machine-foot: 0 10px 12px #50463635;
+  --color-machine-shade: #61574545;
+  --blur-machine-shade: 14px;
+  --color-machine-glass: #142e36;
+  --shadow-machine-glass:
+    0 0 0 5px #374044, 0 -3px 0 8px #aaa698, 0 3px 3px 8px #fffcf4,
+    inset 0 0 28px #020f18;
+  --drop-shadow-machine-face: 0 0 10px #79ffdc65;
+  --color-machine-face: #a1ffe3;
+  --shadow-machine-eye: inset 0 1px 3px var(--p-white);
+  --color-machine-cheek: #ffb48c66;
+  --blur-machine-cheek: 6px;
+  --color-machine-led: #82f4b1;
+  --shadow-machine-led: 0 0 9px #46f9a8;
+  --color-machine-vent: #756f64;
+  --perspective-machine: 1100px;
+  --tracking-machine-label: 1px;
+  --color-machine-label: #847f71;
+  --animate-blink: assistantBlink 5s infinite;
+
+  --tracking-metric: -0.6px;
+  --tracking-section: -0.3px;
+  --tracking-brand: -0.8px;
+  --blur-nav: 22px;
+  --shadow-option: inset 0 0 0 1.5px var(--accent);
+  --shadow-chosen: inset 0 0 0 2px var(--accent);
+  --shadow-rail: 1px 0 var(--divider);
+  --shadow-floor: 4px 0 var(--surface), 5px 0 var(--divider);
+  --shadow-date: 0 8px 32px var(--drop);
+  --shadow-choice: 0 10px 38px var(--drop), 0 2px 6px var(--drop);
+  --shadow-trigger: 0 0 0 3px var(--selected);
+  --shadow-badge: 0 0 0 2px var(--surface);
+  --shadow-hover-cell: inset 0 0 0 2px currentColor;
+  /* 与原型的折行和布局切换点保持一致，所有断点统一使用 px。 */
+  --breakpoint-mini: 351px;
+  --breakpoint-compact: 361px;
+  --breakpoint-compact-wide: 366px;
+  --breakpoint-narrow: 371px;
+  --breakpoint-phone: 375px;
+  --breakpoint-phone-wide: 376px;
+  --breakpoint-toolbar: 381px;
+  --breakpoint-handset: 391px;
+  --breakpoint-handset-wide: 411px;
+  --breakpoint-portrait: 451px;
+  --breakpoint-viewbar: 461px;
+  --breakpoint-small: 501px;
+  --breakpoint-panel: 601px;
+  --breakpoint-sheet: 621px;
+  --breakpoint-drawer: 701px;
+  --breakpoint-tablet: 760px;
+  --breakpoint-desktop: 941px;
+  --breakpoint-wide: 1081px;
+  --text-badge: 10px;
+  --text-fine: 11px;
+  --text-label: 14px;
+  --text-subtitle: 17px;
+  --text-amount: 19px;
+  --text-metric: 20px;
+  --text-heading: 21px;
+  --text-total: 22px;
+  --text-stat: 23px;
+  --text-display: 24px;
+  --text-balance: 26px;
+  --text-headline: 30px;
+  --text-hero: 36px;
+  --radius-step: 3px;
+  --radius-meter: 5px;
+  --radius-pill: 7px;
+  --radius-button: 10px;
+  --radius-group: var(--group-radius);
+  --radius-popup: 18px;
+  --radius-dialog: 20px;
+
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-text: var(--text);
+  --color-secondary: var(--secondary);
+  --color-divider: var(--divider);
+  --color-accent: var(--accent);
+  --color-selected: var(--selected);
+  --color-brand: var(--brand);
+  --color-inverse: var(--inverse);
+  --color-error-fg: var(--error-fg);
+  --color-error-bg: var(--error-bg);
+  --color-vacant-fg: var(--vacant-fg);
+  --color-vacant-bg: var(--vacant-bg);
+  --color-matrix-rent: var(--matrix-rent);
+  --color-matrix-free: var(--matrix-free);
+  --color-track: var(--track);
+  --color-placeholder: var(--placeholder);
+  --color-disabled: var(--disabled);
+  --color-focus: var(--focus);
+  --color-hover: var(--hover);
+  --color-pressed: var(--pressed);
+  --color-mask: var(--mask);
+  --color-drop: var(--drop);
+  --color-apt: var(--apt);
+  --color-lease: var(--lease);
+  --color-unit: var(--unit);
+  --color-fin: var(--fin);
+  --color-prospect: var(--prospect);
+  --color-team: var(--team);
+  --color-agent: var(--agent);
+  --color-assistant: var(--assistant);
+  --color-dashboard: var(--dashboard);
+  --color-notification: var(--notification);
+  --color-banner: var(--banner);
+  --color-success-fg: var(--success-fg);
+  --color-success-bg: var(--success-bg);
+  --color-success-border: var(--success-border);
+  --color-success-solid: var(--success-solid);
+  --color-success-on: var(--success-on);
+  --color-warning-fg: var(--warning-fg);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-border: var(--warning-border);
+  --color-warning-solid: var(--warning-solid);
+  --color-warning-on: var(--warning-on);
+  --color-error-border: var(--error-border);
+  --color-error-solid: var(--error-solid);
+  --color-error-on: var(--error-on);
+  --color-info-fg: var(--info-fg);
+  --color-info-bg: var(--info-bg);
+  --color-info-border: var(--info-border);
+  --color-info-solid: var(--info-solid);
+  --color-info-on: var(--info-on);
+  --color-neutral-fg: var(--neutral-fg);
+  --color-neutral-bg: var(--neutral-bg);
+  --color-neutral-border: var(--neutral-border);
+  --color-neutral-solid: var(--neutral-solid);
+  --color-neutral-on: var(--neutral-on);
+  --color-booked-fg: var(--booked-fg);
+  --color-booked-bg: var(--booked-bg);
+  --color-booked-border: var(--booked-border);
+  --color-booked-solid: var(--booked-solid);
+  --color-booked-on: var(--booked-on);
+  --color-refund-fg: var(--refund-fg);
+  --color-refund-bg: var(--refund-bg);
+  --color-refund-border: var(--refund-border);
+  --color-refund-solid: var(--refund-solid);
+  --color-refund-on: var(--refund-on);
+  --color-deposit-fg: var(--deposit-fg);
+  --color-deposit-bg: var(--deposit-bg);
+  --color-deposit-border: var(--deposit-border);
+  --color-deposit-solid: var(--deposit-solid);
+  --color-deposit-on: var(--deposit-on);
+  --color-overdue-fg: var(--overdue-fg);
+  --color-overdue-bg: var(--overdue-bg);
+  --color-overdue-border: var(--overdue-border);
+  --color-overdue-solid: var(--overdue-solid);
+  --color-overdue-on: var(--overdue-on);
+  --color-occupied-fg: var(--occupied-fg);
+  --color-occupied-bg: var(--occupied-bg);
+  --color-occupied-border: var(--occupied-border);
+  --color-occupied-solid: var(--occupied-solid);
+  --color-occupied-on: var(--occupied-on);
+  --color-vacant-border: var(--vacant-border);
+  --color-vacant-solid: var(--vacant-solid);
+  --color-vacant-on: var(--vacant-on);
+  --color-reserved-fg: var(--reserved-fg);
+  --color-reserved-bg: var(--reserved-bg);
+  --color-reserved-border: var(--reserved-border);
+  --color-reserved-solid: var(--reserved-solid);
+  --color-reserved-on: var(--reserved-on);
+  --color-arrival-fg: var(--arrival-fg);
+  --color-arrival-bg: var(--arrival-bg);
+  --color-arrival-border: var(--arrival-border);
+  --color-arrival-solid: var(--arrival-solid);
+  --color-arrival-on: var(--arrival-on);
+  --color-maintenance-fg: var(--maintenance-fg);
+  --color-maintenance-bg: var(--maintenance-bg);
+  --color-maintenance-border: var(--maintenance-border);
+  --color-maintenance-solid: var(--maintenance-solid);
+  --color-maintenance-on: var(--maintenance-on);
+  --color-inactive-fg: var(--inactive-fg);
+  --color-inactive-bg: var(--inactive-bg);
+  --color-inactive-border: var(--inactive-border);
+  --color-inactive-solid: var(--inactive-solid);
+  --color-inactive-on: var(--inactive-on);
+  --color-income-fg: var(--income-fg);
+  --color-income-bg: var(--income-bg);
+  --color-income-border: var(--income-border);
+  --color-income-solid: var(--income-solid);
+  --color-income-on: var(--income-on);
+  --color-expense-fg: var(--expense-fg);
+  --color-expense-bg: var(--expense-bg);
+  --color-expense-border: var(--expense-border);
+  --color-expense-solid: var(--expense-solid);
+  --color-expense-on: var(--expense-on);
+  --color-due-fg: var(--due-fg);
+  --color-due-bg: var(--due-bg);
+  --color-due-border: var(--due-border);
+  --color-due-solid: var(--due-solid);
+  --color-due-on: var(--due-on);
+  --color-paid-fg: var(--paid-fg);
+  --color-paid-bg: var(--paid-bg);
+  --color-paid-border: var(--paid-border);
+  --color-paid-solid: var(--paid-solid);
+  --color-paid-on: var(--paid-on);
+  --color-void-fg: var(--void-fg);
+  --color-void-bg: var(--void-bg);
+  --color-void-border: var(--void-border);
+  --color-void-solid: var(--void-solid);
+  --color-void-on: var(--void-on);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
+  --color-series-5: var(--series-5);
+  --color-series-6: var(--series-6);
+  --color-scale-1: var(--scale-1);
+  --color-scale-2: var(--scale-2);
+  --color-scale-3: var(--scale-3);
+  --color-scale-4: var(--scale-4);
+  --color-scale-5: var(--scale-5);
+  --spacing-xs: var(--xs);
+  --spacing-sm: var(--sm);
+  --spacing-md: var(--md);
+  --spacing-lg: var(--lg);
+  --spacing-xl: var(--xl);
+  --spacing-gutter: var(--gutter);
+  --spacing-card-pad: var(--card-pad);
+  --spacing-viewbar: var(--viewbar-height);
+  --spacing-hit: var(--hit);
+  --spacing-submit: var(--submit);
+  --spacing-card-gap: var(--card-gap);
+  --spacing-group-gap: var(--group-gap);
+  --spacing-action-gap: var(--action-gap);
+  --text-page-title: var(--page-title);
+  --text-section-title: var(--section-title);
+  --text-row-title: var(--row-title);
+  --text-body-size: var(--body-size);
+  --text-control-size: var(--control-size);
+  --text-caption: var(--caption);
+  --text-micro: var(--micro);
+  --radius-card: var(--card-radius);
+  --radius-control: var(--control-radius);
+  --radius-sheet: var(--sheet-radius);
+  --radius-tag: var(--tag-radius);
+  --shadow-card: var(--card-shadow);
+  /* 吸顶背景横向覆盖卡片投影，不改变标题宽度或滚动范围。 */
+  --shadow-sticky-edge:
+    var(--sm) 0 0 var(--sticky-bg), calc(-1 * var(--sm)) 0 0 var(--sticky-bg);
+  --shadow-selection: var(--selection-shadow);
+}

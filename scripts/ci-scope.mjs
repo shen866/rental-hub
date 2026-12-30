@@ -12,13 +12,13 @@ export function plan(event, files = []) {
     (pr &&
       (!files.length ||
         files.some(
-          (file) => !/^(apps\/(api|web)\/|docs\/|.*\.md$)/.test(file),
+          (file) => !/^(apps\/(api|client)\/|docs\/|.*\.md$)/.test(file),
         ) ||
         changed(
-          /Dockerfile|\/package.json$|^apps\/api\/(src\/(database|common|shared|config|modules\/(auth|identity|setup))\/|scripts\/|test\/.*setup|.*jest)|^apps\/web\/src\/auth\//,
+          /Dockerfile|\/package.json$|^apps\/api\/(src\/(database|common|shared|config|modules\/(auth|identity|setup))\/|scripts\/|test\/.*setup|.*jest)|^apps\/client\/src\/auth\//,
         )));
   const core = main || full;
-  const web = core || changed(/^apps\/web\//);
+  const web = core || changed(/^apps\/client\//);
   const api = core || changed(/^apps\/api\//);
   const special =
     full ||
@@ -42,7 +42,11 @@ export function plan(event, files = []) {
 export function suiteFor(path) {
   if (/\/(.*-browser\.e2e|import-model\.integration)-spec\.ts$/.test(path))
     return 'browser';
-  if (/\/(load|scale|three-month-operation)\.e2e-spec\.ts$/.test(path))
+  if (
+    /\/(load|scale|three-month-operation|annual-operation|mixed-operation)\.e2e-spec\.ts$/.test(
+      path,
+    )
+  )
     return 'special';
   if (path.endsWith('.integration-spec.ts')) return 'integration';
   if (path.endsWith('.e2e-spec.ts')) return 'core';

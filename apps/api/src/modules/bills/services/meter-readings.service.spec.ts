@@ -202,6 +202,31 @@ describe('MeterReadingsService', () => {
       expect(meterReadingsRepo.save).not.toHaveBeenCalled();
     });
 
+    it('上海月初凌晨退租覆盖当月，零点交接的原合同仅覆盖上月', async () => {
+      roomsRepo.findOne.mockResolvedValue(room);
+      const lease = {
+        id: 'l1',
+        roomId: 'r1',
+        startDate: new Date('2025-01-01T00:00:00Z'),
+        endDate: new Date('2025-12-31T00:00:00Z'),
+        occupiesRoom: false,
+      };
+      leaseQueryService.findById.mockResolvedValueOnce({
+        ...lease,
+        terminatedAt: new Date('2025-02-01T00:00:00+08:00'),
+      });
+      await expect(service.record(input)).rejects.toThrow(
+        '读数月份不在目标租约合同区间内',
+      );
+      expect(meterReadingsRepo.save).not.toHaveBeenCalled();
+      leaseQueryService.findById.mockResolvedValueOnce({
+        ...lease,
+        terminatedAt: new Date('2025-02-01T00:15:00+08:00'),
+      });
+      await service.record(input);
+      expect(meterReadingsRepo.save).toHaveBeenCalledTimes(2);
+    });
+
     it('目标租约不属于房间或不覆盖读数月份时拒绝录入', async () => {
       roomsRepo.findOne.mockResolvedValue(room);
       leaseQueryService.findById.mockResolvedValueOnce({
@@ -601,7 +626,11 @@ describe('MeterReadingsService', () => {
       expect(call.where.month).toEqual(
         Between(new Date('2025-01-01'), new Date('2025-02-01')),
       );
-      expect(call.order).toEqual({ month: 'DESC', createdAt: 'DESC' });
+      expect(call.order).toEqual({
+        month: 'DESC',
+        createdAt: 'DESC',
+        id: 'DESC',
+      });
       expect(result.items).toHaveLength(1);
       expect(result.items[0]).toEqual(
         expect.objectContaining({

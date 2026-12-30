@@ -114,6 +114,17 @@ it('收款事件消费失败五次后并发重放，审计可追踪且不重复�
       status: OutboxStatus.FAILED,
       lastError: expect.stringContaining('Error'),
     });
+    const failures = errors.mock.calls.filter(([line]) =>
+      String(line).includes(event.id),
+    );
+    expect(failures).toHaveLength(OutboxDispatcher.MAX_ATTEMPTS);
+    expect(failures.at(-1)?.[0]).toContain(
+      'attempt=' + OutboxDispatcher.MAX_ATTEMPTS,
+    );
+    expect(failures.at(-1)?.[0]).toContain(event.eventType);
+    expect(
+      (await db.findOneByOrFail(OutboxEvent, { id: event.id })).lastError,
+    ).not.toContain('secret-789');
     consume.mockResolvedValue(undefined);
     const replay = () =>
       request(app.getHttpServer())

@@ -168,13 +168,13 @@ export class AuthController {
 
   @Patch('profile')
   @ApiBearerAuth()
-  @ApiOperation({ summary: '修改自己的姓名' })
+  @ApiOperation({ summary: '修改自己的姓名和联系电话' })
   @ApiOkResponse({ type: SuccessResponseDto })
   async updateProfile(
     @CurrentUser() user: User,
     @Body() dto: UpdateProfileDto,
   ) {
-    await this.authService.updateProfile(user.id, dto.username);
+    await this.authService.updateProfile(user.id, dto.username, dto.phone);
     return { success: true };
   }
 

@@ -86,6 +86,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
         id: 'c1',
         masterLeaseId: 'ml1',
         status: CheckoutStatus.SETTLED,
+        createdAt: utc('2026-01-01'),
       })
       .mockResolvedValueOnce({ id: 'c1', masterLeaseId: 'ml1' });
     harness.repos.settlement.findOne.mockResolvedValue(null);
@@ -102,7 +103,6 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
       { id: 'ml1', status: MasterLeaseStatus.TERMINATED },
       {
         status: MasterLeaseStatus.ACTIVE,
-        isTerminating: false,
         terminatedAt: null,
       },
     );

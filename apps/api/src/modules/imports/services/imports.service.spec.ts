@@ -79,7 +79,7 @@ const setup = (initial: ImportBatch = batch()) => {
     update: jest.fn((id: string, patch: Partial<ImportBatch>) => {
       const found = batches.get(id);
       if (!found) throw new Error('批次不存在');
-      Object.assign(found, patch);
+      Object.assign(found, patch, { updatedAt: new Date() });
     }),
     delete: jest.fn((id: string) => {
       batches.delete(id);
@@ -94,6 +94,11 @@ const setup = (initial: ImportBatch = batch()) => {
         return found && (!kind || found.kind === kind) ? found : null;
       },
     ),
+    findOneOrFail: jest.fn(({ where }: { where: { id: string } }) => {
+      const found = batches.get(where.id);
+      if (!found) return Promise.reject(new Error('批次不存在'));
+      return Promise.resolve(found);
+    }),
     findOneByOrFail: jest.fn(
       ({ id, kind }: { id: string; kind?: ImportBatchKind }) => {
         const found = batches.get(id);

@@ -29,7 +29,9 @@ export class LeaseBillingCursorService {
       .update()
       .set({ nextBillingDate: billingDate })
       .where('id = :leaseId')
-      .andWhere('"nextBillingDate" IS NULL OR "nextBillingDate" > :billingDate')
+      .andWhere(
+        '("nextBillingDate" IS NULL OR "nextBillingDate" > :billingDate)',
+      )
       .setParameters({ leaseId, billingDate })
       .execute();
   }

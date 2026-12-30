@@ -1,3 +1,8 @@
+import {
+  lockLeaseRow,
+  isImportedLeaseManaged,
+  LeaseLifecycleService,
+} from '../../leases';
 import { BillCategory } from '../entities/receivable.types';
 import {
   collectibleAmount,
@@ -38,10 +43,9 @@ import {
   DepositStatus,
   DepositType,
 } from '../../deposit-accounts/entities/deposit.entity';
-import { Lease } from '../../leases/entities/lease.entity';
+
 import { DepositService } from '../../deposit-accounts';
-import { isImportedLeaseManaged, LeaseLifecycleService } from '../../leases';
-import { User } from '../../identity/entities/user.entity';
+import { hidePasswordHash } from '../../identity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
 import { BillStatement } from '../entities/bill-statement.entity';
@@ -137,13 +141,17 @@ export class PaymentsService {
 
   /** 收款记录列表（按收款时间倒序，可按公寓、方式与收款时间范围筛选；含账单/租约/房间/租客与操作人；操作人敏感字段不下发） */
   async list({
+    paymentId,
+    requestId,
     apartmentId,
     method,
     paidFrom,
     paidTo,
     page,
     pageSize,
-  }: ListPaymentsQueryDto): Promise<PaginatedResult<Payment>> {
+  }: ListPaymentsQueryDto): Promise<
+    PaginatedResult<Payment & { refunds: PaymentRefund[] }>
+  > {
     const { skip, take } = resolvePagination(page, pageSize);
     const where = this.paymentFilters({
       apartmentId,
@@ -154,7 +162,13 @@ export class PaymentsService {
     // 分摊是一对多，先按流水主键分页，避免全量展开分摊再排序去重。
     const filtered = this.payments()
       .createQueryBuilder('payment')
-      .setFindOptions({ where });
+      .setFindOptions({
+        where: {
+          ...where,
+          ...(requestId ? { requestId } : {}),
+          ...(paymentId ? { id: paymentId } : {}),
+        },
+      });
     const [total, rows] = await Promise.all([
       filtered.clone().getCount(),
       filtered
@@ -179,11 +193,24 @@ export class PaymentsService {
     for (const payment of items) {
       payment.bill = payment.primaryBills?.[0] ?? null;
       delete payment.primaryBills;
-      if (payment.recordedBy) {
-        delete (payment.recordedBy as Partial<User>).passwordHash;
-      }
+      hidePasswordHash(payment.recordedBy);
     }
-    return { items, total };
+    const refunds = await this.dataSource.getRepository(PaymentRefund).find({
+      where: { paymentId: In(items.map((p) => p.id)) },
+      order: { refundedAt: 'DESC', id: 'DESC' },
+    });
+    const byPayment = new Map<string, PaymentRefund[]>();
+    for (const refund of refunds) {
+      const rows = byPayment.get(refund.paymentId) ?? [];
+      rows.push(refund);
+      byPayment.set(refund.paymentId, rows);
+    }
+    return {
+      items: items.map((p) =>
+        Object.assign(p, { refunds: byPayment.get(p.id) ?? [] }),
+      ),
+      total,
+    };
   }
 
   /** 按核销明细回写账单已收与状态，并联动关联押金；未分配收款不计入账单。 */
@@ -309,6 +336,19 @@ export class PaymentsService {
         manager,
         bill.leaseId,
       );
+  }
+
+  /** 复用收款可见性检查，不展开用户资料。 */
+  async listRefunds(paymentId: string) {
+    const visible = await this.payments().existsBy({
+      ...this.paymentFilters({}),
+      id: paymentId,
+    });
+    if (!visible) throw new NotFoundException('收款流水不存在');
+    return this.dataSource.getRepository(PaymentRefund).find({
+      where: { paymentId },
+      order: { refundedAt: 'DESC', id: 'DESC' },
+    });
   }
 
   /** 追缴按整单核对剩余核销损失，到账款分配到该单的费用。 */
@@ -451,10 +491,7 @@ export class PaymentsService {
           throw new BadRequestException('仅未冲正的正向收款可以退款');
         const amount = roundMoney(request.amount);
         const [allocations, refunds] = await Promise.all([
-          this.allocations(manager).find({
-            where: { paymentId },
-            order: { createdAt: 'ASC', id: 'ASC' },
-          }),
+          this.refundAllocations(payment, manager),
           this.refunds(manager).find({ where: { paymentId } }),
         ]);
         const refunded = addMoney(...refunds.map((refund) => refund.amount));
@@ -641,43 +678,54 @@ export class PaymentsService {
         throw new BadRequestException(
           `退付金额不能超过可退付金额 ¥${available.toFixed(2)}`,
         );
-      const payment = await this.payments(manager).save(
-        this.payments(manager).create({
-          leaseId: bill.leaseId,
-          recordedById: userId,
-          amount: -amount,
-          requestId: request.requestId,
-          refundId: refund?.id ?? null,
-          discountAmount: 0,
-          unallocatedAmount: 0,
-          method: request.method,
-          paidAt: new Date(),
-          note: bill.adjustmentType
-            ? '差额调整退付（实际退付登记）'
-            : '结算退付（实际退付登记）',
-        }),
-      );
-      await this.linkPrimaryBill(manager, payment, billId);
-      await this.allocations(manager).save(
-        this.allocations(manager).create({
-          paymentId: payment.id,
-          billId,
-          amount: -amount,
-          discountAmount: 0,
-        }),
-      );
-      await this.refreshBillTotals(billId, manager);
-      await this.outbox.record(
-        {
-          eventType: DomainEventType.PaymentRecorded,
-          aggregateType: AggregateType.Payment,
-          aggregateId: payment.id,
-          payload: { paymentId: payment.id, billId },
-        },
+      return this.postRefund(
         manager,
+        userId,
+        request,
+        [{ bill, amount }],
+        refund?.id,
       );
-      return payment;
     }
+  }
+
+  /** 调用方已锁租约。一次退房只记一笔现金退付，逐项核销剩余的负向费用。 */
+  async refundSettlement(
+    manager: EntityManager,
+    leaseId: string,
+    billIds: string[],
+    userId: string,
+    amount: number,
+    method: PaymentMethod,
+  ) {
+    const bills = await this.bills(manager).find({
+      where: { id: In(billIds), leaseId, source: BillSource.SETTLEMENT },
+      lock: { mode: 'pessimistic_write' },
+      order: { id: 'ASC' },
+    });
+    const parts = bills.flatMap((bill) => {
+      if (
+        bill.totalAmount === null ||
+        bill.totalAmount >= 0 ||
+        bill.status === BillStatus.VOID ||
+        bill.status === BillStatus.WRITTEN_OFF
+      )
+        return [];
+      const remaining = subMoney(bill.paidAmount, bill.totalAmount);
+      return remaining > 0 ? [{ bill, amount: remaining }] : [];
+    });
+    if (
+      !parts.length ||
+      addMoney(...parts.map((part) => part.amount)) !== amount
+    )
+      throw new BadRequestException('退付明细已变化，请重新试算');
+    const request = { requestId: randomUUID(), amount, method };
+    await this.claimRequest(
+      request.requestId,
+      request,
+      { billId: parts[0].bill.id, refund: true },
+      manager,
+    );
+    return this.postRefund(manager, userId, request, parts);
   }
 
   /** 租约级收款：一笔实收对应多条核销；请求键或第三方交易号重放原处理结果。 */
@@ -857,6 +905,34 @@ export class PaymentsService {
     return (manager ?? this.dataSource).getRepository(Payment);
   }
 
+  /** 同一事务的 createdAt 相同。旧分摊先于新分摊，时间相同时参考原首项和勾选顺序。 */
+  private refundAllocations(payment: Payment, manager: EntityManager) {
+    return this.allocations(manager)
+      .createQueryBuilder('a')
+      .leftJoin(
+        'bill_statement_items',
+        'item',
+        'a."allocationOrder" IS NULL AND item."billId" = a."billId"',
+      )
+      .leftJoin(
+        'cash_request_statements',
+        'choice',
+        'choice."statementId" = item."statementId" AND choice."requestId" = :requestId',
+        { requestId: payment.requestId ?? null },
+      )
+      .where('a.paymentId = :paymentId', { paymentId: payment.id })
+      .setParameter('primaryBill', payment.billId ?? null)
+      .orderBy('a."allocationOrder"', 'ASC', 'NULLS FIRST')
+      .addOrderBy('a.createdAt', 'ASC')
+      .addOrderBy(
+        'CASE WHEN a."billId" = :primaryBill THEN 0 ELSE 1 END',
+        'ASC',
+      )
+      .addOrderBy('choice.position', 'ASC', 'NULLS LAST')
+      .addOrderBy('a.id', 'ASC')
+      .getMany();
+  }
+
   private allocations(manager?: EntityManager) {
     return (manager ?? this.dataSource).getRepository(PaymentAllocation);
   }
@@ -866,13 +942,62 @@ export class PaymentsService {
   }
 
   private async lockLease(leaseId: string, manager: EntityManager) {
-    const lease = await manager.getRepository(Lease).findOne({
-      where: { id: leaseId },
-      lock: { mode: 'pessimistic_write' },
-    });
+    const lease = await lockLeaseRow(manager, leaseId);
     if (lease?.managementHandoverId)
       throw new BadRequestException('租约已交割，不能登记收退');
     return lease;
+  }
+
+  /** 现金流水、核销明细、费用余额和事件由同一事务提交。 */
+  private async postRefund(
+    manager: EntityManager,
+    userId: string,
+    request: { requestId: string; method: PaymentMethod },
+    parts: { bill: Bill; amount: number }[],
+    refundId?: string,
+  ) {
+    const { bill } = parts[0];
+    const payment = await this.payments(manager).save(
+      this.payments(manager).create({
+        leaseId: bill.leaseId,
+        recordedById: userId,
+        amount: -addMoney(...parts.map((p) => p.amount)),
+        requestId: request.requestId,
+        refundId: refundId ?? null,
+        discountAmount: 0,
+        unallocatedAmount: 0,
+        method: request.method,
+        paidAt: new Date(),
+        note: bill.adjustmentType
+          ? '差额调整退付（实际退付登记）'
+          : '结算退付（实际退付登记）',
+      }),
+    );
+    await this.linkPrimaryBill(manager, payment, bill.id);
+    for (const {
+      bill: { id: billId },
+      amount,
+    } of parts) {
+      await this.allocations(manager).save(
+        this.allocations(manager).create({
+          paymentId: payment.id,
+          billId,
+          amount: -amount,
+          discountAmount: 0,
+        }),
+      );
+      await this.refreshBillTotals(billId, manager);
+      await this.outbox.record(
+        {
+          eventType: DomainEventType.PaymentRecorded,
+          aggregateType: AggregateType.Payment,
+          aggregateId: payment.id,
+          payload: { paymentId: payment.id, billId },
+        },
+        manager,
+      );
+    }
+    return payment;
   }
 
   /** 首项按经办人实际核销顺序登记，纯预收款无首项。 */
@@ -1060,7 +1185,7 @@ export class PaymentsService {
     return (error as { code?: string } | null)?.code === '23505';
   }
 
-  /** 按收款日期、方式和经营范围筛选收款列表。 */
+  /** 按收款日期、方式和公寓组合筛选收款列表。 */
   private paymentFilters({
     apartmentId,
     method,

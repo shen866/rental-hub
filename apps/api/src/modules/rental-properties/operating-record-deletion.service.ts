@@ -1,3 +1,5 @@
+import { removalImpact, removeApartment } from './apartment-removal';
+import type { ApartmentRemovalDto } from './dto/apartment-removal.dto';
 import {
   ConflictException,
   Injectable,
@@ -26,6 +28,20 @@ export class OperatingRecordDeletionService {
     private readonly rooms: RoomLifecycleService,
     private readonly audit: AuditService,
   ) {}
+
+  previewApartment(id: string) {
+    return removalImpact(this.db.manager, id);
+  }
+  async purgeApartment(
+    id: string,
+    input: ApartmentRemovalDto,
+    actorId: string,
+  ) {
+    await this.inDeletionTransaction(async (manager) => {
+      await removeApartment(manager, id, input);
+      await this.recordDeletion(manager, 'apartment', id, actorId);
+    });
+  }
 
   /** 永久删除与房态修复、分摊重算及审计必须一起提交。 */
   async remove(
@@ -70,7 +86,7 @@ export class OperatingRecordDeletionService {
   async removeMeterReading(id: string, actorId: string) {
     await this.inDeletionTransaction(async (manager) => {
       const [reading] = await manager.query<{ id: string; blocked: boolean }[]>(
-        `SELECT r.id, (
+        `SELECT r.id, (r."masterLeaseId" IS NOT NULL OR
            EXISTS (SELECT FROM meter_readings next WHERE next."meterId"=r."meterId"
              AND next.id<>r.id AND next.month>=r.month AND next."deletedAt" IS NULL)
            OR EXISTS (SELECT FROM lease_import_handovers h WHERE r.id IN (h."waterReadingId",h."powerReadingId"))
@@ -112,7 +128,7 @@ export class OperatingRecordDeletionService {
 
   private async recordDeletion(
     manager: EntityManager,
-    target: OperatingRecord | 'meterReading',
+    target: OperatingRecord | 'meterReading' | 'apartment',
     id: string,
     actorId: string,
   ) {

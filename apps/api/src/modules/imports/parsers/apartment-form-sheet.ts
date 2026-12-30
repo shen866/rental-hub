@@ -16,6 +16,9 @@ import {
 } from './migration-sheet-style';
 
 const title = '公寓迁入登记表';
+export function isCurrentApartmentForm(sheet?: XLSX.WorkSheet) {
+  return (sheet?.A2 as XLSX.CellObject | undefined)?.v === title;
+}
 const width = 5;
 const columns = new Map(
   APARTMENT_IMPORT_COLUMNS.map((column) => [column.field, column]),
@@ -142,8 +145,7 @@ export function buildApartmentForm(row?: ApartmentImportRow) {
 /** 旧版横表直接解析；新版固定表单校验标签后转换为同一条公寓记录。 */
 export function apartmentTable(sheet: XLSX.WorkSheet) {
   const legacyForm = (sheet.A1 as XLSX.CellObject | undefined)?.v === title;
-  if (!legacyForm && (sheet.A2 as XLSX.CellObject | undefined)?.v !== title)
-    return sheet;
+  if (!legacyForm && !isCurrentApartmentForm(sheet)) return sheet;
   const hasLegacyCode =
     (sheet.A5 as XLSX.CellObject | undefined)?.v === '* 公寓编号';
   const base = hasLegacyCode ? formLayout(true) : layout;

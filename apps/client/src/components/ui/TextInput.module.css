@@ -1,0 +1,15 @@
+/* 默认值保持零优先级，允许搜索框等调用方直接覆盖。 */
+:where(.control) {
+  font-size: var(--control-size);
+  font-weight: var(--tw-font-weight-normal, 400);
+  border: 1px solid var(--divider);
+  border-radius: var(--control-radius);
+  background-color: var(--surface);
+}
+
+:where(.control:not([type='checkbox'])) {
+  width: 100%;
+  padding-inline: var(--md);
+  padding-block: calc(var(--tw-spacing) * 2.5);
+  min-height: var(--hit);
+}

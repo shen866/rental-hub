@@ -13,9 +13,9 @@ import { addMoney } from '../../../common/utils/money.util';
 import { resolvePagination } from '../../../common/utils/paginate';
 import {
   correctedMasterRentPeriods,
-  MasterLease,
-} from '../../master-leases/entities/master-lease.entity';
-import { MasterLeaseLifecycleService } from '../../master-leases';
+  requireMasterLease,
+  MasterLeaseLifecycleService,
+} from '../../master-leases';
 import {
   ExpenseListView,
   ListExpensesQueryDto,
@@ -85,9 +85,12 @@ export class ExpensesService {
       );
     }
     if (filters?.masterLeaseId)
-      query.andWhere('expense.masterLeaseId = :masterLeaseId', {
-        masterLeaseId: filters.masterLeaseId,
-      });
+      query.andWhere(
+        '(expense.masterLeaseId = :masterLeaseId OR expense.utilityContractId = :masterLeaseId)',
+        {
+          masterLeaseId: filters.masterLeaseId,
+        },
+      );
     if (statuses.length > 0)
       query.andWhere('expense.status IN (:...statuses)', { statuses });
 
@@ -251,9 +254,10 @@ export class ExpensesService {
         expense.masterLeaseId &&
         !expense.adjustsExpenseId
       ) {
-        const contract = await manager
-          .getRepository(MasterLease)
-          .findOneByOrFail({ id: expense.masterLeaseId });
+        const contract = await requireMasterLease(
+          manager,
+          expense.masterLeaseId,
+        );
         const period = correctedMasterRentPeriods(contract).find(
           (entry) => entry.expenseId === expense.id,
         );

@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { AuditService } from '../../audit';
 import { DataSource, EntityManager } from 'typeorm';
 import {
   Lease,
@@ -102,7 +103,13 @@ export class LeaseCheckoutPlansService {
     private readonly dataSource: DataSource,
     private readonly leaseLifecycle: LeaseLifecycleService,
     private readonly roomLifecycle: RoomLifecycleService,
+    private readonly audit: AuditService,
   ) {}
+  async cancellations(id: string) {
+    if (!(await this.dataSource.getRepository(Lease).existsBy({ id })))
+      throw new NotFoundException('租约不存在');
+    return this.audit.cancelledCheckouts(id);
+  }
   /** 登记退租意向并标记房间待退房，在行锁内防止重复登记。 */
   async scheduleCheckout(leaseId: string, plan: LeaseCheckoutPlanDto) {
     return this.dataSource.transaction(async (manager) => {
@@ -134,15 +141,29 @@ export class LeaseCheckoutPlansService {
   async cancelCheckout(leaseId: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const lease = await lockEffectiveLease(leaseId, manager);
-      if (lease.checkoutPlan) {
-        await this.leaseLifecycle.setCheckoutPlan(manager, leaseId, null);
-        await this.roomLifecycle.setCheckoutPlanned(
+      if (lease.checkoutPlan)
+        await this.audit.record(
+          {
+            action: 'lease.checkout.cancel',
+            targetId: lease.id,
+            targetType: 'lease',
+            details: { terminateDate: lease.checkoutPlan.terminateDate },
+          },
           manager,
-          lease.roomId,
-          lease.startDate,
-          false,
         );
-      }
+      await this.cancelLocked(manager, lease);
     });
+  }
+  /** 合同变更已持有租约锁，预约和房间标记须在同一事务内撤销。 */
+  async cancelLocked(manager: EntityManager, lease: Lease) {
+    if (lease.checkoutPlan) {
+      await this.leaseLifecycle.setCheckoutPlan(manager, lease.id, null);
+      await this.roomLifecycle.setCheckoutPlanned(
+        manager,
+        lease.roomId,
+        lease.startDate,
+        false,
+      );
+    }
   }
 }
