@@ -1,3 +1,4 @@
+import { unbilledCharge } from '../src/pages/leases/recurringRules.ts';
 import { assistantGuide } from '../src/pages/dashboard/assistantGuide.ts';
 import { businessTime } from '../src/lib/today.ts';
 import { permissionGroups } from '../src/pages/team/permissions.ts';
@@ -447,4 +448,14 @@ test('助手只推荐可查看的页面，未授权或未知问题回到全部�
   );
   assert.equal(assistantGuide('本月收支情况', () => false).path, '/all');
   assert.equal(assistantGuide('天气', () => true).path, '/all');
+});
+
+test('未出账费用删除按起租日定位，短月不漂移，拒绝已出账和预付覆盖', () => {
+  const eligible = (startDate, nextMonth, prepaidThrough = null) =>
+    unbilledCharge('2026-01-31', { startDate, nextMonth, prepaidThrough });
+  assert.equal(eligible('2026-02-27', 0), true);
+  assert.equal(eligible('2026-02-28', 1), true);
+  assert.equal(eligible('2026-03-30', 1), true);
+  assert.equal(eligible('2026-03-31', 3), false);
+  assert.equal(eligible('2026-03-31', 2, '2026-04-30'), false);
 });

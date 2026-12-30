@@ -1,3 +1,4 @@
+import { RecoverStatement } from './RecoverStatement';
 import {
   operationTitles,
   type StatementOperation,
@@ -95,6 +96,8 @@ export function Statement({
     if (collect && can(id, 'payment:collect'))
       add('collect', 'Charge', () => collect());
   }
+  const canRecover = b.recoverableAmount > 0 && can(id, 'payment:collect');
+  if (canRecover) add('recover', 'Charge');
   if (b.recoverableAmount > 0 && can(id, 'bill:write_off'))
     add('restore', 'Reset');
   if (b.paidAmount > 0 && can(id, 'payment:refund')) add('refund', 'Outgo');
@@ -175,6 +178,29 @@ export function Statement({
         </DrawerFooter>
       </Drawer>
     );
+  if (operation === 'recover')
+    return (
+      <Drawer
+        title={operationTitles.recover}
+        onBack={() => set(undefined)}
+        onClose={close}
+      >
+        <h3>
+          {label(id, row.apartmentName)} · {row.roomNo ?? b.ref} ·{' '}
+          {row.tenantName}
+        </h3>
+        {canRecover ? (
+          <RecoverStatement
+            apartmentId={id}
+            statementId={item}
+            remaining={b.recoverableAmount}
+            done={() => set(undefined)}
+          />
+        ) : (
+          <Note>当前账单已不可追缴，请返回核对。</Note>
+        )}
+      </Drawer>
+    );
   if (operation || fee)
     return (
       <Drawer
@@ -231,6 +257,9 @@ export function Statement({
         paid={money(b.paidAmount)}
       />
       <div>
+        {b.recoverableAmount > 0 && (
+          <Info label="可追缴">{money(b.recoverableAmount)}</Info>
+        )}
         <Info label="计费起始日">{start}</Info>
         {b.fees.map((f) => (
           <StatementFee key={f.id} fee={f} onOpen={() => select(f.id)} />

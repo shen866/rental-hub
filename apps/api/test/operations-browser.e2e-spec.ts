@@ -1,8 +1,11 @@
 import request from 'supertest';
-import { businessToday } from '../src/common/utils/date.util';
+import { businessToday, startOfDay } from '../src/common/utils/date.util';
 import { randomUUID } from 'node:crypto';
 import { createApartmentPair } from './apartment-pair.fixture';
-import { createPaidLease } from './paid-lease.fixture';
+import { MasterLease } from '../src/modules/master-leases/entities/master-lease.entity';
+import { LeaseCharge } from '../src/modules/bills/entities/lease-charge.entity';
+import { Bill } from '../src/modules/bills/entities/bill.entity';
+import { createPaidLease, createUnpaidFee } from './paid-lease.fixture';
 import {
   createMember,
   createTestApp,
@@ -297,4 +300,109 @@ browserTest(
     }
   },
   browserTimeoutMs + 30000,
+);
+
+browserTest(
+  '追缴尾款、租约与拿房变更更正撤销、合同外费用调价删除',
+  async () => {
+    const app = await createTestApp();
+    try {
+      const { account, headers } = await createUser(app, 'owner');
+      const viewer = await createMember(app, headers, [
+        'apartment:view',
+        'lease:view',
+        'bill:view',
+        'master_lease:view',
+      ]);
+      enterFixture(app, headers);
+      const { id, req, apartmentId, path } = await createPaidLease(
+        app,
+        headers,
+        { currentApartment: true, startDate: businessToday() },
+      );
+      const db = app.get(DataSource).manager;
+      await db.query("UPDATE apartments SET name='变更验收公寓' WHERE id=$1", [
+        apartmentId,
+      ]);
+      const masterId = (await db.findOneByOrFail(Lease, { id })).masterLeaseId!;
+      const fee = await createUnpaidFee(app, id, '维修尾款', 20);
+      if (!fee.statementId) throw new Error('测试费用未关联账单');
+      const bills = '/api/v1/staff/bills/';
+      await req
+        .post(bills + fee.id + '/write-off')
+        .set(headers)
+        .send({ note: '确认损失' })
+        .expect(201);
+      const today = businessToday();
+      const future = startOfDay(today).add(3, 'month').format('YYYY-MM-DD');
+      for (const [name, startDate] of [
+        ['网络服务', today],
+        ['预约停车', future],
+      ]) {
+        await req
+          .post(path + '/recurring')
+          .set(headers)
+          .send({ name, startDate, monthlyAmount: 30 })
+          .expect(201);
+      }
+      for (const target of ['leases/' + id, 'master-leases/' + masterId]) {
+        await req
+          .post('/api/v1/staff/' + target + '/amendments')
+          .set(headers)
+          .send({ effectiveDate: future, rentAmount: 1200, reason: '双方约定' })
+          .expect(204);
+      }
+      await promisify(execFile)(
+        process.execPath,
+        ['../client/test/amendments-live.mjs'],
+        {
+          timeout: browserTimeoutMs,
+          env: {
+            TEST_APARTMENT: apartmentId,
+            TEST_MASTER: masterId,
+            TEST_STATEMENT: fee.statementId,
+            TEST_ACCOUNT: account,
+            TEST_VIEWER: viewer.account,
+            PATH: process.env.PATH,
+            HOME: process.env.HOME,
+            CHROMIUM_PATH: process.env.CHROMIUM_PATH,
+            TEST_APP_ORIGIN: await app.getUrl(),
+          },
+        },
+      );
+      expect(
+        (
+          await req
+            .get(bills + fee.id)
+            .set(headers)
+            .expect(200)
+        ).body.data,
+      ).toMatchObject({ recoverableAmount: 15, status: 'WRITTEN_OFF' });
+      expect(await db.findBy(LeaseCharge, { leaseId: id })).toMatchObject([
+        { name: '网络服务', monthlyAmount: 40 },
+      ]);
+      expect(
+        await db.findBy(Bill, { leaseId: id, name: '网络服务' }),
+      ).toMatchObject([{ totalAmount: 30 }]);
+      expect(await db.findBy(Payment, { leaseId: id, amount: 5 })).toHaveLength(
+        1,
+      );
+      for (const contract of [
+        await db.findOneByOrFail(Lease, { id }),
+        await db.findOneByOrFail(MasterLease, { id: masterId }),
+      ]) {
+        expect(contract.rentChanges).toMatchObject([
+          {
+            revision: 2,
+            rentAmount: 1250,
+            reason: '复核租金',
+            cancelledAt: expect.anything(),
+          },
+        ]);
+      }
+    } finally {
+      await app.close();
+    }
+  },
+  browserTimeoutMs + 20000,
 );

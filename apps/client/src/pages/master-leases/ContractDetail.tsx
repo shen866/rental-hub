@@ -1,5 +1,5 @@
 import { masterLeasesControllerRemove } from '@rental-hub/api-client';
-import { DeleteRecord } from '../../components/business';
+import { DeleteRecord, PendingRentChange } from '../../components/business';
 import { ApartmentExit } from './ApartmentExit';
 import { UtilityMeter } from '../expenses/UtilityMeter';
 import {
@@ -7,7 +7,7 @@ import {
   masterLeasesControllerGetDeposit,
 } from '@rental-hub/api-client';
 import { useState, type ReactNode } from 'react';
-import { businessDay } from '../../lib/today';
+import { businessDay, today } from '../../lib/today';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useApartmentLabel } from '../../auth/useApartmentLabel';
@@ -28,6 +28,8 @@ import { ConfirmTakeover } from './ConfirmTakeover';
 import { termTitles, ContractTerms, type TermsTask } from './ContractTerms';
 
 type TaskId =
+  | `correct-${string}`
+  | `cancel-${string}`
   | 'amend'
   | 'edit'
   | 'renew'
@@ -83,7 +85,37 @@ export function ContractDetail({
         <ContractTerms id={id} m={m} task={task} done={close} />
       ),
     });
+  const pending = (m.rentChanges ?? []).filter(
+    (c) =>
+      !c.cancelledAt &&
+      c.effectiveDate > today() &&
+      (!m.nextBillingDate || c.effectiveDate >= m.nextBillingDate.slice(0, 10)),
+  );
   if (manage && operating) {
+    for (const change of pending) {
+      for (const cancel of [false, true]) {
+        if (!cancel && change.rentCycle && change.rentCycle !== 'MONTHLY')
+          continue;
+        tasks.push({
+          id: cancel ? `cancel-${change.id}` : `correct-${change.id}`,
+          label:
+            (cancel ? '撤销变更' : '更正变更') +
+            (pending.length > 1 ? ' · ' + change.effectiveDate : ''),
+          icon: cancel ? 'Cancel' : 'EditS',
+          render: (close) => (
+            <PendingRentChange
+              kind="landlord"
+              change={change}
+              apartmentId={id}
+              contractId={item}
+              cycle={m.rentCycle}
+              cancel={cancel}
+              done={close}
+            />
+          ),
+        });
+      }
+    }
     terms('amend', 'Terms');
     terms('renew', 'Loop');
   }
@@ -226,6 +258,11 @@ export function ContractDetail({
           {{ MONTHLY: '月付', QUARTERLY: '季付', YEARLY: '年付' }[m.rentCycle]}{' '}
           {money(m.rentAmount)}
         </Info>
+        {pending.map((change) => (
+          <Info key={change.id} label="待生效变更">
+            {change.effectiveDate} · {change.reason}
+          </Info>
+        ))}
         <Info label="付款日">
           {m.paymentDay} 日 · 下次出账 {m.nextBillingDate?.slice(0, 10) ?? '—'}
         </Info>
