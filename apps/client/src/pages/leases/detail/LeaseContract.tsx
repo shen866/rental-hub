@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useScope } from '../../../auth/useScope';
 import {
+  PendingRentChange,
   OperatingAction,
   Reason,
   OperationError,
@@ -20,7 +21,15 @@ import { UploadContract } from './UploadContract';
 import { useLeaseWrite } from './useLeaseWrite';
 
 import { LeaseTerms } from './LeaseTerms';
-type TaskId = 'void' | 'upload' | 'landlord' | 'edit' | 'term' | 'deposit';
+type TaskId =
+  | `correct-${string}`
+  | `cancel-${string}`
+  | 'void'
+  | 'upload'
+  | 'landlord'
+  | 'edit'
+  | 'term'
+  | 'deposit';
 type Task = Pick<Action, 'icon' | 'label'> & {
   id: TaskId;
   render: (close: () => void) => ReactNode;
@@ -112,6 +121,31 @@ export function LeaseContract({
   const landlordFiles = lease.contracts.filter((c) => c.side === 'LANDLORD');
   const seeLandlord = can(apartmentId, 'master_lease:view');
   const tasks: Task[] = [];
+  if (manage && pending) {
+    const legacy =
+      pending.endDate !== undefined ||
+      pending.depositAmount !== undefined ||
+      pending.rentCycle !== undefined;
+    for (const cancel of [false, true]) {
+      if (legacy && !cancel) continue;
+      tasks.push({
+        id: cancel ? `cancel-${pending.id}` : `correct-${pending.id}`,
+        label: cancel ? '撤销变更' : '更正变更',
+        icon: cancel ? 'Cancel' : 'EditS',
+        render: (close) => (
+          <PendingRentChange
+            kind="tenant"
+            change={pending}
+            apartmentId={apartmentId}
+            contractId={id}
+            cycle={lease.rentCycle}
+            cancel={cancel}
+            done={close}
+          />
+        ),
+      });
+    }
+  }
   if (manage) {
     const addTermTask = (id: 'edit' | 'term' | 'deposit', label: string) =>
       tasks.push({

@@ -1,8 +1,9 @@
 import {
+  bindAccount,
   useSetupControllerGetStatus,
   setupControllerInitialize,
 } from '@rental-hub/api-client';
-import { type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Notice } from '../components/business';
 import { Card, TextInput, LoadingState } from '../components/ui';
 import { Submit } from '../pages/access/Submit';
@@ -10,7 +11,17 @@ import { read } from '../lib/read';
 
 /** 首次部署先创建管理员，已初始化实例沿用登录流程。 */
 export default function Setup({ children }: { children: ReactNode }) {
-  const status = useSetupControllerGetStatus();
+  // 启动时先检查部署状态，普通业务写入的缓存刷新无需重复检查。
+  const status = useSetupControllerGetStatus({
+    query: { staleTime: 'static' },
+  });
+  const required = status.data?.data.setupRequired;
+  useEffect(() => {
+    if (!required || !localStorage.getItem('token')) return;
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    bindAccount(null);
+  }, [required]);
   if (status.error)
     return (
       <Notice
@@ -27,6 +38,7 @@ export default function Setup({ children }: { children: ReactNode }) {
         <h1>初始化系统</h1>
         <Submit
           label="创建管理员"
+          done={() => void status.refetch()}
           save={(f) =>
             setupControllerInitialize({
               username: read(f, 'username'),

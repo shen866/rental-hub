@@ -13,6 +13,7 @@ export { OperatingAction } from './OperatingAction/OperatingAction';
 export { default as OperationError } from './OperatingAction/OperationError';
 export { Picker, type PickerItem } from './Picker/Picker';
 export { ReadingFields } from './ReadingFields';
+export { PendingRentChange } from './PendingRentChange';
 export { Reason } from './Reason';
 export { SettlementBreakdown } from './SettlementBreakdown';
 export type { OperatingWrite } from './OperatingAction/useOperatingWrite';

@@ -1,3 +1,5 @@
+import { ReviseRecurringFee } from './ReviseRecurringFee';
+import { unbilledCharge } from './recurringRules';
 import {
   leaseChargesControllerSummary,
   type LeaseDetailResponseDto,
@@ -18,7 +20,12 @@ import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 import { AddRecurringFee } from './AddRecurringFee';
 import { StopRecurringFee } from './StopRecurringFee';
-const titles = { create: '新增费用', stop: '停用费用' };
+const titles = {
+  create: '新增费用',
+  stop: '停用费用',
+  price: '调整月费',
+  remove: '删除未出账费用',
+};
 /** 合同内费用随条款展示，合同外服务按月开通、停用。 */
 export default function Recurring({
   lease,
@@ -62,6 +69,24 @@ export default function Recurring({
         onClick: () => setOpenTask('stop'),
       });
   }
+  const priced = charges.filter((c) => !c.stopDate || c.stopDate > today);
+  const removable = charges.filter((c) => unbilledCharge(lease.startDate, c));
+  if (lease.canSettle && !query.error && can(apartmentId, 'bill:view')) {
+    if (priced.length && (manage || can(apartmentId, 'bill:adjust')))
+      items.push({
+        id: 'price',
+        label: titles.price,
+        icon: 'EditS',
+        onClick: () => setOpenTask('price'),
+      });
+    if (removable.length && can(apartmentId, 'data:purge'))
+      items.push({
+        id: 'remove',
+        label: titles.remove,
+        icon: 'Cancel',
+        onClick: () => setOpenTask('remove'),
+      });
+  }
   const close = () => setOpenTask(undefined);
   const subject = (
     <>
@@ -83,7 +108,12 @@ export default function Recurring({
       ))}
       {charges.map((c) => (
         <Info key={c.id} label={c.name}>
-          {money(c.monthlyAmount)} / 月 {c.stopDate ? '· 已停用' : ''}
+          {money(c.monthlyAmount)} / 月{' '}
+          {c.stopDate
+            ? c.stopDate > today
+              ? '· ' + c.stopDate + ' 停用'
+              : '· 已停用'
+            : ''}
         </Info>
       ))}
       {!fees.length && query.data && !query.error && !charges.length && (
@@ -116,7 +146,7 @@ export default function Recurring({
                   changed={query.refetch}
                   startDate={startDate}
                 />
-              ) : (
+              ) : openTask === 'stop' ? (
                 <StopRecurringFee
                   id={id}
                   apartmentId={apartmentId}
@@ -124,6 +154,14 @@ export default function Recurring({
                   changed={query.refetch}
                   today={today}
                   active={active}
+                />
+              ) : (
+                <ReviseRecurringFee
+                  apartmentId={apartmentId}
+                  leaseId={id}
+                  remove={openTask === 'remove'}
+                  charges={openTask === 'remove' ? removable : priced}
+                  close={close}
                 />
               )}
             </div>

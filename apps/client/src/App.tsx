@@ -2,7 +2,6 @@ import { bindAccount } from '@rental-hub/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import Setup from './auth/Setup';
 import Profile from './pages/access/Profile';
 import Assistant from './pages/dashboard/Assistant';
 import Migration from './pages/imports/Migration';
@@ -39,12 +38,10 @@ export default function App() {
   }
   if (!token)
     return ['/login', '/register', '/setup'].includes(location.pathname) ? (
-      <Setup>
-        <LoginPage
-          register={location.pathname === '/register'}
-          onLogin={changeAccount}
-        />
-      </Setup>
+      <LoginPage
+        register={location.pathname === '/register'}
+        onLogin={changeAccount}
+      />
     ) : (
       <Navigate
         to="/login"
