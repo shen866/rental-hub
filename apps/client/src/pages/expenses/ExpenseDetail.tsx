@@ -11,11 +11,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useScope } from '../../auth/useScope';
-import {
-  DetailSummary,
-  Notice,
-  OperationError,
-} from '../../components/business';
+import { DetailSummary, Notice } from '../../components/business';
 import {
   ActionGrid,
   type Action,
@@ -25,6 +21,8 @@ import {
   Info,
   Tag,
   useDrawerBusy,
+  Empty,
+  LoadingState,
 } from '../../components/ui';
 import { today } from '../../lib/today';
 import { money } from '../../lib/money';
@@ -90,7 +88,7 @@ export function ExpenseDetail({
       />
     );
   const e = query.data;
-  if (!e) return <Notice message="读取应付中…" />;
+  if (!e) return <LoadingState>读取应付中…</LoadingState>;
   const open = balance(e);
   const recover = open < 0;
   const adjust = can(id, 'expense:adjust') && e.status !== 'VOID';
@@ -127,7 +125,7 @@ export function ExpenseDetail({
         e.disbursements.length ? (
           e.disbursements.map((d) => <Paid key={d.id} id={id} row={d} />)
         ) : (
-          <p>暂无付款流水</p>
+          <Empty>暂无付款流水</Empty>
         ),
     },
     {
@@ -214,7 +212,7 @@ export function ExpenseDetail({
           下载{e.voucherName}
         </Button>
       )}
-      <OperationError error={voucher.error} />
+      {voucher.error && <Notice error={voucher.error} />}
 
       {e.adjustsExpenseId && inspect && (
         <Button appearance="link" onClick={() => inspect(e.adjustsExpenseId)}>
@@ -229,6 +227,7 @@ export function ExpenseDetail({
       <ActionGrid
         items={tasks.map(({ id: taskId, icon, label }) => ({
           id: taskId,
+          danger: taskId === 'void',
           primary: taskId === 'pay' || taskId === 'recover',
           icon,
           label,

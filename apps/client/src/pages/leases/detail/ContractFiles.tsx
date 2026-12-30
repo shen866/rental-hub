@@ -6,7 +6,7 @@ import {
 } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
 import { useScope } from '../../../auth/useScope';
-import { OperationError } from '../../../components/business';
+import { Notice } from '../../../components/business';
 import {
   Button,
   Card,
@@ -57,7 +57,7 @@ export function ContractFiles({
           {files.length} / {MAX_FILES}
         </span>
       </h3>
-      <OperationError error={photo.error} />
+      {photo.error && <Notice error={photo.error} />}
       {!files.length && (
         <p className="tw:text-secondary tw:text-caption">暂无附件</p>
       )}
@@ -92,16 +92,16 @@ export function ContractFiles({
                 tone="danger"
                 disabled={busy || photo.isPending}
                 onClick={() => {
-                  void askUser(`删除附件「${file.originalName}」？`).then(
-                    (ok) => {
-                      if (ok) {
-                        photo.reset();
-                        write.mutate((req) =>
-                          leaseContractsControllerRemove(id, file.id, req),
-                        );
-                      }
-                    },
-                  );
+                  void askUser(`删除附件「${file.originalName}」？`, {
+                    danger: true,
+                  }).then((ok) => {
+                    if (ok) {
+                      photo.reset();
+                      write.mutate((req) =>
+                        leaseContractsControllerRemove(id, file.id, req),
+                      );
+                    }
+                  });
                 }}
               >
                 删除

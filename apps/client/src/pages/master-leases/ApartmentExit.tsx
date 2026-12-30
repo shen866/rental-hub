@@ -16,6 +16,8 @@ import {
   FormStack,
   Info,
   TextInput,
+  Empty,
+  LoadingState,
 } from '../../components/ui';
 import { money } from '../../lib/money';
 import { today } from '../../lib/today';
@@ -52,11 +54,11 @@ export function ApartmentExit({
   if (!data || query.error)
     return (
       <Drawer title="退出经营" onBack={close} onClose={close}>
-        <Notice
-          error={query.error}
-          message={query.error ? undefined : '核对影响中…'}
-          retry={() => void query.refetch()}
-        />
+        {query.error ? (
+          <Notice error={query.error} retry={() => void query.refetch()} />
+        ) : (
+          <LoadingState>核对影响中…</LoadingState>
+        )}
       </Drawer>
     );
   const leases = data.leases;
@@ -103,7 +105,7 @@ export function ApartmentExit({
             )}
           </Card>
         ))}
-        {!rows.length && <Notice message={'暂无' + lists[list]} />}
+        {!rows.length && <Empty>暂无{lists[list]}</Empty>}
       </Drawer>
     );
   const impact = (
@@ -144,6 +146,7 @@ export function ApartmentExit({
             </p>
           )}
           <ActionGrid
+            secondary
             items={[
               {
                 id: 'leases',

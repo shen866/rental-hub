@@ -25,6 +25,7 @@ import {
   LoadingState,
   TextInput,
   useConfirmation,
+  Empty,
 } from '../../components/ui';
 import { all, type Selection } from '../../auth/ScopePicker';
 import { usePortfolio } from '../../auth/usePortfolio';
@@ -160,7 +161,7 @@ export default function GroupsPage() {
         </Flex>
         <small>同一公寓可加入多个公寓组合。调整组合不会改变成员权限。</small>
         {!groups.length && (
-          <Notice message="暂无组合，可新建组合集中查看常用公寓。" />
+          <Empty>暂无组合，可新建组合集中查看常用公寓。</Empty>
         )}
         {groups.map((g, i) => (
           <Card stack as="section" key={g.id}>

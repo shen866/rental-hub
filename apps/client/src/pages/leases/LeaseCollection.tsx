@@ -1,7 +1,7 @@
 import { billsControllerStatements } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { Notice } from '../../components/business';
-import { ListRow, Pager } from '../../components/ui';
+import { ListRow, Pager, LoadingState, Empty } from '../../components/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 import Collection from '../bills/Collection';
@@ -38,8 +38,9 @@ export function LeaseCollection({
         retry={() => void query.refetch()}
       />
     );
-  if (!query.data) return <p>正在读取待收账单…</p>;
+  if (!query.data) return <LoadingState>正在读取待收账单…</LoadingState>;
   const { items, total } = query.data;
+  if (!total) return <Empty>暂无待收账单</Empty>;
   const item =
     items.find((i) => i.id === selected) ??
     (total === 1 ? items[0] : undefined);

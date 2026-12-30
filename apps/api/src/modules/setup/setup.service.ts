@@ -52,6 +52,7 @@ export class SetupService implements OnApplicationBootstrap {
           'apartment_request_records',
           'ledger_expense_months',
           'ledger_expense_exclusions',
+          'account_visits',
           'leasing_visits',
           'lease_move_ins',
           'apartment_dispatch_claims',

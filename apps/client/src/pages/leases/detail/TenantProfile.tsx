@@ -54,59 +54,60 @@ export function TenantProfile({
           </Info>
         ))}
       </Card>
-      {manage && (
-        <>
-          <ActionGrid
-            items={[
-              {
-                id: 'edit',
-                icon: 'EditS',
-                label: '编辑档案',
-                disabled: loading,
-                onClick: () => edit(true),
-              },
-            ]}
-          />
-          {editing &&
-            createPortal(
-              <Drawer
-                grouped
-                title="编辑档案"
-                onBack={close}
-                onClose={close}
-                busy={loading}
-              >
-                <div className="tw:grid tw:gap-md tw:wrap-anywhere">
-                  <div className="tw:text-caption tw:text-secondary">
-                    {subject}
-                  </div>
-                  <TenantEditor
-                    tenant={tenant}
-                    apartmentId={apartmentId}
-                    changed={changed}
-                    loading={loading}
-                    close={close}
-                  />
-                </div>
-              </Drawer>,
-              document.body,
-            )}
-        </>
-      )}
-      <DeleteRecord
-        apartmentId={apartmentId}
-        title="删除租客"
-        disabled={loading}
-        subject={
-          (tenant.name ?? '未登记姓名') +
-          ' · ' +
-          (tenant.phone || lease.room.roomNo)
+      <ActionGrid
+        items={
+          manage
+            ? [
+                {
+                  id: 'edit',
+                  icon: 'EditS',
+                  label: '编辑档案',
+                  disabled: loading,
+                  onClick: () => edit(true),
+                },
+              ]
+            : []
         }
-        target={tenant.id}
-        impact="将清除该租客在本公寓的全部租约，包括其他房间、续租及换房合同，以及关联预订、抄表、账单、收付款、押金和结算记录。"
-        remove={(r) => tenantsControllerRemove(tenant.id, r)}
-        done={removed}
-      />
+      >
+        <DeleteRecord
+          trigger="grid"
+          apartmentId={apartmentId}
+          title="删除租客"
+          disabled={loading}
+          subject={
+            (tenant.name ?? '未登记姓名') +
+            ' · ' +
+            (tenant.phone || lease.room.roomNo)
+          }
+          target={tenant.id}
+          impact="将清除该租客在本公寓的全部租约，包括其他房间、续租及换房合同，以及关联预订、抄表、账单、收付款、押金和结算记录。"
+          remove={(r) => tenantsControllerRemove(tenant.id, r)}
+          done={removed}
+        />
+      </ActionGrid>
+      {manage &&
+        editing &&
+        createPortal(
+          <Drawer
+            grouped
+            title="编辑档案"
+            onBack={close}
+            onClose={close}
+            busy={loading}
+          >
+            <div className="tw:grid tw:gap-md tw:wrap-anywhere">
+              <div className="tw:text-caption tw:text-secondary">{subject}</div>
+              <TenantEditor
+                tenant={tenant}
+                apartmentId={apartmentId}
+                changed={changed}
+                loading={loading}
+                close={close}
+              />
+            </div>
+          </Drawer>,
+          document.body,
+        )}
     </>
   );
 }

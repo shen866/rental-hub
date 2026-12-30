@@ -91,8 +91,8 @@ export class PlatformService {
       );
     const rows = await manager.query<{ permission: string }[]>(
       `SELECT permission FROM platform_permissions g JOIN users u ON u.id=g."userId"
- WHERE u.id=$1 AND u."disabledAt" IS NULL AND u."sessionVersion"=$2`,
-      [actor.id, actor.sessionVersion],
+ WHERE u.id=$1 AND u."disabledAt" IS NULL AND u."sessionVersion"=$2 AND u."loginId"=$3`,
+      [actor.id, actor.sessionVersion, actor.loginId],
     );
     const grants = rows.map((r) => r.permission);
     if (!grants.includes('admin') && !grants.includes(permission))
@@ -309,8 +309,8 @@ export class PlatformService {
       const grants = await this.authorize(manager, actor, 'admin');
       const target = await this.target(manager, actor, id, grants);
       const [owner] = await manager.query<{ passwordHash: string }[]>(
-        'SELECT "passwordHash" FROM users WHERE id=$1 AND "sessionVersion"=$2 FOR UPDATE',
-        [actor.id, actor.sessionVersion],
+        'SELECT "passwordHash" FROM users WHERE id=$1 AND "sessionVersion"=$2 AND "loginId"=$3 FOR UPDATE',
+        [actor.id, actor.sessionVersion, actor.loginId],
       );
       if (!owner || !(await verifyPassword(dto.password, owner.passwordHash)))
         throw new ForbiddenException('当前密码不正确');
@@ -559,8 +559,8 @@ export class PlatformService {
   provision(actor: User, dto: ProvisionApartmentDto) {
     return this.db.transaction(async (manager) => {
       const [active] = await manager.query<unknown[]>(
-        'SELECT 1 FROM users WHERE id=$1 AND "sessionVersion"=$2 AND "disabledAt" IS NULL FOR SHARE',
-        [actor.id, actor.sessionVersion],
+        'SELECT 1 FROM users WHERE id=$1 AND "sessionVersion"=$2 AND "loginId"=$3 AND "disabledAt" IS NULL FOR SHARE',
+        [actor.id, actor.sessionVersion, actor.loginId],
       );
       if (!active) throw new ForbiddenException('账号不可用');
       await manager.query(

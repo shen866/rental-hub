@@ -3,7 +3,7 @@ import {
   usersControllerListOptions,
 } from '@rental-hub/api-client';
 import { OperatingAction, Notice } from '../../components/business';
-import { FormItem, Choice } from '../../components/ui';
+import { FormItem, Choice, Empty, LoadingState } from '../../components/ui';
 import { read } from '../../lib/read';
 import { useRead } from '../../auth/useRead';
 
@@ -23,8 +23,8 @@ export function AssignOrder({
   const people = useRead(id, ['assignees'], usersControllerListOptions);
   if (people.error)
     return <Notice error={people.error} retry={() => void people.refetch()} />;
-  if (!people.data) return <Notice message="正在读取成员…" />;
-  if (!people.data.length) return <Notice message="暂无可派工成员" />;
+  if (!people.data) return <LoadingState>正在读取成员…</LoadingState>;
+  if (!people.data.length) return <Empty>暂无可派工成员</Empty>;
   return (
     <OperatingAction
       done={close}

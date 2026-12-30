@@ -1,14 +1,12 @@
-import { roomCaption } from '../../components/business/Picker/roomSelection';
 import { Button, Empty, Grid, Tag, StickyGroup } from '../../components/ui';
 import { LeaseCard } from './LeaseCard';
-import type { ProspectRow } from './prospect/prospectData';
+import type { Lead, ProspectRow } from './prospect/prospectData';
 import { ScheduleTools } from './ScheduleTools';
 import type { buildSchedule } from './recruitmentRules';
 
 export function RecruitSchedule({
   schedule,
   emptyMessage,
-  visit,
   byApt,
   onSort,
   onAdd,
@@ -16,21 +14,20 @@ export function RecruitSchedule({
 }: {
   emptyMessage: string;
   schedule: ReturnType<typeof buildSchedule>;
-  visit: boolean;
   byApt: boolean;
   onSort: () => void;
   onAdd?: () => void;
-  onOpen: (row: ProspectRow) => void;
+  onOpen: (row: Lead | ProspectRow) => void;
 }) {
   if (!schedule.length)
     return (
       <Empty
-        icon={visit ? 'Visit' : 'Book'}
+        icon="Visit"
         action={
           onAdd && (
             <div className="tw:mt-md">
               <Button appearance="soft" icon="Add" onClick={onAdd}>
-                {visit ? '安排带看' : '新增预订'}
+                预约带看
               </Button>
             </div>
           )
@@ -41,7 +38,7 @@ export function RecruitSchedule({
     );
   return (
     <>
-      <ScheduleTools byApt={byApt} visit={visit} sort={onSort} add={onAdd} />
+      <ScheduleTools byApt={byApt} sort={onSort} add={onAdd} />
       {Array.from(
         Map.groupBy(schedule, (s) => s.key),
         ([key, group]) => (
@@ -49,20 +46,20 @@ export function RecruitSchedule({
             headingClassName="tw:[--group-top:var(--viewbar-height)]"
             key={key}
             title={key}
-            count={group.length + (visit ? ' 组带看' : ' 间预订')}
+            count={group.length + ' 组带看'}
           >
             <div className="tw:mb-card-gap tw:min-w-0">
               <Grid gap="lg">
-                {group.map(({ row, u, person, date, time }) => (
+                {group.map(({ row, title, rent, person, date, time }) => (
                   <LeaseCard
-                    key={u.id + person.id}
-                    title={roomCaption(u.apartment, u.room)}
+                    key={person.id}
+                    title={title}
                     person={person.contactName}
                     term={date + ' ' + time}
-                    rent={u.rent == null ? undefined : u.price}
+                    rent={rent}
                     tag={
-                      <Tag compact tone={visit ? 'info' : 'purple'}>
-                        {visit ? '待带看' : '已预订'}
+                      <Tag compact tone="info">
+                        待带看
                       </Tag>
                     }
                     onClick={() => onOpen(row)}

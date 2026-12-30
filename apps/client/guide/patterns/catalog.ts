@@ -112,7 +112,7 @@ export const patterns: Pattern[] = [
     ],
     parts: [
       part('Matrix', '按楼层排列、支持楼层全选和半选状态的房态矩阵'),
-      part('RoomMarkers', '房态格内的预订或变动短标记'),
+      part('RoomMarkers', '房态格内的入住或退房计划'),
       part('RoomStatusTag', '房态图例和详情的文字标签'),
       part('MiniMatrix', '公寓卡内的装饰性房态缩略图'),
       part('Picker', '可搜索、按公寓和楼层筛选的选房器'),

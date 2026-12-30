@@ -38,6 +38,7 @@ export class UsersService {
         disabledAt: true,
         passwordChangedAt: true,
         sessionVersion: true,
+        loginId: true,
         createdAt: true,
         updatedAt: true,
       },
@@ -57,6 +58,21 @@ export class UsersService {
       .where('user.account = :account', { account })
       .andWhere('"user"."activatedAt" IS NOT NULL')
       .getOne();
+  }
+
+  /** 同账号并发登录由行锁串行化，拒绝使用改密或停用前验证的凭据。 */
+  async replaceLogin(manager: EntityManager, user: User, loginId: string) {
+    const result = await manager.update(
+      User,
+      {
+        id: user.id,
+        sessionVersion: user.sessionVersion,
+        disabledAt: IsNull(),
+      },
+      { loginId },
+    );
+    if (!result.affected)
+      throw new UnauthorizedException('账号状态已变化，请重新登录');
   }
 
   /** 仅改密流程显式加载密码散列。 */

@@ -1,3 +1,4 @@
+import { LoadingState } from '../../components/ui';
 import type { MeterReadingTaskDto } from '@rental-hub/api-client';
 import type { ReactNode } from 'react';
 import { Notice, Picker, TaskDrawer } from '../../components/business';
@@ -67,7 +68,7 @@ export function MeterTask({
         <Notice message="部分公寓未加载" retry={refresh} />
       )}
       {!editing && loading ? (
-        <Notice message="正在读取抄表任务…" />
+        <LoadingState>正在读取抄表任务…</LoadingState>
       ) : (
         <Picker
           filterFloors

@@ -14,7 +14,15 @@ import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { Notice, OperatingAction } from '../../components/business';
-import { Button, Card, Drawer, Flex, Segments } from '../../components/ui';
+import {
+  Button,
+  Card,
+  Drawer,
+  Flex,
+  Segments,
+  Empty,
+  LoadingState,
+} from '../../components/ui';
 import { balance } from './expenseSummary';
 import { money } from '../../lib/money';
 import { ExpenseRow } from './ExpenseRow';
@@ -167,17 +175,29 @@ export default function Expenses() {
           />
         ) : (
           <Drawer title="公寓总表" onClose={() => setMeter('')}>
-            <Notice
-              error={current.error}
-              message={
-                current.error
-                  ? undefined
-                  : current.isPending
-                    ? '正在加载…'
-                    : '暂无拿房合同'
-              }
-              retry={() => void current.refetch()}
-            />
+            {current.error ? (
+              <Notice
+                error={current.error}
+                busy={current.isFetching}
+                retry={() => void current.refetch()}
+              />
+            ) : current.isPending ? (
+              <LoadingState>正在加载…</LoadingState>
+            ) : (
+              <Empty
+                action={
+                  <Button
+                    appearance="soft"
+                    disabled={current.isFetching}
+                    onClick={() => void current.refetch()}
+                  >
+                    重新加载
+                  </Button>
+                }
+              >
+                暂无拿房合同
+              </Empty>
+            )}
           </Drawer>
         ))
       )}

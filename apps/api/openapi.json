@@ -5143,7 +5143,7 @@
         "tags": ["Leases"]
       }
     },
-    "/api/v1/staff/visits": {
+    "/api/v1/staff/auth/visits": {
       "get": {
         "operationId": "VisitsController_list",
         "parameters": [
@@ -5169,15 +5169,6 @@
               "default": 20,
               "type": "number"
             }
-          },
-          {
-            "name": "roomId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -5192,7 +5183,7 @@
             }
           }
         },
-        "summary": "按公寓查询带看与跟进记录",
+        "summary": "查询本人预约和有权查看的历史带看",
         "tags": ["Bookings"]
       },
       "post": {
@@ -5224,7 +5215,7 @@
         "tags": ["Bookings"]
       }
     },
-    "/api/v1/staff/visits/{id}": {
+    "/api/v1/staff/auth/visits/{id}": {
       "patch": {
         "operationId": "VisitsController_update",
         "parameters": [
@@ -17500,6 +17491,10 @@
       "VisitDto": {
         "type": "object",
         "properties": {
+          "originalRoomNo": {
+            "type": "string",
+            "nullable": true
+          },
           "closedAt": {
             "type": "string",
             "nullable": true
@@ -17507,15 +17502,29 @@
           "id": {
             "type": "string"
           },
-          "roomNo": {
-            "type": "string"
+          "canManage": {
+            "type": "boolean"
           },
           "version": {
             "type": "number"
           },
-          "roomId": {
+          "region": {
             "type": "string",
-            "format": "uuid"
+            "maxLength": 100
+          },
+          "layout": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "minRent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "maxRent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483647
           },
           "contactName": {
             "type": "string",
@@ -17537,11 +17546,11 @@
           }
         },
         "required": [
+          "originalRoomNo",
           "closedAt",
           "id",
-          "roomNo",
+          "canManage",
           "version",
-          "roomId",
           "contactName",
           "phone",
           "startsAt",
@@ -17566,9 +17575,23 @@
       "VisitInputDto": {
         "type": "object",
         "properties": {
-          "roomId": {
+          "region": {
             "type": "string",
-            "format": "uuid"
+            "maxLength": 100
+          },
+          "layout": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "minRent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "maxRent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483647
           },
           "contactName": {
             "type": "string",
@@ -17589,14 +17612,28 @@
             "maxLength": 500
           }
         },
-        "required": ["roomId", "contactName", "phone", "startsAt", "note"]
+        "required": ["contactName", "phone", "startsAt", "note"]
       },
       "UpdateVisitDto": {
         "type": "object",
         "properties": {
-          "roomId": {
+          "region": {
             "type": "string",
-            "format": "uuid"
+            "maxLength": 100
+          },
+          "layout": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "minRent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "maxRent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483647
           },
           "contactName": {
             "type": "string",
@@ -17625,7 +17662,6 @@
           }
         },
         "required": [
-          "roomId",
           "contactName",
           "phone",
           "startsAt",

@@ -15,13 +15,13 @@ import { toggle } from '../../components/business';
 /** 筛选条件在确认前只保存在当前面板。 */
 export function ViewingFilter({
   criteria,
-  allowUpcoming,
+  showStatus,
   items,
   apply,
   close,
 }: {
   criteria: Criteria;
-  allowUpcoming: boolean;
+  showStatus: boolean;
   items: Candidate[];
   apply: (v: Criteria) => void;
   close: () => void;
@@ -66,12 +66,12 @@ export function ViewingFilter({
         }}
       >
         <div className="tw:grid tw:gap-lg">
-          {allowUpcoming && (
+          {showStatus && (
             <FieldStack variant="plain" className="tw:min-w-0">
               <legend className="tw:p-0 tw:mb-sm tw:font-semibold tw:text-body-size">
                 房间状态
               </legend>
-              <div className="tw:flex tw:gap-sm">
+              <div className="tw:flex tw:flex-wrap tw:gap-sm">
                 {availability.map((v) => (
                   <Button
                     className={choiceClasses}

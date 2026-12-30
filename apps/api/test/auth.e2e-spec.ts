@@ -39,12 +39,16 @@ describe('Auth (e2e)', () => {
     });
 
     it('密码错误返回 401', async () => {
-      const { account } = await createUser(app);
+      const { account, headers } = await createUser(app);
       const res = await request(app.getHttpServer())
         .post('/api/v1/staff/auth/login')
         .send({ account, password: 'wrong-password' })
         .expect(401);
       expect(res.body.message).toContain('账号或密码错误');
+      await request(app.getHttpServer())
+        .get('/api/v1/staff/auth/profile')
+        .set(headers)
+        .expect(200);
     });
 
     it('联系手机号配合正确密码也不能登录', async () => {
@@ -189,6 +193,11 @@ it('同一出口并发登录遵守五次上限，已登录账号仍能独立修�
       Number(login.find((r) => r.status === 429)?.headers['retry-after']),
     ).toBeGreaterThan(0);
     const path = '/api/v1/staff/auth/profile';
+    for (const [i, result] of login.entries()) {
+      if (result.status !== 201) continue;
+      await client.get(path).set(users[i].headers).expect(401);
+      users[i].headers.Authorization = 'Bearer ' + result.body.data.accessToken;
+    }
     const writes = await Promise.all(
       users.map(({ headers }, i) =>
         client
@@ -209,6 +218,39 @@ it('同一出口并发登录遵守五次上限，已登录账号仍能独立修�
         username: '并发成员' + i,
       });
     });
+  } finally {
+    await app.close();
+  }
+});
+
+it('并发密码登录仅保留一个会话，旧账号和公寓令牌均失效', async () => {
+  const app = await createTestApp();
+  try {
+    const http = request(app.getHttpServer());
+    const owner = await createUser(app, 'owner');
+    const path = '/api/v1/staff/auth';
+    const profile = (token: string) =>
+      http.get(path + '/profile').auth(token, { type: 'bearer' });
+    const login = () =>
+      http
+        .post(path + '/login')
+        .send({ account: owner.account, password: 'e2e-pass-123456' })
+        .expect(201);
+    await http
+      .get('/api/v1/staff/apartment-admin/rooms')
+      .set(owner.headers)
+      .expect(200);
+    const sessions = await Promise.all([login(), login()]);
+    const profiles = await Promise.all(
+      sessions.map((res) => profile(res.body.data.accessToken)),
+    );
+    expect(profiles.map((r) => r.status).sort()).toEqual([200, 401]);
+    await profile(owner.token).expect(401);
+    const rejected = await http
+      .get('/api/v1/staff/apartment-admin/rooms')
+      .set(owner.headers)
+      .expect(401);
+    expect(rejected.body.code).toBe('ACCOUNT_SESSION_INVALID');
   } finally {
     await app.close();
   }

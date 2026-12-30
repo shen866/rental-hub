@@ -12,6 +12,7 @@ import {
   Info,
   Pager,
   TextInput,
+  LoadingState,
 } from '../../components/ui';
 import { money } from '../../lib/money';
 import { RentalPicker } from './RentalPicker';
@@ -84,7 +85,7 @@ export function TransferSchedule({
           />
         </FormItem>
         {rooms.isLoading ? (
-          <p>正在查找可换房间…</p>
+          <LoadingState>正在查找可换房间…</LoadingState>
         ) : (
           rooms.data && (
             <>

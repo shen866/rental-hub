@@ -1,11 +1,12 @@
 import * as api from '@rental-hub/api-client';
 import { useState } from 'react';
-import { Notice } from '../../components/business';
+import { ListEmpty, Notice } from '../../components/business';
 import {
   Disclosure,
   FieldStack,
   TextInput,
   SearchField,
+  LoadingState,
 } from '../../components/ui';
 import { read } from '../../lib/read';
 import { Submit } from './Submit';
@@ -17,8 +18,10 @@ export function PlatformRoles({ can }: { can: Can }) {
   const [revision, refresh] = useState<Record<string, number>>({});
   const [term, set] = useState('');
   if (!q.data)
-    return (
-      <Notice error={q.error} message={q.error ? undefined : '正在读取角色…'} />
+    return q.error ? (
+      <Notice error={q.error} />
+    ) : (
+      <LoadingState>正在读取角色…</LoadingState>
     );
   const { roles, catalog } = q.data.data;
   const filtered = roles.filter((r) =>
@@ -104,7 +107,12 @@ export function PlatformRoles({ can }: { can: Can }) {
         </Disclosure>
       )}
       <SearchField label="搜索角色或权限" value={term} onChange={set} />
-      {!filtered.length && <Notice message="没有匹配的角色" />}
+      {!filtered.length && (
+        <ListEmpty
+          message="没有匹配的角色"
+          reset={term.trim() ? () => set('') : undefined}
+        />
+      )}
       {filtered.map((r) => (
         <Disclosure
           card

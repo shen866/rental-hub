@@ -1,15 +1,17 @@
 import { businessTime } from '../../lib/today';
 import * as api from '@rental-hub/api-client';
 import { Notice } from '../../components/business';
-import { Disclosure } from '../../components/ui';
+import { Disclosure, Empty, LoadingState } from '../../components/ui';
 import { Submit } from './Submit';
 import { reason } from './platformShared';
 
 export function PlatformAppeals() {
   const q = api.usePlatformControllerAppeals();
   if (!q.data)
-    return (
-      <Notice error={q.error} message={q.error ? undefined : '正在读取申诉…'} />
+    return q.error ? (
+      <Notice error={q.error} />
+    ) : (
+      <LoadingState>正在读取申诉…</LoadingState>
     );
   return q.data.data.length ? (
     q.data.data.map((a) => (
@@ -40,6 +42,6 @@ export function PlatformAppeals() {
       </Disclosure>
     ))
   ) : (
-    <Notice message="暂无待处理申诉" />
+    <Empty>暂无待处理申诉</Empty>
   );
 }

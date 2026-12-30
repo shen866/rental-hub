@@ -12,8 +12,9 @@ import {
   ActionGrid,
   Drawer,
   Info,
-  Note,
   type Action,
+  Empty,
+  LoadingState,
 } from '../../components/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
@@ -64,6 +65,7 @@ export default function Recurring({
         id: 'stop',
         icon: 'Cancel',
         label: titles.stop,
+        danger: true,
         onClick: () => setOpenTask('stop'),
       });
   }
@@ -98,7 +100,7 @@ export default function Recurring({
       <h3>
         {lease.tenant.name ?? '未登记姓名'} · {lease.room.roomNo} · {lease.ref}
       </h3>
-      {query.isLoading && <Note>正在读取费用…</Note>}
+      {query.isLoading && <LoadingState>正在读取费用…</LoadingState>}
       {fees.map((f) => (
         <Info key={f.name} label={f.name}>
           {money(f.amount)} / 期 · 合同内
@@ -114,8 +116,8 @@ export default function Recurring({
             : ''}
         </Info>
       ))}
-      {!fees.length && query.data && !charges.length && (
-        <Note>暂无约定费用</Note>
+      {!fees.length && query.data && !query.error && !charges.length && (
+        <Empty>暂无约定费用</Empty>
       )}
       {query.error && (
         <Notice

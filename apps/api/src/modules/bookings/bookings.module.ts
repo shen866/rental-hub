@@ -1,7 +1,7 @@
 import { AuditModule } from '../audit/audit.module';
 import { VisitsController } from './visits.controller';
 import { VisitsService } from './visits.service';
-import { RoomStateDataModule } from '../rental-properties/room-state-data.module';
+import { IdentityModule } from '../identity/identity.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BookingsController } from './bookings.controller';
@@ -12,7 +12,7 @@ import { Booking } from './entities/booking.entity';
 @Module({
   imports: [
     AuditModule,
-    RoomStateDataModule,
+    IdentityModule,
     RentalPropertiesModule,
     TypeOrmModule.forFeature([Booking]),
   ],

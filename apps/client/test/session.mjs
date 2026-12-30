@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -12,10 +13,11 @@ export async function scenario(run, { offline = false } = {}) {
     executablePath: process.env.CHROMIUM_PATH,
   });
   const errors = [];
-  /** 每个岗位使用独立浏览器上下文，避免继承上一个账号的授权。 */
-  async function client(width = 390) {
+  /** 各岗位默认独立登录，同一次登录的多视口测试可显式传入内存中的浏览器状态。 */
+  async function client(width = 390, storageState) {
     const mobile = width < 768;
     const page = await browser.newPage({
+      storageState,
       viewport: { width, height: 844 },
       isMobile: mobile,
       hasTouch: mobile,
@@ -108,4 +110,24 @@ export async function scenario(run, { offline = false } = {}) {
   } finally {
     await browser.close();
   }
+}
+
+/** 只给原有预约专项场景开启入口，其余场景始终使用默认构建。 */
+export async function enableVisits(page) {
+  const html = await readFile(
+    new URL('../dist/index.html', import.meta.url),
+    'utf8',
+  );
+  await page.route('**/recruit*', (route) => {
+    const request = route.request();
+    if (
+      request.resourceType() !== 'document' ||
+      new URL(request.url()).origin !== process.env.TEST_APP_ORIGIN
+    )
+      return route.fallback();
+    return route.fulfill({
+      contentType: 'text/html',
+      body: html.replace('<html ', '<html data-visits="enabled" '),
+    });
+  });
 }

@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useScope } from '../../auth/useScope';
 import { methods, OperatingAction, Reason } from '../../components/business';
-import { ActionGrid, Drawer, ListRow } from '../../components/ui';
+import { type Action, ActionGrid, Drawer, ListRow } from '../../components/ui';
 import { money } from '../../lib/money';
 import { read } from '../../lib/read';
 
@@ -62,60 +62,57 @@ export function Paid({
     setView('summary');
   };
   const back = () => setView('detail');
+  const actions: Action[] = [];
+  if (inspect)
+    actions.push({
+      id: 'inspect',
+      icon: 'Outgo',
+      label: '查看原应付',
+      onClick: () => {
+        closeDetail();
+        inspect();
+      },
+    });
+  if (reversible)
+    actions.push({
+      id: 'reverse',
+      icon: 'Reset',
+      label: '冲正付款',
+      danger: true,
+      onClick: () => setView('reverse'),
+    });
   const content = (
     <>
       {summary}
-      {inspect && (
-        <ListRow
-          icon="Outgo"
-          title="查看原应付"
-          onClick={() => {
-            closeDetail();
-            inspect();
-          }}
-        />
-      )}
-      {reversible && (
-        <>
-          <ActionGrid
-            items={[
-              {
-                id: 'reverse',
-                icon: 'Reset',
-                label: '冲正付款',
-                onClick: () => setView('reverse'),
-              },
-            ]}
-          />
-          {view === 'reverse' &&
-            createPortal(
-              <Drawer title="冲正付款" onBack={back} onClose={back}>
-                <div className="tw:grid tw:gap-md tw:wrap-anywhere">
-                  <div className="tw:text-caption tw:text-secondary">
-                    {reverseSubject}
-                  </div>
-                  <OperatingAction
-                    done={back}
-                    id={id}
-                    posting={['冲正付款', row.id, row.amount]}
-                    title="确认冲正付款"
-                    confirm="确认整笔冲正？原付款会保留。"
-                    run={(f, r) =>
-                      disbursementsControllerReverse(
-                        row.id,
-                        { note: read(f, 'reason') },
-                        r,
-                      )
-                    }
-                  >
-                    <Reason />
-                  </OperatingAction>
-                </div>
-              </Drawer>,
-              document.body,
-            )}
-        </>
-      )}
+      <ActionGrid items={actions} />
+      {reversible &&
+        view === 'reverse' &&
+        createPortal(
+          <Drawer title="冲正付款" onBack={back} onClose={back}>
+            <div className="tw:grid tw:gap-md tw:wrap-anywhere">
+              <div className="tw:text-caption tw:text-secondary">
+                {reverseSubject}
+              </div>
+              <OperatingAction
+                done={back}
+                id={id}
+                posting={['冲正付款', row.id, row.amount]}
+                title="确认冲正付款"
+                confirm="确认整笔冲正？原付款会保留。"
+                run={(f, r) =>
+                  disbursementsControllerReverse(
+                    row.id,
+                    { note: read(f, 'reason') },
+                    r,
+                  )
+                }
+              >
+                <Reason />
+              </OperatingAction>
+            </div>
+          </Drawer>,
+          document.body,
+        )}
     </>
   );
 

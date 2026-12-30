@@ -81,6 +81,17 @@ export class ApartmentSessionService {
     }));
   }
 
+  /** 在业务事务内按栋核对所需的全部权限。 */
+  async authorizedApartments(
+    manager: EntityManager,
+    userId: string,
+    required: string[],
+  ) {
+    return (await this.selections(manager, userId))
+      .filter((m) => required.every((p) => hasPermission(m.permissions, p)))
+      .map((m) => m.apartmentId);
+  }
+
   async choices(id: string) {
     return (await this.selections(this.db.manager, id)).map(
       ({ accessVersion: _, memberVersion: _v, permissions: _p, ...choice }) =>
@@ -126,6 +137,7 @@ export class ApartmentSessionService {
         claims: {
           sub: user.id,
           sessionVersion: user.sessionVersion,
+          loginId: user.loginId,
           apartmentId,
           membershipId,
           accessVersion,
@@ -165,6 +177,7 @@ export class ApartmentSessionService {
       scope: 'apartment',
       sub: user.id,
       sessionVersion: user.sessionVersion,
+      loginId: user.loginId,
       apartmentId: choice.apartmentId,
       membershipId: choice.membershipId,
       accessVersion,
@@ -203,8 +216,8 @@ export class ApartmentSessionService {
       [claims.apartmentId],
     );
     const accounts = await manager.query<unknown[]>(
-      'SELECT 1 FROM users WHERE id=$1 AND "disabledAt" IS NULL AND "sessionVersion"=$2 FOR SHARE',
-      [actor.id, claims.sessionVersion],
+      'SELECT 1 FROM users WHERE id=$1 AND "disabledAt" IS NULL AND "sessionVersion"=$2 AND "loginId"=$3 FOR SHARE',
+      [actor.id, claims.sessionVersion, claims.loginId],
     );
     if (!accounts.length)
       throw new UnauthorizedException({

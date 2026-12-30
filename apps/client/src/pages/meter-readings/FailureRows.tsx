@@ -3,8 +3,8 @@ import {
   type BillingAttempt,
 } from '@rental-hub/api-client';
 import { useScope } from '../../auth/useScope';
-import { Notice, OperatingAction } from '../../components/business';
-import { Card } from '../../components/ui';
+import { OperatingAction } from '../../components/business';
+import { Card, Empty } from '../../components/ui';
 import { Failure } from './Failure';
 
 /** 失败目标仍按原租约重试。 */
@@ -32,6 +32,6 @@ export function FailureRows({
       </Card>
     ))
   ) : (
-    <Notice message="暂无异常" />
+    <Empty>暂无异常</Empty>
   );
 }

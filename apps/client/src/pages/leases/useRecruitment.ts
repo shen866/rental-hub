@@ -2,10 +2,9 @@ import {
   bookingsControllerList,
   leasesControllerList,
   roomsControllerList,
-  visitsControllerList,
   type Booking,
-  type VisitDto,
 } from '@rental-hub/api-client';
+import { today as localToday } from '../../lib/today';
 import { useQueries } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
 import { allPages } from '../../lib/allPages';
@@ -13,19 +12,22 @@ import { monthlyRents } from '../rooms/roomFacts';
 import { useRooms } from '../rooms/useRooms';
 import { recruitUnit } from './recruitmentRules';
 
-export function useRecruitment() {
+export function useRecruitment(
+  mode: 'visits' | 'matching' | 'inventory' = 'inventory',
+) {
   const { scope, can, label } = useScope();
-  const { last, byApartment, error, loading } = useRooms();
-  const groups = Array.from(byApartment);
-  function canReadSchedule(id: string, visit: boolean) {
+  const matching = mode === 'matching';
+  const enabled = mode !== 'visits';
+  const { last, byApartment, error, loading } = useRooms(enabled);
+  const groups = enabled ? Array.from(byApartment) : [];
+  function canReadBookings(id: string) {
     return (
-      can(id, 'room:view') &&
-      (can(id, 'lease:view') || (!visit && can(id, 'lease:manage')))
+      can(id, 'room:view') && (can(id, 'lease:view') || can(id, 'lease:manage'))
     );
   }
   const queries = useQueries({
     queries: groups.map(([id]) => ({
-      queryKey: [...scope.queryKey, id, 'recruitment'],
+      queryKey: [...scope.queryKey, id, matching ? 'matching' : 'recruitment'],
       queryFn: async ({ signal }: { signal: AbortSignal }) => {
         const request = { ...(await scope.enter(id)).request, signal };
         const rooms = await allPages((page, pageSize) =>
@@ -40,26 +42,18 @@ export function useRecruitment() {
                 ),
               )
             : [];
-        const visits: VisitDto[] = canReadSchedule(id, true)
-          ? await allPages((page, pageSize) =>
-              visitsControllerList({ page, pageSize }, request),
-            )
-          : [];
-        const bookings: Booking[] = canReadSchedule(id, false)
-          ? await allPages((page, pageSize) =>
-              bookingsControllerList(
-                { page, pageSize, status: 'OPEN' },
-                request,
-              ),
-            )
-          : [];
+        const bookings: Booking[] =
+          !matching && canReadBookings(id)
+            ? await allPages((page, pageSize) =>
+                bookingsControllerList(
+                  { page, pageSize, status: 'OPEN' },
+                  request,
+                ),
+              )
+            : [];
         return {
           rents: monthlyRents(leases),
           rooms: new Map(rooms.map((r) => [r.id, r])),
-          visits: Map.groupBy(
-            visits.filter((v) => !v.closedAt),
-            (v) => v.roomId,
-          ),
           bookings: Map.groupBy(bookings, (b) => b.roomId),
         };
       },
@@ -68,13 +62,13 @@ export function useRecruitment() {
   const failed = queries.find((r) => r.error);
   const incomplete = !!(error || last?.partial || failed);
   const pending = !last || loading || queries.some((q) => !q.data);
-  if (incomplete || pending)
+  if (enabled && (incomplete || pending))
     return {
       status: 'waiting' as const,
       incomplete,
       error: error ?? failed?.error,
     };
-  const today = last.businessDay;
+  const today = last?.businessDay ?? localToday();
   const units = groups.flatMap(([id, rooms], i) =>
     rooms.map((room) => {
       const info = queries[i].data;
@@ -85,8 +79,10 @@ export function useRecruitment() {
     status: 'ready' as const,
     today,
     units,
-    hasRoomsAccess: last.scopeCount > 0,
-    hasScheduleAccess: (visit: boolean) =>
-      scope.apartments.some((a) => canReadSchedule(a.apartmentId, visit)),
+
+    hasRoomsAccess: (last?.scopeCount ?? 0) > 0,
+    hasBookingAccess: scope.apartments.some((a) =>
+      canReadBookings(a.apartmentId),
+    ),
   };
 }

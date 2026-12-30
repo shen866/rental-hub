@@ -1,6 +1,13 @@
 import * as api from '@rental-hub/api-client';
 import { Notice, OperatingAction } from '../../components/business';
-import { Button, Card, FieldStack, TextInput } from '../../components/ui';
+import {
+  Button,
+  Card,
+  FieldStack,
+  TextInput,
+  LoadingState,
+  Note,
+} from '../../components/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 import { Mapping } from './Mapping';
@@ -29,13 +36,14 @@ export function MigrationReview({
   );
   const b = q.data;
   if (!b)
-    return (
+    return q.error ? (
       <Notice
         error={q.error}
-        message={q.error ? undefined : '正在核对台账…'}
         busy={q.isFetching}
         retry={() => void q.refetch()}
       />
+    ) : (
+      <LoadingState>正在核对台账…</LoadingState>
     );
   const d = b.review,
     w = b.workbookReview,
@@ -65,7 +73,9 @@ export function MigrationReview({
           {w?.issues.length ? ` · 源表异常 ${w.issues.length} 项` : null}
         </small>
         {w?.issues.map((m, i) => (
-          <Notice key={i} message={m} />
+          <p key={i} className="tw:text-error-fg tw:wrap-anywhere">
+            {m}
+          </p>
         ))}
         {w && !w.smart && editable && (
           <Button appearance="soft" onClick={() => show(true)}>
@@ -85,7 +95,7 @@ export function MigrationReview({
               租客押金 {money(d.tenantDeposits)} · 房东押金{' '}
               {money(d.landlordDeposit)}
             </p>
-            {over && <Notice message="超出房间配额，请先调整额度" />}
+            {over && <Note>超出房间配额，请先调整额度</Note>}
           </>
         )}
       </Card>
@@ -138,9 +148,7 @@ export function MigrationReview({
         url={api.getMigrationImportsControllerDownloadBatchUrl(batch)}
         name={b.fileName.replace(/\.xls[x]?$/i, '') + '.xlsx'}
       />
-      {b.status === 'FAILED' && (
-        <Notice message="历史失败批次请下载修正后重新上传。" />
-      )}
+      {b.status === 'FAILED' && <Note>历史失败批次请下载修正后重新上传。</Note>}
       {editable && !w?.smart && (
         <OperatingAction
           id={id}

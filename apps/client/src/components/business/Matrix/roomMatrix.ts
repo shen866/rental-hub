@@ -20,6 +20,7 @@ export const walkFloorStyle = clsx(
 export const roomStatusLabels = {
   occupied: '在租',
   vacant: '空置',
+  reserved: '已预订',
   repair: '维修中',
   inactive: '未运营',
   unknown: '未知',

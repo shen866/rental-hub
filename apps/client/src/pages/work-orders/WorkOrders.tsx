@@ -1,7 +1,8 @@
+import { Notice } from '../../components/business';
 import { useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
-import { Button, Choice, Empty, Flex, Segments } from '../../components/ui';
+import { Button, Choice, Flex, Segments } from '../../components/ui';
 import { OrderPicker } from './OrderPicker';
 import { Orders } from './Orders';
 
@@ -36,7 +37,8 @@ export default function WorkOrders({
   const visible = scope.apartments.filter((a) =>
     can(a.apartmentId, 'work_order:view'),
   );
-  if (!visible.length) return <Empty>当前范围没有可查看工单的公寓。</Empty>;
+  if (!visible.length)
+    return <Notice message="当前范围没有可查看工单的公寓。" />;
   const members = visible.filter((a) => !apt || a.apartmentId === apt);
   return (
     <div className="tw:grid tw:gap-md">

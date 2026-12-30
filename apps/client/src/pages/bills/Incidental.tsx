@@ -1,3 +1,4 @@
+import { LoadingState } from '../../components/ui';
 import {
   feeTypesControllerList,
   leaseChargesControllerDeposit,
@@ -32,7 +33,8 @@ export default function Incidental(props: Props) {
         }}
       />
     );
-  if (!due.data || types.isLoading) return <p>正在读取费用…</p>;
+  if (!due.data || types.isLoading)
+    return <LoadingState>正在读取费用…</LoadingState>;
   return (
     <ChargeForm
       {...props}

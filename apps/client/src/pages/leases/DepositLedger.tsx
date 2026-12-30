@@ -69,7 +69,7 @@ export function DepositLedger({
         can(a.apartmentId, 'master_lease:view'),
     )
   )
-    return <Empty>当前范围没有押金查看权限</Empty>;
+    return <Notice message="当前范围没有押金查看权限" />;
 
   const first = query.data?.pages[0];
   const rows = query.data?.pages.flatMap((p) => p.items) ?? [];
@@ -92,7 +92,7 @@ export function DepositLedger({
       />
       <ListRow title="押金变动记录" onClick={() => open('bondLog')} />
       {!apartments.length ? (
-        <Empty>当前范围没有可查看租客押金的公寓</Empty>
+        <Notice message="当前范围没有可查看租客押金的公寓" />
       ) : (
         <>
           <DepositFilters

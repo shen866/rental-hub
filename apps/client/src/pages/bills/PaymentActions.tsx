@@ -7,7 +7,7 @@ import { ReferenceNumber } from '../../components/business/ReferenceNumber';
 import { businessDay } from '../../lib/today';
 import { createPortal } from 'react-dom';
 import { useScope } from '../../auth/useScope';
-import { methods, OperationError } from '../../components/business';
+import { methods, Notice } from '../../components/business';
 import { ActionGrid, type Action, Drawer, Flex } from '../../components/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
@@ -26,8 +26,10 @@ export function PaymentActions({
   id,
   row,
   readOnly = false,
+  secondary = false,
 }: {
   readOnly?: boolean;
+  secondary?: boolean;
   id: string;
   row: Payment;
 }) {
@@ -113,12 +115,20 @@ export function PaymentActions({
       {row.reversalOfId && (
         <ReferenceNumber label="原流水编号" value={row.reversalOfId} />
       )}
-      <OperationError error={refunds.error} />
+      {refunds.error && (
+        <Notice
+          error={refunds.error}
+          busy={refunds.isFetching}
+          retry={() => void refunds.refetch()}
+        />
+      )}
       {readOnly && records}
       <ActionGrid
         gapBefore="none"
+        secondary={secondary}
         items={tasks.map(({ id: taskId, icon, label }) => ({
           id: taskId,
+          danger: taskId === 'refund' || taskId === 'reverse',
           icon,
           label,
           onClick: () => setOpenTask(taskId),

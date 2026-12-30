@@ -15,9 +15,14 @@ import { createPortal } from 'react-dom';
 import { useState, type FormEvent } from 'react';
 import { KeyHandover } from '../../components/business/KeyHandover';
 import { useScope } from '../../auth/useScope';
-import { PaymentMethodField, OperationError } from '../../components/business';
+import {
+  PaymentMethodField,
+  Notice,
+  OperationError,
+} from '../../components/business';
 import {
   Drawer,
+  LoadingState,
   DrawerFooter,
   Button,
   Card,
@@ -322,12 +327,13 @@ export default function Checkout({
             </>
           ) : !current ? (
             balance.error ? (
-              <>
-                <OperationError error={balance.error} />
-                <Button onClick={() => void balance.refetch()}>重新读取</Button>
-              </>
+              <Notice
+                error={balance.error}
+                busy={balance.isFetching}
+                retry={() => void balance.refetch()}
+              />
             ) : (
-              <small role="status">正在读取账款与押金…</small>
+              <LoadingState>正在读取账款与押金…</LoadingState>
             )
           ) : (
             <>
@@ -469,14 +475,12 @@ export default function Checkout({
                     )}
                   </Card>
                   {balance.error && (
-                    <Button
-                      appearance="soft"
-                      onClick={() => void balance.refetch()}
-                    >
-                      重新读取账款
-                    </Button>
+                    <Notice
+                      error={balance.error}
+                      busy={balance.isFetching}
+                      retry={() => void balance.refetch()}
+                    />
                   )}
-                  <OperationError error={balance.error} />
                   <OperationError error={quote.error} />
                   <DrawerFooter>
                     <div className="tw:grid tw:grid-cols-[auto_1fr] tw:gap-sm">

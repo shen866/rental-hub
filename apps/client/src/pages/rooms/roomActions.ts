@@ -14,6 +14,7 @@ function action(
     label,
     icon,
     onClick,
+    primary: id === 'collect' || id === 'bookingSign' || id === 'checkout',
   };
 }
 
@@ -75,13 +76,7 @@ function rentalActions(data: RoomDetailData, { go, openLease }: Navigation) {
   }
   if (leased || repair || !manageLease || day.operation !== 'OPERATING')
     return [];
-  const items = [
-    data.visit
-      ? action('visitDetails', '带看安排', 'Visit', () =>
-          go('visitDetails', data.visit),
-        )
-      : action('newVisit', '安排带看', 'Visit', () => go('newVisit')),
-  ];
+  const items: Action[] = [];
   if (day.signing === 'DIRECT') {
     items.push(
       action('newBooking', '新增预订', 'Book', () => go('newBooking')),
@@ -93,7 +88,7 @@ function rentalActions(data: RoomDetailData, { go, openLease }: Navigation) {
 
 /** 房间通用操作排在当前租住业务之后。 */
 export function roomActions(data: RoomDetailData, navigation: Navigation) {
-  const { go, openRecords, calendar } = navigation;
+  const { go, openRecords } = navigation;
   const items = rentalActions(data, navigation);
   if (data.canRecord)
     items.push(
@@ -107,7 +102,6 @@ export function roomActions(data: RoomDetailData, navigation: Navigation) {
     items.push(action('orders', '处理工单', 'Wrench', () => go('orders')));
   else if (data.manageOrders)
     items.push(action('repair', '报修', 'Wrench', () => go('repair')));
-  items.push(action('calendar', '房源日历', 'Calendar', () => calendar()));
   if (data.viewLease)
     items.push(action('records', '办理记录', 'History', () => go('records')));
   if (data.viewLedger)

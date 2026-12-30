@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { DataSource, EntityManager } from 'typeorm';
 import { SmsGatewayService } from '../sms';
 import {
   ForbiddenException,
@@ -23,6 +25,7 @@ export interface AuthResult {
 @Injectable()
 export class AuthService {
   constructor(
+    private readonly db: DataSource,
     private readonly gateway: SmsGatewayService,
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
@@ -49,14 +52,9 @@ export class AuthService {
       throw new UnauthorizedException('账号或密码错误');
     }
 
-    const result = await this.buildAuthResult(user);
-    await this.auditService.record({
-      action: 'auth.login',
-      actorId: user.id,
-      targetType: 'user',
-      targetId: user.id,
-    });
-    return result;
+    return this.db.transaction((manager) =>
+      this.startSession(manager, user, 'auth.login'),
+    );
   }
 
   updateProfile(userId: string, username: string, phone?: string | null) {
@@ -98,13 +96,24 @@ export class AuthService {
     });
   }
 
-  /** 组装令牌与脱敏后的用户信息 */
-  async buildAuthResult(user: User): Promise<AuthResult> {
+  /** 会话替换、签发和成功审计在同一事务内完成，失败保留原登录。 */
+  async startSession(
+    manager: EntityManager,
+    user: User,
+    action: 'auth.login' | 'auth.sms.login',
+  ): Promise<AuthResult> {
+    const loginId = randomUUID();
+    await this.usersService.replaceLogin(manager, user, loginId);
     const accessToken = await this.jwtService.signAsync({
+      loginId,
       scope: 'account',
       sub: user.id,
       sessionVersion: user.sessionVersion,
     });
+    await this.auditService.record(
+      { action, actorId: user.id, targetType: 'user', targetId: user.id },
+      manager,
+    );
     return { accessToken, user: toUserResponse(user) };
   }
 }

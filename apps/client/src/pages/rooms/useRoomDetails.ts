@@ -3,7 +3,6 @@ import {
   leaseChargesControllerDeposit,
   leasesControllerGetById,
   roomsControllerGetById,
-  visitsControllerList,
   workOrdersControllerList,
   type WorkspaceRoomDto,
 } from '@rental-hub/api-client';
@@ -13,7 +12,7 @@ import { useRead } from '../../auth/useRead';
 export type RoomDetailData = ReturnType<typeof useRoomDetails>;
 
 /** 只按当前房态和公寓权限查询，日历中的历史与推演不作为办理依据。 */
-export function useRoomDetails(room: WorkspaceRoomDto, visitId: string) {
+export function useRoomDetails(room: WorkspaceRoomDto) {
   const { can } = useScope();
   const { apartmentId: id, roomId } = room;
   const day = room.days[0];
@@ -53,19 +52,11 @@ export function useRoomDetails(room: WorkspaceRoomDto, visitId: string) {
     (r) => bookingsControllerList({ bookingId }, r),
     reserved && !!bookingId && view,
   );
-  const visits = useRead(
-    id,
-    ['visits', roomId],
-    (r) => visitsControllerList({ roomId }, r),
-    view && !leased && !reserved,
-  );
   const canRecord = viewBills && allow('meter:record');
   const booking = bookings.data?.items.find(
     (b) => b.roomId === roomId && b.id === bookingId,
   );
-  const activeVisits = visits.data?.items.filter((v) => !v.closedAt) ?? [];
-  const visit = activeVisits.find((v) => v.id === visitId) ?? activeVisits[0];
-  const failed = [repairs, profile, lease, charges, bookings, visits].find(
+  const failed = [repairs, profile, lease, charges, bookings].find(
     (q) => q.error,
   );
 
@@ -79,8 +70,7 @@ export function useRoomDetails(room: WorkspaceRoomDto, visitId: string) {
     charges: charges.data,
     repairs: repairs.data?.items,
     booking,
-    activeVisits,
-    visit,
+
     failed,
     canRecord,
     viewBills,

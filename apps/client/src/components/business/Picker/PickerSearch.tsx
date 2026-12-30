@@ -5,7 +5,7 @@ import { SearchField } from '../../ui/SearchField';
 import styles from './PickerSearch.module.css';
 
 /**
- * 选房筛选栏。提供关键词搜索、公寓范围选择，楼层等额外条件由 children 或调用方提供。
+ * 选房筛选栏。默认提供关键词搜索，可用 primaryFilter 替换搜索框。公寓范围选择由组件提供，楼层等额外条件由 children 或调用方提供。
  * state 来自 usePickerSearch，单公寓时传 singleApartment 省略范围选择。
  *
  * @example
@@ -16,6 +16,7 @@ import styles from './PickerSearch.module.css';
 export function PickerSearch({
   state,
   placeholder,
+  primaryFilter,
   singleApartment,
   onApartmentChange,
   children,
@@ -29,6 +30,7 @@ export function PickerSearch({
     reset: () => void;
   };
   placeholder: string;
+  primaryFilter?: ReactNode;
   singleApartment?: boolean;
   onApartmentChange?: (id: string) => void;
   children?: ReactNode;
@@ -44,15 +46,17 @@ export function PickerSearch({
         'tw:bg-surface',
       )}
     >
-      <SearchField
-        placeholder={placeholder}
-        aria-label={'搜索' + placeholder}
-        value={query}
-        onChange={(value) => {
-          search(value);
-          reset();
-        }}
-      />
+      {primaryFilter ?? (
+        <SearchField
+          placeholder={placeholder}
+          aria-label={'搜索' + placeholder}
+          value={query}
+          onChange={(value) => {
+            search(value);
+            reset();
+          }}
+        />
+      )}
       {!singleApartment && (
         <Choice
           label="筛选公寓"

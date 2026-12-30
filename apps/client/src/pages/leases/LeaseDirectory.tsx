@@ -1,3 +1,4 @@
+import { visitsEnabled } from '../../features';
 import {
   compareFloors,
   floorName,
@@ -7,7 +8,8 @@ import { OriginalRecord, type RecordSelection } from './OriginalRecord';
 import { CheckoutQueue } from './CheckoutQueue';
 import { type LeasePanel } from './leasePanels';
 import { useQueries } from '@tanstack/react-query';
-import { readDirectory } from './readDirectory';
+import { useVisits } from './useVisits';
+import { readDirectory, visitRecords } from './readDirectory';
 
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
@@ -78,6 +80,8 @@ export function LeaseDirectory({
   const manage = selected.some((a) => can(a.apartmentId, 'lease:manage'));
   const direct = checkout && manage && !!filter.direct;
   const archive = view === 'archive';
+  const showVisits = visitsEnabled && archive && !apt;
+  const visits = useVisits(showVisits);
   const results = useQueries({
     queries: selected
       .filter((a) => !direct || can(a.apartmentId, 'lease:manage'))
@@ -109,6 +113,7 @@ export function LeaseDirectory({
   const tomorrow = shiftDay(today, 1);
   const rows = results
     .flatMap((q) => q.data ?? [])
+    .concat(showVisits ? visitRecords(visits.data?.items ?? []) : [])
     .filter(
       (r) =>
         (!item || r.checkoutId === item) &&
@@ -198,7 +203,7 @@ export function LeaseDirectory({
             { value: 'lease', label: '合同与交接计划' },
             { value: 'payment', label: '收款与退款' },
             { value: 'booking', label: '预订与定金' },
-            { value: 'visit', label: '带看' },
+            ...(visitsEnabled ? [{ value: 'visit', label: '带看' }] : []),
             { value: 'deposit', label: '押金变动' },
             { value: 'checkout', label: '交接结算' },
           ]}
@@ -243,7 +248,11 @@ export function LeaseDirectory({
       {record && (
         <OriginalRecord record={record} back={() => inspect(undefined)} />
       )}
-      {results.some((q) => q.isPending) && (
+      {showVisits && visits.error && (
+        <Notice error={visits.error} retry={() => void visits.refetch()} />
+      )}
+      {((showVisits && visits.isPending) ||
+        results.some((q) => q.isPending)) && (
         <LoadingState>正在读取…</LoadingState>
       )}
       {results.map(
@@ -257,19 +266,23 @@ export function LeaseDirectory({
             />
           ),
       )}
-      {!rows.length && results.every((q) => q.isSuccess) && (
-        <>
-          <Empty>{emptyMessage()}</Empty>
-          {checkout && !direct && manage && (
-            <Button
-              appearance="soft"
-              onClick={() => update({ ...filter, direct: true, range: 'all' })}
-            >
-              从在租租约办理退房
-            </Button>
-          )}
-        </>
-      )}
+      {!rows.length &&
+        (!showVisits || visits.isSuccess) &&
+        results.every((q) => q.isSuccess) && (
+          <>
+            <Empty>{emptyMessage()}</Empty>
+            {checkout && !direct && manage && (
+              <Button
+                appearance="soft"
+                onClick={() =>
+                  update({ ...filter, direct: true, range: 'all' })
+                }
+              >
+                从在租租约办理退房
+              </Button>
+            )}
+          </>
+        )}
       {Array.from(
         Map.groupBy(rows, (r) =>
           checkout

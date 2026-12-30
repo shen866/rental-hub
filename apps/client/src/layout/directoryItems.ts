@@ -1,3 +1,4 @@
+import { visitsEnabled } from '../features';
 import type { Panel } from '../auth/entry';
 import type { IconName } from '../components/ui';
 
@@ -13,7 +14,16 @@ export const groups: readonly [string, string, readonly Item[]][] = [
     'prospect',
     [
       ['招租', 'Recruit', '/recruit', ['出租']],
-      ['安排带看', 'Visit', '/recruit?view=visit', ['看房']],
+      ...(visitsEnabled
+        ? [
+            [
+              '预约带看',
+              'Visit',
+              '/recruit?view=visit',
+              ['看房', '租房意向', '安排带看'],
+            ] as const,
+          ]
+        : []),
       ['新增预订', 'Book', '/recruit?view=reserve', ['预定', '订房']],
       ['直接签约', 'Sign', '/recruit?view=sign'],
     ],

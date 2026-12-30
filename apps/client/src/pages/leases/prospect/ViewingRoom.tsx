@@ -1,38 +1,27 @@
 import { useScope } from '../../../auth/useScope';
 import { SummaryActions } from '../../../components/business';
-import {
-  ActionGrid,
-  Info,
-  ListRow,
-  Note,
-  type Action,
-} from '../../../components/ui';
+import { ActionGrid, Info, Note, type Action } from '../../../components/ui';
 import { RoomBrief } from '../RoomBrief';
 import {
-  localTime,
   type ProspectProps,
   useProspectRoom,
   prospectAction,
 } from './prospectData';
 
-/** 展示待带看的房间及已约时段。 */
+/** 展示待带看的房间。 */
 export function ViewingRoom({
   room,
   profile,
-  visits = [],
+  visit,
   go,
-}: Pick<ProspectProps, 'room' | 'profile' | 'visits' | 'go'>) {
+}: Pick<ProspectProps, 'room' | 'profile' | 'visit' | 'go'>) {
   const { can } = useScope();
   const { title, roomDescription, rent } = useProspectRoom(room, profile);
   const id = room.apartmentId;
-  const manage = can(id, 'lease:manage');
+  const manage = can(id, 'lease:manage') && (!visit || visit.canManage);
   const day = room.days[0];
   const free = day.signing === 'DIRECT';
   const items: Action[] = [];
-  if (manage)
-    items.push(
-      prospectAction('newVisit', '安排带看', 'Visit', () => go('newVisit')),
-    );
   if (free && manage)
     items.push(
       prospectAction('newBooking', '新增预订', 'Book', () => go('newBooking')),
@@ -68,20 +57,6 @@ export function ViewingRoom({
         {!free && <Note>实际腾房后才可预订和签约。</Note>}
         <ActionGrid items={items} />
       </div>
-      {visits.map((v) => (
-        <ListRow
-          key={v.id}
-          icon="Visit"
-          title={title}
-          tail="带看"
-          description={
-            v.contactName +
-            ' · ' +
-            localTime(v.startsAt).slice(5).replace('T', ' ')
-          }
-          onClick={() => go('visitDetails', v)}
-        />
-      ))}
     </>
   );
 }

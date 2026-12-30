@@ -25,7 +25,7 @@ export function RentalMatrix<T extends Candidate>({
       className={clsx(
         surfaceClasses,
         'tw:desktop:data-matrix-expanded:p-lg tw:desktop:data-matrix-expanded:grid',
-        'tw:desktop:data-matrix-expanded:grid-cols-[repeat(auto-fit,minmax(var(--floor-min),1fr))]',
+        'tw:desktop:data-matrix-expanded:grid-cols-[repeat(auto-fill,minmax(var(--floor-min),1fr))]',
         'tw:gap-y-md tw:gap-x-xl',
         'tw:pt-2.5 tw:pr-md tw:pb-2.5 tw:pl-1.5',
       )}
@@ -43,18 +43,15 @@ export function RentalMatrix<T extends Candidate>({
           key={f}
         >
           <small
-            className={clsx(
-              floorLabelClasses,
-              expanded && 'tw:desktop:leading-18',
-            )}
+            className={clsx(floorLabelClasses, expanded && 'tw:leading-14')}
           >
             {floorName(f)}
           </small>
           <div
             className={clsx(
-              floorUnitsClasses,
-              expanded &&
-                'tw:desktop:grid-cols-[repeat(auto-fill,minmax(--spacing(19),1fr))] tw:desktop:gap-sm',
+              expanded
+                ? 'tw:grid tw:auto-rows-14 tw:grid-cols-[repeat(auto-fill,minmax(--spacing(16),1fr))] tw:gap-1.5'
+                : floorUnitsClasses,
             )}
           >
             {units.map(cell)}

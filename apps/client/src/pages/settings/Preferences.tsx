@@ -3,7 +3,7 @@ import {
   apartmentAdminControllerUpdateSettings,
 } from '@rental-hub/api-client';
 import { Notice, OperatingAction } from '../../components/business';
-import { Card, TextInput } from '../../components/ui';
+import { Card, TextInput, LoadingState } from '../../components/ui';
 import { read } from '../../lib/read';
 import { useRead } from '../../auth/useRead';
 
@@ -20,13 +20,14 @@ export default function Preferences({
   );
   const d = q.data;
   if (!d)
-    return (
+    return q.error ? (
       <Notice
         error={q.error}
         busy={q.isFetching}
         retry={() => void q.refetch()}
-        message="正在读取经营设置…"
       />
+    ) : (
+      <LoadingState>正在读取经营设置…</LoadingState>
     );
   return (
     <Card stack>

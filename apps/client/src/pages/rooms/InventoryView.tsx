@@ -103,8 +103,8 @@ export function InventoryView({
     }),
   );
   const legend: Tone[] = ['occupied', 'vacant', 'repair'];
-  const extraTones = (['inactive', 'unknown'] as const).filter((tone) =>
-    rows.some((r) => r.tone === tone),
+  const extraTones = (['reserved', 'inactive', 'unknown'] as const).filter(
+    (tone) => rows.some((r) => r.tone === tone),
   );
   const free = rows.filter((r) => r.vacant).length;
   return (

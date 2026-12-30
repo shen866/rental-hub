@@ -262,11 +262,23 @@ it('绑定、验证码登录、找回密码与换号保持同一用户', async (
       .post(auth + '/recover')
       .send({ phone, code: code(), newPassword: password })
       .expect(400);
+    const previous = await http
+      .post(auth + '/login')
+      .send({ account: phone, password: 'e2e-pass-123456' })
+      .expect(201);
     const session = await http
       .post(auth + '/login/sms')
       .send({ phone, code: code() })
       .expect(201);
     expect(session.body.data.user.id).toBe(legacy.userId);
+    await http
+      .get(auth + '/profile')
+      .auth(previous.body.data.accessToken, { type: 'bearer' })
+      .expect(401);
+    await http
+      .get(auth + '/profile')
+      .auth(session.body.data.accessToken, { type: 'bearer' })
+      .expect(200);
     await http
       .post(auth + '/login/sms')
       .send({ phone, code: code() })

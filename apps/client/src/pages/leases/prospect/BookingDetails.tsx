@@ -1,5 +1,10 @@
 import { bookingsControllerRemove } from '@rental-hub/api-client';
-import { DeleteRecord } from '../../../components/business';
+import {
+  DeleteRecord,
+  Notice,
+  OperationError,
+  methods,
+} from '../../../components/business';
 import {
   bookingsControllerClose,
   bookingsControllerRefund,
@@ -7,11 +12,10 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useScope } from '../../../auth/useScope';
-import { methods, OperationError } from '../../../components/business';
+
 import {
   ActionGrid,
   ConfirmationDialog,
-  Note,
   Tag,
   useDrawerBusy,
   type Action,
@@ -64,7 +68,7 @@ export function BookingDetails({
     setConfirm(undefined);
     if (!lapse) save.mutate();
   }
-  if (!booking) return <Note>记录已变化，请重新选择。</Note>;
+  if (!booking) return <Notice message="记录已变化，请重新选择。" />;
   const items: Action[] = [];
   if (manage && room.days[0].signing === 'BOOKING_ONLY')
     items.push(
@@ -110,10 +114,30 @@ export function BookingDetails({
         details={details}
         rent={rent}
       />
-      <ActionGrid items={items} />
+      <ActionGrid items={items}>
+        {' '}
+        <DeleteRecord
+          trigger="grid"
+          apartmentId={id}
+          title="删除预订"
+          subject={
+            room.roomNo +
+            ' · ' +
+            booking.contactName +
+            ' · ' +
+            booking.checkInDate
+          }
+          target={booking.id}
+          disabled={save.isPending}
+          impact="将清除预订记录，不会实际退还定金。需要退款时请办理取消预订。"
+          remove={(r) => bookingsControllerRemove(booking.id, r)}
+          done={close}
+        />
+      </ActionGrid>
       <OperationError error={save.error} />
       {confirm && (
         <ConfirmationDialog
+          danger={!lapse}
           label={lapse ? '到期未签约' : '取消预订'}
           subject={
             title +
@@ -139,22 +163,6 @@ export function BookingDetails({
           busy={save.isPending}
         />
       )}
-      <DeleteRecord
-        apartmentId={id}
-        title="删除预订"
-        subject={
-          room.roomNo +
-          ' · ' +
-          booking.contactName +
-          ' · ' +
-          booking.checkInDate
-        }
-        target={booking.id}
-        disabled={save.isPending}
-        impact="将清除预订记录，不会实际退还定金。需要退款时请办理取消预订。"
-        remove={(r) => bookingsControllerRemove(booking.id, r)}
-        done={close}
-      />
     </div>
   );
 }

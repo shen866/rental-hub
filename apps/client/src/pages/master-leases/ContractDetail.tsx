@@ -13,7 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { useApartmentLabel } from '../../auth/useApartmentLabel';
 import { useScope } from '../../auth/useScope';
 import { apartmentHeaderClasses } from '../../components/business/styles';
-import { OperationError } from '../../components/business';
+import { Notice } from '../../components/business';
 import {
   ActionGrid,
   Drawer,
@@ -69,7 +69,14 @@ export function ContractDetail({
   );
   const d = deposit.data;
   if (query.isPending) return <LoadingState>正在加载合同…</LoadingState>;
-  if (!m) return <OperationError error={query.error} />;
+  if (!m)
+    return (
+      <Notice
+        error={query.error}
+        busy={query.isFetching}
+        retry={() => void query.refetch()}
+      />
+    );
   const tasks: Task[] = [];
   const links: Action[] = [];
   const manage = can(id, 'master_lease:manage');
@@ -124,6 +131,7 @@ export function ContractDetail({
     links.push({
       id: 'takeover',
       label: '确认接管',
+      primary: true,
       icon: 'Handover',
       onClick: () => setOpenTask('takeover'),
     });
@@ -135,7 +143,14 @@ export function ContractDetail({
       render: () => (
         <>
           <h3>房东押金 · {money(m.depositAmount)}</h3>
-          <OperationError error={deposit.error} />
+          {deposit.error && (
+            <Notice
+              error={deposit.error}
+              busy={deposit.isFetching}
+              retry={() => void deposit.refetch()}
+            />
+          )}
+          {deposit.isLoading && <LoadingState>正在读取房东押金…</LoadingState>}
           {d && (
             <>
               <p>
@@ -199,6 +214,7 @@ export function ContractDetail({
     links.push({
       id: 'exit',
       label: '退出经营',
+      danger: true,
       icon: 'End',
       onClick: () => setOpenTask('exit'),
     });
@@ -296,29 +312,32 @@ export function ContractDetail({
           })),
           ...links,
         ]}
-      />
+      >
+        {' '}
+        {removed && (
+          <DeleteRecord
+            trigger="grid"
+            apartmentId={id}
+            title="删除拿房合同"
+            subject={
+              (m.landlord?.name ?? '房东') +
+              ' · ' +
+              m.startDate.slice(0, 10) +
+              ' 起'
+            }
+            target={item}
+            impact="将清除合同、接管记录、房东押金、应付及付款、关联租约和后续续租换房合同及账务，可能改变整栋经营状态。房东档案保留。"
+            remove={(r) => masterLeasesControllerRemove(item, r)}
+            done={removed}
+          />
+        )}
+      </ActionGrid>
       {manage &&
         openTask === 'takeover' &&
         createPortal(
           <ConfirmTakeover id={id} item={item} close={close} />,
           document.body,
         )}
-      {removed && (
-        <DeleteRecord
-          apartmentId={id}
-          title="删除拿房合同"
-          subject={
-            (m.landlord?.name ?? '房东') +
-            ' · ' +
-            m.startDate.slice(0, 10) +
-            ' 起'
-          }
-          target={item}
-          impact="将清除合同、接管记录、房东押金、应付及付款、关联租约和后续续租换房合同及账务，可能改变整栋经营状态。房东档案保留。"
-          remove={(r) => masterLeasesControllerRemove(item, r)}
-          done={removed}
-        />
-      )}
       {current &&
         createPortal(
           <Drawer title={current.label} onBack={close} onClose={close}>

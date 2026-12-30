@@ -38,6 +38,11 @@ export class User {
   @Column({ default: 0, select: false })
   sessionVersion: number;
 
+  /** 每次登录独立轮换，避免影响绑定账号版本的验证码和申诉。 */
+  @ApiHideProperty()
+  @Column({ type: 'uuid', default: () => 'gen_random_uuid()', select: false })
+  loginId: string;
+
   /** 密码最后修改时间，早于该时间签发的 JWT 一律失效 */
   @Column({ type: 'timestamptz', nullable: true })
   passwordChangedAt?: Date | null;

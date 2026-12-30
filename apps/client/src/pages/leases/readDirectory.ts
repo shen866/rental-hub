@@ -1,3 +1,4 @@
+import { visitSummary } from './viewing';
 import { bookingSubject, canStartCheckout } from './directoryRules';
 import type {
   Booking,
@@ -17,7 +18,6 @@ import {
   landlordDepositsControllerList,
   landlordsControllerList,
   leasesControllerList,
-  visitsControllerList,
 } from '@rental-hub/api-client';
 import { allPages } from '../../lib/allPages';
 import { money } from '../../lib/money';
@@ -167,18 +167,6 @@ async function readContracts({
 async function readActivity({ request, apartment, name, id, can }: Source) {
   const entries: Entry[] = [];
 
-  const visits = can(id, 'room:view')
-    ? await allPages((page, pageSize) =>
-        visitsControllerList({ page, pageSize }, request),
-      )
-    : [];
-  for (const v of visits)
-    entries.push({
-      title: v.closedAt ? '已结束带看' : '安排带看',
-      detail: [apartment, v.roomNo, v.contactName].filter(Boolean).join(' · '),
-      date: v.closedAt ?? v.startsAt,
-      original: { kind: 'visit', row: v },
-    });
   const bookings = await allPages((page, pageSize) =>
     bookingsControllerList({ page, pageSize }, request),
   );
@@ -348,6 +336,21 @@ export async function readDirectory(source: Source) {
     entries.push(...(await readHandovers(source)));
   if (view === 'archive' || view === 'extraBonds' || view === 'bondLog')
     entries.push(...(await readDeposits(source)));
+  return directoryRows(entries, id, apartment);
+}
+export function visitRecords(visits: VisitDto[]) {
+  return directoryRows(
+    visits.map((v) => ({
+      title: v.closedAt ? '已结束带看' : '预约带看',
+      detail: [v.contactName, visitSummary(v)].join(' · '),
+      date: v.closedAt ?? v.startsAt,
+      original: { kind: 'visit', row: v },
+    })),
+    '',
+    '',
+  );
+}
+function directoryRows(entries: Entry[], id: string, apartment: string) {
   return entries.map((e) => ({
     ...e,
     instant: e.date,

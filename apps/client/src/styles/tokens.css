@@ -420,6 +420,10 @@
   --tone: var(--vacant-bg);
   --solid: var(--vacant-solid);
 }
+[data-tone='reserved'] {
+  --tone: var(--reserved-bg);
+  --solid: var(--reserved-solid);
+}
 [data-tone='repair'] {
   --tone: var(--maintenance-bg);
   --solid: var(--maintenance-solid);

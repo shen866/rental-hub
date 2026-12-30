@@ -7,6 +7,8 @@ import { LeaseCharge } from '../src/modules/bills/entities/lease-charge.entity';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
 import { createPaidLease, createUnpaidFee } from './paid-lease.fixture';
 import {
+  activateApartment,
+  createApartment,
   createMember,
   createTestApp,
   createUser,
@@ -303,11 +305,81 @@ browserTest(
 );
 
 browserTest(
+  '预约意向按地址、房型和预算匹配后带入预订',
+  async () => {
+    const app = await createTestApp();
+    try {
+      const owner = await createUser(app, 'owner');
+      const id = enterFixture(app, owner.headers);
+      await app
+        .get(DataSource)
+        .query("UPDATE apartments SET address='验收路 1 号' WHERE id=$1", [id]);
+      await activateApartment(app, owner.headers, id, businessToday());
+      await request(app.getHttpServer())
+        .post('/api/v1/staff/apartments/' + id + '/rooms/batch')
+        .set(owner.headers)
+        .send({
+          rooms: [
+            { roomNo: '101', bedroomCount: 2, targetRent: 1950 },
+            { roomNo: '102', bedroomCount: 1, targetRent: 1900 },
+            { roomNo: '103', bedroomCount: 2, targetRent: 2000 },
+          ],
+        })
+        .expect(201);
+      const second = await createApartment(
+        app,
+        owner.headers,
+        '乙栋',
+        '验收路 2 号',
+      );
+      await activateApartment(app, second.headers, second.id, businessToday());
+      await request(app.getHttpServer())
+        .post('/api/v1/staff/apartments/' + second.id + '/rooms/batch')
+        .set(second.headers)
+        .send({ rooms: [{ roomNo: '201', bedroomCount: 2, targetRent: 1800 }] })
+        .expect(201);
+      await request(app.getHttpServer())
+        .post('/api/v1/staff/auth/apartment-groups')
+        .auth(owner.token, { type: 'bearer' })
+        .send({ name: '仅甲栋', apartmentIds: [id] })
+        .expect(201);
+      await promisify(execFile)(
+        process.execPath,
+        ['../client/test/visits-live.mjs'],
+        {
+          timeout: browserTimeoutMs,
+          env: {
+            TEST_ACCOUNT: owner.account,
+            PATH: process.env.PATH,
+            HOME: process.env.HOME,
+            CHROMIUM_PATH: process.env.CHROMIUM_PATH,
+            TEST_APP_ORIGIN: await app.getUrl(),
+          },
+        },
+      );
+      expect(
+        await second.run(() =>
+          app.get(DataSource).query('SELECT "contactName",phone FROM bookings'),
+        ),
+      ).toEqual([{ contactName: '意向租客', phone: '13900004003' }]);
+      expect(
+        await app.get(DataSource).query('SELECT id FROM bookings'),
+      ).toEqual([]);
+    } finally {
+      await app.close();
+    }
+  },
+  browserTimeoutMs + 20000,
+);
+
+browserTest(
   '追缴尾款、租约与拿房变更更正撤销、合同外费用调价删除',
   async () => {
     const app = await createTestApp();
     try {
       const { account, headers } = await createUser(app, 'owner');
+      // 浏览器登录会替换原会话，核账使用独立的只读成员。
+      const auditor = await createMember(app, headers, ['bill:view']);
       const viewer = await createMember(app, headers, [
         'apartment:view',
         'lease:view',
@@ -374,7 +446,7 @@ browserTest(
         (
           await req
             .get(bills + fee.id)
-            .set(headers)
+            .set(auditor.headers)
             .expect(200)
         ).body.data,
       ).toMatchObject({ recoverableAmount: 15, status: 'WRITTEN_OFF' });

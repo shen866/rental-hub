@@ -193,7 +193,7 @@ export function LayoutDemo({
     ),
     ActionGrid: (
       <U.Flex direction="column" gap="sm">
-        <small>青禾公寓 · 301 的可用操作</small>
+        <small>青禾公寓 · 301 的操作</small>
         <U.ActionGrid items={actions(() => success('已选择入口'))} />
       </U.Flex>
     ),

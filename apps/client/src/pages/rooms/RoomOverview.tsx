@@ -8,7 +8,13 @@ import {
   LeaseAmounts,
   Notice,
 } from '../../components/business';
-import { ActionGrid, Flex, Info, ListRow } from '../../components/ui';
+import {
+  ActionGrid,
+  Flex,
+  Info,
+  Note,
+  LoadingState,
+} from '../../components/ui';
 import { money } from '../../lib/money';
 import { roomAppearance } from './status';
 import type { WorkspaceRoomDto } from '@rental-hub/api-client';
@@ -24,7 +30,6 @@ export function RoomOverview({
   data,
   go,
   openLease,
-  calendar,
   close,
   openRecords,
 }: RoomNavigation & {
@@ -39,9 +44,9 @@ export function RoomOverview({
     can(room.apartmentId, 'room:manage') && data.profile.data
       ? () => go('editRoom')
       : undefined;
-  const items = roomActions(data, { go, openLease, calendar, openRecords });
-  const { leased, repair, activeVisits, profile, charges } = data;
-  const { tone, badge, markers } = roomAppearance(data.day, !!data.visit);
+  const items = roomActions(data, { go, openLease, openRecords });
+  const { leased, repair, profile, charges } = data;
+  const { tone, badge, markers } = roomAppearance(data.day);
   const rows = [contactRow(data), scheduleRow(data, badge)];
   const rent = profile.data?.targetRent;
   const listedRent = rent == null ? '待定价' : money(rent);
@@ -64,11 +69,10 @@ export function RoomOverview({
                     <Info label="房型">{roomSpec(profile.data)}</Info>
                     <Info label="挂牌月租">{listedRent}</Info>
                   </>
+                ) : profile.error ? (
+                  <Notice error={profile.error} />
                 ) : (
-                  <Notice
-                    message={profile.error ? undefined : '正在读取房间资料…'}
-                    error={profile.error}
-                  />
+                  <LoadingState>正在读取房间资料…</LoadingState>
                 )}
               </div>
             }
@@ -120,30 +124,15 @@ export function RoomOverview({
           </Flex>
         )}
       </DetailSummary>
-      {activeVisits.length > 1 &&
-        !repair &&
-        activeVisits.map((v) => (
-          <ListRow
-            key={v.id}
-            title={v.contactName}
-            description={new Date(v.startsAt).toLocaleString('zh-CN', {
-              timeZone: 'Asia/Shanghai',
-              dateStyle: 'short',
-              timeStyle: 'short',
-            })}
-            icon="Visit"
-            onClick={() => go('visitDetails', v)}
-          />
-        ))}
-      <ActionGrid items={items} />
-      {repair && (
-        <Notice message="维修工单尚未验收，暂不能安排带看、预订或签约。" />
-      )}
-      <DeleteRooms
-        apartmentId={room.apartmentId}
-        rooms={[{ id: room.roomId, no: room.roomNo }]}
-        done={close}
-      />
+      {repair && <Note>维修工单尚未验收，暂不能预订或签约。</Note>}
+      <ActionGrid items={items}>
+        <DeleteRooms
+          trigger="grid"
+          apartmentId={room.apartmentId}
+          rooms={[{ id: room.roomId, no: room.roomNo }]}
+          done={close}
+        />
+      </ActionGrid>
     </div>
   );
 }

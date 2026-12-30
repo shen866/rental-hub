@@ -25,11 +25,23 @@ it('误录删除只清理隔离库内目标公寓，保留人员、审计及同�
       expect(row.name).toEqual(databaseName);
       expect(row.name).toMatch(/_[0-9a-f]{32}$/);
     }
-    const { headers } = await createUser(app, 'owner');
+    const { headers, token: accountToken } = await createUser(app, 'owner');
     enterFixture(app, headers);
     const { req, apartmentId } = await createPaidLease(app, headers, {
       landlordDeposit: 500,
     });
+    await req
+      .post('/api/v1/staff/auth/visits')
+      .set({ Authorization: 'Bearer ' + accountToken })
+      .send({
+        contactName: '意向',
+        phone: '13800000001',
+        startsAt: new Date(
+          Math.ceil(Date.now() / 60000) * 60000 + 86400000,
+        ).toISOString(),
+        note: '',
+      })
+      .expect(201);
     const viewer = await createMember(app, headers, ['apartment:view']);
     const path = '/api/v1/staff/apartments/' + apartmentId;
     const load = () =>
@@ -85,6 +97,14 @@ it('误录删除只清理隔离库内目标公寓，保留人员、审计及同�
     }
     expect((await load()).body.data).toEqual(snapshot);
     await remove({ ...input, token }).expect(201);
+    expect(
+      (
+        await req
+          .get('/api/v1/staff/auth/visits')
+          .set({ Authorization: 'Bearer ' + accountToken })
+          .expect(200)
+      ).body.data.total,
+    ).toBe(1);
     expect([401, 403]).toContain((await req.get(path).set(headers)).status);
     for (const table of [
       ...businessTables,

@@ -30,7 +30,9 @@ export function ProspectSummary({
           edit={edit}
           view={
             <div>
-              <Info label="房间">{title}</Info>
+              <Info label={icon === 'Visit' ? '租房意向' : '房间'}>
+                {title}
+              </Info>
               <Info label="联系人">{contactName}</Info>
               {details.map(
                 ([k, v]) =>
@@ -40,7 +42,9 @@ export function ProspectSummary({
                     </Info>
                   ),
               )}
-              <Info label="挂牌月租">{rent}</Info>
+              <Info label={icon === 'Visit' ? '月租预算' : '挂牌月租'}>
+                {rent}
+              </Info>
             </div>
           }
         />
@@ -70,7 +74,7 @@ export function ProspectSummary({
         justify="space-between"
         className="tw:pt-md tw:border-t tw:border-inverse/22"
       >
-        <span>挂牌月租</span>
+        <span>{icon === 'Visit' ? '月租预算' : '挂牌月租'}</span>
         <b className="tw:text-section-title">{rent}</b>
       </Flex>
     </DetailSummary>

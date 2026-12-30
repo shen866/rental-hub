@@ -1,4 +1,5 @@
 import type { ReserveRoomDto } from './dto/change-booking.dto';
+import { VisitsService } from './visits.service';
 import { AuditService } from '../audit';
 import type {
   ChangeBookingDto,
@@ -38,6 +39,7 @@ export class BookingsService {
     private readonly rooms: RoomsService,
     private readonly roomLifecycle: RoomLifecycleService,
     private readonly audit: AuditService,
+    private readonly visits: VisitsService,
   ) {}
 
   async history(id: string) {
@@ -101,19 +103,17 @@ export class BookingsService {
     );
   }
 
-  /** 仅结束与本次办理对应的同寓、同房、同手机号意向。 */
-  async finishVisit(
-    manager: EntityManager,
-    id: string,
-    roomId: string,
-    phone: string,
-  ) {
-    const [, count] = await manager.query<[unknown[], number]>(
-      'UPDATE leasing_visits SET "closedAt"=now(),version=version+1 WHERE id=$1 AND "roomId"=$2 AND phone=$3 AND "closedAt" IS NULL',
-      [id, roomId, phone],
+  /** 在目标房间的写事务内核对当前账号及来源预约。 */
+  async finishVisit(manager: EntityManager, id: string, phone: string) {
+    const context = businessContext.getStore();
+    if (!context?.actorId) throw new ConflictException('缺少来源带看经办人');
+    await this.visits.finish(
+      manager,
+      context.actorId,
+      context.apartmentId,
+      id,
+      phone,
     );
-    if (!count)
-      throw new ConflictException('来源带看已变化，请核对房间和手机号');
   }
   /** 实收登记与房间锁定同事务提交，重试同一次收款返回原预订。 */
   async create(dto: CreateBookingDto | ReserveRoomDto, userId: string) {
@@ -170,8 +170,7 @@ export class BookingsService {
       );
       if (!room)
         throw new BadRequestException('该房间当前不可预订，请重新选择空房');
-      if (dto.visitId)
-        await this.finishVisit(manager, dto.visitId, dto.roomId, dto.phone);
+      if (dto.visitId) await this.finishVisit(manager, dto.visitId, dto.phone);
       const saved = await bookings.save(
         bookings.create({
           id: recordId,

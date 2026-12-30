@@ -1,8 +1,7 @@
-import type { RoomReselection } from '../useRecruitSelection';
 import { visitsControllerCreate } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
 import { ContactFields } from '../../../components/business/ContactFields';
-import { useScope } from '../../../auth/useScope';
+
 import { OperationError } from '../../../components/business';
 import {
   DrawerFooter,
@@ -10,90 +9,59 @@ import {
   DateField,
   FormItem,
   FormStack,
-  Note,
+  TextInput,
   shiftDay,
   useDrawerBusy,
 } from '../../../components/ui';
-import { SelectedRoom } from '../SelectedRoom';
 import { read } from '../../../lib/read';
-import {
-  localTime,
-  type ProspectProps,
-  useProspectRoom,
-  updateVisit,
-} from './prospectData';
+import { localTime, updateVisit, type Lead } from './prospectData';
 
-/** 安排或调整带看，展示同房间的其他预约。 */
 export function VisitForm({
-  room,
-  reselect,
-  onEdit,
-  profile,
-  visits = [],
-  visit,
+  lead,
   today,
   finish,
-}: Pick<
-  ProspectProps,
-  'room' | 'profile' | 'visits' | 'visit' | 'today' | 'finish'
-> & {
-  reselect?: RoomReselection;
+  onEdit,
+}: {
+  lead?: Lead;
+  today: string;
+  finish: (message: string) => void;
   onEdit: () => void;
 }) {
-  const { scope } = useScope();
-  const { title } = useProspectRoom(room, profile);
-  const free = room.days[0].signing === 'DIRECT';
+  const visit = lead?.visit;
   const save = useMutation({
     mutationFn: async (f: FormData) => {
-      const { request } = await scope.enter(room.apartmentId);
+      const rent = (key: string) =>
+        read(f, key) ? Number(read(f, key)) : undefined;
       const input = {
+        region: read(f, 'region'),
+        layout: read(f, 'layout'),
+        minRent: rent('minRent'),
+        maxRent: rent('maxRent'),
         contactName: read(f, 'name') || visit?.contactName,
         phone: read(f, 'phone') || visit?.phone,
         startsAt: new Date(read(f, 'time') + ':00+08:00').toISOString(),
       };
-      if (visit) await updateVisit(room.roomId, visit, request, input);
-      else
-        await visitsControllerCreate(
-          { ...input, roomId: room.roomId, note: '' },
-          request,
-        );
-      return '已保存带看安排';
+      if (visit) await updateVisit(visit, input);
+      else await visitsControllerCreate({ ...input, note: '' });
+      return '已保存预约意向';
     },
     onSuccess: finish,
   });
   useDrawerBusy(save.isPending);
-  const others = visits.filter((v) => v.id !== visit?.id);
   return (
     <>
-      {reselect?.picker}
       <FormStack
         onEdit={onEdit}
-        onChange={reselect?.update}
-        hidden={!!reselect?.picker}
         step
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate(new FormData(e.currentTarget));
         }}
       >
-        <SelectedRoom
-          change={reselect?.change}
-          title={title}
-          profile={profile}
-        />
-        {!free && <Note>在租，请与在租租客确认时间。</Note>}
-        {!!others.length && (
-          <Note>
-            已约时段 ·{' '}
-            {others
-              .map((v) => localTime(v.startsAt).replace('T', ' '))
-              .join('、')}
-          </Note>
-        )}
         <ContactFields
           label="意向租客"
-          name={visit?.contactName ?? reselect?.contact?.contactName}
-          phone={visit?.phone ?? reselect?.contact?.phone}
+          name={visit?.contactName}
+          phone={visit?.phone}
         />
         <FormItem label="带看时间">
           <DateField
@@ -111,13 +79,47 @@ export function VisitForm({
             }
           />
         </FormItem>
+        <TextInput
+          name="region"
+          label="意向区域"
+          maxLength={100}
+          defaultValue={visit?.region ?? ''}
+          placeholder="公寓名或地址关键词，不填不限"
+        />
+        <TextInput
+          name="layout"
+          label="意向房型"
+          maxLength={100}
+          defaultValue={visit?.layout ?? ''}
+          placeholder="如 2室，不填不限"
+        />
+        <div className="tw:grid tw:grid-cols-2 tw:gap-sm">
+          <TextInput
+            name="minRent"
+            type="number"
+            min={0}
+            max={2147483647}
+            label="最低月租（元）"
+            defaultValue={visit?.minRent ?? ''}
+            placeholder="不限"
+          />
+          <TextInput
+            name="maxRent"
+            type="number"
+            min={0}
+            max={2147483647}
+            label="最高月租（元）"
+            defaultValue={visit?.maxRent ?? ''}
+            placeholder="不限"
+          />
+        </div>
         <DrawerFooter>
           <Button type="submit" disabled={save.isPending}>
-            保存安排
+            保存预约
           </Button>
         </DrawerFooter>
       </FormStack>
-      {!reselect?.picker && <OperationError error={save.error} />}
+      <OperationError error={save.error} />
     </>
   );
 }

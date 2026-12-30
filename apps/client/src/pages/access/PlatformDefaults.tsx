@@ -1,3 +1,4 @@
+import { LoadingState } from '../../components/ui';
 import { quotaLabel } from './platformLabels';
 import * as api from '@rental-hub/api-client';
 import { Notice } from '../../components/business';
@@ -8,7 +9,11 @@ export function PlatformDefaults({ can }: { can: Can }) {
   const q = api.usePlatformControllerDefaults();
   const d = q.data?.data;
   return !d ? (
-    <Notice error={q.error} message={q.error ? undefined : '正在读取配额…'} />
+    q.error ? (
+      <Notice error={q.error} />
+    ) : (
+      <LoadingState>正在读取配额…</LoadingState>
+    )
   ) : can('defaults') ? (
     <PlatformQuota values={d} scope="defaults" />
   ) : (

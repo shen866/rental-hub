@@ -23,7 +23,7 @@ import {
   mainContentClasses,
   mainFrameClasses,
 } from '../components/ui/styles';
-import { Button, Drawer, Icon } from '../components/ui';
+import { Button, Drawer, Icon, LoadingState } from '../components/ui';
 import { operations } from '../pages/operations/routes';
 import ManagementApartmentPicker from './ManagementApartmentPicker';
 import Directory, {
@@ -172,7 +172,7 @@ export default function ManagementShell({
       retry={() => void profile.refetch()}
     />
   ) : profile.isPending ? (
-    <Notice message="正在验证账号…" />
+    <LoadingState>正在验证账号…</LoadingState>
   ) : null;
   const operatingView = (
     <OperatingView
