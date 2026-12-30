@@ -56,9 +56,13 @@ export function Contracts({ id }: { id: string }) {
     (r) => apartmentsControllerGetById(id, r),
     can(id, 'apartment:view') && can(id, 'master_lease:manage'),
   );
+  const expired = active.some(
+    (m) => m.id === apt.data?.currentMasterLeaseId && m.status === 'EXPIRED',
+  );
   const canStart =
     apt.data &&
     (!apt.data.currentMasterLeaseId ||
+      (expired && can(id, 'landlord:view')) ||
       active.some((m) => m.performanceStatus === 'AWAITING_TAKEOVER')) &&
     (apt.data.currentMasterLeaseId || can(id, 'landlord:view'));
   return (
@@ -110,7 +114,11 @@ export function Contracts({ id }: { id: string }) {
       {item === 'new'
         ? canStart &&
           apt.data && (
-            <Takeover apartment={apt.data} onClose={() => choose('')} />
+            <Takeover
+              apartment={apt.data}
+              replaceExpired={expired}
+              onClose={() => choose('')}
+            />
           )
         : item && (
             <Drawer

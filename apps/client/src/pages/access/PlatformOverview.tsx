@@ -22,7 +22,7 @@ export function PlatformOverview({ can }: { can: Can }) {
             </strong>
             <small>
               满额用户 {d.fullUsers} · 成员满额 {d.fullMembers} · 房间满额{' '}
-              {d.fullRooms} · 超额 {d.exceeded}
+              {d.fullRooms} · 超额公寓 {d.exceeded} · 超额用户 {d.exceededUsers}
             </small>
           </FieldStack>
         ) : (

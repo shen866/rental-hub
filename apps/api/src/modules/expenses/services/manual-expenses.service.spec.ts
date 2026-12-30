@@ -179,6 +179,45 @@ describe('ManualExpensesService', () => {
     },
   );
 
+  it('工单验收应付不可通过手工支出入口改价', async () => {
+    expenseRepo.findOne.mockResolvedValue({
+      id: 'e1',
+      source: ExpenseSource.MANUAL,
+      fromWorkOrder: true,
+      status: ExpenseStatus.UNPAID,
+    });
+    await expect(
+      service.adjust(
+        'e1',
+        { ...dto, amount: 50, revision: 0, reason: '工单' },
+        'op1',
+      ),
+    ).rejects.toThrow('仅未作废的手工支出可调整');
+  });
+  it('手工应付调低后保留原付款并记录待追回', async () => {
+    expenseRepo.findOne.mockResolvedValue({
+      id: 'e1',
+      source: ExpenseSource.MANUAL,
+      apartmentId: dto.apartmentId,
+      revision: 0,
+      paidAmount: 80,
+      totalAmount: 100,
+      status: ExpenseStatus.UNPAID,
+    });
+    const result = await service.adjust(
+      'e1',
+      { ...dto, amount: 50, revision: 0, reason: '按最终报价结算' },
+      'op1',
+    );
+    expect(result).toMatchObject({
+      totalAmount: 50,
+      paidAmount: 80,
+      status: ExpenseStatus.REFUND_PENDING,
+      revision: 1,
+    });
+    expect(expensePayments.recordExpensePayment).not.toHaveBeenCalled();
+  });
+
   it('期初应付把历史已付同时写入快照与 openingPaidAmount', async () => {
     await service.createOpeningPayable(
       {

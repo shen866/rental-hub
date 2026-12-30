@@ -34,6 +34,12 @@ export function BookingHistory({
           key={event.id}
         >
           {localTime(event.createdAt).replace('T', ' ')}
+          {event.previous && event.checkInDate && (
+            <p>
+              {event.previous} → {event.checkInDate}
+            </p>
+          )}
+          {event.note && <p>{event.note}</p>}
         </Info>
       ))}
     </div>

@@ -1,6 +1,6 @@
 import * as api from '@rental-hub/api-client';
 import { Notice, OperatingAction } from '../../components/business';
-import { Button, Card, FieldStack } from '../../components/ui';
+import { Button, Card, FieldStack, TextInput } from '../../components/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 import { Mapping } from './Mapping';
@@ -61,7 +61,8 @@ export function MigrationReview({
           {status[b.status]} · {b.fileName}
         </h3>
         <small>
-          {b.totalRows} 行 · {b.failedRows} 行异常
+          {b.totalRows} 行 · {b.failedRows} 行校验异常
+          {w?.issues.length ? ` · 源表异常 ${w.issues.length} 项` : null}
         </small>
         {w?.issues.map((m, i) => (
           <Notice key={i} message={m} />
@@ -131,12 +132,42 @@ export function MigrationReview({
       </Button>
       <MigrationDownload
         id={id}
-        title="下载批次"
+        title={
+          b.failedRows || w?.issues.length ? '下载批次及校验问题' : '下载批次'
+        }
         url={api.getMigrationImportsControllerDownloadBatchUrl(batch)}
-        name={b.fileName}
+        name={b.fileName.replace(/\.xls[x]?$/i, '') + '.xlsx'}
       />
       {b.status === 'FAILED' && (
         <Notice message="历史失败批次请下载修正后重新上传。" />
+      )}
+      {editable && !w?.smart && (
+        <OperatingAction
+          id={id}
+          key={'replace-' + b.updatedAt}
+          inline
+          invalidate="apartment"
+          title="替换原文件"
+          confirm="替换后将按新文件重新识别，当前批次的手工修改和字段匹配将被覆盖。"
+          run={async (form, request) => {
+            const file = form.get('file');
+            if (!(file instanceof File) || !file.size)
+              throw Error('请选择台账文件');
+            await api.migrationImportsControllerUploadBatchFile(
+              batch,
+              { file },
+              request,
+            );
+          }}
+        >
+          <TextInput
+            type="file"
+            required
+            name="file"
+            accept=".xls,.xlsx"
+            label="选择替换文件"
+          />
+        </OperatingAction>
       )}
       {editable && (
         <OperatingAction

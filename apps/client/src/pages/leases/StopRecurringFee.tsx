@@ -3,7 +3,7 @@ import {
   leaseChargesControllerStop,
   type LeaseCharge,
 } from '@rental-hub/api-client';
-import { Choice, FormItem } from '../../components/ui';
+import { Choice, DateField, FormItem } from '../../components/ui';
 import { OperationError } from '../../components/business';
 import {
   Button,
@@ -33,16 +33,28 @@ export function StopRecurringFee({
   const save = useRecurringWrite(
     apartmentId,
     changed,
-    (chargeId: string, request: RequestInit) =>
-      leaseChargesControllerStop(id, chargeId, { stopDate: today }, request),
+    (
+      { chargeId, stopDate }: { chargeId: string; stopDate: string },
+      request: RequestInit,
+    ) => leaseChargesControllerStop(id, chargeId, { stopDate }, request),
   );
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const selected = read(new FormData(e.currentTarget), 'charge');
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    const selected = read(data, 'charge');
+    const stopDate = read(data, 'stopDate');
     const charge = active.find((c) => c.id === selected);
     if (!charge || save.isPending) return;
-    void ask('确认停用 ' + charge.name + '？已出账金额不变。').then((ok) => {
-      if (ok) save.mutate(charge.id, { onSuccess: close });
+    void ask(
+      '确认停用 ' +
+        charge.name +
+        '？最后使用日为 ' +
+        stopDate +
+        '，已出账金额不变。',
+    ).then((ok) => {
+      if (ok && form.isConnected)
+        save.mutate({ chargeId: charge.id, stopDate }, { onSuccess: close });
     });
   }
   return (
@@ -62,6 +74,14 @@ export function StopRecurringFee({
                 label: c.name + ' · ' + money(c.monthlyAmount) + ' / 月',
               })),
             ]}
+          />
+        </FormItem>
+        <FormItem label="最后使用日">
+          <DateField
+            label="最后使用日"
+            name="stopDate"
+            required
+            defaultValue={today}
           />
         </FormItem>
         <DrawerFooter>

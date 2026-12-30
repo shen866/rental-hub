@@ -35,7 +35,7 @@ export function useTaskCounts() {
           bill
             ? allPages((page, pageSize) =>
                 meterReadingsControllerListTasks(
-                  { page, pageSize, upcomingDays: 30 },
+                  { page, pageSize, reminderWindow: 'apartment' },
                   r,
                 ),
               )

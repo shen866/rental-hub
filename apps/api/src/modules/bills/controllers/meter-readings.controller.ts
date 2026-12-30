@@ -1,3 +1,4 @@
+import { SystemSettingsService } from '../../setup';
 import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import { OperatingRecordDeletionService } from '../../rental-properties';
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
@@ -52,6 +53,7 @@ import { MeterReadingsService } from '../services/meter-readings.service';
 export class MeterReadingsController {
   constructor(
     private readonly meterReadingsService: MeterReadingsService,
+    private readonly settings: SystemSettingsService,
     private readonly deletion: OperatingRecordDeletionService,
   ) {}
 
@@ -93,7 +95,11 @@ export class MeterReadingsController {
       '分表抄表任务列表（每个租约的每个应抄月份一条，仅含读数未齐的任务，按紧急程度排序）',
   })
   @ApiOkResponse({ type: PaginatedResponse(MeterReadingTaskDto) })
-  listTasks(@Query() query: ListMeterReadingTasksQueryDto) {
+  async listTasks(@Query() query: ListMeterReadingTasksQueryDto) {
+    if (query.reminderWindow === 'apartment')
+      query.upcomingDays = (
+        await this.settings.getSystemSettings()
+      ).meterReadingReminderDays;
     return this.meterReadingsService.listTasks(query);
   }
 

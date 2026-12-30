@@ -134,7 +134,7 @@ export default function DashboardPage() {
       visible: access.bills,
       icon: 'Meter',
       title: '水电抄表',
-      description: '待录入读数',
+      description: '已到抄表提醒期',
       amount: count('meters'),
       unit: ' 间',
       onClick: () => show('read'),

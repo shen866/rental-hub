@@ -1,4 +1,8 @@
-import { useAccountAccessControllerChoices } from '@rental-hub/api-client';
+import { useMutation } from '@tanstack/react-query';
+import {
+  accountAccessControllerSetPin,
+  useAccountAccessControllerChoices,
+} from '@rental-hub/api-client';
 import { useSearchParams } from 'react-router-dom';
 import { useEntry } from '../../auth/entry';
 import { useScope } from '../../auth/useScope';
@@ -13,7 +17,16 @@ export default function ApartmentsPage() {
   const open = useEntry();
   const [params, setParams] = useSearchParams();
   const choices = useAccountAccessControllerChoices();
-  const items = choices.data?.data;
+  const pin = useMutation({
+    mutationFn: ({ id, pinned }: { id: string; pinned: boolean }) =>
+      accountAccessControllerSetPin(id, { pinned }),
+    onSuccess: async () => {
+      await choices.refetch();
+    },
+  });
+  const items = choices.data?.data
+    ?.slice()
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned));
   const id = params.get('apt') ?? '';
   const selected = items?.find((item) => item.apartmentId === id);
   const canRead = !!selected && can(id, 'apartment:view');
@@ -48,28 +61,43 @@ export default function ApartmentsPage() {
         </Grid>
 
         <h3>全部公寓</h3>
+        {pin.isError && <Notice error={pin.error} />}
         {items.length ? (
           <Card>
             {items.map((item) => (
-              <ListRow
-                icon="Building"
-                key={item.apartmentId}
-                title={label(item.apartmentId, item.name)}
-                description={
-                  <>
-                    {item.address}
-                    <span className="tw:block tw:mt-xs tw:wrap-anywhere">
-                      {item.isOwner ? '所有者' : '岗位 · ' + item.role}
-                    </span>
-                  </>
-                }
-                onClick={() =>
-                  setParams(
-                    { apt: item.apartmentId },
-                    { state: { fromApartmentList: true } },
-                  )
-                }
-              />
+              <div
+                key={item.membershipId}
+                className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center"
+              >
+                <ListRow
+                  icon="Building"
+                  title={label(item.apartmentId, item.name)}
+                  description={
+                    <>
+                      {item.address}
+                      <span className="tw:block tw:mt-xs tw:wrap-anywhere">
+                        {item.isOwner ? '所有者' : '岗位 · ' + item.role}
+                      </span>
+                    </>
+                  }
+                  onClick={() =>
+                    setParams(
+                      { apt: item.apartmentId },
+                      { state: { fromApartmentList: true } },
+                    )
+                  }
+                />
+                <Button
+                  appearance="link"
+                  disabled={pin.isPending || choices.isFetching}
+                  aria-label={(item.pinned ? '取消置顶' : '置顶') + item.name}
+                  onClick={() =>
+                    pin.mutate({ id: item.membershipId, pinned: !item.pinned })
+                  }
+                >
+                  {item.pinned ? '取消置顶' : '置顶'}
+                </Button>
+              </div>
             ))}
           </Card>
         ) : (

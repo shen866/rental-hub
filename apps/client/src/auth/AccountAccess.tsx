@@ -1,6 +1,7 @@
 import {
   ApiError,
   authControllerBind,
+  authControllerAppeal,
   authControllerChangePassword,
   authControllerChangePasswordBySms,
   authControllerNewCode,
@@ -22,6 +23,7 @@ import {
   FormStack,
   Grid,
   TextInput,
+  useSuccess,
 } from '../components/ui';
 
 const titles = {
@@ -48,7 +50,10 @@ export default function AccountAccess({
   const [phone, setPhone] = useState('');
   const [notice, setNotice] = useState('');
   const sms = mode === 'password' && bound;
-  const old = mode === 'bind' && bound;
+  const success = useSuccess();
+  const [appeal, setAppeal] = useState(false);
+  const changing = mode === 'bind' && bound;
+  const old = changing && !appeal;
   const send = useMutation({
     gcTime: 0,
     mutationFn: (previous: boolean) =>
@@ -101,6 +106,10 @@ export default function AccountAccess({
             });
           break;
         case 'bind':
+          if (changing && appeal) {
+            await authControllerAppeal({ phone, code, password: oldPassword });
+            return;
+          }
           await authControllerBind({
             phone,
             code,
@@ -110,7 +119,12 @@ export default function AccountAccess({
           break;
       }
     },
-    onSuccess: (token) => onDone(token),
+    onSuccess: (token) => {
+      if (changing && appeal) {
+        success('换号申诉已提交，审核通过前仍使用原手机号');
+        onClose();
+      } else onDone(token);
+    },
   });
   const busy = submit.isPending || send.isPending;
   const error = submit.error || send.error;
@@ -144,6 +158,27 @@ export default function AccountAccess({
               pattern=".*\S.*"
             />
           )}
+          {changing && (
+            <>
+              <Button
+                type="button"
+                appearance="link"
+                onClick={() => {
+                  setAppeal(!appeal);
+                  setNotice('');
+                  send.reset();
+                  submit.reset();
+                }}
+              >
+                {appeal ? '返回原手机号验证' : '原手机号不可用，申请换号'}
+              </Button>
+              {appeal && (
+                <small>
+                  验证新手机号和当前密码后提交管理员审核。通过前仍使用原手机号。
+                </small>
+              )}
+            </>
+          )}
           {old && (
             <>
               <Button
@@ -165,7 +200,7 @@ export default function AccountAccess({
           {mode !== 'password' && (
             <>
               <TextInput
-                label={old ? '新手机号' : '手机号'}
+                label={changing ? '新手机号' : '手机号'}
                 type="tel"
                 autoComplete="tel"
                 required
@@ -256,7 +291,9 @@ export default function AccountAccess({
             </small>
           )}
           <DrawerFooter>
-            <Button type="submit">确认{titles[mode]}</Button>
+            <Button type="submit">
+              {appeal ? '提交换号申诉' : '确认' + titles[mode]}
+            </Button>
           </DrawerFooter>
         </FieldStack>
       </FormStack>

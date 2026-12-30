@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
 /** 抄表任务列表查询参数 */
@@ -22,6 +22,8 @@ export class ListMeterReadingTasksQueryDto extends PaginationQueryDto {
   @Max(365)
   upcomingDays?: number;
 
+  /** 工作台按本栋配置显示提醒，任务台仍支持提前抄表。 */
+  @IsOptional() @IsIn(['apartment']) reminderWindow?: string;
   /** 深链定位单个租约（放宽窗口，用于账单页「去补录」跳转） */
   @IsOptional()
   @IsUUID()

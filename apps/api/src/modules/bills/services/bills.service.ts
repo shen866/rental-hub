@@ -115,8 +115,10 @@ export class BillsService {
   ): Promise<PaginatedResult<Bill & { isOverdue: boolean }>> {
     const { skip, take } = resolvePagination(query.page, query.pageSize);
 
+    // 期初待核对费用仅供显式查阅，不能参与通常应收或整单汇总。
+    const onlyUnverified = query.status === BillStatus.UNVERIFIED;
     const filtered = () => {
-      const qb = this.filteredBills(query);
+      const qb = this.filteredBills(query, onlyUnverified);
       this.applyStatusFilters(qb, query);
       return qb;
     };
@@ -138,7 +140,7 @@ export class BillsService {
     if (idRows.length === 0) return { items: [], total };
 
     const ids = idRows.map((row) => row.id);
-    const bills = await this.baseBillQuery()
+    const bills = await this.baseBillQuery(onlyUnverified)
       .andWhere('bill.id IN (:...ids)', { ids })
       .getMany();
     await this.loadBillApartments(bills);
@@ -769,7 +771,7 @@ export class BillsService {
   }
 
   /** 列表和整单共用的关联加载。 */
-  private baseBillQuery() {
+  private baseBillQuery(onlyUnverified = false) {
     return this.bills()
       .createQueryBuilder('bill')
       .leftJoinAndSelect('bill.issuance', 'issuance')
@@ -781,14 +783,19 @@ export class BillsService {
       .where(
         `lease."managementHandoverId" IS NULL AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
       )
-      .andWhere('bill.status != :unverifiedStatus', {
-        unverifiedStatus: BillStatus.UNVERIFIED,
-      });
+      .andWhere(
+        onlyUnverified
+          ? 'bill.status = :unverifiedStatus'
+          : 'bill.status != :unverifiedStatus',
+        {
+          unverifiedStatus: BillStatus.UNVERIFIED,
+        },
+      );
   }
 
   /** 列表分页与分段计数共用可见范围，不连接收款等一对多明细。 */
-  private filteredBills(filters: BillFilters) {
-    const qb = visibleFees(this.bills());
+  private filteredBills(filters: BillFilters, onlyUnverified = false) {
+    const qb = visibleFees(this.bills(), onlyUnverified);
     this.applyBillFilters(qb, filters);
     return qb;
   }

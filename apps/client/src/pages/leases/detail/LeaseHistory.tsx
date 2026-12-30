@@ -1,3 +1,6 @@
+import { leasesControllerCheckoutCancellations } from '@rental-hub/api-client';
+import { useRead } from '../../../auth/useRead';
+import { OperationError } from '../../../components/business';
 import { clsx } from 'clsx';
 import type {
   CheckoutDetailDto,
@@ -29,7 +32,19 @@ export function LeaseHistory({
   apartmentId: string;
 }) {
   const { can } = useScope();
+  const cancelled = useRead(
+    apartmentId,
+    ['checkout-cancellations', lease.id],
+    (r) => leasesControllerCheckoutCancellations(lease.id, r),
+    can(apartmentId, 'lease:view'),
+  );
   const events = [
+    ...(cancelled.data ?? []).map((c) => ({
+      date: c.createdAt,
+      heading: '取消退房预约',
+      icon: <Icon name="File" size={18} />,
+      body: '原预约日 ' + c.terminateDate,
+    })),
     {
       date: lease.createdAt,
       heading: lease.transferFromLeaseId
@@ -51,7 +66,12 @@ export function LeaseHistory({
       date: m.receivedAt,
       heading: '入住交接',
       icon: <Icon name="Key" size={18} />,
-      body: m.note,
+      body: (
+        <>
+          <p>{m.note}</p>
+          <small>经办人 · {m.operatorName || m.operatorId}</small>
+        </>
+      ),
     })),
     ...(can(apartmentId, 'deposit:view')
       ? lease.deposits.flatMap((d) =>
@@ -74,7 +94,23 @@ export function LeaseHistory({
         <div key={change.id}>
           生效日 {change.effectiveDate} · {change.reason}{' '}
           {change.cancelledAt ? '（已取消）' : ''}
-          {change.endDate && <p>到期日 {change.endDate}</p>}
+          {change.endDate && (
+            <p>
+              到期日 {change.previousEndDate && change.previousEndDate + ' → '}
+              {change.endDate}
+            </p>
+          )}
+          {change.autoRenew != null && (
+            <p>自动续住 {change.autoRenew ? '开启' : '关闭'}</p>
+          )}
+          {change.depositAmount != null && (
+            <p>
+              约定押金{' '}
+              {change.previousDepositAmount != null &&
+                money(change.previousDepositAmount) + ' → '}
+              {money(change.depositAmount)}
+            </p>
+          )}
           {change.rentAmount != null && <p>租金 {money(change.rentAmount)}</p>}
         </div>
       ),
@@ -135,6 +171,7 @@ export function LeaseHistory({
           <b>{period}</b>
         </div>
       </section>
+      <OperationError error={cancelled.error} />
       {lease.plannedTransferDate && (
         <Note>
           预约换房 · {lease.plannedTransferDate.slice(0, 10)}

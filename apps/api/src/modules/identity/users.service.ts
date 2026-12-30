@@ -131,8 +131,11 @@ export class UsersService {
     await this.claimInvitations(manager, user.id, phone);
   }
 
-  async updateProfile(id: string, username: string) {
-    await this.usersRepository.update(id, { username: username.trim() });
+  async updateProfile(id: string, username: string, phone?: string | null) {
+    await this.usersRepository.update(id, {
+      username: username.trim(),
+      ...(phone !== undefined && { phone }),
+    });
   }
   /** 仅在验证身份期间账号状态未变化时更新，避免并发改密覆盖先提交的新密码。 */
   async updatePassword(

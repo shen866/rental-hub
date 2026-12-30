@@ -20,6 +20,7 @@ type Props<T> = {
   children: (id: string, item: T, apartment: string) => ReactNode;
   action?: { title: string; permission: string; open: (id: string) => void };
   paged?: boolean;
+  pageSummary?: (rows: T[], total: number) => ReactNode;
 };
 
 /** 单栋接口的顺序必须和 compare 一致。第 n 页只需各栋前 n 页，已读取的页由查询缓存复用。 */
@@ -32,6 +33,7 @@ export function PortfolioRows<T extends { id: string }>({
   children,
   action,
   paged = false,
+  pageSummary,
 }: Props<T>) {
   const { scope, label, selection, can } = useScope();
   const [filter, setFilter] = useState('');
@@ -142,6 +144,13 @@ export function PortfolioRows<T extends { id: string }>({
             ? '正在汇总…'
             : '共 ' + total + ' 条'}
       </small>
+      {!failed.length &&
+        !loading &&
+        rows.length > 0 &&
+        pageSummary?.(
+          rows.map((r) => r.item),
+          total,
+        )}
       {failed.length > 0 && (
         <Notice
           message={

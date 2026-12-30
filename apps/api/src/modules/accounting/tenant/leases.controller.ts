@@ -6,6 +6,7 @@ import {
 import { OperatingRecordDeletionService } from '../../rental-properties';
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { LeaseAccountQueryService } from './lease-account-query.service';
+import { VoidLeaseDto } from './void-lease.dto';
 import { VoidLeaseService } from '../void-lease.service';
 import { LeaseChangesService } from './lease-changes.service';
 import {
@@ -195,8 +196,12 @@ export class LeasesController {
   @RequirePermissions(PERMISSIONS.CONTRACT_VOID)
   @ApiOperation({ summary: '作废草稿或待首款租约' })
   @ApiOkResponse({ description: '作废成功' })
-  async void(@Param('id', ParseUUIDPipe) id: string) {
-    await this.voids.void(id);
+  async void(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: VoidLeaseDto,
+    @CurrentUser() user: User,
+  ) {
+    await this.voids.void(id, user.id, input.reason);
     return { success: true };
   }
 

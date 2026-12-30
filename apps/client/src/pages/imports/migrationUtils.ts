@@ -14,6 +14,9 @@ export async function download(url: string, name: string, r: RequestInit) {
     undefined,
     r,
   );
+  saveFile(file, name);
+}
+export function saveFile(file: Blob, name: string) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
   a.download = name;

@@ -39,7 +39,7 @@ export function TenantProfile({
   const subject =
     apartmentLabel(apartmentId) +
     ' · ' +
-    tenant.name +
+    (tenant.name || '待补录租客') +
     ' · ' +
     lease.room.roomNo;
   return (

@@ -36,7 +36,7 @@ export function SmsSettings() {
         </small>
       </Card>
       <SmsForm key={version} settings={d} saved={() => reset((v) => v + 1)} />
-      {d.enabled && (
+      {(d.hasSecret || d.fromEnvironment || d.enabled) && (
         <Disclosure card summary="测试已保存的配置">
           <Submit
             label="发送测试短信"

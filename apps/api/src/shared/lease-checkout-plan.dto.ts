@@ -3,6 +3,10 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsISO8601, IsOptional, Matches } from 'class-validator';
 import { TerminationReason } from './termination-reason.enum';
 
+export class CheckoutCancellationDto {
+  createdAt: Date;
+  terminateDate: string;
+}
 export class LeaseCheckoutPlanDto {
   /** 历史退租计划中已登记的验收信息。 */
   @ApiPropertyOptional({ type: CheckoutInspectionDto, readOnly: true })

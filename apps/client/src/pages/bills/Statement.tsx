@@ -14,6 +14,7 @@ import { useScope } from '../../auth/useScope';
 import { Notice, SummaryActions } from '../../components/business';
 import {
   DrawerFooter,
+  TextInput,
   ActionGrid,
   Tag,
   type Action,
@@ -48,6 +49,7 @@ export function Statement({
   const { scope, can, label } = useScope();
   const { apartmentId: id, id: item } = row;
   const [operation, set] = useState<StatementOperation>();
+  const [note, setNote] = useState('');
   const [fee, select] = useState('');
   const query = useRead(id, ['statement', item], (r) =>
     billsControllerStatement(item, r),
@@ -58,7 +60,11 @@ export function Statement({
   );
   const copy = useMutation({
     mutationFn: async (value: string) => {
-      await navigator.clipboard.writeText(value);
+      try {
+        await navigator.clipboard.writeText(value);
+      } catch {
+        throw Error('复制失败，请允许浏览器访问剪贴板后重试');
+      }
       try {
         await billsControllerRecordCopy(item, (await scope.enter(id)).request);
       } catch {
@@ -137,7 +143,17 @@ export function Statement({
         {operation === 'copy' ? (
           <>
             <Info label="待收">{money(b.collectibleAmount)}</Info>
-            {copy.error && <Notice error={copy.error} />}
+            <TextInput
+              label="账单备注"
+              name="note"
+              value={note}
+              disabled={copy.isPending}
+              onChange={(e) => {
+                setNote(e.target.value);
+                copy.reset();
+              }}
+            />
+            {copy.error && <Notice message={copy.error.message} />}
             <Note>
               {copy.isSuccess
                 ? '已复制，请自行转发给租客'
@@ -153,6 +169,7 @@ export function Statement({
                         ' · ' +
                         (row.roomNo ?? b.ref) +
                         ' 账单',
+                      monthLabel(start.slice(0, 7)) + '账单',
                       '到期日 ' + b.dueDate.slice(0, 10),
                       ...b.fees
                         .filter((f) => f.status !== 'VOID')
@@ -168,6 +185,7 @@ export function Statement({
                         money(b.paidAmount) +
                         ' · 待收 ' +
                         money(b.collectibleAmount),
+                      ...(note.trim() ? ['备注：' + note.trim()] : []),
                     ].join('\n'),
                   )
                 }

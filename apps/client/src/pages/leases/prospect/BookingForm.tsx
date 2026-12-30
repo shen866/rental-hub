@@ -91,8 +91,7 @@ export function BookingForm({
       const data = { ...input, roomId, visitId: visit?.id, requestId };
       const depositAmount = Number(f.get('amount'));
       if (depositAmount) {
-        if (pendingCash(member.membershipId))
-          throw Error('请先核对上次收款结果');
+        if (pendingCash(member.membershipId)) throw new PendingBookingPayment();
         await target.cash.book({
           ...data,
           depositAmount,
@@ -217,7 +216,13 @@ export function BookingForm({
           </DrawerFooter>
         </FormStack>
       )}
-      {!reselect?.picker && <OperationError error={save.error} />}
+      {!reselect?.picker &&
+        (save.error instanceof PendingBookingPayment ? (
+          <p role="alert">请先核对上次收款结果，再收取新的定金。</p>
+        ) : (
+          <OperationError error={save.error} />
+        ))}
     </>
   );
 }
+class PendingBookingPayment extends Error {}

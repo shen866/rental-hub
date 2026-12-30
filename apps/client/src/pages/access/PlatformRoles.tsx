@@ -45,6 +45,7 @@ export function PlatformRoles({ can }: { can: Can }) {
       save={(f) =>
         api.platformControllerSaveRole({
           id: role?.id,
+          enabled: role && !role.assigned ? !f.has('disabled') : undefined,
           name: read(f, 'name'),
           description: read(f, 'description'),
           permissions: f.getAll(
@@ -65,6 +66,14 @@ export function PlatformRoles({ can }: { can: Can }) {
         name="description"
         defaultValue={role?.description}
       />
+      {role && !role.assigned && (
+        <TextInput
+          type="checkbox"
+          name="disabled"
+          label="停用角色"
+          defaultChecked={!role.enabled}
+        />
+      )}
       {catalog
         .filter((c) => can(c.key))
         .map((c) => (
@@ -107,7 +116,8 @@ export function PlatformRoles({ can }: { can: Can }) {
             r.assigned +
             ' 人 · ' +
             r.permissions.length +
-            ' 项权限'
+            ' 项权限' +
+            (r.enabled ? '' : ' · 已停用')
           }
         >
           <p>{r.description}</p>

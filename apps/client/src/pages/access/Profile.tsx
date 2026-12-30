@@ -4,6 +4,7 @@ import {
   useAccountAccessControllerInbox,
   useAccountAccessControllerChoices,
   authControllerUpdateProfile,
+  useAuthControllerGetProfile,
 } from '@rental-hub/api-client';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { apartmentNames } from '../../auth/apartmentNames';
@@ -28,6 +29,9 @@ export default function Profile({ logout }: { logout: () => void }) {
   const open = useEntry(),
     nav = useNavigate(),
     { section } = useParams();
+  const profile = useAuthControllerGetProfile({
+    query: { enabled: section === 'account' },
+  });
   const self = useAccountAccessControllerSelf(),
     choices = useAccountAccessControllerChoices(),
     inbox = useAccountAccessControllerInbox();
@@ -126,24 +130,46 @@ export default function Profile({ logout }: { logout: () => void }) {
         </Drawer>
       ) : section === 'account' ? (
         <Drawer title="个人账号" onClose={close}>
-          <Submit
-            footer
-            label="保存"
-            done={close}
-            save={(f) =>
-              authControllerUpdateProfile({ username: read(f, 'username') })
-            }
-          >
-            <TextInput
-              label="显示名称"
-              name="username"
-              defaultValue={user.username}
-              required
+          {profile.data?.status !== 200 ? (
+            <Notice
+              error={profile.error}
+              message={profile.isError ? undefined : '正在读取个人信息…'}
+              retry={() => void profile.refetch()}
             />
-            <small>
-              拥有 {user.owned} 栋公寓 · 加入 {user.joined} 栋公寓
-            </small>
-          </Submit>
+          ) : (
+            <Submit
+              footer
+              label="保存"
+              done={close}
+              save={(f) =>
+                authControllerUpdateProfile({
+                  username: read(f, 'username'),
+                  phone: read(f, 'phone') || null,
+                })
+              }
+            >
+              <TextInput
+                label="显示名称"
+                name="username"
+                defaultValue={user.username}
+                required
+              />
+              <TextInput
+                label="联系电话"
+                name="phone"
+                type="tel"
+                defaultValue={profile.data.data.phone ?? ''}
+                maxLength={11}
+                pattern="1[3-9][0-9]{9}"
+              />
+              <small>
+                联系电话仅用于联系，更换登录手机号请前往账号与安全。
+              </small>
+              <small>
+                拥有 {user.owned} 栋公寓 · 加入 {user.joined} 栋公寓
+              </small>
+            </Submit>
+          )}
         </Drawer>
       ) : section === 'roles' || section === 'apartments' ? (
         <Drawer

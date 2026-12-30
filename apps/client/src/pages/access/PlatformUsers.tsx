@@ -165,7 +165,9 @@ export function PlatformUsers({
                             }
                           >
                             {roles.data.data.roles
-                              .filter((r) => r.permissions.every(can))
+                              .filter(
+                                (r) => r.enabled && r.permissions.every(can),
+                              )
                               .map((r) => (
                                 <TextInput
                                   key={r.id}

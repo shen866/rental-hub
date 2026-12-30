@@ -29,4 +29,7 @@ export class BookingEventDto {
   id: string;
   createdAt: Date;
   action: string;
+  previous?: string;
+  checkInDate?: string;
+  note?: string;
 }

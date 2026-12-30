@@ -2,6 +2,7 @@ import * as api from '@rental-hub/api-client';
 import { useSearchParams } from 'react-router-dom';
 import { Notice } from '../../components/business';
 import { Button, Disclosure } from '../../components/ui';
+import { OperatingAction } from '../../components/business';
 import { Editor } from './Editor';
 import { cell, getSheetRows, rowValues } from './rows';
 
@@ -44,6 +45,38 @@ export function Records({ id, b }: { id: string; b: api.BatchReviewDto }) {
           <Notice key={i} message={message} />
         );
       })}
+      {editable &&
+        b.warnings?.map((w) => {
+          if (w.sheet !== 'leases' || w.field !== 'roomNo' || !w.rowNumber)
+            return null;
+          const line = Number(w.rowNumber);
+          const roomNo = cell(
+            getSheetRows(b.rows, 'leases').find((r) => r.rowNumber === line)
+              ?.roomNo,
+          );
+          if (
+            !roomNo ||
+            getSheetRows(b.rows, 'rooms').some((r) => cell(r.roomNo) === roomNo)
+          )
+            return null;
+          return (
+            <OperatingAction
+              inline
+              id={id}
+              key={'room-' + line}
+              title={'补齐房间 ' + roomNo}
+              confirm={'在本批次房间清单中补齐 ' + roomNo + '？'}
+              run={(_, r) =>
+                api.migrationImportsControllerResolveMissingRoom(
+                  b.id,
+                  line,
+                  { action: 'addRoom', updatedAt: b.updatedAt },
+                  r,
+                )
+              }
+            />
+          );
+        })}
       {api.migrationSheets.map((s) => {
         const rows = getSheetRows(b.rows, s.key);
         return (

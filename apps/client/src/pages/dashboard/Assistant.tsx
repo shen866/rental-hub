@@ -1,4 +1,4 @@
-import { assistantGuide } from './assistantGuide';
+import { assistantGuide, destinations } from './assistantGuide';
 import { read } from '../../lib/read';
 import { clsx } from 'clsx';
 import { useState } from 'react';
@@ -109,7 +109,9 @@ const machine = (
 function historyFor(key: string) {
   return (sessionStorage.getItem(key) ?? '')
     .split('|')
-    .filter((q) => prompts.includes(q));
+    .filter(
+      (q) => prompts.includes(q) || destinations.some((d) => d.label === q),
+    );
 }
 /** 历史只保存问题类型。每次提问重新校验经营摘要，不接受写入指令。 */
 export default function Assistant() {
@@ -165,8 +167,15 @@ export default function Assistant() {
     { question: prompts[2], topic: '今日待办', count: data?.leaseScopeCount },
   ].filter((item) => item.count);
   const topics = available.map((item) => item.topic).join('、');
-  const recent = historyFor(key).filter((q) =>
-    available.some((item) => item.question === q),
+  const allowed = (permission: string) => {
+    if (permission === 'bill:view') return !!data?.billScopeCount;
+    if (permission === 'lease:view') return !!data?.leaseScopeCount;
+    return scope.apartments.some((a) => can(a.apartmentId, permission));
+  };
+  const recent = historyFor(key).filter(
+    (q) =>
+      available.some((item) => item.question === q) ||
+      destinations.some((d) => d.label === q && allowed(d.permission)),
   );
   function ask(input: string) {
     show(false);
@@ -177,20 +186,15 @@ export default function Assistant() {
         : /^(今日)?待办$/.test(input)
           ? prompts[2]
           : 'unsupported';
-    if (q === 'unsupported')
-      recommend(
-        assistantGuide(input, (permission) => {
-          if (permission === 'bill:view') return !!data?.billScopeCount;
-          if (permission === 'lease:view') return !!data?.leaseScopeCount;
-          return scope.apartments.some((a) => can(a.apartmentId, permission));
-        }),
-      );
+    const target = assistantGuide(input, allowed);
+    if (q === 'unsupported') recommend(target);
     set(q);
     bump((n) => n + 1);
-    if (prompts.includes(q))
+    const entry = prompts.includes(q) ? q : target.label;
+    if (entry !== '全部功能')
       sessionStorage.setItem(
         key,
-        [q, ...historyFor(key).filter((p) => p !== q)].join('|'),
+        [entry, ...historyFor(key).filter((p) => p !== entry)].join('|'),
       );
   }
   const bill = question === prompts[0],
@@ -377,7 +381,13 @@ export default function Assistant() {
                   key={q}
                   title={q}
                   description="按当前授权重新查询"
-                  onClick={() => ask(q)}
+                  onClick={() => {
+                    const to = destinations.find(
+                      (d) => d.label === q && allowed(d.permission),
+                    );
+                    if (to) void nav(to.path);
+                    else ask(q);
+                  }}
                 />
               ))
             : '暂无历史'}

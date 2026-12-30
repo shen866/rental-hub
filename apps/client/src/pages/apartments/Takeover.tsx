@@ -31,9 +31,11 @@ import { ConfirmTakeover } from '../master-leases/ConfirmTakeover';
 /** 房东建档和拿房签约分开确认，已有合同只办理接管。 */
 export default function Takeover({
   apartment: a,
+  replaceExpired = false,
   onClose,
 }: {
   apartment: Apartment;
+  replaceExpired?: boolean;
   onClose: () => void;
 }) {
   const { scope, can, refresh } = useScope();
@@ -46,9 +48,10 @@ export default function Takeover({
     rent: '',
     deposit: '0',
   });
+  const [takeOver, setTakeOver] = useState(true);
   const [adding, add] = useState(false);
   const [created, remember] = useState<Landlord>();
-  const existing = a.currentMasterLeaseId;
+  const existing = !replaceExpired && a.currentMasterLeaseId;
   const list = useQuery({
     queryKey: [...scope.queryKey, a.id, 'landlords', keyword],
     enabled: !existing,
@@ -91,7 +94,9 @@ export default function Takeover({
           rentAmount +
           ' 元，押金 ' +
           depositAmount +
-          ' 元。确认签约并产生应付？',
+          (takeOver
+            ? ' 元。确认签约并接管，产生应付？'
+            : ' 元。确认仅签约，暂不接管？'),
       )
     )
       contract.mutate({
@@ -102,7 +107,7 @@ export default function Takeover({
         rentCycle: 'MONTHLY',
         rentAmount,
         depositAmount,
-        confirmTakeover: true,
+        confirmTakeover: takeOver,
       });
   }
   if (existing)
@@ -231,10 +236,18 @@ export default function Takeover({
                 required
               />
             </Grid>
-            <small>按月支付，从合同开始日计租。仅在已实际接管后确认。</small>
+            <TextInput
+              label="同时确认已实际接管"
+              type="checkbox"
+              checked={takeOver}
+              onChange={(e) => setTakeOver(e.target.checked)}
+            />
+            <small>按月支付，从合同开始日计租。暂不接管时房间不能出租。</small>
           </Card>{' '}
           <DrawerFooter>
-            <Button type="submit">签约并确认接管</Button>
+            <Button type="submit">
+              {takeOver ? '签约并确认接管' : '仅签约，暂不接管'}
+            </Button>
           </DrawerFooter>
         </FieldStack>
       </FormStack>

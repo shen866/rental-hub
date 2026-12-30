@@ -7,6 +7,7 @@ import {
   expensesControllerFailures,
   expensesControllerList,
   expensesControllerRetryFailure,
+  type Expense,
   type ExpensesControllerListView,
 } from '@rental-hub/api-client';
 import { useState } from 'react';
@@ -14,6 +15,8 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { Notice, OperatingAction } from '../../components/business';
 import { Button, Card, Drawer, Flex, Segments } from '../../components/ui';
+import { balance } from './expenseSummary';
+import { money } from '../../lib/money';
 import { ExpenseRow } from './ExpenseRow';
 import { PortfolioRows } from '../../components/business/PortfolioRows';
 import CashRecovery from '../bills/CashRecovery';
@@ -37,7 +40,9 @@ export default function Expenses() {
   const apt = params.get('apt');
   const contract = apt ? params.get('contract') || undefined : undefined;
   const initial = params.get('item');
-  const [view, filter] = useState<ExpensesControllerListView>('ALL');
+  const [view, filter] = useState<ExpensesControllerListView>(() =>
+    params.get('view') === 'TODO' ? 'TODO' : 'ALL',
+  );
   const [tab, choose] = useState<(typeof tabs)[number]['value']>('plan');
   const members = scope.apartments.filter((a) => !apt || a.apartmentId === apt);
   const location = useLocation();
@@ -180,7 +185,7 @@ export default function Expenses() {
         <Button
           appearance="link"
           onClick={() => {
-            set(apt ? { apt } : {});
+            set(view === 'TODO' ? { view: 'TODO' } : {});
           }}
         >
           取消拿房合同筛选
@@ -188,10 +193,26 @@ export default function Expenses() {
       )}
 
       {tab === 'plan' ? (
-        <PortfolioRows
+        <PortfolioRows<Expense>
           apt={apt}
           paged
           action={register}
+          pageSummary={
+            view === 'TODO'
+              ? (rows, total) => (
+                  <strong>
+                    {rows.length < total ? '本页待付' : '待付合计'}{' '}
+                    {money(
+                      rows.reduce(
+                        (sum, e) =>
+                          sum + Math.max(0, Math.round(balance(e) * 100)),
+                        0,
+                      ) / 100,
+                    )}
+                  </strong>
+                )
+              : undefined
+          }
           queryKey={['expenses', view, contract]}
           load={async (r, page, pageSize) =>
             (

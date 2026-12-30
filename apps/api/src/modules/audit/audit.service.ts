@@ -41,19 +41,54 @@ export class AuditService {
       order: { createdAt: 'DESC', id: 'DESC' },
     });
   }
-  /** 只返回当前公寓预订的业务事件和时间，不暴露审计详情。 */
-  bookingEvents(id: string) {
+  /** 只提取当前公寓预订的变更日期和备注，不暴露完整审计详情。 */
+  async bookingEvents(id: string) {
     const current = businessContext.getStore();
     if (!current) throw new Error('缺少公寓上下文');
-    return this.auditsRepository.find({
+    const rows = await this.auditsRepository.find({
       where: {
         apartmentId: current.apartmentId,
         targetId: id,
         action: In(['booking.change', 'booking.refund']),
       },
-      select: { id: true, createdAt: true, action: true },
+      select: { id: true, createdAt: true, action: true, details: true },
       order: { createdAt: 'DESC', id: 'DESC' },
     });
+    return rows.map(({ details, ...row }) =>
+      row.action !== 'booking.change'
+        ? row
+        : {
+            ...row,
+            previous:
+              typeof details?.previous === 'string'
+                ? details.previous.slice(0, 10)
+                : undefined,
+            checkInDate:
+              typeof details?.checkInDate === 'string'
+                ? details.checkInDate.slice(0, 10)
+                : undefined,
+            note: typeof details?.note === 'string' ? details.note : undefined,
+          },
+    );
+  }
+  async cancelledCheckouts(id: string) {
+    const current = businessContext.getStore();
+    if (!current) throw Error('缺少公寓上下文');
+    const rows = await this.auditsRepository.find({
+      where: {
+        apartmentId: current.apartmentId,
+        targetId: id,
+        targetType: 'lease',
+        action: 'lease.checkout.cancel',
+      },
+      select: { createdAt: true, details: true },
+      order: { createdAt: 'DESC' },
+    });
+    return rows.flatMap((r) =>
+      typeof r.details?.terminateDate === 'string'
+        ? [{ createdAt: r.createdAt, terminateDate: r.details.terminateDate }]
+        : [],
+    );
   }
   /** 经营事务从授权上下文取经办身份，登录等账号操作不继承任何公寓。 */
   record(entry: OperationAuditEntry, manager?: EntityManager) {

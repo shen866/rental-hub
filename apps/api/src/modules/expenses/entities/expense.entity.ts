@@ -13,6 +13,7 @@ import {
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
+  VirtualColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
@@ -66,6 +67,11 @@ export class Expense {
   @ApiHideProperty()
   @Column({ type: 'uuid', nullable: true, select: false })
   sourceWorkOrderId?: string;
+  @VirtualColumn({
+    type: 'boolean',
+    query: (alias) => `${alias}."sourceWorkOrderId" IS NOT NULL`,
+  })
+  fromWorkOrder?: boolean;
 
   @PrimaryGeneratedColumn('uuid')
   id: string;

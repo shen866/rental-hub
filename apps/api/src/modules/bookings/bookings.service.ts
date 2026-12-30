@@ -244,6 +244,7 @@ export class BookingsService {
           targetId: id,
           details: {
             previous: booking.checkInDate,
+            note: input.note?.trim(),
             checkInDate: input.checkInDate,
           },
         },

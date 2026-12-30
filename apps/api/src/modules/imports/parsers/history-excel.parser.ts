@@ -28,6 +28,7 @@ import type { MigrationSheetKey } from '../types/migration-sheet.type';
 import { writeMigrationWorkbook } from './migration-list-validation';
 import {
   apartmentInputAddress,
+  isCurrentApartmentForm,
   apartmentTable,
   buildApartmentForm,
 } from './apartment-form-sheet';
@@ -90,6 +91,7 @@ export class HistoryExcelParser {
   buildMigrationWorkbook(
     rows: MigrationBatchRows,
     issues: ImportRowError[] = [],
+    sourceIssues: string[] = [],
   ): Buffer {
     const book = XLSX.utils.book_new();
     if (rows.apartments.length <= 1) {
@@ -120,11 +122,17 @@ export class HistoryExcelParser {
       OPENING_BILL_IMPORT_COLUMNS,
       rows.openingBills ?? [],
     );
-    if (issues.length)
+    if (issues.length || sourceIssues.length)
       XLSX.utils.book_append_sheet(
         book,
         XLSX.utils.aoa_to_sheet([
           ['工作表', '位置', '列名', '原因与修正建议'],
+          ...sourceIssues.map((message) => [
+            message.match(/^「([^」]+)」/)?.[1] ?? '',
+            message.match(/第 *\d+ *行/)?.[0] ?? '',
+            message.match(/行「([^」]+)」/)?.[1] ?? '',
+            message,
+          ]),
           ...issues.map((issue) => [
             issue.sheet ? (SHEET_DISPLAY_NAMES[issue.sheet] ?? '') : '',
             this.issueLocation(rows, issue),
@@ -260,6 +268,17 @@ export class HistoryExcelParser {
       leases: [],
       openingBills: [],
     };
+    const names = book.SheetNames.map((n) => n.trim());
+    if (
+      isCurrentApartmentForm(book.Sheets[APARTMENT_IMPORT_SHEET_NAME]) &&
+      names.includes(ROOMS_SHEET_NAME) &&
+      names.includes(LEASE_SHEET_NAME) &&
+      !names.includes(OPENING_BILLS_SHEET_NAME) &&
+      !names.includes('期初未结账单')
+    )
+      review.issues.push(
+        `标准模板缺少工作表「${OPENING_BILLS_SHEET_NAME}」，无历史账单时请保留空表`,
+      );
     const targets = new Set<string>();
     for (const [i, source] of sources.entries()) {
       const { preview: sheet, auxiliary } = source;
@@ -294,7 +313,11 @@ export class HistoryExcelParser {
         targets.add(mapped.key);
       } catch (error) {
         if (selection || !(error instanceof BadRequestException)) throw error;
-        review.issues.push(error.message);
+        review.issues.push(
+          error.message.startsWith(`「${sheet.name}」`)
+            ? error.message
+            : `「${sheet.name}」${error.message}`,
+        );
       }
     }
     if (!targets.size && !review.issues.length)

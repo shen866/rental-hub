@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { MemberQueryService } from '../../identity';
 import { DataSource } from 'typeorm';
 import { businessToday, dateKeyOf } from '../../../common/utils/date.util';
 import { Lease } from '../entities/lease.entity';
@@ -11,12 +12,20 @@ import type { MoveInDto } from '../dto/move-in.dto';
 
 @Injectable()
 export class MoveInService {
-  constructor(private readonly db: DataSource) {}
-  list(id: string) {
-    return this.db.query<MoveInDto[]>(
+  constructor(
+    private readonly db: DataSource,
+    private readonly members: MemberQueryService,
+  ) {}
+  async list(id: string) {
+    const moves = await this.db.query<MoveInDto[]>(
       'SELECT m.note,m."receivedAt",m."operatorId" FROM lease_move_ins m JOIN leases l ON l.id=m."leaseId" WHERE m."leaseId"=$1 AND l."deletedAt" IS NULL',
       [id],
     );
+    const names = await this.members.names(
+      this.db.manager,
+      moves.map((m) => m.operatorId),
+    );
+    return moves.map((m) => ({ ...m, operatorName: names.get(m.operatorId) }));
   }
   /** 锁内复核起租与占房，交接只记录事实，不二次出账或改变收款。 */
   record(id: string, note: string, operator: string) {

@@ -20,8 +20,8 @@ export const statementViews: Record<StatementView, string> = {
 };
 
 /** 所有整单汇总复用在管租约和已确认费用范围，不关联一对多的核销流水。 */
-export function visibleFees(repo: Repository<Bill>) {
-  return repo
+export function visibleFees(repo: Repository<Bill>, onlyUnverified = false) {
+  const query = repo
     .createQueryBuilder('bill')
     .innerJoin('bill.lease', 'lease')
     .leftJoin('bill.issuance', 'issuance')
@@ -30,10 +30,15 @@ export function visibleFees(repo: Repository<Bill>) {
     .leftJoin('lease.tenant', 'tenant')
     .where(
       `lease."managementHandoverId" IS NULL AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
-    )
-    .andWhere('bill.status != :unverifiedStatus', {
+    );
+  return query.andWhere(
+    onlyUnverified
+      ? 'bill.status = :unverifiedStatus'
+      : 'bill.status != :unverifiedStatus',
+    {
       unverifiedStatus: BillStatus.UNVERIFIED,
-    });
+    },
+  );
 }
 /** 先按整单归集，不展开核销明细，避免多次收款重复计算同一项费用。 */
 export function statementAmounts(repo: Repository<Bill>, month?: string) {

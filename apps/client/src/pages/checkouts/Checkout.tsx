@@ -1,6 +1,7 @@
 import { useLeaseTaskStep, type LeaseTask } from '../leases/useLeaseTask';
 import { paymentMethod } from '../../components/business/payment';
 import {
+  pendingCash,
   leasesControllerCheckoutBalance,
   leasesControllerPrepareCheckoutBills,
   leasesControllerQuoteCheckoutPayment,
@@ -34,6 +35,7 @@ import {
 } from '../../components/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
+import CashRecovery from '../bills/CashRecovery';
 import { LeaseCollection } from '../leases/LeaseCollection';
 import { CheckoutSummary } from './CheckoutSummary';
 import type { FinalReadings } from './finalReadings';
@@ -152,6 +154,12 @@ export default function Checkout({
       return done();
     },
   });
+  const member = scope.apartments.find((m) => m.apartmentId === apartmentId);
+  const receipt =
+    settle.isError && member
+      ? pendingCash(member.membershipId)?.receipt
+      : undefined;
+  const uncertain = receipt?.kind === 'settlement' && receipt.leaseId === id;
   const balance = useRead(
     apartmentId,
     ['checkout-balance', id, day],
@@ -160,6 +168,7 @@ export default function Checkout({
       day <= today &&
       lease.startDate <= today &&
       !settle.isPending &&
+      !uncertain &&
       !settle.isSuccess,
   );
   const current = balance.data;
@@ -298,7 +307,13 @@ export default function Checkout({
         </FormStack>
       ) : (
         <>
-          {lease.startDate > today ? (
+          {uncertain ? (
+            <Card stack>
+              <strong>退房结算结果待核对</strong>
+              <Note>尚未收到结算结果，请核对原交易，不要重复收退。</Note>
+              {member && <CashRecovery member={member} />}
+            </Card>
+          ) : lease.startDate > today ? (
             <Note>起租日 {lease.startDate} 起可办理退房结算。</Note>
           ) : day > today ? (
             <>

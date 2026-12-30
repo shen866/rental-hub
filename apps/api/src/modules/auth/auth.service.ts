@@ -59,8 +59,8 @@ export class AuthService {
     return result;
   }
 
-  updateProfile(userId: string, username: string) {
-    return this.usersService.updateProfile(userId, username);
+  updateProfile(userId: string, username: string, phone?: string | null) {
+    return this.usersService.updateProfile(userId, username, phone);
   }
 
   /** 查询当前登录用户信息 */

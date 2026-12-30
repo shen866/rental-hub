@@ -172,6 +172,7 @@ export class SystemPermissionDto {
   requires: string[];
 }
 export class SystemRoleDto {
+  enabled: boolean;
   id: string;
   name: string;
   description: string;
@@ -183,6 +184,7 @@ export class SystemRolesDto {
   roles: SystemRoleDto[];
 }
 export class SaveSystemRoleDto extends ReasonDto {
+  @ValidateIf((_, v) => v !== undefined) @IsBoolean() enabled?: boolean;
   @ValidateIf((_, v) => v !== undefined) @IsUUID() id?: string;
   @IsString() @Matches(/\S/) @MaxLength(100) name: string;
   @IsString() @MaxLength(300) description: string;
@@ -216,6 +218,7 @@ export class SystemOverviewDto {
   apartments: number;
   rooms: number;
   fullUsers: number;
+  exceededUsers: number;
   fullMembers: number;
   fullRooms: number;
   exceeded: number;

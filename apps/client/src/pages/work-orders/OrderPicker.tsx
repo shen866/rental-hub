@@ -86,6 +86,10 @@ export function OrderPicker({
         hidden={writing}
         items={items}
         selected={ids}
+        onApartmentChange={(id) => {
+          warn(false);
+          if (id && id !== apt?.apartmentId) select([]);
+        }}
         onSelect={(id) => {
           const result = toggle(ids, id);
           const conflict =

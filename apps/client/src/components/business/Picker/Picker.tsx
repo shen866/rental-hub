@@ -39,6 +39,7 @@ export type PickerProps<T extends PickerItem = PickerItem> = {
 
   selected: string[];
   onSelect: (id: string) => void;
+  onApartmentChange?: (id: string) => void;
 };
 
 /** 只按稳定 ID 选中，筛选和重排不改变已选对象。 */
@@ -58,6 +59,7 @@ export function Picker<T extends PickerItem>({
 
   selected,
   onSelect,
+  onApartmentChange,
 }: PickerProps<T>) {
   const state = usePickerSearch(items, initialQuery);
   const { body, reset, scoped, query } = state;
@@ -108,7 +110,10 @@ export function Picker<T extends PickerItem>({
         state={state}
         placeholder={placeholder}
         singleApartment={singleApartment}
-        onApartmentChange={() => setFloor('')}
+        onApartmentChange={(id) => {
+          setFloor('');
+          onApartmentChange?.(id);
+        }}
       >
         {filterFloors && (
           <Choice

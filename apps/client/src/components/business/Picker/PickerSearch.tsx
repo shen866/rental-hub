@@ -30,7 +30,7 @@ export function PickerSearch({
   };
   placeholder: string;
   singleApartment?: boolean;
-  onApartmentChange?: () => void;
+  onApartmentChange?: (id: string) => void;
   children?: ReactNode;
 }) {
   const { query, search, apt, choose, apartments, reset } = state;
@@ -63,7 +63,7 @@ export function PickerSearch({
           value={apt}
           onChange={(v) => {
             choose(v);
-            onApartmentChange?.();
+            onApartmentChange?.(v);
             reset();
           }}
         />

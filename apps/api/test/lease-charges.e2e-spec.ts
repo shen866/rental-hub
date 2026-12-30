@@ -2012,6 +2012,13 @@ describe('合同外收费 (e2e)', () => {
   });
   it('周期末换房结算协商费用，沿用网费，分别办理新旧房钥匙', async () => {
     enterFixture(app, headers);
+    // 交接日必须能在上月找到同一天，否则如 12 月 31 日回推会被截到 11 月 30 日，丢失周期末前提。
+    const now = startOfDay(businessDateStart()).date(15);
+    const date = now.format('YYYY-MM-DD');
+    jest
+      .spyOn(businessDates, 'businessDateStart')
+      .mockReturnValue(now.toDate());
+    jest.spyOn(businessDates, 'businessToday').mockReturnValue(date);
     const start = now.add(1, 'day').subtract(1, 'month').format('YYYY-MM-DD');
     const f = await fixture(start);
     await f.req

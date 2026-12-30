@@ -129,7 +129,12 @@ it('挂牌资料、跨寓整单筛选、无定金锁房与定金原路退款', a
       .expect(200);
     const booked = (await paid().expect(201)).body.data;
     const url = path + '/' + booked.id;
-    const edit = { ...input, revision: 1, checkInDate: day(3) };
+    const edit = {
+      ...input,
+      revision: 1,
+      checkInDate: day(3),
+      note: '变更日期',
+    };
     await api.patch(url).set(a.headers).send(edit).expect(200);
     await api.patch(url).set(a.headers).send(edit).expect(409);
     const refund = (headers: Record<string, string>, amount = 200) =>
@@ -163,6 +168,12 @@ it('挂牌资料、跨寓整单筛选、无定金锁房与定金原路退款', a
     expect(
       history.body.data.map((event: { action: string }) => event.action),
     ).toEqual(['booking.refund', 'booking.change']);
+    expect(history.body.data[1]).toMatchObject({
+      previous: input.checkInDate,
+      checkInDate: edit.checkInDate,
+      note: edit.note,
+    });
+    expect(history.body.data[1]).not.toHaveProperty('details');
     const cash = await a.run(() =>
       db.query<{ amount: string }[]>(
         'SELECT amount FROM (' +

@@ -648,6 +648,7 @@ export class ImportsService {
     return this.parser.buildMigrationWorkbook(
       this.migrationRows(batch),
       batch.errors ?? [],
+      batch.workbookReview?.issues,
     );
   }
 

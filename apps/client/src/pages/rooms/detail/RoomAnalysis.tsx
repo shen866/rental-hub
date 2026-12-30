@@ -68,7 +68,12 @@ export function RoomAnalysis({
           {can(id, 'lease:view') && (
             <ListRow title="查看房间记录" onClick={openRecords} />
           )}
-          <Info label="空置天数">{ledger.data.vacancyDays ?? '—'}</Info>
+          <Info label="空置天数">{ledger.data.vacancyDays ?? '未知'}</Info>
+          <Info label="空置成本">
+            {ledger.data.vacancyCost == null
+              ? '未知'
+              : money(ledger.data.vacancyCost)}
+          </Info>
         </div>
       )}
     </>

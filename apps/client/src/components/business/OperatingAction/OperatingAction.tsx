@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useSuccess } from '../../ui';
 import { Action, type ActionProps } from './Action';
 import OperationError from './OperationError';
@@ -40,8 +40,13 @@ export function OperatingAction({
   const success = useSuccess();
   const [version, reset] = useState(0);
   const execute = useOperatingWrite({ id, run, posting, invalidate });
+  // React Query 通知视图前，同一表单可能已收到第二次提交。
+  const inFlight = useRef(false);
   const write = useMutation({
     mutationFn: execute,
+    onSettled() {
+      inFlight.current = false;
+    },
     onSuccess(submitted) {
       if (!submitted) return;
       success(form.title.replace(/^确认/, '') + '成功');
@@ -54,8 +59,13 @@ export function OperatingAction({
       key={version}
       {...form}
       busy={write.isPending}
-      onSubmit={write.mutate}
+      onSubmit={(data) => {
+        if (inFlight.current) return;
+        inFlight.current = true;
+        write.mutate(data);
+      }}
       onChange={() => {
+        if (inFlight.current) return;
         write.reset();
         form.onChange?.();
       }}

@@ -25,6 +25,7 @@ import { ApartmentStatus } from '../../apartments/entities/apartment.entity';
 import {
   Expense,
   ExpenseBillKind,
+  expenseBalance,
   ExpenseSource,
   ExpenseStatus,
 } from '../entities/expense.entity';
@@ -258,7 +259,7 @@ export class ManualExpensesService {
     });
   }
 
-  /** 已付款的调整保留原条目与版本，金额不能小于净付款；错误付款先冲正。 */
+  /** 仅手工支出允许调整，调低后已付超出部分转待追回。 */
   async adjust(id: string, input: AdjustManualExpenseDto, operatorId: string) {
     return this.dataSource.transaction(async (manager) => {
       const expense = await manager
@@ -267,6 +268,7 @@ export class ManualExpensesService {
       if (!expense) throw new NotFoundException('支出不存在');
       if (
         expense.source !== ExpenseSource.MANUAL ||
+        expense.fromWorkOrder ||
         expense.status === ExpenseStatus.VOID
       )
         throw new BadRequestException('仅未作废的手工支出可调整');
@@ -282,10 +284,11 @@ export class ManualExpensesService {
       if (expense.revision !== input.revision)
         throw new ConflictException('支出已变化，请刷新后重新填写');
       if (!input.reason.trim()) throw new BadRequestException('请填写调整原因');
-      if (input.amount < expense.paidAmount)
-        throw new BadRequestException(
-          '调整后金额不能低于已付，请先核实并冲正错误付款',
-        );
+      // 调整应付不能回写真实付款，超付部分需单独登记追回。
+      const remaining = expenseBalance({
+        ...expense,
+        totalAmount: input.amount,
+      });
       await this.validate(manager, input);
       const before = {
         ...expense,
@@ -308,9 +311,11 @@ export class ManualExpensesService {
         apartmentId: keepContract ? null : input.apartmentId,
         revision: expense.revision + 1,
         status:
-          input.amount === expense.paidAmount
-            ? ExpenseStatus.PAID
-            : ExpenseStatus.UNPAID,
+          remaining < 0
+            ? ExpenseStatus.REFUND_PENDING
+            : remaining === 0
+              ? ExpenseStatus.PAID
+              : ExpenseStatus.UNPAID,
       };
       await manager.getRepository(ExpenseItem).softDelete({ expenseId: id });
       await manager.getRepository(ExpenseItem).save(this.item(id, input));

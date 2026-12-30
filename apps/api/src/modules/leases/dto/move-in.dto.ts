@@ -5,4 +5,5 @@ export class MoveInInputDto {
 export class MoveInDto extends MoveInInputDto {
   receivedAt: Date;
   operatorId: string;
+  operatorName?: string;
 }

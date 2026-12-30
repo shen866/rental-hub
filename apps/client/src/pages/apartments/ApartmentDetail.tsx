@@ -66,8 +66,14 @@ export function ApartmentDetail({
   const createRooms = a && canChangeRooms;
   const manageRooms =
     rooms && canChangeRooms && (!can(id, 'apartment:view') || !!a);
+  const replaceExpired =
+    !!a?.currentMasterLeaseId &&
+    lease?.id === a.currentMasterLeaseId &&
+    lease.status === 'EXPIRED' &&
+    can(id, 'landlord:view');
   const takeover =
-    a?.status === 'PREPARING' &&
+    a &&
+    (a.status === 'PREPARING' || replaceExpired) &&
     can(id, 'master_lease:manage') &&
     (a.currentMasterLeaseId || can(id, 'landlord:view'));
   const canMeter = contractId && can(id, 'expense:view');
@@ -84,7 +90,11 @@ export function ApartmentDetail({
   if (takeover)
     operations.push({
       id: 'takeover',
-      label: a.currentMasterLeaseId ? '确认接管' : '签约接管',
+      label: replaceExpired
+        ? '另签接管'
+        : a.currentMasterLeaseId
+          ? '确认接管'
+          : '签约接管',
       icon: 'Handover',
       primary: true,
       onClick: () => open('takeover'),
@@ -236,7 +246,13 @@ export function ApartmentDetail({
   );
   const taskView = () => {
     if (task === 'takeover' && takeover)
-      return <Takeover apartment={a} onClose={back} />;
+      return (
+        <Takeover
+          replaceExpired={replaceExpired}
+          apartment={a}
+          onClose={back}
+        />
+      );
     if (task === 'data' && admin) return <ApartmentData id={id} close={back} />;
     if (task === 'meter' && canMeter)
       return <UtilityMeter id={id} contract={contractId} close={back} />;

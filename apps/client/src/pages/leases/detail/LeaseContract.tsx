@@ -1,3 +1,4 @@
+import { read } from '../../../lib/read';
 import { type LeasePanel } from '../leasePanels';
 import { clsx } from 'clsx';
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
@@ -6,21 +7,20 @@ import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useScope } from '../../../auth/useScope';
-import { OperationError } from '../../../components/business';
 import {
-  ActionGrid,
-  Drawer,
-  Flex,
-  type Action,
-  useConfirmation,
-} from '../../../components/ui';
+  OperatingAction,
+  Reason,
+  OperationError,
+} from '../../../components/business';
+import { ActionGrid, Drawer, Flex, type Action } from '../../../components/ui';
 import { money } from '../../../lib/money';
 import { ContractFiles } from './ContractFiles';
 import { MAX_FILES } from './contractFilesLimit';
 import { UploadContract } from './UploadContract';
 import { useLeaseWrite } from './useLeaseWrite';
 
-type TaskId = 'upload';
+import { LeaseTerms } from './LeaseTerms';
+type TaskId = 'void' | 'upload' | 'landlord' | 'edit' | 'term' | 'deposit';
 type Task = Pick<Action, 'icon' | 'label'> & {
   id: TaskId;
   render: (close: () => void) => ReactNode;
@@ -62,7 +62,6 @@ export function LeaseContract({
 }) {
   const { can, refresh } = useScope();
   const navigate = useNavigate();
-  const askUser = useConfirmation();
   const id = lease.id;
   const { tenant } = lease;
   const [openTask, setOpenTask] = useState<TaskId>();
@@ -79,6 +78,7 @@ export function LeaseContract({
   const terms = [
     ['联系电话', tenant.phone || '待补充'],
     ['租期', period],
+    ['自动续住', lease.autoRenew ? '开启' : '关闭'],
     ...(pending
       ? [
           [
@@ -109,7 +109,57 @@ export function LeaseContract({
     ...(lease.note ? [['备注', lease.note]] : []),
   ];
   const files = lease.contracts.filter((c) => c.side === 'TENANT');
+  const landlordFiles = lease.contracts.filter((c) => c.side === 'LANDLORD');
+  const seeLandlord = can(apartmentId, 'master_lease:view');
   const tasks: Task[] = [];
+  if (manage) {
+    const addTermTask = (id: 'edit' | 'term' | 'deposit', label: string) =>
+      tasks.push({
+        id,
+        label,
+        icon: 'EditS',
+        render: (close) => (
+          <LeaseTerms
+            mode={id}
+            lease={lease}
+            apartmentId={apartmentId}
+            changed={changed}
+            close={close}
+          />
+        ),
+      });
+    if (lease.canEdit) addTermTask('edit', '待入住更正');
+    if (
+      active &&
+      !pending &&
+      !lease.checkoutPlan &&
+      !lease.plannedTransferDate
+    ) {
+      addTermTask('term', '调整租期与续住');
+      if (can(apartmentId, 'bill:adjust'))
+        addTermTask('deposit', '调整约定押金');
+    }
+  }
+  if (
+    manage &&
+    seeLandlord &&
+    can(apartmentId, 'master_lease:manage') &&
+    landlordFiles.length < MAX_FILES
+  )
+    tasks.push({
+      id: 'landlord',
+      label: '添加房东附件',
+      icon: 'Upload',
+      render: (close) => (
+        <UploadContract
+          id={id}
+          side="LANDLORD"
+          apartmentId={apartmentId}
+          changed={changed}
+          close={close}
+        />
+      ),
+    });
   if (manage && files.length < MAX_FILES)
     tasks.push({
       id: 'upload',
@@ -117,6 +167,7 @@ export function LeaseContract({
       icon: 'Upload',
       render: (close) => (
         <UploadContract
+          side="TENANT"
           id={id}
           apartmentId={apartmentId}
           changed={changed}
@@ -163,21 +214,26 @@ export function LeaseContract({
     });
   }
   if (can(apartmentId, 'contract:void') && lease.canVoid)
-    actions.push({
+    tasks.push({
       id: 'void',
       icon: 'Cancel',
       label: '作废合同',
-      disabled: busy,
-      onClick: () => {
-        void askUser('确认作废本合同？有关联收付时需先核对资金。').then(
-          (ok) => {
-            if (ok)
-              write.mutate((req) => leasesControllerVoid(id, req), {
-                onSuccess: refresh,
-              });
-          },
-        );
-      },
+      render: (close) => (
+        <OperatingAction
+          id={apartmentId}
+          title="确认作废"
+          confirm="确认作废本合同并释放房间？已核销首款的合同不可作废。"
+          run={(f, req) =>
+            leasesControllerVoid(id, { reason: read(f, 'reason') }, req)
+          }
+          done={() => {
+            close();
+            refresh();
+          }}
+        >
+          <Reason />
+        </OperatingAction>
+      ),
     });
   const current = tasks.find((task) => task.id === openTask);
   const close = () => setOpenTask(undefined);
@@ -243,6 +299,17 @@ export function LeaseContract({
         write={write}
         busy={busy}
       />
+      {seeLandlord && (
+        <ContractFiles
+          landlord
+          lease={lease}
+          openRelated={openRelated}
+          files={landlordFiles}
+          apartmentId={apartmentId}
+          write={write}
+          busy={busy}
+        />
+      )}
       <ActionGrid
         items={[
           ...tasks.map(({ id: taskId, icon, label }) => ({

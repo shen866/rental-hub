@@ -6,6 +6,7 @@ import { useScope } from '../../auth/useScope';
 import { Notice, TaskDrawer } from '../../components/business';
 import { ApartmentChoices } from '../../components/business/ApartmentChoices';
 import { Card } from '../../components/ui';
+import { MigrationExport } from './MigrationExport';
 import { MigrationReview } from './MigrationReview';
 import { MigrationUpload } from './MigrationUpload';
 
@@ -56,22 +57,25 @@ export default function Migration() {
       }}
     >
       {!id ? (
-        <Card>
-          <h3>选择公寓</h3>
-          {!available.length && (
-            <Notice message="当前公寓组合没有可管理迁移的公寓" />
-          )}
-          <ApartmentChoices
-            items={available}
-            onSelect={(apt) => set({ apt })}
-            tail={(id) => {
-              const count = overview.data?.apartments.find(
-                (a) => a.apartmentId === id,
-              )?.rooms;
-              return count == null ? undefined : count + ' 间';
-            }}
-          />
-        </Card>
+        <>
+          <Card>
+            <h3>选择公寓</h3>
+            {!available.length && (
+              <Notice message="当前公寓组合没有可管理迁移的公寓" />
+            )}
+            <ApartmentChoices
+              items={available}
+              onSelect={(apt) => set({ apt })}
+              tail={(id) => {
+                const count = overview.data?.apartments.find(
+                  (a) => a.apartmentId === id,
+                )?.rooms;
+                return count == null ? undefined : count + ' 间';
+              }}
+            />
+          </Card>
+          <MigrationExport key={JSON.stringify(scope.queryKey)} />
+        </>
       ) : (
         <>
           <strong className="tw:wrap-anywhere">

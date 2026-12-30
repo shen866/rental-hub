@@ -1,7 +1,7 @@
 import { paymentMethod } from '../../components/business/payment';
 import type { PaymentMethod, StatementRowDto } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
-import { type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useScope } from '../../auth/useScope';
 import {
   PaymentMethodField,
@@ -33,6 +33,7 @@ export default function Collection({
 }) {
   const { scope, refresh, label, can } = useScope();
   const success = useSuccess();
+  const [amountText, setAmount] = useState(String(row.collectibleAmount));
   const payment = useMutation({
     mutationFn: async ({
       amount,
@@ -108,9 +109,14 @@ export default function Collection({
           name="amount"
           required
           min="0.01"
-          max={row.collectibleAmount}
-          defaultValue={row.collectibleAmount}
+          value={amountText}
+          onChange={(e) => setAmount(e.target.value)}
         />
+        {Number(amountText) > row.collectibleAmount && (
+          <small role="status">
+            超过本单待收的部分将按租约分摊到其他可收账单，余款留作预付，不追缴核销尾款。
+          </small>
+        )}
         <PaymentMethodField
           label="收款方式"
           options={['BANK_TRANSFER', 'WECHAT', 'ALIPAY', 'CASH']}

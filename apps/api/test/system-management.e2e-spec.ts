@@ -314,6 +314,16 @@ it('绑定、验证码登录、找回密码与换号保持同一用户', async (
     await http
       .post(auth + '/phone/bind')
       .set(headers)
+      .send({
+        phone: next,
+        password,
+        oldCode,
+        code: code() === '000000' ? '111111' : '000000',
+      })
+      .expect(400);
+    await http
+      .post(auth + '/phone/bind')
+      .set(headers)
       .send({ phone: next, password, code: code(), oldCode })
       .expect(201);
     await http

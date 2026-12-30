@@ -124,6 +124,7 @@ function calendarKey(lease: Lease) {
 function buildMeterReadingTask(input: {
   lease: Lease;
   byType: ReadingHistory | undefined;
+  previousHistory?: ReadingHistory;
   month: Date;
   billingDate: Date;
   previousMonth: Date | null;
@@ -133,7 +134,10 @@ function buildMeterReadingTask(input: {
   const previousKey = previousMonth ? monthKeyOf(previousMonth) : null;
   const month = monthKeyOf(input.month);
   const previous = (type: MeterType) =>
-    previousKey ? (input.byType?.get(type)?.get(previousKey) ?? null) : null;
+    previousKey
+      ? ((input.previousHistory ?? input.byType)?.get(type)?.get(previousKey) ??
+        null)
+      : null;
   const next = (type: MeterType) => {
     let found: string | null = null;
     const history = input.byType?.get(type);
@@ -342,7 +346,7 @@ export class MeterReadingsService {
         : await this.previousTailReading(
             manager,
             meter.id,
-            lease.id,
+            lease,
             finalMonth,
             lastBilledMonth,
           );
@@ -355,8 +359,12 @@ export class MeterReadingsService {
         : null);
     return {
       unitPrice,
-      previousValue: latest?.value ?? meter.initialValue,
-      previousMonth: latest ? monthKeyOf(latest.month) : null,
+      previousValue: latest?.value ?? base?.value ?? meter.initialValue,
+      previousMonth: latest
+        ? monthKeyOf(latest.month)
+        : base
+          ? monthKeyOf(base.month)
+          : null,
       billingStartValue:
         baseline == null
           ? null
@@ -368,10 +376,11 @@ export class MeterReadingsService {
   private async previousTailReading(
     manager: EntityManager,
     meterId: string,
-    leaseId: string,
+    lease: Lease,
     finalMonth: Date,
     lastBilledMonth: Date,
   ) {
+    const leaseId = lease.id;
     if (finalMonth > lastBilledMonth) {
       const billed = await findTenancyReadingAtMonth(
         manager,
@@ -381,9 +390,26 @@ export class MeterReadingsService {
       );
       if (billed) return billed;
     }
-    return findTenancyReadingBeforeMonth(manager, meterId, finalMonth, {
-      leaseId,
-    });
+    const prior = await findTenancyReadingBeforeMonth(
+      manager,
+      meterId,
+      finalMonth,
+      { leaseId },
+    );
+    // 自动接续首月终读只能沿用明确关联的旧约末期，不能回退到其他租客的读数。
+    if (
+      prior ||
+      !lease.renewedFromLeaseId ||
+      !lease.openingUsageFrom ||
+      monthKeyOf(finalMonth) !== monthKeyOf(lease.startDate)
+    )
+      return prior;
+    return findTenancyReadingAtMonth(
+      manager,
+      meterId,
+      monthOf(lease.openingUsageFrom),
+      { leaseId: lease.renewedFromLeaseId },
+    );
   }
 
   /**
@@ -454,7 +480,7 @@ export class MeterReadingsService {
     const previous = await this.previousTailReading(
       manager,
       meter.id,
-      lease.id,
+      lease,
       finalMonth,
       lastBilledMonth,
     );
@@ -603,11 +629,10 @@ export class MeterReadingsService {
 
     // 续租首期上期读数仍归原租约。先批量补齐原租约，不将它们加入本期出账日历。
     const previousIds = new Set<string>();
-    for (const { lease, billingCycleStart } of relevantBills) {
+    for (const lease of leases) {
       if (
         lease.renewedFromLeaseId &&
         lease.openingUsageFrom &&
-        monthKeyOf(lease.startDate) === monthKeyOf(billingCycleStart) &&
         !leaseById.has(lease.renewedFromLeaseId)
       )
         previousIds.add(lease.renewedFromLeaseId);
@@ -659,16 +684,27 @@ export class MeterReadingsService {
         const month = entry.month.toISOString().slice(0, 7);
         if (billableTypes.every((type) => byType?.get(type)?.has(month)))
           return;
+        const opening =
+          lease.renewedFromLeaseId &&
+          lease.openingUsageFrom &&
+          monthKeyOf(lease.startDate) === month;
         push(
           buildMeterReadingTask({
             lease,
             byType,
+            previousHistory: opening
+              ? historyByLease.get(lease.renewedFromLeaseId!)
+              : undefined,
             month: entry.month,
             billingDate: entry.billingDate,
             // 上一期参照取应抄序列的前一期（首期无参照），连续缺抄时不回落到更早旧读数
-            previousMonth: index > 0 ? required[index - 1].month : null,
+            previousMonth: opening
+              ? monthOf(lease.openingUsageFrom!)
+              : index > 0
+                ? required[index - 1].month
+                : null,
             status: resolveReadingTaskStatus({
-              missingInitial: !hasAnyReading && index === 0,
+              missingInitial: !opening && !hasAnyReading && index === 0,
               overdue: dayjs.utc(entry.billingDate).isBefore(today, 'day'),
               ready: false,
             }),
@@ -725,6 +761,7 @@ export class MeterReadingsService {
             lease,
             byType,
             month: currentMonth,
+            previousHistory: historyByLease.get(previousId),
             billingDate: bill.billingDate,
             previousMonth,
             status,
@@ -742,6 +779,7 @@ export class MeterReadingsService {
             lease,
             byType,
             month: currentMonth,
+            previousHistory: historyByLease.get(previousId),
             billingDate: bill.billingDate,
             previousMonth,
             status: MeterReadingTaskStatus.INVALID,

@@ -12,11 +12,13 @@ import { useLeaseWrite } from './useLeaseWrite';
 /** 上传成功后刷新当前合同，失败保留已选择的文件。 */
 export function UploadContract({
   id,
+  side,
   apartmentId,
   changed,
   close,
 }: {
   id: string;
+  side: 'LANDLORD' | 'TENANT';
   apartmentId: string;
   changed: () => Promise<void>;
   close: () => void;
@@ -33,12 +35,7 @@ export function UploadContract({
           if (busy) return;
           write.mutate(
             (req) =>
-              leaseContractsControllerUpload(
-                id,
-                { file },
-                { side: 'TENANT' },
-                req,
-              ),
+              leaseContractsControllerUpload(id, { file }, { side }, req),
             { onSuccess: close },
           );
         }}

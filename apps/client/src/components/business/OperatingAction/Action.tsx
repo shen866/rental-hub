@@ -87,7 +87,7 @@ export function Action({
         <Actions>
           <Button
             type="submit"
-            disabled={submitDisabled}
+            disabled={hidden || pending || disabled || submitDisabled}
             appearance={confirm ? 'plain' : 'primary'}
             tone={confirm ? 'danger' : 'default'}
           >

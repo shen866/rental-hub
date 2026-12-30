@@ -1,4 +1,4 @@
-const destinations = [
+export const destinations = [
   {
     words: /收支|流水|现金流/,
     label: '收支流水',

@@ -1,6 +1,10 @@
 import { canStartCheckout } from './directoryRules';
 import { type LeasePanel, panelTitles } from './leasePanels';
-import { leasesControllerRemove } from '@rental-hub/api-client';
+import { useRead } from '../../auth/useRead';
+import {
+  billsControllerList,
+  leasesControllerRemove,
+} from '@rental-hub/api-client';
 import { DeleteRecord } from '../../components/business';
 import {
   type LeaseDetailResponseDto,
@@ -12,6 +16,7 @@ import { DetailSummary, LeaseAmounts } from '../../components/business';
 import {
   Button,
   ActionGrid,
+  Disclosure,
   Flex,
   Tag,
   type Action,
@@ -51,6 +56,17 @@ export default function LeaseHome({
   const navigate = useNavigate();
   const { can } = useScope();
   const allow = (key: string) => can(apartmentId, key);
+  const check = allow('bill:view');
+  const unverified = useRead(
+    apartmentId,
+    ['unverified', lease.id],
+    (r) =>
+      billsControllerList(
+        { leaseId: lease.id, status: 'UNVERIFIED', page: 1, pageSize: 100 },
+        r,
+      ),
+    check,
+  );
   const manage = lease.canSettle && allow('lease:manage');
   const deposit = allow('deposit:view');
   const end = lease.endDate?.slice(0, 10);
@@ -221,9 +237,30 @@ export default function LeaseHome({
         <LeaseAmounts
           monthlyRent={format(monthlyRent)}
           deposit={deposit ? format(summary?.balance) : undefined}
-          outstanding={format(summary?.totalDueAmount)}
+          outstanding={
+            unverified.data?.total
+              ? '待核对'
+              : check && !unverified.data
+                ? '—'
+                : format(summary?.totalDueAmount)
+          }
         />
       </DetailSummary>
+      {unverified.isError && <p>期初金额读取失败，请刷新重试。</p>}
+      {unverified.data?.total ? (
+        <Disclosure summary={'期初待核对 · ' + unverified.data.total + ' 笔'}>
+          <p>历史已收尚未核实，以下费用暂不能收款。</p>
+          {unverified.data.items.map((b) => (
+            <p key={b.id}>
+              {b.name} · {b.ref} · 原应收{' '}
+              {b.totalAmount == null ? '待确认' : money(b.totalAmount)}
+            </p>
+          ))}
+          {unverified.data.total > unverified.data.items.length && (
+            <p>仅显示前 {unverified.data.items.length} 笔</p>
+          )}
+        </Disclosure>
+      ) : null}
       {reminders.length > 0 && (
         <p className="tw:mt-md tw:text-caption tw:text-secondary">
           {reminders.join('')}

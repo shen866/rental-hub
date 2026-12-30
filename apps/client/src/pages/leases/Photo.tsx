@@ -15,6 +15,11 @@ export function Photo({ blob }: { blob: Blob }) {
       </a>
     );
   return url ? (
-    <img className="tw:max-w-full" alt="合同照片" src={url} />
+    <>
+      <img className="tw:max-w-full" alt="合同照片" src={url} />
+      <a href={url} download="合同照片">
+        下载合同照片
+      </a>
+    </>
   ) : null;
 }

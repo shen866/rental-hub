@@ -18,9 +18,10 @@ import { Photo } from '../Photo';
 import type { useLeaseWrite } from './useLeaseWrite';
 import { MAX_FILES } from './contractFilesLimit';
 
-/** 在合同信息内管理租客侧附件，与合同操作共用写入状态。 */
+/** 在合同信息内管理租客侧附件，和房东侧附件。 */
 export function ContractFiles({
   lease,
+  landlord = false,
   openRelated,
   files,
   apartmentId,
@@ -28,6 +29,7 @@ export function ContractFiles({
   busy,
 }: {
   lease: LeaseDetailResponseDto;
+  landlord?: boolean;
   openRelated: (id: string) => void;
   files: LeaseDetailResponseDto['contracts'];
   apartmentId: string;
@@ -50,7 +52,7 @@ export function ContractFiles({
   return (
     <Card stack>
       <h3 className="tw:font-semibold">
-        合同附件{' '}
+        {landlord ? '房东合同附件' : '合同附件'}{' '}
         <span className="tw:text-secondary tw:text-caption">
           {files.length} / {MAX_FILES}
         </span>
@@ -59,7 +61,7 @@ export function ContractFiles({
       {!files.length && (
         <p className="tw:text-secondary tw:text-caption">暂无附件</p>
       )}
-      {lease.transferFromLeaseId && (
+      {!landlord && lease.transferFromLeaseId && (
         <Button
           appearance="link"
           onClick={() => openRelated(lease.transferFromLeaseId)}
@@ -83,27 +85,28 @@ export function ContractFiles({
           >
             <span className="tw:truncate">{file.originalName}</span>
           </Button>
-          {can(apartmentId, 'contract_photo:delete') && (
-            <Button
-              appearance="plain"
-              tone="danger"
-              disabled={busy || photo.isPending}
-              onClick={() => {
-                void askUser(`删除附件「${file.originalName}」？`).then(
-                  (ok) => {
-                    if (ok) {
-                      photo.reset();
-                      write.mutate((req) =>
-                        leaseContractsControllerRemove(id, file.id, req),
-                      );
-                    }
-                  },
-                );
-              }}
-            >
-              删除
-            </Button>
-          )}
+          {can(apartmentId, 'contract_photo:delete') &&
+            (!landlord || can(apartmentId, 'master_lease:manage')) && (
+              <Button
+                appearance="plain"
+                tone="danger"
+                disabled={busy || photo.isPending}
+                onClick={() => {
+                  void askUser(`删除附件「${file.originalName}」？`).then(
+                    (ok) => {
+                      if (ok) {
+                        photo.reset();
+                        write.mutate((req) =>
+                          leaseContractsControllerRemove(id, file.id, req),
+                        );
+                      }
+                    },
+                  );
+                }}
+              >
+                删除
+              </Button>
+            )}
         </Flex>
       ))}
       {photo.data && <Photo blob={photo.data} />}

@@ -20,6 +20,7 @@ import { LeaseDepositModule } from '../deposit-accounts/lease-deposit.module';
 import { LeaseBillingCursorModule } from '../leases/lease-billing-cursor.module';
 import { LeaseLifecycleModule } from '../leases/lease-lifecycle.module';
 import { BillsService } from './services/bills.service';
+import { SetupModule } from '../setup/setup.module';
 import { MeterReadingsService } from './services/meter-readings.service';
 import { PaymentsService } from './services/payments.service';
 import { SettlementBillService } from './services/settlement-bill.service';
@@ -35,6 +36,7 @@ import { PaymentsController } from './controllers/payments.controller';
 
 @Module({
   imports: [
+    SetupModule,
     RentalPropertiesModule,
     AuditModule,
     LeaseDataModule,

@@ -109,6 +109,7 @@ export function ExpenseDetail({
   if (
     adjust &&
     e.source === 'MANUAL' &&
+    !e.fromWorkOrder &&
     (!e.utilityContractId || !e.paidAmount)
   )
     tasks.push({
