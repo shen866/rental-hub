@@ -74,7 +74,7 @@ async function readContracts({
     );
     for (const o of owners)
       entries.push({
-        title: o.name,
+        title: o.name ?? '未登记姓名',
         detail: o.phone || '未登记电话',
         date: '',
         path: '/owners?apt=' + id + '&owner=' + o.id,

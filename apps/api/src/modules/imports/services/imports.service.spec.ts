@@ -362,7 +362,7 @@ describe('ImportsService.confirm', () => {
     const { service, apartmentValidator, migrationImporter, batchRepo } =
       setup();
     apartmentValidator.validate.mockReturnValue([
-      { rowNumber: 2, field: 'landlordName', message: '请填写房东姓名' },
+      { rowNumber: 2, field: 'apartmentName', message: '请填写公寓名称' },
     ]);
     migrationImporter.check.mockResolvedValue([]);
     await expect(service.confirm('batch-1', 'op-1')).rejects.toThrow(

@@ -14,11 +14,17 @@ export enum TenantProfileStatus {
   COMPLETE = 'COMPLETE',
 }
 
+export function tenantProfileStatus(name: string | null) {
+  return name?.trim()
+    ? TenantProfileStatus.COMPLETE
+    : TenantProfileStatus.PENDING;
+}
+
 /** 租客：组织维度管理的租户档案 */
 @Entity('tenants')
 @Check(
   'CHK_tenant_profile_fields',
-  `("profileStatus" = 'COMPLETE') = (name IS NOT NULL AND phone IS NOT NULL)`,
+  `("profileStatus" = 'COMPLETE') = (name IS NOT NULL)`,
 )
 export class Tenant {
   @PrimaryGeneratedColumn('uuid')

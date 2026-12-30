@@ -88,15 +88,15 @@ export default function Recurring({
   const close = () => setOpenTask(undefined);
   const subject = (
     <>
-      {label(apartmentId)} · {lease.tenant.name} · {lease.room.roomNo} ·{' '}
-      {lease.ref}
+      {label(apartmentId)} · {lease.tenant.name ?? '未登记姓名'} ·{' '}
+      {lease.room.roomNo} · {lease.ref}
       <p>变更自下次出账起生效，不影响已出账金额。</p>
     </>
   );
   return (
     <>
       <h3>
-        {lease.tenant.name} · {lease.room.roomNo} · {lease.ref}
+        {lease.tenant.name ?? '未登记姓名'} · {lease.room.roomNo} · {lease.ref}
       </h3>
       {query.isLoading && <Note>正在读取费用…</Note>}
       {fees.map((f) => (

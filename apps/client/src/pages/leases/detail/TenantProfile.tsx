@@ -39,7 +39,7 @@ export function TenantProfile({
   const subject =
     apartmentLabel(apartmentId) +
     ' · ' +
-    (tenant.name || '待补录租客') +
+    (tenant.name || '未登记姓名') +
     ' · ' +
     lease.room.roomNo;
   return (
@@ -97,7 +97,11 @@ export function TenantProfile({
         apartmentId={apartmentId}
         title="删除租客"
         disabled={loading}
-        subject={tenant.name + ' · ' + (tenant.phone || lease.room.roomNo)}
+        subject={
+          (tenant.name ?? '未登记姓名') +
+          ' · ' +
+          (tenant.phone || lease.room.roomNo)
+        }
         target={tenant.id}
         impact="将清除该租客在本公寓的全部租约，包括其他房间、续租及换房合同，以及关联预订、抄表、账单、收付款、押金和结算记录。"
         remove={(r) => tenantsControllerRemove(tenant.id, r)}

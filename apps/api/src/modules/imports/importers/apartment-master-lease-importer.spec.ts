@@ -430,7 +430,24 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
     expect(leaseSave.billingFromDate).toEqual(new Date('2026-10-15T00:00:00Z'));
   });
 
-  it('房东缺手机号为提示而非错误；未填基线读数不落读数', async () => {
+  it('无姓名时不匹配其他房东，可独立保存空白档案', async () => {
+    const { manager, importer, repos, givenLandlord } = setup(true);
+    givenLandlord({ id: 'existing', name: '李四' });
+    const { warnings } = await importer.execute(
+      manager,
+      [row({ landlordName: undefined, landlordPhone: undefined })],
+      'batch-1',
+      '公寓台账.xlsx',
+      'op-1',
+    );
+    expect(warnings).toEqual([]);
+    expect(repos.get(Landlord)!.save).toHaveBeenCalledWith({
+      name: null,
+      phone: null,
+    });
+  });
+
+  it('房东缺手机号无需提示；未填基线读数不落读数', async () => {
     const { manager, importer } = setup(true);
     const { warnings } = await importer.execute(
       manager,
@@ -443,9 +460,7 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
       '公寓台账.xlsx',
       'op-1',
     );
-    expect(warnings).toEqual([
-      expect.objectContaining({ message: expect.stringContaining('房东') }),
-    ]);
+    expect(warnings).toEqual([]);
     expect(saveMeterReading).not.toHaveBeenCalled();
   });
 });

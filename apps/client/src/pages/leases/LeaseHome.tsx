@@ -141,7 +141,7 @@ export default function LeaseHome({
             apartmentId,
             leaseId: lease.id,
             roomNo: lease.room.roomNo,
-            tenantName: lease.tenant.name,
+            tenantName: lease.tenant.name ?? '未登记姓名',
           },
         }),
     });
@@ -199,7 +199,7 @@ export default function LeaseHome({
           </Button>
         }
         kind="lease"
-        title={lease.tenant.name}
+        title={lease.tenant.name ?? '未登记姓名'}
         description={title}
         icon="File"
       >
@@ -281,7 +281,7 @@ export default function LeaseHome({
           subject={
             lease.room.roomNo +
             ' · ' +
-            lease.tenant.name +
+            (lease.tenant.name ?? '未登记姓名') +
             ' · ' +
             lease.startDate.slice(0, 10) +
             ' 起'

@@ -1068,16 +1068,11 @@ export class ImportsService {
     ];
   }
 
-  /** 租约台账自动规则提示：待补录租客与转不定期租约在提交前明示，避免误以为是错误 */
+  /** 租约台账自动规则提示：转不定期租约在提交前明示，避免误以为是错误 */
   private predictLeaseWarnings(rows: ImportBatchRow[]): ImportRowWarning[] {
     const today = businessToday();
     const warnings: ImportRowWarning[] = [];
     for (const row of rows) {
-      if (!row.tenantName || !row.tenantPhone)
-        warnings.push({
-          rowNumber: row.rowNumber,
-          message: '租客姓名或手机号为空，迁入后将建立待补录租客，请后续补录',
-        });
       const end = row.endDate ? normalizeHistoryDate(row.endDate) : null;
       if (end && end < today)
         warnings.push({

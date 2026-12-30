@@ -91,13 +91,16 @@ export class SignLeaseService {
           dto.expectedInitialRent
       )
         throw new BadRequestException('首期房租已变化，请重新核对');
-      if (dto.visitId)
+      if (dto.visitId) {
+        const phone = dto.tenant?.phone ?? dto.visitPhone;
+        if (!phone) throw new BadRequestException('缺少来源带看手机号');
         await this.bookings.finishVisit(
           manager,
           dto.visitId,
           dto.roomId,
-          dto.tenant.phone,
+          phone,
         );
+      }
       const booking = dto.bookingId
         ? await this.bookings.closeForSigning(manager, dto.bookingId, room)
         : null;

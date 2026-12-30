@@ -1,11 +1,10 @@
 import { NullableTextField } from '../../../common/decorators/nullable-text-field.decorator';
-import { IsNotEmpty, IsString, Matches } from 'class-validator';
+import { IsString, Matches } from 'class-validator';
 
 /** 更新租客请求（全部字段可选） */
 export class UpdateTenantDto {
   @NullableTextField()
   @IsString()
-  @IsNotEmpty()
   name?: string | null;
 
   @NullableTextField()

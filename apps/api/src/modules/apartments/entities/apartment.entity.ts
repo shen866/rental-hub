@@ -37,7 +37,7 @@ export const EDITABLE_APARTMENT_STATUSES = [
 })
 export class Apartment {
   /** 当前管理合同的业主联系电话，供现场联络。 */
-  landlordContact?: { id: string; name: string; phone: string | null };
+  landlordContact?: { id: string; name: string | null; phone: string | null };
   /** 当前存在影响出租的未完成工单，不改变经营状态；字段名保留兼容。 */
   @ApiPropertyOptional()
   isRenovating?: boolean;

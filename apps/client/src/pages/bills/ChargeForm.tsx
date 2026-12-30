@@ -93,7 +93,8 @@ export function ChargeForm({
         className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center tw:gap-x-sm"
       >
         <h3 className="tw:pt-md tw:wrap-anywhere">
-          {label(apartmentId)} · {lease.room.roomNo} · {lease.tenant.name}
+          {label(apartmentId)} · {lease.room.roomNo} ·{' '}
+          {lease.tenant.name ?? '未登记姓名'}
         </h3>
         {change && (
           <Button

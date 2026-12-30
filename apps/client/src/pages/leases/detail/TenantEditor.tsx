@@ -43,8 +43,8 @@ export function TenantEditor({
         tenantsControllerUpdate(
           tenant.id,
           {
-            name: read(form, 'name'),
-            phone: read(form, 'phone'),
+            name: read(form, 'name') || null,
+            phone: read(form, 'phone') || null,
             idNumber: read(form, 'idNumber') || null,
             emergencyContact: read(form, 'emergencyContact') || null,
             note: read(form, 'note') || null,
@@ -61,6 +61,7 @@ export function TenantEditor({
         <Card stack>
           <h3>租客信息</h3>
           <ContactFields
+            required={false}
             label="租客姓名"
             name={tenant.name}
             phone={tenant.phone}

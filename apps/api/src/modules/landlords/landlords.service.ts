@@ -1,6 +1,5 @@
 import { nullableText } from '../../common/utils/nullable-text';
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -50,8 +49,8 @@ export class LandlordsService {
   /** 创建房东（手机号唯一）并记录操作审计。 */
   async create(
     data: {
-      name: string;
-      phone: string;
+      name?: string | null;
+      phone?: string | null;
       idNumber?: string;
       bankAccount?: string;
       bankName?: string;
@@ -65,6 +64,8 @@ export class LandlordsService {
         repository.save(
           repository.create({
             ...data,
+            name: nullableText(data.name) ?? null,
+            phone: nullableText(data.phone) ?? null,
             idNumber: nullableText(data.idNumber),
             bankAccount: nullableText(data.bankAccount),
             bankName: nullableText(data.bankName),
@@ -85,7 +86,12 @@ export class LandlordsService {
     });
   }
 
-  /** 历史档案允许缺少手机号，批次确认统一记录审计。 */
+  /** 未选择房东时随合同独立建档，签约失败一并回滚。 */
+  createForContract(manager: EntityManager) {
+    return manager.getRepository(Landlord).save({ name: null, phone: null });
+  }
+
+  /** 历史档案批次确认统一记录审计。 */
   createImportedLandlord(
     manager: EntityManager,
     data: Pick<Landlord, 'name' | 'phone'>,
@@ -117,18 +123,17 @@ export class LandlordsService {
     >,
     actorId: string,
   ): Promise<void> {
-    if ('name' in data && !data.name?.trim())
-      throw new BadRequestException('房东名称不能为空');
     await this.getById(id);
-    const update = { ...data };
+    const update: Partial<Landlord> = {};
     for (const field of [
+      'name',
       'phone',
       'bankAccount',
       'bankName',
       'idNumber',
       'note',
     ] as const)
-      if (field in data) update[field] = nullableText(data[field]);
+      if (data[field] !== undefined) update[field] = nullableText(data[field]);
     await this.dataSource.transaction(async (manager) => {
       await this.writeWithPhoneCheck(() =>
         manager.getRepository(Landlord).update(id, update),
@@ -139,7 +144,7 @@ export class LandlordsService {
           actorId,
           targetType: 'landlord',
           targetId: id,
-          details: { fields: Object.keys(data) },
+          details: { fields: Object.keys(update) },
         },
         manager,
       );

@@ -143,14 +143,15 @@ export default function SignLease({
     quote.mutate({
       roomId: room.roomId,
       tenant: {
-        name: read(form, 'name'),
-        phone: read(form, 'phone'),
+        name: read(form, 'name') || null,
+        phone: read(form, 'phone') || null,
       },
       startDate: read(form, 'start'),
       endDate: end,
       rentCycle: cycle,
       bookingId: booking?.id,
       visitId,
+      visitPhone: visitId ? (contact?.phone ?? undefined) : undefined,
       paymentDay: Number(read(form, 'paymentDay')) || undefined,
       note: read(form, 'note') || undefined,
       autoRenew: form.has('autoRenew'),
@@ -295,6 +296,7 @@ export default function SignLease({
                 <Card as="section" stack>
                   <h3>租客信息</h3>
                   <ContactFields
+                    required={false}
                     label="租客姓名"
                     name={
                       contact?.contactName ?? reselect?.contact?.contactName
@@ -433,7 +435,8 @@ export default function SignLease({
               <SelectedRoom title={selectedRoom} profile={detail.data} />
               <Card as="section" stack>
                 <h3>
-                  {draft.tenant.name} · {draft.tenant.phone}
+                  {draft.tenant?.name ?? '租客姓名未填写'}
+                  {draft.tenant?.phone && ' · ' + draft.tenant.phone}
                 </h3>
                 <div>
                   {draft.startDate} 至 {draft.endDate}

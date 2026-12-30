@@ -32,7 +32,7 @@ export default function RoomRecords({
         {leases.data.items.map((l) => (
           <ListRow
             key={l.id}
-            title={l.tenant.name}
+            title={l.tenant.name ?? '未登记姓名'}
             description={
               l.startDate.slice(0, 10) +
               ' 至 ' +

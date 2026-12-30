@@ -55,12 +55,20 @@ describe('ApartmentImportRowValidator', () => {
     expect(errors).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ field: 'apartmentName' }),
-        expect.objectContaining({ field: 'landlordName' }),
         expect.objectContaining({ field: 'startDate' }),
         expect.objectContaining({ field: 'endDate' }),
         expect.objectContaining({ field: 'rentAmount' }),
       ]),
     );
+  });
+
+  it('房东姓名和电话均可省略', () => {
+    expect(
+      validator.validate(
+        [row({ landlordName: undefined, landlordPhone: undefined })],
+        TODAY,
+      ),
+    ).toEqual([]);
   });
 
   it('编号超长时报错', () => {

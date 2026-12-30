@@ -539,7 +539,7 @@ describe('HistoryImporter.execute', () => {
     ['张三', ''],
     ['', '19900000001'],
     ['', ''],
-  ])('导入缺项保留真实联系方式并标为待补录：%s %s', async (name, phone) => {
+  ])('导入保留真实联系方式，仅缺姓名标为待补录：%s %s', async (name, phone) => {
     const { manager, repos, importer, givenApartment, givenRoom } = setup();
     givenApartment();
     givenRoom();
@@ -550,12 +550,12 @@ describe('HistoryImporter.execute', () => {
       '台账.xlsx',
       'op-1',
     );
-    expect(warnings).toHaveLength(1);
+    expect(warnings).toEqual([]);
     expect(repos.get(Tenant)!.save).toHaveBeenCalledWith(
       expect.objectContaining({
         name: name || null,
         phone: phone || null,
-        profileStatus: 'PENDING',
+        profileStatus: name ? 'COMPLETE' : 'PENDING',
       }),
     );
   });

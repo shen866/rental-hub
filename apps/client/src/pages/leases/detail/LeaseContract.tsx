@@ -85,7 +85,7 @@ export function LeaseContract({
       lease.editableRentChangeIds?.includes(change.id),
     );
   const terms = [
-    ['联系电话', tenant.phone || '待补充'],
+    ['联系电话', tenant.phone || '未填写'],
     ['租期', period],
     ['自动续住', lease.autoRenew ? '开启' : '关闭'],
     ...(pending
@@ -271,7 +271,8 @@ export function LeaseContract({
     });
   const current = tasks.find((task) => task.id === openTask);
   const close = () => setOpenTask(undefined);
-  const subject = title + ' · ' + tenant.name + ' · ' + lease.ref;
+  const subject =
+    title + ' · ' + (tenant.name ?? '未登记姓名') + ' · ' + lease.ref;
   return (
     <Flex direction="column" gap="card-gap">
       <OperationError error={write.error} />
@@ -285,7 +286,7 @@ export function LeaseContract({
       >
         <Flex align="center" justify="space-between" gap="sm" wrap>
           <h2 className="tw:text-xl tw:font-semibold tw:wrap-anywhere">
-            {tenant.name}
+            {tenant.name ?? '未登记姓名'}
           </h2>
           <span className="tw:text-caption tw:text-inverse/85">
             {lease.ref}
