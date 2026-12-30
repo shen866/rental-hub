@@ -178,6 +178,11 @@ export function Matrix({
                     onClick={() => onPick(u)}
                   >
                     {u.no}
+                    {!selection && (
+                      <span className="tw:text-micro tw:font-medium tw:leading-tight">
+                        {labels[u.tone]}
+                      </span>
+                    )}
                     <RoomMarkers markers={u.markers} />
                   </button>
                 ))}
