@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { bindAccount } from '@rental-hub/api-client';
 import App from './App';
+import Setup from './auth/Setup';
 import './global.css';
 
 const client = new QueryClient({
@@ -21,7 +22,9 @@ createRoot(document.getElementById('root')).render(
   <QueryClientProvider client={client}>
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <FeedbackProvider>
-        <App />
+        <Setup>
+          <App />
+        </Setup>
       </FeedbackProvider>
     </BrowserRouter>
   </QueryClientProvider>,

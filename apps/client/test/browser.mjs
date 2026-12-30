@@ -98,3 +98,59 @@ await scenario(
   },
   { offline: true },
 );
+
+await scenario(
+  async (client) => {
+    for (const path of ['/', '/setup', '/bills']) {
+      const { page, go, check, field, click } = await client(390);
+      await page.addInitScript(() =>
+        localStorage.setItem('token', 'previous-deployment'),
+      );
+      let initialized = false;
+      const unexpected = [];
+      await page.route('**/api/**', (route) => {
+        const url = new URL(route.request().url());
+        if (url.pathname === '/api/v1/setup/status')
+          return route.fulfill({
+            json: {
+              data: {
+                initialized,
+                setupRequired: !initialized,
+                setupTokenRequired: true,
+              },
+            },
+          });
+        if (
+          route.request().method() === 'POST' &&
+          url.pathname === '/api/v1/setup'
+        ) {
+          initialized = true;
+          return route.fulfill({ json: { data: {} } });
+        }
+        unexpected.push(url.pathname);
+        return route.abort();
+      });
+      await go(path);
+      await page.getByRole('heading', { name: '初始化系统' }).waitFor();
+      assert.equal(
+        await page.evaluate(() => localStorage.getItem('token')),
+        null,
+      );
+      assert.deepEqual(unexpected, []);
+      await check();
+      for (const [name, value] of Object.entries({
+        username: '验收',
+        account: '13900000000',
+        password: 'setupTest123',
+        confirmPassword: 'setupTest123',
+        setupToken: 'test-only',
+      }))
+        await field(name).fill(value);
+      await click('创建管理员');
+      await page.getByRole('button', { name: '登录', exact: true }).waitFor();
+      assert.equal(initialized, true);
+      assert.deepEqual(unexpected, []);
+    }
+  },
+  { offline: true },
+);
