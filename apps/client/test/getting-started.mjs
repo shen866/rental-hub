@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import { scenario } from './session.mjs';
+
+await scenario(
+  async (client) => {
+    for (const width of [320, 1366]) {
+      const { page, go, check, click, text, dialog } = await client(width);
+      await page.emulateMedia({
+        colorScheme: width === 320 ? 'dark' : 'light',
+      });
+      let id = 'owner';
+      let choices = [];
+      const writes = [];
+      await page.route('**/staff/auth/**', (route) => {
+        const request = route.request();
+        const path = new URL(request.url()).pathname.split('/auth/')[1];
+        const data = {
+          profile: { id, username: id },
+          access: { id, username: id, grants: [], apartments: 1, owned: 0 },
+          'operating-scope/resolve': { accountId: id, apartments: [] },
+          'workspace/summary': { scopeCount: 0, apartments: [] },
+          'workspace/rooms': { items: [] },
+          apartments: choices,
+          'apartment-groups': [],
+          invitations:
+            id === 'owner'
+              ? []
+              : [
+                  {
+                    id: 'invite',
+                    name: '样例公寓',
+                    inviter: '管理员',
+                    roles: ['管家'],
+                    expiresAt: '2030-01-01T00:00:00Z',
+                  },
+                ],
+        };
+        if (
+          request.method() !== 'GET' &&
+          ![
+            'operating-scope/resolve',
+            'workspace/summary',
+            'workspace/rooms',
+          ].includes(path)
+        )
+          writes.push(path);
+        return route.fulfill({ json: { data: data[path] } });
+      });
+      await go('/login');
+      await page.evaluate(() => localStorage.setItem('token', 'test'));
+      await go('/');
+      await text('签约接管').waitFor();
+      await check();
+      await click('受邀加入');
+      await click('加入公寓');
+      await text('暂无有效邀请', dialog).waitFor();
+      await page.keyboard.press('Escape');
+      await click('自己经营');
+      await click('新建公寓');
+      await text('公寓信息', dialog).waitFor();
+      await page.keyboard.press('Escape');
+      await click('跳过引导');
+      await go('/');
+      await text('查看新手引导').waitFor();
+      await click('查看新手引导');
+      await text('签约接管').waitFor();
+      await click('跳过引导');
+      await go('/profile');
+      await click('新手引导');
+      await text('签约接管', dialog).waitFor();
+      await check();
+      await click('受邀加入', dialog);
+      await click('加入公寓', dialog);
+      await text('暂无有效邀请', dialog).waitFor();
+      id = 'member';
+      await go('/');
+      await text('核对岗位').waitFor();
+      await click('加入公寓');
+      await text('获授权限', dialog).waitFor();
+      await check();
+      choices = [{ apartmentId: 'a', name: '样例公寓' }];
+      await go('/');
+      await text('切换公寓组合').waitFor();
+      assert.equal(await text('跳过引导').count(), 0);
+      assert.deepEqual(writes, []);
+    }
+  },
+  { offline: true },
+);

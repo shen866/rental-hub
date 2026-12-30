@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { GettingStarted } from './GettingStarted';
 import { accountPanelClasses } from './platformShared';
 import {
   useAccountAccessControllerSelf,
@@ -25,6 +27,7 @@ import Platform from './Platform';
 
 /** 岗位来自真实成员身份，平台管理独立于公寓组合。 */
 export default function Profile({ logout }: { logout: () => void }) {
+  const [guide, showGuide] = useState(false);
   const selectScope = useOutletContext<(value: Selection) => void>();
   const open = useEntry(),
     nav = useNavigate(),
@@ -93,6 +96,12 @@ export default function Profile({ logout }: { logout: () => void }) {
             tail={inbox.data?.data.length || undefined}
             onClick={() => open('join')}
           />
+          <ListRow
+            title="新手引导"
+            icon="Book"
+            description="了解如何新建或加入公寓"
+            onClick={() => showGuide(true)}
+          />
         </Card>
         {user.grants.length > 0 && (
           <Card>
@@ -106,6 +115,17 @@ export default function Profile({ logout }: { logout: () => void }) {
           </Card>
         )}
       </Grid>
+      {guide && (
+        <Drawer title="新手引导" onClose={() => showGuide(false)}>
+          <GettingStarted
+            invited={!!inbox.data?.data.length}
+            onStart={(path) => {
+              showGuide(false);
+              open(path);
+            }}
+          />
+        </Drawer>
+      )}
       {section === 'security' ? (
         <Drawer
           title="账号与安全"
