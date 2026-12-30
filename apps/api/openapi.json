@@ -4000,6 +4000,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidBillDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -16201,6 +16211,18 @@
           "after",
           "createdAt"
         ]
+      },
+      "VoidBillDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "作废原因，随费用变更记录保存。",
+            "maxLength": 500,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["reason"]
       },
       "VoidBillResponseDto": {
         "type": "object",

@@ -517,7 +517,7 @@ describe('BillsService', () => {
           status: DepositStatus.UNPAID,
         },
       ]);
-      await service.void('b1');
+      await service.void('b1', null, '费用录入错误');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         status: BillStatus.VOID,
         revision: 1,
@@ -552,7 +552,7 @@ describe('BillsService', () => {
           status: DepositStatus.PAID,
         },
       ]);
-      await service.void('b1');
+      await service.void('b1', null, '费用录入错误');
       expect(depositService.remove).not.toHaveBeenCalled();
     });
 
@@ -563,14 +563,18 @@ describe('BillsService', () => {
         totalAmount: 0,
         paidAmount: 0,
       });
-      await expect(service.void('b1')).rejects.toThrow(BadRequestException);
+      await expect(service.void('b1', null, '费用录入错误')).rejects.toThrow(
+        BadRequestException,
+      );
       billsRepo.findOne.mockResolvedValue({
         id: 'b2',
         status: BillStatus.PAID,
         totalAmount: 100,
         paidAmount: 100,
       });
-      await expect(service.void('b2')).rejects.toThrow(BadRequestException);
+      await expect(service.void('b2', null, '费用录入错误')).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('零金额的已结清账单允许作废', async () => {
@@ -591,7 +595,7 @@ describe('BillsService', () => {
           items: [],
         });
       depositService.listByBillId.mockResolvedValue([]);
-      await service.void('b1');
+      await service.void('b1', null, '费用录入错误');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         status: BillStatus.VOID,
         revision: 1,
@@ -606,7 +610,7 @@ describe('BillsService', () => {
         paidAmount: 500,
       });
       paymentsRepo.existsBy.mockResolvedValue(true);
-      await expect(service.void('b1')).rejects.toThrow(
+      await expect(service.void('b1', null, '费用录入错误')).rejects.toThrow(
         '该账单存在已收 ¥500.00（含期初已收），不能作废；请先调整已收',
       );
     });
@@ -618,7 +622,7 @@ describe('BillsService', () => {
         totalAmount: 1000,
         paidAmount: 300,
       });
-      await expect(service.void('b1')).rejects.toThrow(
+      await expect(service.void('b1', null, '费用录入错误')).rejects.toThrow(
         '该账单存在已收 ¥300.00（含期初已收），不能作废；请先调整已收',
       );
     });
@@ -635,7 +639,7 @@ describe('BillsService', () => {
       paymentsRepo.existsBy.mockResolvedValue(true);
       depositService.listByBillId.mockResolvedValue([]);
 
-      await service.void('b1');
+      await service.void('b1', null, '费用录入错误');
 
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         status: BillStatus.VOID,

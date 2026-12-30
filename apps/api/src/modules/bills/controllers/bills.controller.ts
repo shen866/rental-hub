@@ -52,6 +52,7 @@ import {
   ApplyUtilityReadingsBatchDto,
   UtilityReadingBatchItemResultDto,
 } from '../dto/utility-reading-batch.dto';
+import { VoidBillDto } from '../dto/void-bill.dto';
 import { WriteOffBillDto } from '../dto/write-off-bill.dto';
 import { Bill } from '../entities/bill.entity';
 import {
@@ -191,8 +192,12 @@ export class BillsController {
   @ApiCreatedResponse({ type: VoidBillResponseDto })
   @ApiNotFoundResponse({ description: '账单不存在' })
   @ApiBadRequestResponse({ description: '当前账单状态不允许此操作' })
-  void(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
-    return this.billsService.void(id, user.id);
+  void(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: VoidBillDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.billsService.void(id, user.id, dto.reason.trim());
   }
 
   @Post(':id/write-off')

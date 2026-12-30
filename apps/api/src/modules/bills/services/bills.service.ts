@@ -596,11 +596,11 @@ export class BillsService {
       await this.void(bill.id, null, '管理员作废待首款租约', manager);
   }
 
-  /** 作废账单：保留原费用金额、状态置 VOID，联动删除未支付的押金记录；已有收退款流水的账单不允许作废 */
+  /** 作废时保留原额、原因及冲正历史，同一事务内清理未收押金记录。 */
   async void(
     id: string,
-    operatorId: string | null = null,
-    reason = '经办人作废',
+    operatorId: string | null,
+    reason: string,
     manager?: EntityManager,
   ): Promise<Bill | null> {
     if (!manager)
@@ -626,7 +626,7 @@ export class BillsService {
         status: BillStatus.VOID,
         revision: (bill.revision ?? 0) + 1,
       });
-      // 首期/周期账单作废：出账游标回滚到该出账日，允许后续 billUpTo 重出（已有现金流账单上方已拦截）
+      // 首期或周期费用作废后，允许所属租约下次出账时补齐缺项。
       if ([BillSource.INITIAL, BillSource.PERIODIC].includes(bill.source)) {
         await this.billingCursor.resetIfAfter(
           manager,

@@ -1,5 +1,6 @@
 import { billsControllerVoid } from '@rental-hub/api-client';
-import { OperatingAction } from '../../components/business';
+import { OperatingAction, Reason } from '../../components/business';
+import { read } from '../../lib/read';
 export function VoidBill({
   id,
   close,
@@ -15,7 +16,11 @@ export function VoidBill({
       id={id}
       title="确认作废"
       confirm="确认作废本项费用？"
-      run={(_, r) => billsControllerVoid(item, r)}
-    />
+      run={(f, r) =>
+        billsControllerVoid(item, { reason: read(f, 'reason') }, r)
+      }
+    >
+      <Reason />
+    </OperatingAction>
   );
 }

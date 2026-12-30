@@ -551,6 +551,44 @@ describe('合同外收费 (e2e)', () => {
     expect(await cash()).toEqual(before);
   });
 
+  it('作废首期租金必填原因，记录原单历史且仅回退所属租约的出账日', async () => {
+    enterFixture(app, headers);
+    const target = await fixture(date, 0);
+    const other = await fixture(now.subtract(5, 'day').format('YYYY-MM-DD'), 0);
+    const rent = await db.getRepository(Bill).findOneByOrFail({
+      leaseId: target.id,
+      category: BillCategory.RENT,
+      source: BillSource.INITIAL,
+    });
+    const cursor = async (id: string) =>
+      (await db.getRepository(Lease).findOneByOrFail({ id })).nextBillingDate;
+    const before = await cursor(other.id);
+    expect(before).toBeTruthy();
+    expect(
+      startOfDay(before!).isAfter(startOfDay(rent.billingCycleStart)),
+    ).toBe(true);
+    const path = `/api/v1/staff/bills/${rent.id}/void`;
+    for (const input of [{}, { reason: '   ' }, { reason: '字'.repeat(501) }])
+      await target.req.post(path).set(headers).send(input).expect(400);
+    await target.req
+      .post(path)
+      .set(headers)
+      .send({ reason: '  首期金额录错  ' })
+      .expect(201);
+    expect(
+      await db
+        .getRepository(BillAudit)
+        .findBy({ billId: rent.id, action: 'VOID' }),
+    ).toEqual([expect.objectContaining({ reason: '首期金额录错' })]);
+    expect(startOfDay((await cursor(target.id))!).format('YYYY-MM-DD')).toBe(
+      date,
+    );
+    expect(await cursor(other.id)).toEqual(before);
+    expect(
+      (await app.get(BillingEngineService).billUpTo(other.id)).billIds,
+    ).toEqual([]);
+  });
+
   it('水电各自补读数和结清，待抄表不阻塞租金出账，重出只补作废费用', async () => {
     enterFixture(app, headers);
     const f = await fixture(date, undefined, [{ name: '管理费', amount: 50 }]);
@@ -664,6 +702,7 @@ describe('合同外收费 (e2e)', () => {
     await f.req
       .post(`/api/v1/staff/bills/${fee.id}/void`)
       .set(headers)
+      .send({ reason: '重出管理费' })
       .expect(201);
     const recreated = await engine.billUpTo(f.id, { horizon });
     expect(recreated.billIds).toHaveLength(1);
@@ -1403,6 +1442,7 @@ describe('合同外收费 (e2e)', () => {
     await f.req
       .post(`/api/v1/staff/bills/${reduction.body.data.id}/void`)
       .set(headers)
+      .send({ reason: '重新核对减免金额' })
       .expect(201);
     await f.req
       .post(path)
