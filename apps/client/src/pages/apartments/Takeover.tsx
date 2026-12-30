@@ -33,7 +33,7 @@ function landlordOption(owner: Landlord) {
   const name = owner.name || '未登记姓名';
   return {
     value: owner.id,
-    label: owner.phone ? name + ' · 尾号 ' + owner.phone.slice(-4) : name,
+    label: owner.phone ? name + ' · ' + owner.phone.slice(-4) : name,
   };
 }
 
