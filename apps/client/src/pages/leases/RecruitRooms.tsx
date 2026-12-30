@@ -33,11 +33,13 @@ export function RecruitRooms({
   items,
   mode,
   previous,
+  bookedOnly = false,
   pick,
 }: {
   items: RecruitUnit[];
   mode: 'browse' | 'reserve' | 'sign';
   previous?: RoomSelection;
+  bookedOnly?: boolean;
   pick: (unit: RecruitUnit, selection: RoomSelection) => void;
 }) {
   const browse = mode === 'browse';
@@ -46,7 +48,10 @@ export function RecruitRooms({
   const state = usePickerSearch(items, previous?.query, previous?.apartment);
   const { body, query, scoped, apt, reset } = state;
   const [floors, setFloors] = useState(previous?.floors ?? []);
-  const [filter, setFilter] = useState(previous?.filter ?? initial);
+  const [filter, setFilter] = useState(
+    previous?.filter ??
+      (bookedOnly ? { ...initial, status: '已预订' } : initial),
+  );
   const [editing, edit] = useState(false);
   useLayoutEffect(() => {
     if (browse || !previous) return;
@@ -74,6 +79,7 @@ export function RecruitRooms({
     filter.area.some(Boolean),
   ].filter(Boolean).length;
   const free = rows.filter((r) => r.vacant).length;
+  const booked = rows.filter((r) => r.reserved).length;
   function clear() {
     state.choose('');
     state.search('');
@@ -131,9 +137,12 @@ export function RecruitRooms({
         <div className="tw:flex tw:items-center tw:gap-sm tw:flex-wrap tw:text-caption tw:py-sm tw:tabular-nums">
           <b className="tw:text-vacant-fg">可出租 {free} 间</b>
           {browse && (
-            <b className="tw:text-reserved-fg">
-              即将退租 {rows.length - free} 间
-            </b>
+            <>
+              <b className="tw:text-info-fg">
+                即将退租 {rows.length - free - booked} 间
+              </b>
+              <b className="tw:text-booked-fg">已预订 {booked} 间</b>
+            </>
           )}
           {count || active.length || query || apt ? (
             <Button appearance="link" className="tw:ml-auto" onClick={clear}>
@@ -206,7 +215,7 @@ export function RecruitRooms({
       {editing && (
         <ViewingFilter
           criteria={filter}
-          allowUpcoming={browse}
+          showStatus={browse}
           items={matched}
           apply={(v) => {
             setFilter(v);

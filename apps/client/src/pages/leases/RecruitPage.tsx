@@ -1,3 +1,4 @@
+import { visitsEnabled } from '../../features';
 import { VisitScope } from './prospect/VisitScope';
 import { useVisits } from './useVisits';
 import { VisitForm } from './prospect/VisitForm';
@@ -31,14 +32,19 @@ import type {
 } from './prospect/prospectData';
 import { ProspectTask } from './prospect/ProspectTask';
 import { taskTitles } from './prospect/prospectViews';
-import { RecruitView, type RecruitTab } from './RecruitView';
+import { RecruitView } from './RecruitView';
 import { useTaskDraft } from '../../components/business/useTaskDraft';
 import { useRecruitSelection } from './useRecruitSelection';
 import { RecruitRooms } from './RecruitRooms';
 import { signingSteps } from './signingTerms';
 import SignLease, { signDrawerClasses } from './SignLease';
 import { useRecruitment } from './useRecruitment';
-import { availableForViewing, buildSchedule } from './recruitmentRules';
+import {
+  availableForViewing,
+  buildSchedule,
+  recruitmentRooms,
+  type RecruitUnit,
+} from './recruitmentRules';
 import { RecruitSchedule } from './RecruitSchedule';
 
 type Entry =
@@ -81,16 +87,15 @@ export default function RecruitPage({
   const { scope, can, refresh } = useScope();
   const location = useLocation();
   const navigate = useNavigate();
-  const intent = task?.view ?? new URLSearchParams(location.search).get('view');
+  const requestedView =
+    task?.view ?? new URLSearchParams(location.search).get('view');
+  const intent =
+    !visitsEnabled && (requestedView === 'visit' || requestedView === 'visits')
+      ? 'available'
+      : requestedView;
   const client = useQueryClient();
   const success = useSuccess();
-  const [tab, select] = useState<RecruitTab>(
-    intent === 'visit'
-      ? 'visits'
-      : intent === 'visits' || intent === 'bookings'
-        ? intent
-        : 'available',
-  );
+  const [visit, setVisit] = useState(intent === 'visit' || intent === 'visits');
   const [byApt, setByApartment] = useState(false);
 
   const [trail, setTrail] = useState<Entry[]>(() =>
@@ -99,9 +104,12 @@ export default function RecruitPage({
   const current = trail.at(-1);
   const draft = useTaskDraft(current?.tab);
   const selection = useRecruitSelection(draft);
-  const visit = tab === 'visits';
+
   const visits = useVisits(visit);
-  const recruitment = useRecruitment(visit ? 'visits' : 'inventory');
+  const standaloneSign = trail[0]?.tab === 'directSign';
+  const recruitment = useRecruitment(
+    visit && !standaloneSign ? 'visits' : 'inventory',
+  );
   if (recruitment.status === 'waiting') {
     const { incomplete, error } = recruitment;
     const status = incomplete ? (
@@ -144,22 +152,25 @@ export default function RecruitPage({
     : visit
       ? '暂无待跟进带看'
       : '暂无待签约预订';
-  const add = visit ? 'newVisit' : 'newBooking';
-  const schedule = buildSchedule(
-    units,
-    visit
-      ? (visits.data?.items
-          .filter((v) => !v.closedAt)
-          .map((visit) => ({ visit })) ?? [])
-      : undefined,
-    byApt,
-    today,
-  );
+
+  const schedule =
+    visit || task?.view === 'bookings'
+      ? buildSchedule(
+          units,
+          visit
+            ? (visits.data?.items
+                .filter((v) => !v.closedAt)
+                .map((visit) => ({ visit })) ?? [])
+            : undefined,
+          byApt,
+          today,
+        )
+      : [];
   const push = (tab: ProspectTarget, row?: ProspectRow) =>
     setTrail((t) => [...t, { tab, row }]);
   const showVisit = (tab: VisitView, lead?: Lead) =>
     setTrail((t) => [...t, { tab, lead }]);
-  const create = () => (add === 'newVisit' ? showVisit(add) : push(add));
+  const createVisit = () => showVisit('newVisit');
   const close = () => {
     selection.reset();
     setTrail([]);
@@ -170,12 +181,11 @@ export default function RecruitPage({
         replace: true,
       });
   };
-  const manage = visit
-    ? visits.data?.manage
-    : scope.apartments.some(
-        (a) =>
-          can(a.apartmentId, 'room:view') && can(a.apartmentId, 'lease:manage'),
-      );
+  const canSign = scope.apartments.some(
+    (a) =>
+      can(a.apartmentId, 'room:view') && can(a.apartmentId, 'lease:manage'),
+  );
+  const manage = visit && !standaloneSign ? visits.data?.manage : canSign;
   function finish(message: string) {
     success(message);
     close();
@@ -183,9 +193,14 @@ export default function RecruitPage({
       queryKey: visit ? ['operating'] : scope.queryKey,
     });
   }
-  function selectTab(next: RecruitTab) {
-    select(next);
-    setByApartment(false);
+  function openRoom(unit: RecruitUnit) {
+    if (!unit.reserved) return push('viewingRoom', unit);
+    const bookingId = unit.room.days[0].bookingId;
+    const booking = bookingId
+      ? unit.bookings.find((b) => b.id === bookingId)
+      : unit.bookings.find((b) => b.checkInDate >= today);
+    if (booking) push('bookingDetails', { ...unit, booking });
+    else push('roomDetails', unit);
   }
   function openProspect(row: Lead | ProspectRow) {
     if ('room' in row) push('bookingDetails', row);
@@ -270,7 +285,7 @@ export default function RecruitPage({
             footer={
               visit &&
               manage && (
-                <Button appearance="soft" onClick={create}>
+                <Button appearance="soft" onClick={createVisit}>
                   预约带看
                 </Button>
               )
@@ -300,42 +315,39 @@ export default function RecruitPage({
         )
       ) : (
         <>
-          {!recruitment.hasRoomsAccess &&
-          !visit &&
-          !task &&
-          !scope.apartments.length ? (
+          {!recruitment.hasRoomsAccess && !visit && !scope.apartments.length ? (
             <>
               <Notice message="当前组合没有可查看的房源。" />
-              <Button appearance="soft" onClick={() => selectTab('visits')}>
-                预约带看
-              </Button>
+              {visitsEnabled && (
+                <Button appearance="soft" onClick={() => setVisit(true)}>
+                  预约带看
+                </Button>
+              )}
             </>
           ) : (
             <RecruitView
-              tab={tab}
-              select={selectTab}
-              pool={pool}
-              pick={(unit) => push('viewingRoom', unit)}
-              sign={manage && !visit ? () => push('directSign') : undefined}
-              schedule={
-                scheduleDenied ? (
-                  <div className="tw:mt-md">
-                    <Notice message={emptySchedule} />
-                  </div>
-                ) : (
-                  <RecruitSchedule
-                    emptyMessage={emptySchedule}
-                    schedule={schedule}
-                    visit={visit}
-                    byApt={byApt}
-                    onSort={() => setByApartment(!byApt)}
-                    onAdd={manage ? create : undefined}
-                    onOpen={openProspect}
-                  />
-                )
-              }
+              pool={recruitmentRooms(units)}
+              bookedOnly={intent === 'bookings'}
+              pick={openRoom}
+              reserve={canSign && !visit ? () => push('newBooking') : undefined}
+              sign={canSign ? () => push('directSign') : undefined}
+              visit={visit}
+              toggleVisits={() => setVisit(!visit)}
             />
           )}
+          {visit &&
+            (scheduleDenied ? (
+              <Notice message={emptySchedule} />
+            ) : (
+              <RecruitSchedule
+                emptyMessage={emptySchedule}
+                schedule={schedule}
+                byApt={byApt}
+                onSort={() => setByApartment(!byApt)}
+                onAdd={manage ? createVisit : undefined}
+                onOpen={openProspect}
+              />
+            ))}
           {scope.apartments.map((a) => (
             <CashRecovery key={a.membershipId} member={a} />
           ))}

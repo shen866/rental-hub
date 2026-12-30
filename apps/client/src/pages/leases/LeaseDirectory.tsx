@@ -1,3 +1,4 @@
+import { visitsEnabled } from '../../features';
 import {
   compareFloors,
   floorName,
@@ -79,7 +80,7 @@ export function LeaseDirectory({
   const manage = selected.some((a) => can(a.apartmentId, 'lease:manage'));
   const direct = checkout && manage && !!filter.direct;
   const archive = view === 'archive';
-  const showVisits = archive && !apt;
+  const showVisits = visitsEnabled && archive && !apt;
   const visits = useVisits(showVisits);
   const results = useQueries({
     queries: selected
@@ -202,7 +203,7 @@ export function LeaseDirectory({
             { value: 'lease', label: '合同与交接计划' },
             { value: 'payment', label: '收款与退款' },
             { value: 'booking', label: '预订与定金' },
-            { value: 'visit', label: '带看' },
+            ...(visitsEnabled ? [{ value: 'visit', label: '带看' }] : []),
             { value: 'deposit', label: '押金变动' },
             { value: 'checkout', label: '交接结算' },
           ]}

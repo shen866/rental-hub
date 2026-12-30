@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { scenario } from './session.mjs';
+import { scenario, enableVisits } from './session.mjs';
 await scenario(async (client) => {
   const user = await client(390);
   const { page, click, text, press, dialog, idle } = user;
@@ -48,6 +48,10 @@ await scenario(async (client) => {
   await text('查看任务', dialog).waitFor();
   await text('1 笔待收', dialog).waitFor();
   const rows = await dialog.locator('[data-list-row]').allInnerTexts();
+  assert.equal(
+    rows.some((row) => row.includes('带看安排')),
+    false,
+  );
   const payment = rows.findIndex((row) => row.includes('账单收款'));
   assert(
     payment >= 0 && payment < rows.findIndex((row) => row.includes('工单处理')),
@@ -100,6 +104,7 @@ await scenario(async (client) => {
   await viewer.text('查空房').waitFor();
   assert.equal(await viewer.text('查看待收账款').count(), 0);
   assert.equal(await viewer.text('今日待办').count(), 0);
+  await enableVisits(viewer.page);
   await viewer.go('/recruit?view=visits');
   await viewer.page.getByText(/没有可查看带看安排/).waitFor();
   assert.equal(

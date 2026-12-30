@@ -322,6 +322,16 @@ test('预约意向按区域、房型与月租同时匹配，未填不限', () =>
   assert(!matchesIntent({ ...room, rent: 1951 }, '滨江路', intent));
 });
 
+test('预订房只在全部和已预订条件下出现', () => {
+  const room = { reserved: true, planned: true };
+  for (const status of ['全部', '已预订', '可出租', '即将退租'])
+    assert.equal(
+      matchesViewing(room, { ...initial, status }),
+      ['全部', '已预订'].includes(status),
+    );
+  assert(!matchesViewing({ planned: false }, { ...initial, status: '已预订' }));
+});
+
 test('带看状态与房源一致，租金范围包含边界并排除缺少报价的房间', () => {
   const filter = { ...initial, status: '即将退租', rent: ['1500', '2000'] };
   assert.equal(matchesViewing({ planned: true, rent: 1500 }, filter), true);

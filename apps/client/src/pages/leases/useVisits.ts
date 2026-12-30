@@ -1,3 +1,4 @@
+import { visitsEnabled } from '../../features';
 import {
   operatingScopeControllerResolve,
   visitsControllerList,
@@ -11,7 +12,7 @@ export function useVisits(enabled = true) {
   const { scope } = useScope();
   return useQuery({
     queryKey: [...scope.queryKey, 'account-visits'],
-    enabled,
+    enabled: visitsEnabled && enabled,
     queryFn: async ({ signal }) => {
       const { data } = await operatingScopeControllerResolve(
         { type: 'ALL', permission: 'room:view' },

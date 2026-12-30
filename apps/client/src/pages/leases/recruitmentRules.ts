@@ -31,7 +31,9 @@ export function recruitUnit(
     ? day.planDate
     : undefined;
   const expires = day.endDate;
-  const vacant = day.signing === 'DIRECT';
+  const reserved = day.booking === 'RESERVED';
+  const bookings = info.bookings.get(room.roomId) ?? [];
+  const vacant = !reserved && day.signing === 'DIRECT';
   const planned =
     day.occupancy === 'OCCUPIED' &&
     !!(
@@ -56,20 +58,26 @@ export function recruitUnit(
     rent,
     price: rent != null ? '¥' + rent.toLocaleString('zh-CN') : '待定价',
 
-    bookings: info.bookings.get(room.roomId) ?? [],
+    reserved,
+    bookings,
   };
 }
 
+/** 预订房在招租矩阵保留原单入口，不能进入新预订、直签或带看匹配。 */
+export function recruitmentRooms(units: RecruitUnit[]) {
+  return units.filter((u) => u.reserved || isViewable(u));
+}
 export function availableForViewing(units: RecruitUnit[]) {
-  return units.filter((u) => {
-    const d = u.room.days[0];
-    return (
-      d.operation === 'OPERATING' &&
-      d.maintenance === 'NONE' &&
-      d.booking === 'NONE' &&
-      (u.vacant || u.planned)
-    );
-  });
+  return units.filter(isViewable);
+}
+function isViewable(u: RecruitUnit) {
+  const d = u.room.days[0];
+  return (
+    d.operation === 'OPERATING' &&
+    d.maintenance === 'NONE' &&
+    d.booking === 'NONE' &&
+    (u.vacant || u.planned)
+  );
 }
 export function buildSchedule(
   units: RecruitUnit[],

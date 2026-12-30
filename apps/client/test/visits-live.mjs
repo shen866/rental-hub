@@ -1,13 +1,62 @@
 import assert from 'node:assert/strict';
-import { scenario } from './session.mjs';
+import { scenario, enableVisits } from './session.mjs';
 
 await scenario(async (client) => {
   const d = await client(375);
   const { dialog, go, press, field } = d;
+  const requests = [];
+  d.page.on('request', (request) => {
+    if (new URL(request.url()).pathname.includes('/auth/visits'))
+      requests.push(request.method());
+  });
   await d.login(process.env.TEST_ACCOUNT, 'e2e-pass-123456');
   await d.click('全部公寓');
   await press('仅甲栋');
   await dialog.waitFor({ state: 'hidden' });
+  await go('/leases?view=archive');
+  await d.click('全部办理记录');
+  await d.text('预订与定金').waitFor();
+  assert.equal(await d.text('带看').count(), 0);
+  await go('/all');
+  assert.equal(await d.text('预约带看').count(), 0);
+  for (const path of ['/recruit?view=visit', '/recruit?view=visits']) {
+    await go(path);
+    await d.text('101').waitFor();
+    assert.equal(await d.text('可带看').count(), 0);
+    assert.equal(await d.text('预约带看').count(), 0);
+    assert.equal(await dialog.count(), 0);
+    await d.text('直接签约').waitFor();
+    assert.equal(await d.text('预订').count(), 0);
+    const create = await d.text('新增预订').boundingBox();
+    const sign = await d.text('直接签约').boundingBox();
+    const search = await d.page.getByPlaceholder('搜房号').boundingBox();
+    assert(
+      create.x < sign.x &&
+        Math.abs(create.y - sign.y) < 1 &&
+        search.y > create.y,
+    );
+
+    await d.check();
+  }
+  await d.click('新增预订');
+  await d.text('101', dialog).waitFor();
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click();
+  await d.click('直接签约');
+  await d.text('101', dialog).waitFor();
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click();
+  assert.deepEqual(requests, []);
+  await enableVisits(d.page);
+  await go('/recruit');
+  await d.click('预约带看');
+  await d.text('暂无待跟进带看').waitFor();
+  await d.click('直接签约');
+  await d.text('101', dialog).waitFor();
+  assert.equal(await d.text('201', dialog).count(), 0);
+  await press('101');
+  await field('name').waitFor();
+  assert.equal(await field('name').inputValue(), '');
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click();
+  await d.text('暂无待跟进带看').waitFor();
   await go('/recruit?view=visit');
   await field('region').waitFor();
   assert.equal(await dialog.getByText(/预约公寓/).count(), 0);
@@ -46,5 +95,28 @@ await scenario(async (client) => {
   await d.text('暂无待跟进带看').waitFor();
   await go('/');
   await d.text('仅甲栋').waitFor();
+  await d.check();
+  await d.click('仅甲栋');
+  await press('全部公寓');
+  await dialog.waitFor({ state: 'hidden' });
+  await d.page.unroute('**/recruit*');
+  await go('/recruit');
+  await d.text('已预订 1 间').waitFor();
+  await d.text('可出租 3 间').waitFor();
+  await d.text('201').waitFor();
+  for (const action of ['新增预订', '直接签约']) {
+    await d.click(action);
+    await d.text('101', dialog).waitFor();
+    assert.equal(await d.text('201', dialog).count(), 0);
+    await dialog.getByRole('button', { name: '关闭', exact: true }).click();
+  }
+  await d.click('筛选');
+  await press('已预订');
+  await press('查看 1 间房');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await d.text('101').count(), 0);
+  await d.click('201');
+  await d.text('办理签约', dialog).waitFor();
+  await d.text('意向租客', dialog).waitFor();
   await d.check();
 });

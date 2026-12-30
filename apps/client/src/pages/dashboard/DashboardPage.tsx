@@ -1,3 +1,4 @@
+import { visitsEnabled } from '../../features';
 import BillsPage from '../bills/BillsPage';
 import { MeterPicker } from '../meter-readings/MeterPicker';
 import { FailureList } from '../meter-readings/FailureList';
@@ -141,7 +142,7 @@ export default function DashboardPage() {
     },
     {
       id: 'visits',
-      visible: count('visits') != null,
+      visible: visitsEnabled && count('visits') != null,
       icon: 'Visit',
       title: '带看安排',
       description: '待跟进',
@@ -440,7 +441,9 @@ export default function DashboardPage() {
           )}
         </Drawer>
       )}
-      {(task === 'visits' || task === 'bookings' || task === 'sign') && (
+      {((visitsEnabled && task === 'visits') ||
+        task === 'bookings' ||
+        task === 'sign') && (
         <RecruitPage
           task={{ view: task, back: tasks, close: () => show('') }}
         />

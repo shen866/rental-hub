@@ -7,7 +7,6 @@ import type { buildSchedule } from './recruitmentRules';
 export function RecruitSchedule({
   schedule,
   emptyMessage,
-  visit,
   byApt,
   onSort,
   onAdd,
@@ -15,7 +14,6 @@ export function RecruitSchedule({
 }: {
   emptyMessage: string;
   schedule: ReturnType<typeof buildSchedule>;
-  visit: boolean;
   byApt: boolean;
   onSort: () => void;
   onAdd?: () => void;
@@ -24,12 +22,12 @@ export function RecruitSchedule({
   if (!schedule.length)
     return (
       <Empty
-        icon={visit ? 'Visit' : 'Book'}
+        icon="Visit"
         action={
           onAdd && (
             <div className="tw:mt-md">
               <Button appearance="soft" icon="Add" onClick={onAdd}>
-                {visit ? '预约带看' : '新增预订'}
+                预约带看
               </Button>
             </div>
           )
@@ -40,7 +38,7 @@ export function RecruitSchedule({
     );
   return (
     <>
-      <ScheduleTools byApt={byApt} visit={visit} sort={onSort} add={onAdd} />
+      <ScheduleTools byApt={byApt} sort={onSort} add={onAdd} />
       {Array.from(
         Map.groupBy(schedule, (s) => s.key),
         ([key, group]) => (
@@ -48,7 +46,7 @@ export function RecruitSchedule({
             headingClassName="tw:[--group-top:var(--viewbar-height)]"
             key={key}
             title={key}
-            count={group.length + (visit ? ' 组带看' : ' 间预订')}
+            count={group.length + ' 组带看'}
           >
             <div className="tw:mb-card-gap tw:min-w-0">
               <Grid gap="lg">
@@ -60,8 +58,8 @@ export function RecruitSchedule({
                     term={date + ' ' + time}
                     rent={rent}
                     tag={
-                      <Tag compact tone={visit ? 'info' : 'purple'}>
-                        {visit ? '待带看' : '已预订'}
+                      <Tag compact tone="info">
+                        待带看
                       </Tag>
                     }
                     onClick={() => onOpen(row)}

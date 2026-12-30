@@ -16,7 +16,9 @@
 
 ## React 代码组织示例
 
-[房间详情](src/pages/rooms/RoomDetails.tsx)按[任务类型](src/pages/rooms/detail/roomViews.ts)选择组件。[租住记录](src/pages/rooms/RoomRecords.tsx)只需公寓 ID、房间 ID 和打开租约的回调。[经营分析](src/pages/rooms/detail/RoomAnalysis.tsx)独立管理月份与查询。房间和招租入口通过 [ProspectTask](src/pages/leases/prospect/ProspectTask.tsx) 选择带看和预订组件。
+[房间详情](src/pages/rooms/RoomDetails.tsx)按[任务类型](src/pages/rooms/detail/roomViews.ts)选择组件。[租住记录](src/pages/rooms/RoomRecords.tsx)只需公寓 ID、房间 ID 和打开租约的回调。[经营分析](src/pages/rooms/detail/RoomAnalysis.tsx)独立管理月份与查询。房间和招租入口通过 [ProspectTask](src/pages/leases/prospect/ProspectTask.tsx) 选择房源和预订组件。
+
+预约带看默认隐藏，旧预约链接回到招租房源页。仅在专项验证时为入口 HTML 的 `<html>` 设置 `data-visits="enabled"`。该开关只控制前端展示和查询，后端权限与存量预约保持不变。
 
 事件时间按[数据库时间约定](../api/README.md#数据库时间)展示。只显示日期时使用 [businessDay](src/lib/today.ts)，当前业务日使用同文件的 `today()`。
 
