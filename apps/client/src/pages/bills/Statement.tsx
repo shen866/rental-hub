@@ -89,6 +89,7 @@ export function Statement({
       label: operationTitles[task],
       icon,
       primary: task === 'collect',
+      danger: task === 'refund',
       onClick,
     });
   }

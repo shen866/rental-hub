@@ -172,16 +172,19 @@ export function OrderDetail({
                 onClick: () => set('history'),
               },
             ]}
-          />
-          <DeleteRecord
-            apartmentId={id}
-            title="删除工单"
-            subject={subject}
-            target={o.id}
-            impact="将清除整张工单及其维修支出、付款记录，解除该工单对所有关联房间的出租限制。"
-            remove={(r) => workOrdersControllerRemove(o.id, r)}
-            done={removed}
-          />
+          >
+            {' '}
+            <DeleteRecord
+              trigger="grid"
+              apartmentId={id}
+              title="删除工单"
+              subject={subject}
+              target={o.id}
+              impact="将清除整张工单及其维修支出、付款记录，解除该工单对所有关联房间的出租限制。"
+              remove={(r) => workOrdersControllerRemove(o.id, r)}
+              done={removed}
+            />
+          </ActionGrid>
         </>
       )}
     </Drawer>

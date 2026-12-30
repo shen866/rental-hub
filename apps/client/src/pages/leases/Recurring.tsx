@@ -64,6 +64,7 @@ export default function Recurring({
         id: 'stop',
         icon: 'Cancel',
         label: titles.stop,
+        danger: true,
         onClick: () => setOpenTask('stop'),
       });
   }
@@ -81,6 +82,7 @@ export default function Recurring({
       items.push({
         id: 'remove',
         label: titles.remove,
+        danger: true,
         icon: 'Cancel',
         onClick: () => setOpenTask('remove'),
       });

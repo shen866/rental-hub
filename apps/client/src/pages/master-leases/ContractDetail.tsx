@@ -124,6 +124,7 @@ export function ContractDetail({
     links.push({
       id: 'takeover',
       label: '确认接管',
+      primary: true,
       icon: 'Handover',
       onClick: () => setOpenTask('takeover'),
     });
@@ -199,6 +200,7 @@ export function ContractDetail({
     links.push({
       id: 'exit',
       label: '退出经营',
+      danger: true,
       icon: 'End',
       onClick: () => setOpenTask('exit'),
     });
@@ -290,35 +292,39 @@ export function ContractDetail({
         items={[
           ...tasks.map(({ id: taskId, icon, label }) => ({
             id: taskId,
+            danger: taskId.startsWith('cancel-'),
             icon,
             label,
             onClick: () => setOpenTask(taskId),
           })),
           ...links,
         ]}
-      />
+      >
+        {' '}
+        {removed && (
+          <DeleteRecord
+            trigger="grid"
+            apartmentId={id}
+            title="删除拿房合同"
+            subject={
+              (m.landlord?.name ?? '房东') +
+              ' · ' +
+              m.startDate.slice(0, 10) +
+              ' 起'
+            }
+            target={item}
+            impact="将清除合同、接管记录、房东押金、应付及付款、关联租约和后续续租换房合同及账务，可能改变整栋经营状态。房东档案保留。"
+            remove={(r) => masterLeasesControllerRemove(item, r)}
+            done={removed}
+          />
+        )}
+      </ActionGrid>
       {manage &&
         openTask === 'takeover' &&
         createPortal(
           <ConfirmTakeover id={id} item={item} close={close} />,
           document.body,
         )}
-      {removed && (
-        <DeleteRecord
-          apartmentId={id}
-          title="删除拿房合同"
-          subject={
-            (m.landlord?.name ?? '房东') +
-            ' · ' +
-            m.startDate.slice(0, 10) +
-            ' 起'
-          }
-          target={item}
-          impact="将清除合同、接管记录、房东押金、应付及付款、关联租约和后续续租换房合同及账务，可能改变整栋经营状态。房东档案保留。"
-          remove={(r) => masterLeasesControllerRemove(item, r)}
-          done={removed}
-        />
-      )}
       {current &&
         createPortal(
           <Drawer title={current.label} onBack={close} onClose={close}>

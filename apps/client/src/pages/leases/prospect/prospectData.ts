@@ -48,7 +48,13 @@ export function prospectAction(
   icon: Action['icon'],
   onClick: () => void,
 ): Action {
-  return { id, label, icon, onClick };
+  return {
+    id,
+    label,
+    icon,
+    onClick,
+    danger: id === 'cancel' || id === 'endVisit',
+  };
 }
 
 /** 招租入口共用同一房间标识、户型和挂牌价格。 */

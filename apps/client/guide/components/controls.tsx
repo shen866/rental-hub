@@ -15,7 +15,8 @@ export const nameField = <U.TextInput label="房间号" defaultValue="301" />;
 export const actions = (onClick: () => void): U.Action[] => [
   { id: 'Home', icon: 'Home', label: '房源', onClick },
   { id: 'Bill', icon: 'Bill', label: '账单', primary: true, count: 3, onClick },
-  { id: 'File', icon: 'File', label: '租约', onClick },
+  { id: 'File', icon: 'File', label: '租约', disabled: true, onClick },
+  { id: 'Delete', icon: 'Trash', label: '删除房间', danger: true, onClick },
 ];
 export const status = <U.Tag tone="warning">空置</U.Tag>;
 export const room = (

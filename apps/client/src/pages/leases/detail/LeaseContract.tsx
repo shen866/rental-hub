@@ -234,6 +234,7 @@ export function LeaseContract({
       id: 'change',
       icon: 'EditS',
       label: '协商变更',
+      primary: true,
       disabled: busy || !!pending,
       onClick: () => go('amend'),
     });
@@ -349,6 +350,7 @@ export function LeaseContract({
         items={[
           ...tasks.map(({ id: taskId, icon, label }) => ({
             id: taskId,
+            danger: taskId === 'void' || taskId.startsWith('cancel-'),
             icon,
             label,
             disabled: busy,

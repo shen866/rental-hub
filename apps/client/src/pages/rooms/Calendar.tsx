@@ -9,7 +9,7 @@ import { useCallback, useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { Notice } from '../../components/business';
 import {
-  Button,
+  ActionGrid,
   Card,
   Drawer,
   LoadingState,
@@ -155,20 +155,7 @@ export default function Calendar({
         onPick={(key, date) => setPicked({ key, date })}
       />
       {room && picked && (
-        <Drawer
-          title="房态详情"
-          footer={
-            <Button
-              onClick={() => {
-                setPicked(undefined);
-                onPick(room);
-              }}
-            >
-              查看当前房间
-            </Button>
-          }
-          onClose={() => setPicked(undefined)}
-        >
+        <Drawer title="房态详情" onClose={() => setPicked(undefined)}>
           <Card stack>
             <h3>
               {label(room.apartmentId, room.apartmentName)} · {room.roomNo}
@@ -190,6 +177,19 @@ export default function Calendar({
             {markers && <p>{markers}</p>}
             {day?.maintenance === 'BLOCKING' && <p>维修工单尚未验收</p>}
           </Card>
+          <ActionGrid
+            items={[
+              {
+                id: 'room',
+                icon: 'Door',
+                label: '查看当前房间',
+                onClick: () => {
+                  setPicked(undefined);
+                  onPick(room);
+                },
+              },
+            ]}
+          />
         </Drawer>
       )}
     </>

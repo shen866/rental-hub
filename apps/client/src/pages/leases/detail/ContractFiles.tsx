@@ -92,16 +92,16 @@ export function ContractFiles({
                 tone="danger"
                 disabled={busy || photo.isPending}
                 onClick={() => {
-                  void askUser(`删除附件「${file.originalName}」？`).then(
-                    (ok) => {
-                      if (ok) {
-                        photo.reset();
-                        write.mutate((req) =>
-                          leaseContractsControllerRemove(id, file.id, req),
-                        );
-                      }
-                    },
-                  );
+                  void askUser(`删除附件「${file.originalName}」？`, {
+                    danger: true,
+                  }).then((ok) => {
+                    if (ok) {
+                      photo.reset();
+                      write.mutate((req) =>
+                        leaseContractsControllerRemove(id, file.id, req),
+                      );
+                    }
+                  });
                 }}
               >
                 删除

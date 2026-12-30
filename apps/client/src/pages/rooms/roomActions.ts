@@ -14,6 +14,7 @@ function action(
     label,
     icon,
     onClick,
+    primary: id === 'collect' || id === 'bookingSign' || id === 'checkout',
   };
 }
 

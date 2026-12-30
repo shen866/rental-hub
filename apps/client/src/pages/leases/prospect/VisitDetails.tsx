@@ -100,6 +100,7 @@ export function VisitDetails({
       {confirm && (
         <ConfirmationDialog
           label="结束带看"
+          danger
           subject={title + ' · ' + visit.contactName}
           action="确认结束带看"
           onClose={() => setConfirm(false)}

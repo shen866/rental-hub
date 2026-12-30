@@ -144,6 +144,7 @@ export function ApartmentExit({
             </p>
           )}
           <ActionGrid
+            secondary
             items={[
               {
                 id: 'leases',

@@ -380,12 +380,13 @@ export const usageExamples: Record<string, UsageExample> = {
   const items = [
     { id: 'Home', icon: 'Home', label: '房源', onClick: () => success('已选择入口') },
     { id: 'Bill', icon: 'Bill', label: '账单', primary: true, count: 3, onClick: () => success('已选择入口') },
-    { id: 'File', icon: 'File', label: '租约', onClick: () => success('已选择入口') },
+    { id: 'File', icon: 'File', label: '租约', disabled: true, onClick: () => success('已选择入口') },
+    { id: 'Delete', icon: 'Trash', label: '删除房间', danger: true, onClick: () => success('已选择入口') },
   ];
 
   return (
     <Flex direction="column" gap="sm">
-      <small>青禾公寓 · 301 的可用操作</small>
+      <small>青禾公寓 · 301 的操作</small>
       <ActionGrid items={items} />
     </Flex>
   );
