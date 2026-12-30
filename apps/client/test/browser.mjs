@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { scenario } from './session.mjs';
+import './getting-started.mjs';
 
 await scenario(
   async (client) => {
