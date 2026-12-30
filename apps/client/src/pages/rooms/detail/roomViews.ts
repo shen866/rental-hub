@@ -1,10 +1,9 @@
-import type { VisitDto } from '@rental-hub/api-client';
 import type { LeasePanel } from '../../leases/leasePanels';
 import { taskTitles } from '../../leases/prospect/prospectViews';
 
 export const roomTitles = {
   ...taskTitles,
-  visitDetails: '带看安排',
+
   repair: '报修',
   orders: '处理工单',
   meterReading: '水电抄表',
@@ -13,12 +12,12 @@ export const roomTitles = {
 };
 export type RoomView = Exclude<keyof typeof roomTitles, 'viewingRoom'>;
 export type RoomNavigation = {
-  go: (name: RoomView, visit?: VisitDto) => void;
+  go: (name: RoomView) => void;
   openLease: (id: string, panel?: LeasePanel) => void;
   openRecords: (month?: string) => void;
 };
 export type RoomTask =
-  | { kind: 'view'; view: RoomView; visitId?: string }
+  | { kind: 'view'; view: RoomView }
   | { kind: 'lease'; leaseId: string; panel?: LeasePanel; previous: RoomTask }
   | { kind: 'meterHistory'; month: string };
 

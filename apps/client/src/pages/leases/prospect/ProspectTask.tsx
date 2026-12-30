@@ -5,10 +5,6 @@ import { BookingDetails } from './BookingDetails';
 import { BookingForm } from './BookingForm';
 import { BookingHistory } from './BookingHistory';
 import { ViewingRoom } from './ViewingRoom';
-import { VisitDetails } from './VisitDetails';
-import { VisitFollowUp } from './VisitFollowUp';
-import { VisitForm } from './VisitForm';
-
 export type ProspectView = Exclude<
   ProspectTarget,
   'roomDetails' | 'editRoom' | 'directSign' | 'bookingSign'
@@ -20,7 +16,7 @@ export function ProspectTask({
   room,
   profile,
   visit,
-  visits,
+
   booking,
   today,
   go,
@@ -34,40 +30,7 @@ export function ProspectTask({
   switch (view) {
     case 'viewingRoom':
       return (
-        <ViewingRoom room={room} profile={profile} visits={visits} go={go} />
-      );
-    case 'visitDetails':
-      return (
-        <VisitDetails
-          room={room}
-          profile={profile}
-          visit={visit}
-          go={go}
-          finish={finish}
-        />
-      );
-    case 'newVisit':
-    case 'editVisit':
-      return (
-        <VisitForm
-          reselect={reselect}
-          onEdit={draft.edit}
-          room={room}
-          profile={profile}
-          visits={visits}
-          visit={visit}
-          today={today}
-          finish={finish}
-        />
-      );
-    case 'followUp':
-      return (
-        <VisitFollowUp
-          onEdit={draft.edit}
-          room={room}
-          visit={visit}
-          finish={finish}
-        />
+        <ViewingRoom visit={visit} room={room} profile={profile} go={go} />
       );
     case 'bookingDetails':
       return (

@@ -2,9 +2,9 @@ import {
   billsControllerFailures,
   bookingsControllerList,
   meterReadingsControllerListTasks,
-  visitsControllerList,
   workOrdersControllerList,
 } from '@rental-hub/api-client';
+import { useVisits } from '../leases/useVisits';
 import { useQueries } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
 import { allPages } from '../../lib/allPages';
@@ -12,6 +12,7 @@ import { allPages } from '../../lib/allPages';
 /** 各栋只请求已授权的任务。待抄按房间去重，带看剔除已关闭记录。 */
 export function useTaskCounts() {
   const { scope, can } = useScope();
+  const visits = useVisits();
   const failures = useQueries({
     queries: scope.apartments
       .filter(({ apartmentId }) => can(apartmentId, 'bill:view'))
@@ -31,18 +32,13 @@ export function useTaskCounts() {
         const r = { ...(await scope.enter(id)).request, signal };
         const bill = can(id, 'bill:view'),
           lease = can(id, 'lease:view');
-        const [meters, visits, orders, bookings] = await Promise.all([
+        const [meters, orders, bookings] = await Promise.all([
           bill
             ? allPages((page, pageSize) =>
                 meterReadingsControllerListTasks(
                   { page, pageSize, reminderWindow: 'apartment' },
                   r,
                 ),
-              )
-            : undefined,
-          lease && can(id, 'room:view')
-            ? allPages((page, pageSize) =>
-                visitsControllerList({ page, pageSize }, r),
               )
             : undefined,
           can(id, 'work_order:view')
@@ -58,7 +54,7 @@ export function useTaskCounts() {
         return {
           meters: rooms,
           recordable: can(id, 'meter:record') ? rooms : undefined,
-          visits: visits?.filter((v) => !v.closedAt).length,
+
           orders: orders?.data.total,
           bookings: bookings?.data.total,
         };
@@ -68,6 +64,10 @@ export function useTaskCounts() {
   function count(
     key: 'meters' | 'recordable' | 'visits' | 'orders' | 'bookings',
   ) {
+    if (key === 'visits')
+      return visits.data?.access
+        ? visits.data.items.filter((v) => !v.closedAt).length
+        : undefined;
     const values = results.map((result) => result.data?.[key]);
     if (
       results.some((r) => r.error || !r.data) ||
@@ -80,6 +80,9 @@ export function useTaskCounts() {
     count,
     failureCount: failures.reduce((sum, r) => sum + (r.data?.length ?? 0), 0),
     incompleteFailures: failures.some((r) => r.isPending || r.isError),
-    failed: results.some((r) => r.isError) || failures.some((r) => r.isError),
+    failed:
+      visits.isError ||
+      results.some((r) => r.isError) ||
+      failures.some((r) => r.isError),
   };
 }

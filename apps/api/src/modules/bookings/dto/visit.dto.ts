@@ -5,18 +5,19 @@ import {
   IsISO8601,
   IsOptional,
   IsString,
-  IsUUID,
+  Max,
   Matches,
   MaxLength,
   Min,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
-export class VisitQueryDto extends PaginationQueryDto {
-  @IsOptional() @IsUUID() roomId?: string;
-}
+export class VisitQueryDto extends PaginationQueryDto {}
 export class VisitInputDto {
-  @IsUUID() roomId: string;
+  @IsOptional() @IsString() @MaxLength(100) region?: string;
+  @IsOptional() @IsString() @MaxLength(100) layout?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(2147483647) minRent?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(2147483647) maxRent?: number;
   @IsString() @Matches(/\S/) @MaxLength(100) contactName: string;
   @Matches(/^1\d{10}$/) phone: string;
   /** 按上海时间选择的带看时刻，精确到分钟。 */
@@ -31,7 +32,8 @@ export class UpdateVisitDto extends VisitInputDto {
 }
 export class VisitDto extends VisitInputDto {
   id: string;
-  roomNo: string;
+  canManage: boolean;
+  @ApiProperty({ type: String, nullable: true }) originalRoomNo: string | null;
   version: number;
   @ApiProperty({ type: String, nullable: true }) closedAt: string | null;
 }

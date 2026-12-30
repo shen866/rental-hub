@@ -107,6 +107,9 @@ export function OriginalRecord({
           )}
           {original.kind === 'visit' && (
             <>
+              {original.row.originalRoomNo && (
+                <Info label="原预约房号">{original.row.originalRoomNo}</Info>
+              )}
               <Info label="带看时间">
                 {localTime(original.row.startsAt).replace('T', ' ')}
               </Info>

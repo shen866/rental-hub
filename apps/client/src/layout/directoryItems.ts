@@ -13,7 +13,12 @@ export const groups: readonly [string, string, readonly Item[]][] = [
     'prospect',
     [
       ['招租', 'Recruit', '/recruit', ['出租']],
-      ['安排带看', 'Visit', '/recruit?view=visit', ['看房']],
+      [
+        '预约带看',
+        'Visit',
+        '/recruit?view=visit',
+        ['看房', '租房意向', '安排带看'],
+      ],
       ['新增预订', 'Book', '/recruit?view=reserve', ['预定', '订房']],
       ['直接签约', 'Sign', '/recruit?view=sign'],
     ],

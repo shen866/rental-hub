@@ -29,8 +29,8 @@ async function setup() {
   );
   return { ...pair, api, rooms };
 }
-it('同房带看并发、跟进版本、公寓隔离、实收重试和多周期签约交接', async () => {
-  const { app, a, b, api, rooms, db } = await setup();
+it('同手机号带看并发、跟进版本、公寓隔离、实收重试和多周期签约交接', async () => {
+  const { app, a, b, api, rooms, db, owner } = await setup();
   try {
     const member = await createMember(app, a.headers, [
       'room:view',
@@ -39,7 +39,7 @@ it('同房带看并发、跟进版本、公寓隔离、实收重试和多周期�
     const post = (path: string, data: object) =>
       api
         .post(base + path)
-        .set(a.headers)
+        .set(path === 'auth/visits' ? owner.headers : a.headers)
         .send(data);
     const contact = {
       roomId: rooms[0].id,
@@ -48,32 +48,63 @@ it('同房带看并发、跟进版本、公寓隔离、实收重试和多周期�
       note: '朝南',
     };
     const visit = {
-      ...contact,
+      contactName: contact.contactName,
+      phone: contact.phone,
+      note: contact.note,
+      region: '滨江',
+      layout: '一室',
+      minRent: 1000,
+      maxRent: 2500,
       startsAt: startOfDay(today).add(2, 'day').toISOString(),
     };
+    await post('auth/visits', { ...visit, minRent: 3000 }).expect(400);
     const attempts = await Promise.all([
-      post('visits', visit),
-      post('visits', visit),
+      post('auth/visits', visit),
+      post('auth/visits', visit),
     ]);
     expect(attempts.map((r) => r.status).sort()).toEqual([201, 409]);
     await api
-      .post(base + 'visits')
-      .set(member.headers)
+      .post(base + 'auth/visits')
+      .set({ Authorization: 'Bearer ' + member.token })
       .send(visit)
       .expect(403);
-    const get = async (path: string, headers = a.headers) =>
+    const get = async (
+      path: string,
+      headers = path === 'auth/visits' ? owner.headers : a.headers,
+    ) =>
       (
         await api
           .get(base + path)
           .set(headers)
           .expect(200)
       ).body.data;
-    expect((await get('visits', b.headers)).total).toBe(0);
-    const [row] = (await get('visits')).items;
+    expect(
+      (await get('auth/visits', { Authorization: 'Bearer ' + member.token }))
+        .total,
+    ).toBe(0);
+    const [row] = (await get('auth/visits')).items;
+    expect(row).toMatchObject(visit);
+    const other = await createMember(app, a.headers, [
+      'room:view',
+      'lease:view',
+      'lease:manage',
+    ]);
+    const otherAccount = { Authorization: 'Bearer ' + other.token };
+    expect((await get('auth/visits', otherAccount)).total).toBe(0);
+    await api
+      .patch(base + 'auth/visits/' + row.id)
+      .set(otherAccount)
+      .send({ ...visit, version: 1, closed: true })
+      .expect(404);
+    await api
+      .get(base + 'auth/visits')
+      .set(b.headers)
+      .expect(403);
+    expect(row).not.toHaveProperty('roomId');
     const update = () =>
       api
-        .patch(base + 'visits/' + row.id)
-        .set(a.headers)
+        .patch(base + 'auth/visits/' + row.id)
+        .set(owner.headers)
         .send({ ...visit, version: 1, note: '有意向', closed: false });
     const race = await Promise.all([update(), update()]);
     expect(race.map((r) => r.status).sort()).toEqual([200, 409]);
@@ -81,9 +112,9 @@ it('同房带看并发、跟进版本、公寓隔离、实收重试和多周期�
       ...visit,
       startsAt: startOfDay(today).add(3, 'day').toISOString(),
     };
-    const second = await post('visits', later).expect(201);
+    const second = await post('auth/visits', later).expect(201);
     expect(second.body.data.success).toBe(true);
-    const visits = await get('visits');
+    const visits = await get('auth/visits');
     expect(new Set(visits.items.map((v: { id: string }) => v.id)).size).toBe(2);
     expect(visits.total).toBe(2);
     expect(visits.items).toEqual(
@@ -109,6 +140,17 @@ it('同房带看并发、跟进版本、公寓隔离、实收重试和多周期�
       depositMethod: 'CASH',
       checkInDate: today,
     };
+    await api
+      .post(base + 'bookings/reserve')
+      .set(other.headers)
+      .send({
+        ...contact,
+        visitId: row.id,
+        requestId: randomUUID(),
+        checkInDate: today,
+      })
+      .expect(409);
+    expect((await get('auth/visits')).items[0].closedAt).toBeNull();
     const created = (await post('bookings', booking).expect(201)).body.data;
     expect(created).not.toHaveProperty('sourceVisitId');
     const id = created.id;
@@ -118,13 +160,13 @@ it('同房带看并发、跟进版本、公寓隔离、实收重试和多周期�
     await post('bookings', { ...booking, visitId: otherVisit.id }).expect(409);
     await post('bookings', { ...booking, visitId: undefined }).expect(409);
     expect(
-      (await get('visits')).items.find(
+      (await get('auth/visits')).items.find(
         (v: { id: string }) => v.id === otherVisit.id,
       ).closedAt,
     ).toBeFalsy();
     expect((await post('bookings', booking).expect(201)).body.data.id).toBe(id);
     expect(
-      (await get('visits')).items.find(
+      (await get('auth/visits')).items.find(
         (item: { id: string }) => item.id === row.id,
       ).closedAt,
     ).toBeTruthy();
@@ -357,18 +399,18 @@ it('房间资料区分省略、空值和清空，并发改为同号只提交一�
 });
 
 it('档案姓名电话均可选，带看原号码仅核对来源，手机号可补填和清空', async () => {
-  const { app, a, api, rooms } = await setup();
+  const { app, a, api, rooms, owner: account } = await setup();
   try {
     const post = (path: string, data: object) =>
       api
         .post(base + path)
-        .set(a.headers)
+        .set(path === 'auth/visits' ? account.headers : a.headers)
         .send(data);
     const get = async (path: string) =>
       (
         await api
           .get(base + path)
-          .set(a.headers)
+          .set(path === 'auth/visits' ? account.headers : a.headers)
           .expect(200)
       ).body.data;
     const blankOwner = (await post('landlords', { name: '  ' }).expect(201))
@@ -380,14 +422,13 @@ it('档案姓名电话均可选，带看原号码仅核对来源，手机号可�
     await post('landlords', { name: '乙', phone: '' }).expect(201);
     const roomId = rooms[0].id;
     const phone = '13900000008';
-    await post('visits', {
-      roomId,
+    await post('auth/visits', {
       contactName: '意向',
       phone,
       note: '',
       startsAt: startOfDay(today).add(2, 'day').toISOString(),
     }).expect(201);
-    const visitId = (await get('visits')).items[0].id;
+    const visitId = (await get('auth/visits')).items[0].id;
     const input = {
       roomId,
       visitId,
@@ -412,7 +453,7 @@ it('档案姓名电话均可选，带看原号码仅核对来源，手机号可�
     }).expect(400);
     await post('leases', { ...input, visitPhone: '13900000009' }).expect(409);
     const lease = (await post('leases', input).expect(201)).body.data;
-    expect((await get('visits')).items[0].closedAt).toBeTruthy();
+    expect((await get('auth/visits')).items[0].closedAt).toBeTruthy();
     const tenant = (await get('leases/' + lease.id)).tenant;
     expect(tenant).toMatchObject({ name: null, phone: null });
     for (const path of ['landlords/' + owner.id, 'tenants/' + tenant.id]) {

@@ -12,7 +12,6 @@ import {
   ActionGrid,
   Flex,
   Info,
-  ListRow,
   Note,
   LoadingState,
 } from '../../components/ui';
@@ -46,8 +45,8 @@ export function RoomOverview({
       ? () => go('editRoom')
       : undefined;
   const items = roomActions(data, { go, openLease, openRecords });
-  const { leased, repair, activeVisits, profile, charges } = data;
-  const { tone, badge, markers } = roomAppearance(data.day, !!data.visit);
+  const { leased, repair, profile, charges } = data;
+  const { tone, badge, markers } = roomAppearance(data.day);
   const rows = [contactRow(data), scheduleRow(data, badge)];
   const rent = profile.data?.targetRent;
   const listedRent = rent == null ? '待定价' : money(rent);
@@ -125,22 +124,7 @@ export function RoomOverview({
           </Flex>
         )}
       </DetailSummary>
-      {activeVisits.length > 1 &&
-        !repair &&
-        activeVisits.map((v) => (
-          <ListRow
-            key={v.id}
-            title={v.contactName}
-            description={new Date(v.startsAt).toLocaleString('zh-CN', {
-              timeZone: 'Asia/Shanghai',
-              dateStyle: 'short',
-              timeStyle: 'short',
-            })}
-            icon="Visit"
-            onClick={() => go('visitDetails', v)}
-          />
-        ))}
-      {repair && <Note>维修工单尚未验收，暂不能安排带看、预订或签约。</Note>}
+      {repair && <Note>维修工单尚未验收，暂不能预订或签约。</Note>}
       <ActionGrid items={items}>
         <DeleteRooms
           trigger="grid"

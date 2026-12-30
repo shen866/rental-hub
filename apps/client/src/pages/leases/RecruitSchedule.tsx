@@ -1,7 +1,6 @@
-import { roomCaption } from '../../components/business/Picker/roomSelection';
 import { Button, Empty, Grid, Tag, StickyGroup } from '../../components/ui';
 import { LeaseCard } from './LeaseCard';
-import type { ProspectRow } from './prospect/prospectData';
+import type { Lead, ProspectRow } from './prospect/prospectData';
 import { ScheduleTools } from './ScheduleTools';
 import type { buildSchedule } from './recruitmentRules';
 
@@ -20,7 +19,7 @@ export function RecruitSchedule({
   byApt: boolean;
   onSort: () => void;
   onAdd?: () => void;
-  onOpen: (row: ProspectRow) => void;
+  onOpen: (row: Lead | ProspectRow) => void;
 }) {
   if (!schedule.length)
     return (
@@ -30,7 +29,7 @@ export function RecruitSchedule({
           onAdd && (
             <div className="tw:mt-md">
               <Button appearance="soft" icon="Add" onClick={onAdd}>
-                {visit ? '安排带看' : '新增预订'}
+                {visit ? '预约带看' : '新增预订'}
               </Button>
             </div>
           )
@@ -53,13 +52,13 @@ export function RecruitSchedule({
           >
             <div className="tw:mb-card-gap tw:min-w-0">
               <Grid gap="lg">
-                {group.map(({ row, u, person, date, time }) => (
+                {group.map(({ row, title, rent, person, date, time }) => (
                   <LeaseCard
-                    key={u.id + person.id}
-                    title={roomCaption(u.apartment, u.room)}
+                    key={person.id}
+                    title={title}
                     person={person.contactName}
                     term={date + ' ' + time}
-                    rent={u.rent == null ? undefined : u.price}
+                    rent={rent}
                     tag={
                       <Tag compact tone={visit ? 'info' : 'purple'}>
                         {visit ? '待带看' : '已预订'}

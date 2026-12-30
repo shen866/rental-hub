@@ -102,6 +102,13 @@ await scenario(async (client) => {
   assert.equal(await viewer.text('今日待办').count(), 0);
   await viewer.go('/recruit?view=visits');
   await viewer.page.getByText(/没有可查看带看安排/).waitFor();
-  assert.equal(await viewer.text('安排带看').count(), 0);
+  assert.equal(
+    await viewer.page
+      .locator('button:not([aria-pressed])')
+      .filter({ hasText: '预约带看' })
+      .filter({ visible: true })
+      .count(),
+    0,
+  );
   await viewer.check();
 });

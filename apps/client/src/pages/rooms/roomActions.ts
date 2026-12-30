@@ -76,13 +76,7 @@ function rentalActions(data: RoomDetailData, { go, openLease }: Navigation) {
   }
   if (leased || repair || !manageLease || day.operation !== 'OPERATING')
     return [];
-  const items = [
-    data.visit
-      ? action('visitDetails', '带看安排', 'Visit', () =>
-          go('visitDetails', data.visit),
-        )
-      : action('newVisit', '安排带看', 'Visit', () => go('newVisit')),
-  ];
+  const items: Action[] = [];
   if (day.signing === 'DIRECT') {
     items.push(
       action('newBooking', '新增预订', 'Book', () => go('newBooking')),

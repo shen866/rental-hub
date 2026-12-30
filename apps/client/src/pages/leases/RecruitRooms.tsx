@@ -36,12 +36,12 @@ export function RecruitRooms({
   pick,
 }: {
   items: RecruitUnit[];
-  mode: 'browse' | 'visit' | 'reserve' | 'sign';
+  mode: 'browse' | 'reserve' | 'sign';
   previous?: RoomSelection;
   pick: (unit: RecruitUnit, selection: RoomSelection) => void;
 }) {
   const browse = mode === 'browse';
-  const allowUpcoming = browse || mode === 'visit';
+
   const panel = useRef<HTMLDivElement>(null);
   const state = usePickerSearch(items, previous?.query, previous?.apartment);
   const { body, query, scoped, apt, reset } = state;
@@ -130,7 +130,7 @@ export function RecruitRooms({
       >
         <div className="tw:flex tw:items-center tw:gap-sm tw:flex-wrap tw:text-caption tw:py-sm tw:tabular-nums">
           <b className="tw:text-vacant-fg">可出租 {free} 间</b>
-          {allowUpcoming && (
+          {browse && (
             <b className="tw:text-reserved-fg">
               即将退租 {rows.length - free} 间
             </b>
@@ -149,7 +149,7 @@ export function RecruitRooms({
         {!rows.length && (
           <Empty>
             {!items.length
-              ? allowUpcoming
+              ? browse
                 ? '暂无可带看的房间'
                 : '暂无可出租的房间'
               : '没有符合条件的房间'}
@@ -206,7 +206,7 @@ export function RecruitRooms({
       {editing && (
         <ViewingFilter
           criteria={filter}
-          allowUpcoming={allowUpcoming}
+          allowUpcoming={browse}
           items={matched}
           apply={(v) => {
             setFilter(v);

@@ -16,7 +16,11 @@ import {
   roomCaption,
 } from '../src/components/business/Picker/roomSelection.ts';
 import { orderPriority } from '../src/pages/work-orders/orderSummary.ts';
-import { initial, matchesViewing } from '../src/pages/leases/viewing.ts';
+import {
+  initial,
+  matchesViewing,
+  matchesIntent,
+} from '../src/pages/leases/viewing.ts';
 import { quickAccess } from '../src/pages/dashboard/quickAccess.ts';
 import { contractExpiry } from '../src/pages/master-leases/contractExpiry.ts';
 import { statementSummary } from '../src/pages/bills/statementSummary.ts';
@@ -301,6 +305,23 @@ test('选房按数值倒序排楼层，未分层始终在末尾，同房号回�
     '云杉 · 1 层 · 102',
   );
 });
+test('预约意向按区域、房型与月租同时匹配，未填不限', () => {
+  const room = { apartment: '青松', layout: '2室1厅', rent: 1950 };
+  const intent = {
+    region: '滨江',
+    layout: '2室',
+    minRent: 1800,
+    maxRent: 1950,
+  };
+  assert(matchesIntent(room, '滨江路', intent));
+  assert(matchesIntent(room, '', { region: '青松' }));
+  assert(matchesIntent({ apartment: '青松' }, '', {}));
+  assert(!matchesIntent(room, '西湖路', intent));
+  assert(!matchesIntent({ ...room, layout: '1室' }, '滨江路', intent));
+  assert(!matchesIntent({ ...room, rent: undefined }, '滨江路', intent));
+  assert(!matchesIntent({ ...room, rent: 1951 }, '滨江路', intent));
+});
+
 test('带看状态与房源一致，租金范围包含边界并排除缺少报价的房间', () => {
   const filter = { ...initial, status: '即将退租', rent: ['1500', '2000'] };
   assert.equal(matchesViewing({ planned: true, rent: 1500 }, filter), true);

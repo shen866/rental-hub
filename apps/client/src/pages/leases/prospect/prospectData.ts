@@ -3,6 +3,7 @@ import {
   type Booking,
   type Room,
   type VisitDto,
+  type VisitInputDto,
   type WorkspaceRoomDto,
 } from '@rental-hub/api-client';
 import { roomCaption } from '../../../components/business/Picker/roomSelection';
@@ -18,15 +19,13 @@ export type ProspectRow = {
   profile?: Room;
   visit?: VisitDto;
   booking?: Booking;
-  visits?: VisitDto[];
 };
 
+export type VisitView =
+  'newVisit' | 'editVisit' | 'visitDetails' | 'followUp' | 'matches';
+export type Lead = { visit: VisitDto };
 export type ProspectTarget =
   | 'viewingRoom'
-  | 'visitDetails'
-  | 'newVisit'
-  | 'editVisit'
-  | 'followUp'
   | 'bookingDetails'
   | 'newBooking'
   | 'editBooking'
@@ -37,13 +36,13 @@ export type ProspectTarget =
   | 'bookingSign';
 export type ProspectProps = ProspectRow & {
   today: string;
-  go: (name: Exclude<ProspectTarget, 'viewingRoom'>, visit?: VisitDto) => void;
+  go: (name: Exclude<ProspectTarget, 'viewingRoom'>) => void;
   close: () => void;
   finish: (message: string) => void;
 };
 
 export function prospectAction(
-  id: ProspectTarget | 'cancel' | 'expire' | 'endVisit',
+  id: ProspectTarget | VisitView | 'cancel' | 'expire' | 'endVisit',
   label: string,
   icon: Action['icon'],
   onClick: () => void,
@@ -75,26 +74,24 @@ export function useProspectRoom(room: WorkspaceRoomDto, profile?: Room) {
 
 /** 修改带看时保留本次未编辑的字段和原记录版本。 */
 export function updateVisit(
-  roomId: string,
   visit: VisitDto,
-  request: RequestInit,
-  changes: Partial<
-    Pick<VisitDto, 'note' | 'startsAt' | 'phone' | 'contactName'>
-  > & { closed?: boolean },
+
+  changes: Partial<VisitInputDto> & {
+    closed?: boolean;
+  },
 ) {
   const { contactName, phone, note, startsAt, version } = visit;
-  return visitsControllerUpdate(
-    visit.id,
-    {
-      roomId,
-      contactName,
-      phone,
-      note: note ?? '',
-      startsAt,
-      version,
-      closed: false,
-      ...changes,
-    },
-    request,
-  );
+  return visitsControllerUpdate(visit.id, {
+    region: visit.region,
+    layout: visit.layout,
+    minRent: visit.minRent,
+    maxRent: visit.maxRent,
+    contactName,
+    phone,
+    note: note ?? '',
+    startsAt,
+    version,
+    closed: false,
+    ...changes,
+  });
 }

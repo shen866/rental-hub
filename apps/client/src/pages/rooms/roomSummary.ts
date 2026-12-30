@@ -3,7 +3,7 @@ import type { RoomDetailData } from './useRoomDetails';
 
 type SummaryRow = [label: string, value: string | undefined];
 
-/** 未出租的房间优先展示阻塞出租的维修事项，保留第二行的预订或带看时间。 */
+/** 未出租的房间优先展示阻塞出租的维修事项，保留第二行的预订时间。 */
 export function contactRow({
   repair,
   leased,
@@ -11,7 +11,6 @@ export function contactRow({
   repairs,
   lease,
   booking,
-  visit,
 }: RoomDetailData): SummaryRow {
   if (repair && !leased) {
     const issues = repairs
@@ -22,7 +21,7 @@ export function contactRow({
   }
   if (leased) return ['租客', lease.data?.tenant.name ?? '—'];
   if (reserved) return ['预订人', booking?.contactName ?? '—'];
-  if (visit) return ['意向租客', visit.contactName ?? '暂无租客'];
+
   return ['租客', '暂无租客'];
 }
 
@@ -33,7 +32,7 @@ export function scheduleRow(
     reserved,
     lease: { data: lease },
     booking,
-    visit,
+
     repair,
   }: RoomDetailData,
   badge: string,
@@ -44,17 +43,6 @@ export function scheduleRow(
     return ['租期', lease.startDate.slice(0, 10) + ' 至 ' + end];
   }
   if (reserved) return ['预计入住', booking?.checkInDate];
-  if (visit)
-    return [
-      '带看时间',
-      new Date(visit.startsAt).toLocaleString('zh-CN', {
-        timeZone: 'Asia/Shanghai',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-    ];
   return ['房间状态', repair ? '维修中' : badge];
 }
 

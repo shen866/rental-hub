@@ -1,3 +1,4 @@
+import type { VisitDto } from '@rental-hub/api-client';
 import type { PickerItem } from '../../components/business';
 export type Candidate = PickerItem & {
   planned?: boolean;
@@ -31,4 +32,29 @@ export function matchesViewing(r: Candidate, c: Criteria) {
       (n != null && (!low || n >= Number(low)) && (!high || n <= Number(high)))
     );
   });
+}
+
+type Intent = Pick<VisitDto, 'region' | 'layout' | 'minRent' | 'maxRent'>;
+
+export function budget({ minRent: low, maxRent: high }: Intent) {
+  if (low != null && high != null) return low + '–' + high + ' 元/月';
+  if (low != null) return low + ' 元/月起';
+  if (high != null) return high + ' 元/月以内';
+  return '租金不限';
+}
+export function visitSummary(v: Intent) {
+  return [v.region, v.layout, budget(v)].filter(Boolean).join(' · ');
+}
+
+export function matchesIntent(room: Candidate, address: string, v: Intent) {
+  const contains = (value: string, keyword?: string) =>
+    !keyword || value.toLowerCase().includes(keyword.trim().toLowerCase());
+  return (
+    contains(room.apartment + ' ' + address, v.region) &&
+    contains(room.layout ?? '', v.layout) &&
+    matchesViewing(room, {
+      ...initial,
+      rent: [String(v.minRent ?? ''), String(v.maxRent ?? '')],
+    })
+  );
 }

@@ -2,9 +2,7 @@ import { useQueries } from '@tanstack/react-query';
 import {
   roomsControllerList,
   leasesControllerList,
-  visitsControllerList,
   type LeaseListItemResponseDto,
-  type VisitDto,
   type Room,
   type WorkspaceRoomDto,
 } from '@rental-hub/api-client';
@@ -14,7 +12,7 @@ import { money } from '../../lib/money';
 import { roomAppearance } from './status';
 import { roomSpec, monthlyRents } from './roomFacts';
 
-/** 只有房间列表需要加载挂牌价、在租月租和待带看状态。 */
+/** 只有房间列表需要加载挂牌价、在租月租。 */
 export function useInventory(
   buildings: [string, WorkspaceRoomDto[]][],
   list: boolean,
@@ -27,34 +25,23 @@ export function useInventory(
       queryFn: async ({ signal }: { signal: AbortSignal }) => {
         const request = { ...(await scope.enter(id)).request, signal };
         const view = can(id, 'lease:view');
-        const [rooms, leases, visits]: [
-          Room[],
-          LeaseListItemResponseDto[],
-          VisitDto[],
-        ] = await Promise.all([
-          allPages((page, pageSize) =>
-            roomsControllerList({ page, pageSize }, request),
-          ),
-          view
-            ? allPages((page, pageSize) =>
-                leasesControllerList(
-                  { activity: 'OCCUPIED', page, pageSize },
-                  request,
-                ),
-              )
-            : [],
-          view
-            ? allPages((page, pageSize) =>
-                visitsControllerList({ page, pageSize }, request),
-              )
-            : [],
-        ]);
+        const [rooms, leases]: [Room[], LeaseListItemResponseDto[]] =
+          await Promise.all([
+            allPages((page, pageSize) =>
+              roomsControllerList({ page, pageSize }, request),
+            ),
+            view
+              ? allPages((page, pageSize) =>
+                  leasesControllerList(
+                    { activity: 'OCCUPIED', page, pageSize },
+                    request,
+                  ),
+                )
+              : [],
+          ]);
         return {
           profiles: new Map(rooms.map((r) => [r.id, r])),
           rent: monthlyRents(leases),
-          visits: new Set(
-            visits.filter((v) => !v.closedAt).map((v) => v.roomId),
-          ),
         };
       },
     })),
@@ -81,7 +68,7 @@ export function useInventory(
           .join(' · '),
         amount: rent != null ? money(rent) : vacant && detail ? '待定价' : '—',
         monthly: rent != null,
-        ...roomAppearance(day, info?.visits.has(room.roomId)),
+        ...roomAppearance(day),
         vacant,
         occupied,
       };

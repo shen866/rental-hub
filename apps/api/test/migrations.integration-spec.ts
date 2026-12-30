@@ -1,3 +1,4 @@
+import { VisitIntent1797638400033 } from '../src/database/migrations/1797638400033-VisitIntent';
 import { CurrentLogin1797638400032 } from '../src/database/migrations/1797638400032-CurrentLogin';
 import { BookingSourceVisit1797638400029 } from '../src/database/migrations/1797638400029-BookingSourceVisit';
 import { LedgerReadPaths1797638400027 } from '../src/database/migrations/1797638400027-LedgerReadPaths';
@@ -14,6 +15,40 @@ import { AppDataSource } from '../src/database/data-source';
 describe('首次安装和重复迁移', () => {
   beforeAll(() => AppDataSource.initialize());
   afterAll(() => AppDataSource.destroy());
+
+  it('存量带看保留原房号，迁移可回退，删房不再删除预约', async () => {
+    const runner = AppDataSource.createQueryRunner();
+    await runner.startTransaction();
+    try {
+      await runner.query(`
+        CREATE TEMP TABLE rooms(id uuid PRIMARY KEY,"scopeId" uuid,"roomNo" text);
+        CREATE TEMP TABLE leasing_visits("roomId" uuid NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,"scopeId" uuid,phone text,"startsAt" timestamptz,"closedAt" timestamptz);
+        CREATE POLICY current_apartment ON leasing_visits USING(true);
+        INSERT INTO rooms SELECT gen_random_uuid(),gen_random_uuid(),'102';
+        INSERT INTO leasing_visits SELECT id,"scopeId",'13800000001',now(),NULL FROM rooms;
+      `);
+      const migration = new VisitIntent1797638400033();
+      await migration.up(runner);
+      await migration.down(runner);
+      expect(
+        await runner.query(
+          'SELECT "roomNo" FROM leasing_visits v JOIN rooms r ON v."roomId"=r.id',
+        ),
+      ).toEqual([{ roomNo: '102' }]);
+      await migration.up(runner);
+      await runner.query('DELETE FROM rooms');
+      expect(
+        await runner.query(
+          'SELECT "originalRoomNo","roomId",phone FROM leasing_visits',
+        ),
+      ).toEqual([
+        { originalRoomNo: '102', roomId: null, phone: '13800000001' },
+      ]);
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
 
   it('为存量和新账号分别分配登录标识，回滚保留账号', async () => {
     const runner = AppDataSource.createQueryRunner();

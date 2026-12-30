@@ -15,11 +15,17 @@ export function ScheduleTools({
   return (
     <Flex align="center" justify="space-between" gap="md">
       <Button appearance="link" icon="Swap" onClick={sort}>
-        {byApt ? '按公寓排序' : visit ? '按带看时间排序' : '按预计入住日期排序'}
+        {byApt
+          ? visit
+            ? '按意向区域排序'
+            : '按公寓排序'
+          : visit
+            ? '按带看时间排序'
+            : '按预计入住日期排序'}
       </Button>
       {add && (
         <Button appearance="link" icon="Add" onClick={add}>
-          {visit ? '安排带看' : '新增预订'}
+          {visit ? '预约带看' : '新增预订'}
         </Button>
       )}
     </Flex>

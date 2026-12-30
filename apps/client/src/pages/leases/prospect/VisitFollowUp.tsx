@@ -1,5 +1,6 @@
+import { visitSummary } from '../viewing';
 import { useMutation } from '@tanstack/react-query';
-import { useScope } from '../../../auth/useScope';
+
 import { OperationError, Notice } from '../../../components/business';
 import {
   DrawerFooter,
@@ -11,25 +12,22 @@ import {
   useDrawerBusy,
 } from '../../../components/ui';
 import { read } from '../../../lib/read';
-import {
-  type ProspectProps,
-  useProspectRoom,
-  updateVisit,
-} from './prospectData';
+import { type Lead, updateVisit } from './prospectData';
 
-/** 仅更新带看意向和跟进备注。 */
 export function VisitFollowUp({
-  room,
-  visit,
+  lead,
   finish,
   onEdit,
-}: Pick<ProspectProps, 'room' | 'visit' | 'finish'> & { onEdit: () => void }) {
-  const { scope } = useScope();
-  const { title } = useProspectRoom(room);
+}: {
+  lead: Lead;
+  finish: (message: string) => void;
+  onEdit: () => void;
+}) {
+  const { visit } = lead;
+  const title = visitSummary(visit);
   const save = useMutation({
     mutationFn: async (f: FormData) => {
-      const { request } = await scope.enter(room.apartmentId);
-      await updateVisit(room.roomId, visit, request, {
+      await updateVisit(visit, {
         note: read(f, 'intent') + ' · ' + read(f, 'note'),
       });
       return '已保存跟进';

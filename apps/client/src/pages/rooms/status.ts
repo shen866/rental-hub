@@ -32,11 +32,10 @@ export function roomDisplay(day?: RoomDayDto) {
   return { tone, markers: markers.join(' ') };
 }
 
-export function roomAppearance(day: RoomDayDto, hasVisit = false) {
+export function roomAppearance(day: RoomDayDto) {
   const { tone, markers } = roomDisplay(day);
   let badge = labels[tone];
   if (!markers && tone === 'occupied' && day.expiry === 'EXPIRING')
     badge = '在租 · 即将到期';
-  if (!markers && tone === 'vacant' && hasVisit) badge = '空置 · 待带看';
   return { tone, badge, markers };
 }

@@ -94,12 +94,7 @@ export class SignLeaseService {
       if (dto.visitId) {
         const phone = dto.tenant?.phone ?? dto.visitPhone;
         if (!phone) throw new BadRequestException('缺少来源带看手机号');
-        await this.bookings.finishVisit(
-          manager,
-          dto.visitId,
-          dto.roomId,
-          phone,
-        );
+        await this.bookings.finishVisit(manager, dto.visitId, phone);
       }
       const booking = dto.bookingId
         ? await this.bookings.closeForSigning(manager, dto.bookingId, room)

@@ -3,10 +3,11 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
 
 /** 速览和工作台共享同一份逐页填充的矩阵。失败或部分结果必须停止翻页。 */
-export function useRooms() {
+export function useRooms(enabled = true) {
   const { scope } = useScope();
   const query = useInfiniteQuery({
     queryKey: [...scope.queryKey, 'rooms'],
+    enabled,
     initialPageParam: '',
     queryFn: async ({ pageParam, signal }) =>
       (
@@ -20,8 +21,8 @@ export function useRooms() {
   });
   const { hasNextPage, isFetching, isError, fetchNextPage } = query;
   useEffect(() => {
-    if (hasNextPage && !isFetching && !isError) void fetchNextPage();
-  }, [hasNextPage, isFetching, isError, fetchNextPage, query.data]);
+    if (enabled && hasNextPage && !isFetching && !isError) void fetchNextPage();
+  }, [enabled, hasNextPage, isFetching, isError, fetchNextPage, query.data]);
   const pages = query.data?.pages;
   const last = pages?.at(-1);
   const rooms = isError ? [] : (pages?.flatMap((page) => page.items) ?? []);

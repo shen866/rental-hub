@@ -81,6 +81,17 @@ export class ApartmentSessionService {
     }));
   }
 
+  /** 在业务事务内按栋核对所需的全部权限。 */
+  async authorizedApartments(
+    manager: EntityManager,
+    userId: string,
+    required: string[],
+  ) {
+    return (await this.selections(manager, userId))
+      .filter((m) => required.every((p) => hasPermission(m.permissions, p)))
+      .map((m) => m.apartmentId);
+  }
+
   async choices(id: string) {
     return (await this.selections(this.db.manager, id)).map(
       ({ accessVersion: _, memberVersion: _v, permissions: _p, ...choice }) =>

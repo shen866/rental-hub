@@ -141,7 +141,7 @@ export default function DashboardPage() {
     },
     {
       id: 'visits',
-      visible: access.prospects,
+      visible: count('visits') != null,
       icon: 'Visit',
       title: '带看安排',
       description: '待跟进',

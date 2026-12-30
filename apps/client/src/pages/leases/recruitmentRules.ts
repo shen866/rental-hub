@@ -1,18 +1,18 @@
-import type {
-  Booking,
-  Room,
-  VisitDto,
-  WorkspaceRoomDto,
-} from '@rental-hub/api-client';
+import type { Booking, Room, WorkspaceRoomDto } from '@rental-hub/api-client';
 import { shiftDay } from '../../components/ui';
 import { roomLayout } from '../rooms/roomFacts';
-import { localTime, type ProspectRow } from './prospect/prospectData';
+import { roomCaption } from '../../components/business/Picker/roomSelection';
+import { visitSummary } from './viewing';
+import {
+  localTime,
+  type Lead,
+  type ProspectRow,
+} from './prospect/prospectData';
 
 const upcomingDays = 7;
 type Inventory = {
   rooms: Map<string, Room>;
   rents: Map<string, number>;
-  visits: Map<string, VisitDto[]>;
   bookings: Map<string, Booking[]>;
 };
 export type RecruitUnit = ReturnType<typeof recruitUnit>;
@@ -55,7 +55,7 @@ export function recruitUnit(
     area: profile?.area,
     rent,
     price: rent != null ? '¥' + rent.toLocaleString('zh-CN') : '待定价',
-    visits: info.visits.get(room.roomId) ?? [],
+
     bookings: info.bookings.get(room.roomId) ?? [],
   };
 }
@@ -73,45 +73,57 @@ export function availableForViewing(units: RecruitUnit[]) {
 }
 export function buildSchedule(
   units: RecruitUnit[],
-  visit: boolean,
+  leads: Lead[] | undefined,
   byApt: boolean,
   today: string,
 ) {
-  return units
-    .flatMap((u) => {
-      const entries: ProspectRow[] = visit
-        ? u.visits.map((visit) => ({ ...u, visit }))
-        : u.bookings.map((booking) => ({ ...u, booking }));
-      return entries.map((row) => {
-        const date = row.visit
-          ? localTime(row.visit.startsAt).slice(0, 10)
-          : row.booking.checkInDate;
-        const time = row.visit
-          ? localTime(row.visit.startsAt).slice(11)
-          : '预计入住';
-        const caption = !date
-          ? '日期待定'
-          : (date === today
-              ? '今天 · '
-              : date === shiftDay(today, 1)
-                ? '明天 · '
-                : '') +
-            (date.slice(0, 4) === today.slice(0, 4)
-              ? ''
-              : date.slice(0, 4) + '年') +
-            Number(date.slice(5, 7)) +
-            '月' +
-            Number(date.slice(8)) +
-            '日';
-        return {
-          row,
-          u,
-          date,
-          time,
-          person: row.visit ?? row.booking,
-          key: byApt ? u.apartment : caption,
-        };
-      });
+  const entries: {
+    row: Lead | ProspectRow;
+    apartment: string;
+    title: string;
+    person: Pick<Booking, 'id' | 'contactName'>;
+    date: string;
+    time: string;
+    rent?: string;
+  }[] = leads
+    ? leads.map((row) => ({
+        row,
+        apartment: row.visit.region || '区域不限',
+        title: visitSummary(row.visit),
+        person: row.visit,
+        date: localTime(row.visit.startsAt).slice(0, 10),
+        time: localTime(row.visit.startsAt).slice(11),
+        rent: undefined,
+      }))
+    : units.flatMap((u) =>
+        u.bookings.map((booking) => ({
+          row: { ...u, booking },
+          apartment: u.apartment,
+          title: roomCaption(u.apartment, u.room),
+          person: booking,
+          date: booking.checkInDate,
+          time: '预计入住',
+          rent: u.rent == null ? undefined : u.price,
+        })),
+      );
+  return entries
+    .map((entry) => {
+      const { date } = entry;
+      const caption = !date
+        ? '日期待定'
+        : (date === today
+            ? '今天 · '
+            : date === shiftDay(today, 1)
+              ? '明天 · '
+              : '') +
+          (date.slice(0, 4) === today.slice(0, 4)
+            ? ''
+            : date.slice(0, 4) + '年') +
+          Number(date.slice(5, 7)) +
+          '月' +
+          Number(date.slice(8)) +
+          '日';
+      return { ...entry, key: byApt ? entry.apartment : caption };
     })
     .sort(
       (a, b) =>

@@ -1,6 +1,6 @@
 import { useTaskDraft } from '../../components/business/useTaskDraft';
 import { type LeasePanel } from '../leases/leasePanels';
-import type { VisitDto, WorkspaceRoomDto } from '@rental-hub/api-client';
+import type { WorkspaceRoomDto } from '@rental-hub/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
@@ -25,7 +25,7 @@ import {
 } from './detail/roomViews';
 import { useRoomDetails } from './useRoomDetails';
 
-/** 房间入口只维护当前任务、选中带看和提交后的刷新。 */
+/** 房间入口只维护当前任务、提交后的刷新。 */
 export default function RoomDetails({
   room,
   today,
@@ -40,7 +40,7 @@ export default function RoomDetails({
   const { scope, can } = useScope();
   const success = useSuccess();
   const client = useQueryClient();
-  const [visitId, selectVisit] = useState('');
+
   const [task, setTask] = useState<RoomTask>(() => ({
     kind: 'view',
     view:
@@ -54,11 +54,10 @@ export default function RoomDetails({
     if (draft.previous.current) return draft.previous.current();
     draft.leave(back);
   }
-  const data = useRoomDetails(room, visitId);
+  const data = useRoomDetails(room);
   const back = initialEdit ? close : () => go('roomDetails');
-  function go(name: RoomView, visit?: VisitDto) {
-    if (visit) selectVisit(visit.id);
-    setTask({ kind: 'view', view: name, visitId: visit?.id });
+  function go(name: RoomView) {
+    setTask({ kind: 'view', view: name });
   }
   function openLease(leaseId: string, panel?: LeasePanel) {
     setTask({ kind: 'lease', leaseId, panel, previous: task });
@@ -95,16 +94,16 @@ export default function RoomDetails({
       />
     );
   const { view } = task;
-  const visit = data.activeVisits.find((v) => v.id === task.visitId);
+
   const { booking, failed } = data;
   if (view === 'directSign' || view === 'bookingSign')
     return (
       <SignLease
         room={room}
         today={today}
-        contact={booking ?? visit}
+        contact={booking}
         booking={booking}
-        visitId={visit?.id}
+
         onEdit={draft.edit}
         onClose={exit}
         onBack={previous}
@@ -159,8 +158,7 @@ export default function RoomDetails({
             view={name}
             room={room}
             profile={data.profile.data}
-            visit={visit}
-            visits={data.activeVisits}
+
             booking={booking}
             today={today}
             go={go}

@@ -49,6 +49,7 @@ const tables = [
   'lease_transfer_plans',
   'lease_checkout_plans',
   'bookings',
+  'leasing_visits',
   'lease_import_handovers',
   'payment_allocations',
   'payment_refunds',
@@ -112,7 +113,7 @@ export async function removeApartment(
     throw new BadRequestException('请核对完整公寓名称和删除范围');
   if (input.token !== impact.token)
     throw new ConflictException('删除范围已变化，请重新核对');
-  // 账单明细、带看和入住记录由父表外键级联删除。已出具账单禁止直接移除明细。
+  // 账单明细和入住记录由父表外键级联删除。已出具账单禁止直接移除明细。
   for (const table of tables)
     await manager.query(`DELETE FROM ${table} WHERE "scopeId"=$1`, [id]);
   await manager.query(

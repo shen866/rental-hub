@@ -38,38 +38,30 @@ async function checkRecruitDrafts(d) {
   const { dialog, go, press, field } = d;
   const back = () =>
     dialog.getByRole('button', { name: '返回', exact: true }).click();
-  for (const view of ['visit', 'reserve']) {
-    await go('/recruit?view=' + view);
-    await press('101');
-    await d.fill({ name: '意向租客', phone: '13900004003' });
-    if (view === 'reserve') {
-      await d.fill({ amount: '200', note: '预订测试' });
-      await dialog
-        .getByRole('button', { name: '核对预订', exact: true })
-        .click();
-      await press('请选择实际方式');
-      await press('现金');
-      await back();
-      assert.equal(await field('amount').inputValue(), '200');
-    }
-    await back();
-    await press('101');
-    assert.equal(await field('name').inputValue(), '意向租客');
-    assert.equal(await field('phone').inputValue(), '13900004003');
-    if (view === 'reserve') {
-      assert.equal(await field('note').inputValue(), '预订测试');
-      await dialog
-        .getByRole('button', { name: '核对预订', exact: true })
-        .click();
-      assert.equal(
-        await dialog.locator('select[name=method]').inputValue(),
-        'CASH',
-      );
-    }
-    await dialog.getByRole('button', { name: '关闭', exact: true }).click();
-    await d.click('放弃草稿');
-    await dialog.waitFor({ state: 'hidden' });
-  }
+  await go('/recruit?view=reserve');
+  await press('101');
+  await d.fill({ name: '意向租客', phone: '13900004003' });
+  await d.fill({ amount: '200', note: '预订测试' });
+  await dialog.getByRole('button', { name: '核对预订', exact: true }).click();
+  await press('请选择实际方式');
+  await press('现金');
+  await back();
+  assert.equal(await field('amount').inputValue(), '200');
+
+  await back();
+  await press('101');
+  assert.equal(await field('name').inputValue(), '意向租客');
+  assert.equal(await field('phone').inputValue(), '13900004003');
+  assert.equal(await field('note').inputValue(), '预订测试');
+  await dialog.getByRole('button', { name: '核对预订', exact: true }).click();
+  assert.equal(
+    await dialog.locator('select[name=method]').inputValue(),
+    'CASH',
+  );
+
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click();
+  await d.click('放弃草稿');
+  await dialog.waitFor({ state: 'hidden' });
 }
 
 /** 桌面完成拿房、新增房间和签约。 */
