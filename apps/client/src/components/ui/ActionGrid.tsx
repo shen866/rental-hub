@@ -1,11 +1,14 @@
+import type { ReactNode } from 'react';
+import { primaryAction } from './actionPriority';
 import { clsx } from 'clsx';
-import { Badge } from './Badge';
-import { type IconName, Icon } from './Icon';
+import { ActionGridButton } from './ActionGridButton';
+import type { IconName } from './Icon';
 
 export type Action = {
   id: string;
   disabled?: boolean;
   primary?: boolean;
+  danger?: boolean;
   icon: IconName;
   label: string;
   count?: number;
@@ -15,6 +18,7 @@ export type Action = {
  * 操作网格。详情内多项操作。
  * items 定义各操作，每行四项。标题后使用 gapBefore="sm"，父层已提供间距时使用 "none"。
  *
+ * 同页已有主要按钮时使用 secondary，避免重复突出操作。
  * @example
  * ```tsx
  * <ActionGrid items={items} />
@@ -22,53 +26,38 @@ export type Action = {
  */
 export function ActionGrid({
   items,
+  children,
+  secondary = false,
   gapBefore = 'lg',
 }: {
   items: Action[];
+  secondary?: boolean;
+  children?: ReactNode;
   gapBefore?: 'none' | 'sm' | 'lg';
 }) {
-  if (!items.length) return null;
+  if (!items.length && !children) return null;
+  const main = secondary ? undefined : primaryAction(items);
+  const ordered = [
+    ...items.filter((item) => !item.danger),
+    ...items.filter((item) => item.danger),
+  ];
   return (
     <div
       data-drawer-surface=""
       className={clsx(
-        aptActionsStyle,
+        'tw:grid tw:grid-cols-4 tw:auto-rows-fr tw:text-center tw:gap-action-gap tw:empty:hidden',
         gapBefore === 'lg' && 'tw:mt-group-gap',
         gapBefore === 'sm' && 'tw:mt-sm',
       )}
     >
-      {items.map(({ id, disabled, primary, icon, label, count, onClick }) => (
-        <button
-          className={clsx(
-            'tw:w-full tw:min-w-0 tw:p-[var(--action-pad)]',
-            'tw:aspect-[10/9] tw:flex-col tw:gap-xs',
-            'tw:font-normal tw:text-caption tw:wrap-anywhere',
-            'tw:focus-visible:outline-accent',
-            'tw:rounded-card tw:shadow-card',
-            primary
-              ? 'tw:bg-brand tw:text-inverse'
-              : 'tw:bg-surface tw:text-text',
-            'tw:max-phone:text-micro',
-          )}
-          key={id}
-          disabled={disabled}
-          type="button"
-          onClick={onClick}
-        >
-          <span
-            className={clsx(
-              'tw:relative tw:grid tw:place-items-center',
-              !primary && 'tw:text-accent',
-            )}
-          >
-            <Icon name={icon} size={21} />
-            <Badge label={count + ' 项待办'} count={count} />
-          </span>
-          <b>{label}</b>
-        </button>
+      {ordered.map((action) => (
+        <ActionGridButton
+          key={action.id}
+          {...action}
+          primary={action === main}
+        />
       ))}
+      {children}
     </div>
   );
 }
-const aptActionsStyle =
-  'tw:grid tw:grid-cols-4 tw:text-center tw:gap-action-gap';

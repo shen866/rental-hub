@@ -180,6 +180,7 @@ export default function LeaseDetails({
             : '确认取消并选择新房间？'),
         {
           title: '取消退房预约',
+          danger: true,
           action: earlyCheckout ? '取消预约并继续' : '取消预约并选房',
         },
       ).then((ok) => {
@@ -191,6 +192,7 @@ export default function LeaseDetails({
     } else if (name === 'cancelPlan') {
       void askUser(
         '确认取消 ' + lease.checkoutPlan?.terminateDate + ' 的退房预约？',
+        { danger: true },
       ).then((ok) => {
         if (ok) write.mutate((req) => leasesControllerCancelCheckout(id, req));
       });
@@ -346,7 +348,9 @@ export default function LeaseDetails({
             const value = new FormData(e.currentTarget).get('reason');
             const reason = typeof value === 'string' ? value.trim() : '';
             if (!reason) return;
-            void askUser('确认作废这笔结算并恢复原业务状态？').then((ok) => {
+            void askUser('确认作废这笔结算并恢复原业务状态？', {
+              danger: true,
+            }).then((ok) => {
               if (ok)
                 write.mutate(
                   (req) =>

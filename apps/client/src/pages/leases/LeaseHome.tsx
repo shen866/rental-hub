@@ -16,6 +16,7 @@ import { DetailSummary, LeaseAmounts } from '../../components/business';
 import {
   Button,
   ActionGrid,
+  primaryAction,
   Disclosure,
   Flex,
   Tag,
@@ -110,12 +111,14 @@ export default function LeaseHome({
   }
   const items: Action[] = [];
   const related: Action[] = [];
-  function add(panel: LeasePanel, icon: Action['icon'], primary = false) {
+  function add(panel: LeasePanel, icon: Action['icon']) {
     items.push({
       id: panel,
       icon,
       label: panelTitles[panel],
-      primary,
+      primary:
+        panel === 'checkout' || panel === 'moveIn' || panel === 'handover',
+      danger: panel === 'cancelPlan' || panel === 'voidSettlement',
       onClick: () => go(panel),
     });
   }
@@ -123,7 +126,7 @@ export default function LeaseHome({
     add('collect', 'Charge');
   if (lease.canSettle && allow('bill:manage')) add('incidental', 'Extra');
   if (deposit) add('deposit', 'Bankcard');
-  if (canStartCheckout(lease, today, manage)) add('checkout', 'Receipt', true);
+  if (canStartCheckout(lease, today, manage)) add('checkout', 'Receipt');
   if (moveIn) add('moveIn', 'Key');
   if (renew) add('renew', 'Loop');
   if (transfer) add(move ? 'handover' : 'transfer', 'Swap');
@@ -180,6 +183,10 @@ export default function LeaseHome({
       onClick: () => openRelated(lease.transferSuccessorId),
     });
 
+  const canDelete =
+    !lease.transferFromLeaseId &&
+    !lease.transferSuccessorId &&
+    allow('data:purge');
   const format = (amount?: number) =>
     amount == null ? undefined : money(amount).replace(/\.00$/, '');
   const monthlyRent =
@@ -266,32 +273,39 @@ export default function LeaseHome({
           {reminders.join('')}
         </p>
       )}
-      {items.length > 0 && (
+      {(items.length > 0 || canDelete) && (
         <>
           <h3 className="tw:mt-lg">业务办理</h3>
-          <ActionGrid gapBefore="sm" items={items} />
+          <ActionGrid gapBefore="sm" items={items}>
+            {' '}
+            {canDelete && (
+              <DeleteRecord
+                trigger="grid"
+                apartmentId={apartmentId}
+                title="删除租约"
+                subject={
+                  lease.room.roomNo +
+                  ' · ' +
+                  (lease.tenant.name ?? '未登记姓名') +
+                  ' · ' +
+                  lease.startDate.slice(0, 10) +
+                  ' 起'
+                }
+                target={lease.id}
+                impact="将清除本租约、后续续租及换房合同、关联预订、抄表、账单、收付款、押金和结算记录，释放相关占用。"
+                remove={(r) => leasesControllerRemove(lease.id, r)}
+                done={removed}
+              />
+            )}
+          </ActionGrid>
         </>
       )}
       <h3 className="tw:mt-lg">相关信息</h3>
-      <ActionGrid gapBefore="sm" items={related} />
-      {!lease.transferFromLeaseId && !lease.transferSuccessorId && (
-        <DeleteRecord
-          apartmentId={apartmentId}
-          title="删除租约"
-          subject={
-            lease.room.roomNo +
-            ' · ' +
-            (lease.tenant.name ?? '未登记姓名') +
-            ' · ' +
-            lease.startDate.slice(0, 10) +
-            ' 起'
-          }
-          target={lease.id}
-          impact="将清除本租约、后续续租及换房合同、关联预订、抄表、账单、收付款、押金和结算记录，释放相关占用。"
-          remove={(r) => leasesControllerRemove(lease.id, r)}
-          done={removed}
-        />
-      )}
+      <ActionGrid
+        gapBefore="sm"
+        secondary={!!primaryAction(items)}
+        items={related}
+      />
     </div>
   );
 }

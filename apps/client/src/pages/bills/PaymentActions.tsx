@@ -26,8 +26,10 @@ export function PaymentActions({
   id,
   row,
   readOnly = false,
+  secondary = false,
 }: {
   readOnly?: boolean;
+  secondary?: boolean;
   id: string;
   row: Payment;
 }) {
@@ -117,8 +119,10 @@ export function PaymentActions({
       {readOnly && records}
       <ActionGrid
         gapBefore="none"
+        secondary={secondary}
         items={tasks.map(({ id: taskId, icon, label }) => ({
           id: taskId,
+          danger: taskId === 'refund' || taskId === 'reverse',
           icon,
           label,
           onClick: () => setOpenTask(taskId),

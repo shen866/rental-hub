@@ -4,14 +4,21 @@ import {
   type FlowEntryDto,
 } from '@rental-hub/api-client';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import {
   methods,
   DetailSummary,
   OperationError,
 } from '../../components/business';
-import { Card, Button, Drawer, Info, Flex } from '../../components/ui';
+import {
+  Card,
+  type Action,
+  ActionGrid,
+  Drawer,
+  Info,
+  Flex,
+} from '../../components/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 import { ReferenceNumber } from '../../components/business/ReferenceNumber';
@@ -28,6 +35,7 @@ export function FlowDetail({
   row: FlowEntryDto;
   close: () => void;
 }) {
+  const navigate = useNavigate();
   const { can, label } = useScope();
   const [original, show] = useState(false);
   const target = original && row.original ? row.original : row.id;
@@ -50,6 +58,47 @@ export function FlowDetail({
     ? (p?.amount ?? (d ? -d.amount : undefined))
     : row.amount;
   const date = original ? (p?.paidAt ?? d?.paidAt) : row.at;
+  const links: Action[] = [];
+  if (row.original && !original)
+    links.push({
+      id: 'original',
+      label: '查看原流水',
+      icon: 'Flow',
+      onClick: () => show(true),
+    });
+  if (expense)
+    links.push({
+      id: 'expense',
+      label: '查看关联应付',
+      icon: 'Outgo',
+      onClick: () =>
+        void navigate('/expenses?apt=' + id + '&item=' + row.reference),
+    });
+  else if (row.source === 'booking')
+    links.push({
+      id: 'booking',
+      label: '查看预订',
+      icon: 'Book',
+      onClick: () => void navigate('/recruit?view=bookings'),
+    });
+  else if (row.source === 'exit')
+    links.push({
+      id: 'exit',
+      label: '查看退出记录',
+      icon: 'History',
+      onClick: () =>
+        void navigate('/contracts?apt=' + id + '&item=' + row.reference),
+    });
+  else if (can(id, 'lease:view'))
+    links.push({
+      id: 'lease',
+      label: '查看租约记录',
+      icon: 'History',
+      onClick: () =>
+        void navigate('/leases', {
+          state: { id: row.reference, apartmentId: id, history: true },
+        }),
+    });
   return (
     <Drawer
       title={original ? '原流水' : '流水详情'}
@@ -86,32 +135,8 @@ export function FlowDetail({
               : row.method}
           </Info>
           {!p && !d && !original && row.note && <p>{row.note}</p>}
-          {row.original && !original && (
-            <Button appearance="soft" onClick={() => show(true)}>
-              查看原流水
-            </Button>
-          )}
-          {expense ? (
-            <Link to={'/expenses?apt=' + id + '&item=' + row.reference}>
-              查看关联应付 ›
-            </Link>
-          ) : row.source === 'booking' ? (
-            <Link to="/recruit?view=bookings">查看预订 ›</Link>
-          ) : row.source === 'exit' ? (
-            <Link to={'/contracts?apt=' + id + '&item=' + row.reference}>
-              查看退出记录 ›
-            </Link>
-          ) : (
-            can(id, 'lease:view') && (
-              <Link
-                to="/leases"
-                state={{ id: row.reference, apartmentId: id, history: true }}
-              >
-                查看租约记录 ›
-              </Link>
-            )
-          )}
         </Card>
+        <ActionGrid gapBefore="none" items={links} />
         <OperationError error={payment.error ?? paid.error} />
         {p && (
           <>
@@ -123,7 +148,7 @@ export function FlowDetail({
               ))}
               <Info label="未分配">{money(p.unallocatedAmount)}</Info>
             </Card>
-            <PaymentActions id={id} row={p} />
+            <PaymentActions secondary={links.length > 0} id={id} row={p} />
           </>
         )}
         {d && <Paid detail id={id} row={d} />}

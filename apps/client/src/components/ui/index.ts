@@ -1,3 +1,5 @@
+export { primaryAction } from './actionPriority';
+export { ActionGridButton } from './ActionGridButton';
 export { ActionGrid, type Action } from './ActionGrid';
 export { Badge } from './Badge';
 export { Button } from './Button';

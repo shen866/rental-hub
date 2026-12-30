@@ -87,7 +87,12 @@ export function BillDetail({
             </>
           }
         >
-          <PaymentActions id={id} row={p} readOnly={openTask === 'history'} />
+          <PaymentActions
+            secondary
+            id={id}
+            row={p}
+            readOnly={openTask === 'history'}
+          />
         </Disclosure>
       ))}
       {!b.payments.length && <p>暂无收付流水</p>}
@@ -225,6 +230,8 @@ export function BillDetail({
       <ActionGrid
         items={tasks.map(({ id: taskId, icon, label }) => ({
           id: taskId,
+          danger:
+            taskId === 'writeOff' || taskId === 'void' || taskId === 'payout',
           icon,
           label,
           onClick: () => setOpenTask(taskId),

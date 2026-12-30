@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
-import { Button, ConfirmationDialog, useDrawerBusy, useSuccess } from '../ui';
+import {
+  ActionGridButton,
+  Button,
+  ConfirmationDialog,
+  useDrawerBusy,
+  useSuccess,
+} from '../ui';
 import OperationError from './OperatingAction/OperationError';
 
 /** 确认期间目标或影响范围变化时，必须重新核对。成功后先退出已删除的详情，再刷新经营数据。 */
@@ -14,6 +20,7 @@ export function DeleteRecord({
   remove,
   done,
   disabled,
+  trigger,
 }: {
   apartmentId: string;
   title: string;
@@ -23,6 +30,7 @@ export function DeleteRecord({
   remove: (request: RequestInit) => Promise<unknown>;
   done?: () => void;
   disabled?: boolean;
+  trigger?: 'button' | 'grid';
 }) {
   const { can, scope, label } = useScope();
   const client = useQueryClient();
@@ -40,20 +48,27 @@ export function DeleteRecord({
   });
   useDrawerBusy(write.isPending);
   if (!can(apartmentId, 'data:purge')) return null;
+  const triggerProps = {
+    disabled: disabled || write.isPending,
+    onClick: () => {
+      write.reset();
+      confirm(identity);
+    },
+  };
   return (
     <>
-      <Button
-        appearance="plain"
-        className="tw:not-first:mt-md"
-        tone="danger"
-        disabled={disabled || write.isPending}
-        onClick={() => {
-          write.reset();
-          confirm(identity);
-        }}
-      >
-        {title}
-      </Button>
+      {trigger === 'grid' ? (
+        <ActionGridButton danger icon="Trash" label={title} {...triggerProps} />
+      ) : (
+        <Button
+          appearance="plain"
+          className="tw:not-first:mt-md"
+          tone="danger"
+          {...triggerProps}
+        >
+          {title}
+        </Button>
+      )}
       {confirmedTarget === identity && !disabled && (
         <ConfirmationDialog
           label={title}

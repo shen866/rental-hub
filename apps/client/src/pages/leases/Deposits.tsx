@@ -161,6 +161,7 @@ export default function Deposits({
         .map((k) => ({
           id: k,
           icon: icons[k],
+          danger: k === 'REFUND' || k === 'DEDUCT',
           label:
             k === 'CHARGE' ? '收押金' : k === 'REFUND' ? '退押金' : labels[k],
           onClick: () => open(k),

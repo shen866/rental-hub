@@ -57,6 +57,7 @@ export default function Recurring({
         id: 'stop',
         icon: 'Cancel',
         label: titles.stop,
+        danger: true,
         onClick: () => setOpenTask('stop'),
       });
   }

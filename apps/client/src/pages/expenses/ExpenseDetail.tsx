@@ -229,6 +229,7 @@ export function ExpenseDetail({
       <ActionGrid
         items={tasks.map(({ id: taskId, icon, label }) => ({
           id: taskId,
+          danger: taskId === 'void',
           primary: taskId === 'pay' || taskId === 'recover',
           icon,
           label,

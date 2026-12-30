@@ -237,7 +237,11 @@ export function ApartmentDetail({
           {administration.length > 0 && (
             <section>
               <h3>公寓管理</h3>
-              <ActionGrid gapBefore="sm" items={administration} />
+              <ActionGrid
+                gapBefore="sm"
+                secondary={operations.length > 0}
+                items={administration}
+              />
             </section>
           )}
         </div>

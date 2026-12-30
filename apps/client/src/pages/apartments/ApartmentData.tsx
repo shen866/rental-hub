@@ -130,7 +130,8 @@ export function ApartmentData({
             items={[
               {
                 id: 'remove',
-                icon: 'End',
+                icon: 'Trash',
+                danger: true,
                 label: '误录删除',
                 onClick: () => open(a.token),
               },
