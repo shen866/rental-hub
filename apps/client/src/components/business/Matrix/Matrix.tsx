@@ -82,6 +82,7 @@ export function Matrix({
         <div
           className={clsx(
             'tw:grid tw:gap-sm tw:items-center',
+            selection ? 'tw:auto-rows-13' : 'tw:auto-rows-16',
             selection
               ? 'tw:max-desktop:min-w-full tw:desktop:min-w-[min(100%,var(--room-grid-limit))]'
               : [
@@ -157,7 +158,7 @@ export function Matrix({
                       'tw:bg-(--tone) tw:rounded-button tw:[scroll-snap-align:none_start]',
                       'tw:[scroll-margin-block-start:calc(var(--room-top)_+_var(--hit))]',
                       'tw:text-(color:--solid) tw:wrap-anywhere tw:min-w-0 tw:tabular-nums tw:text-body-size tw:font-semibold',
-                      'tw:px-0 tw:py-0.75',
+                      'tw:p-0 tw:leading-none',
                       'tw:focus-visible:-outline-offset-3',
                       'tw:disabled:opacity-45 tw:disabled:bg-track tw:disabled:text-secondary',
                       styles.cell,
@@ -177,13 +178,18 @@ export function Matrix({
                       .join(' ')}
                     onClick={() => onPick(u)}
                   >
-                    {u.no}
+                    <span
+                      className="tw:max-w-full tw:truncate tw:shrink-0"
+                      title={u.no}
+                    >
+                      {u.no}
+                    </span>
                     {!selection && (
                       <span className="tw:text-micro tw:font-medium tw:leading-tight">
                         {labels[u.tone]}
                       </span>
                     )}
-                    <RoomMarkers markers={u.markers} />
+                    <RoomMarkers markers={u.markers} compact />
                   </button>
                 ))}
               </div>

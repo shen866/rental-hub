@@ -7,6 +7,7 @@ import {
 } from '../../components/business';
 import { pickerStyle, resultsStyle } from '../../components/business/styles';
 import { Button, Empty, StickyGroup } from '../../components/ui';
+import { LayoutChoice } from './LayoutChoice';
 import { FilterTrigger } from './FilterTrigger';
 import { RentalCell } from './RentalCell';
 import { RentalMatrix } from './RentalMatrix';
@@ -99,6 +100,18 @@ export function RecruitRooms({
         <PickerSearch
           state={state}
           placeholder="搜房号"
+          primaryFilter={
+            browse ? (
+              <LayoutChoice
+                rooms={matched}
+                selected={filter.layout}
+                onChange={(layout) => {
+                  setFilter({ ...filter, layout });
+                  reset();
+                }}
+              />
+            ) : undefined
+          }
           onApartmentChange={() => setFloors([])}
         >
           <FilterTrigger inline count={count} open={() => edit(true)} />

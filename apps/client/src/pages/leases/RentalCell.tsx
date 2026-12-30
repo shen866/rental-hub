@@ -3,6 +3,8 @@ import { floorButtonClasses } from '../../components/business/styles';
 
 import { Button } from '../../components/ui';
 
+const regularPriceLength = '¥9,999'.length;
+
 /** 可带看矩阵区分可出租、已预订和即将退租。 */
 export function RentalCell({
   r,
@@ -33,7 +35,7 @@ export function RentalCell({
       aria-label={[r.no, r.price, status, timing].filter(Boolean).join(' ')}
       className={clsx(
         floorButtonClasses,
-        'tw:min-w-0 tw:leading-tight tw:hover:shadow-hover-cell',
+        'tw:min-w-0 tw:leading-none tw:hover:shadow-hover-cell',
         r.vacant
           ? 'tw:text-success-fg tw:bg-success-bg'
           : r.reserved
@@ -42,20 +44,27 @@ export function RentalCell({
       )}
       onClick={open}
     >
-      <b className="tw:max-w-full tw:truncate" title={r.no}>
-        {r.no}
-      </b>
-      <span
-        className="tw:max-w-full tw:truncate tw:text-micro tw:tabular-nums"
-        title={r.price}
-      >
-        {r.price}
-      </span>
-      {timing && (
-        <span className="tw:text-fine tw:leading-none tw:tracking-tight tw:whitespace-nowrap tw:tabular-nums">
-          {timing}
+      <span className="tw:grid tw:w-full tw:grid-cols-1 tw:gap-0.75 tw:pl-1.5 tw:text-left tw:tabular-nums">
+        <span className="tw:truncate tw:text-micro tw:font-medium" title={r.no}>
+          {r.no}
         </span>
-      )}
+        <b
+          className={clsx(
+            'tw:truncate tw:tracking-tight',
+            r.price.length > regularPriceLength
+              ? 'tw:text-caption'
+              : 'tw:text-body-size',
+          )}
+          title={r.price}
+        >
+          {r.price}
+        </b>
+        {timing && (
+          <span className="tw:text-fine tw:tracking-tight tw:whitespace-nowrap">
+            {timing}
+          </span>
+        )}
+      </span>
     </Button>
   );
 }

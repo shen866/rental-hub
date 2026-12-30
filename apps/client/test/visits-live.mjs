@@ -29,16 +29,32 @@ await scenario(async (client) => {
     assert.equal(await d.text('预订').count(), 0);
     const create = await d.text('新增预订').boundingBox();
     const sign = await d.text('直接签约').boundingBox();
-    const search = await d.page.getByPlaceholder('搜房号').boundingBox();
+    assert.equal(await d.page.getByPlaceholder('搜房号').count(), 0);
+    const layout = await d.page
+      .getByRole('button', { name: '筛选户型，全部户型' })
+      .boundingBox();
     assert(
       create.x < sign.x &&
         Math.abs(create.y - sign.y) < 1 &&
-        search.y > create.y,
+        layout.y > create.y,
     );
 
     await d.check();
   }
+  await d.click('全部户型');
+  await d.page.getByRole('option', { name: '1室', exact: true }).click();
+  await d.text('可出租 1 间').waitFor();
+  await d.text('102').waitFor();
+  assert.equal(await d.text('101').count(), 0);
+  await d.click('筛选 1');
+  await press('2室');
+  await press('查看 3 间房');
+  await d.click('已选 2 种户型');
+  await d.page.getByRole('option', { name: '全部户型' }).click();
+  await d.text('可出租 3 间').waitFor();
+  assert.equal(await d.text('清空筛选').count(), 0);
   await d.click('新增预订');
+  await dialog.getByPlaceholder('搜房号').waitFor();
   await d.text('101', dialog).waitFor();
   await dialog.getByRole('button', { name: '关闭', exact: true }).click();
   await d.click('直接签约');
@@ -121,6 +137,19 @@ await scenario(async (client) => {
     await foreground(booked),
     await foreground(d.text('已预订 1 间')),
   );
+  const rentalNumber = await available
+    .getByText('101', { exact: true })
+    .evaluate((number) => ({
+      size: parseFloat(getComputedStyle(number).fontSize),
+      align: getComputedStyle(number).textAlign,
+    }));
+  assert.equal(rentalNumber.align, 'left');
+  assert(
+    (await available
+      .locator('b')
+      .evaluate((price) => parseFloat(getComputedStyle(price).fontSize))) >
+      rentalNumber.size,
+  );
   for (const width of [375, 1366, 320]) {
     await d.page.setViewportSize({ width, height: 844 });
     const sizes = await d.page
@@ -164,5 +193,12 @@ await scenario(async (client) => {
   await room.waitFor();
   assert.equal(await room.getAttribute('aria-label'), '201 已预订');
   assert.notEqual(await background(room), bookedColor);
+  const roomNumber = await room
+    .getByText('201', { exact: true })
+    .evaluate((number) => ({
+      size: parseFloat(getComputedStyle(number).fontSize),
+      centered: getComputedStyle(number.parentElement).alignItems === 'center',
+    }));
+  assert(roomNumber.centered && roomNumber.size > rentalNumber.size);
   await d.check();
 });

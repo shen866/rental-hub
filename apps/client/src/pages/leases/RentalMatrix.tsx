@@ -50,7 +50,7 @@ export function RentalMatrix<T extends Candidate>({
           <div
             className={clsx(
               expanded
-                ? 'tw:grid tw:auto-rows-14 tw:grid-cols-[repeat(auto-fill,minmax(--spacing(15.5),1fr))] tw:gap-1.5'
+                ? 'tw:grid tw:auto-rows-14 tw:grid-cols-[repeat(auto-fill,minmax(--spacing(16),1fr))] tw:gap-1.5'
                 : floorUnitsClasses,
             )}
           >
