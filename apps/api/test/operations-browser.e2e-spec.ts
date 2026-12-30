@@ -378,6 +378,8 @@ browserTest(
     const app = await createTestApp();
     try {
       const { account, headers } = await createUser(app, 'owner');
+      // 浏览器登录会替换原会话，核账使用独立的只读成员。
+      const auditor = await createMember(app, headers, ['bill:view']);
       const viewer = await createMember(app, headers, [
         'apartment:view',
         'lease:view',
@@ -444,7 +446,7 @@ browserTest(
         (
           await req
             .get(bills + fee.id)
-            .set(headers)
+            .set(auditor.headers)
             .expect(200)
         ).body.data,
       ).toMatchObject({ recoverableAmount: 15, status: 'WRITTEN_OFF' });
