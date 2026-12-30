@@ -33,20 +33,24 @@ export function RentalCell({
       aria-label={[r.no, r.price, status, timing].filter(Boolean).join(' ')}
       className={clsx(
         floorButtonClasses,
+        'tw:border-l-3 tw:border-current tw:inset-ring tw:inset-ring-current/20',
         'tw:min-w-0 tw:leading-tight tw:hover:shadow-hover-cell',
         r.vacant
-          ? 'tw:text-success-fg tw:bg-success-bg'
+          ? 'tw:text-success-fg tw:bg-success-bg/35'
           : r.reserved
-            ? 'tw:bg-info-bg tw:text-info-fg'
-            : 'tw:bg-warning-bg tw:text-warning-fg',
+            ? 'tw:bg-info-bg/35 tw:text-info-fg'
+            : 'tw:bg-warning-bg/35 tw:text-warning-fg',
       )}
       onClick={open}
     >
-      <b className="tw:max-w-full tw:truncate" title={r.no}>
+      <b
+        className="tw:max-w-full tw:truncate tw:text-text tw:tabular-nums"
+        title={r.no}
+      >
         {r.no}
       </b>
       <span
-        className="tw:max-w-full tw:truncate tw:text-micro tw:tabular-nums"
+        className="tw:max-w-full tw:truncate tw:text-micro tw:font-semibold tw:tabular-nums"
         title={r.price}
       >
         {r.price}
