@@ -1,6 +1,6 @@
 import { paymentsControllerList } from '@rental-hub/api-client';
 import { methods, Notice } from '../../components/business';
-import { Button } from '../../components/ui';
+import { Button, LoadingState } from '../../components/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 import { PaymentActions } from './PaymentActions';
@@ -20,11 +20,10 @@ export function PaymentDetail({
   );
   const row = query.data?.items[0];
   if (!row)
-    return (
-      <Notice
-        message={query.isPending ? '正在读取…' : '原流水不可用'}
-        error={query.error}
-      />
+    return query.isPending ? (
+      <LoadingState>正在读取…</LoadingState>
+    ) : (
+      <Notice message="原流水不可用" error={query.error} />
     );
   return (
     <>

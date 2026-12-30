@@ -25,6 +25,8 @@ import {
   Info,
   Grid,
   TextInput,
+  Empty,
+  LoadingState,
 } from '../../components/ui';
 import { money } from '../../lib/money';
 import { read } from '../../lib/read';
@@ -185,11 +187,11 @@ export function UtilityMeter({
       onClose={close}
     >
       {query.error || !data ? (
-        <Notice
-          error={query.error}
-          message={query.error ? undefined : '读取总表…'}
-          retry={() => void query.refetch()}
-        />
+        query.error ? (
+          <Notice error={query.error} retry={() => void query.refetch()} />
+        ) : (
+          <LoadingState>读取总表…</LoadingState>
+        )
       ) : (
         <Flex direction="column" gap="card-gap">
           {summary}
@@ -292,7 +294,7 @@ export function UtilityMeter({
                   {data.base.power}
                 </Card>
               ) : (
-                <Notice message="暂无读数" />
+                <Empty>暂无读数</Empty>
               )}
             </>
           ) : task === 'bill' ? (

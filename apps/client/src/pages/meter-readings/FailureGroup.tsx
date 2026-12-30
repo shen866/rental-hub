@@ -1,3 +1,4 @@
+import { LoadingState } from '../../components/ui';
 import { billsControllerFailures } from '@rental-hub/api-client';
 import { Notice } from '../../components/business';
 import { useRead } from '../../auth/useRead';
@@ -11,11 +12,10 @@ export function FailureGroup({ id, name }: { id: string; name: string }) {
       <h3>{name}</h3>
       {failures.data ? (
         <FailureRows id={id} rows={failures.data} />
+      ) : failures.error ? (
+        <Notice error={failures.error} />
       ) : (
-        <Notice
-          error={failures.error}
-          message={failures.error ? undefined : '正在读取出账异常…'}
-        />
+        <LoadingState>正在读取出账异常…</LoadingState>
       )}
     </>
   );

@@ -212,7 +212,7 @@ const catalog: [string, [string, string, string, DemoGroup][]][] = [
       [
         'Note',
         '提示文字',
-        '在表单旁持续显示填写规则，方便用户随时查看。',
+        '在详情和表单中持续展示办理条件、限制或计算说明。',
         '弹层与反馈',
       ],
       [

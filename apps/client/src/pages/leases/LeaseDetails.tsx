@@ -23,6 +23,7 @@ import {
   TextInput,
   Note,
   useConfirmation,
+  LoadingState,
 } from '../../components/ui';
 import { money } from '../../lib/money';
 import { allPages } from '../../lib/allPages';
@@ -108,7 +109,7 @@ export default function LeaseDetails({
         retry={() => void query.refetch()}
       />
     );
-  if (!query.data) return <Notice message="正在读取合同…" />;
+  if (!query.data) return <LoadingState>正在读取合同…</LoadingState>;
   const { lease, moves, records } = query.data;
   const { tenant } = lease;
   const active = lease.canSettle;

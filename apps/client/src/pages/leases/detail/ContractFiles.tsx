@@ -6,7 +6,7 @@ import {
 } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
 import { useScope } from '../../../auth/useScope';
-import { OperationError } from '../../../components/business';
+import { Notice } from '../../../components/business';
 import {
   Button,
   Card,
@@ -57,7 +57,7 @@ export function ContractFiles({
           {files.length} / {MAX_FILES}
         </span>
       </h3>
-      <OperationError error={photo.error} />
+      {photo.error && <Notice error={photo.error} />}
       {!files.length && (
         <p className="tw:text-secondary tw:text-caption">暂无附件</p>
       )}

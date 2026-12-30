@@ -1,5 +1,6 @@
+import { LoadingState } from '../../../components/ui';
 import { useScope } from '../../../auth/useScope';
-import { Notice } from '../../../components/business';
+
 import { RoomProfile } from '../RoomProfile';
 import type { WorkspaceRoomDto } from '@rental-hub/api-client';
 import type { RoomDetailData } from '../useRoomDetails';
@@ -15,7 +16,7 @@ export function RoomEdit({
   finish: (message: string) => Promise<void>;
 }) {
   const { can } = useScope();
-  if (profile.isLoading) return <Notice message="正在读取房间资料…" />;
+  if (profile.isLoading) return <LoadingState>正在读取房间资料…</LoadingState>;
   if (!can(room.apartmentId, 'room:manage') || !profile.data) return null;
   return (
     <RoomProfile

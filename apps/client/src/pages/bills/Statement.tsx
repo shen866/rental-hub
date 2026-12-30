@@ -20,6 +20,7 @@ import {
   Drawer,
   Info,
   Note,
+  LoadingState,
 } from '../../components/ui';
 import { monthLabel } from '../../lib/today';
 import { money } from '../../lib/money';
@@ -72,10 +73,11 @@ export function Statement({
         grouped
         onClose={close}
       >
-        <Notice
-          message={query.error ? undefined : '读取账单中…'}
-          error={query.error}
-        />
+        {query.error ? (
+          <Notice error={query.error} />
+        ) : (
+          <LoadingState>读取账单中…</LoadingState>
+        )}
       </Drawer>
     );
   const actions: Action[] = [];
@@ -137,7 +139,11 @@ export function Statement({
             copy.reset();
           }}
         />
-        {copy.error && <Notice message={copy.error.message} />}
+        {copy.error && (
+          <p role="alert" className="tw:text-error-fg">
+            {copy.error.message}
+          </p>
+        )}
         <Note>
           {copy.isSuccess
             ? '已复制，请自行转发给租客'

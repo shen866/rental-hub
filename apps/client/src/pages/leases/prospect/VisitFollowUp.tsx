@@ -1,13 +1,12 @@
 import { useMutation } from '@tanstack/react-query';
 import { useScope } from '../../../auth/useScope';
-import { OperationError } from '../../../components/business';
+import { OperationError, Notice } from '../../../components/business';
 import {
   DrawerFooter,
   Button,
   Choice,
   FormItem,
   FormStack,
-  Note,
   TextInput,
   useDrawerBusy,
 } from '../../../components/ui';
@@ -38,7 +37,7 @@ export function VisitFollowUp({
     onSuccess: finish,
   });
   useDrawerBusy(save.isPending);
-  if (!visit) return <Note>记录已变化，请重新选择。</Note>;
+  if (!visit) return <Notice message="记录已变化，请重新选择。" />;
   return (
     <>
       <FormStack

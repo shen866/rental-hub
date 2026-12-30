@@ -22,7 +22,11 @@ import { UtilityRates } from '../../components/business/UtilityRates';
 import { ContactFields } from '../../components/business/ContactFields';
 import { pickerLayout } from '../../styles/drawerLayouts';
 import { useScope } from '../../auth/useScope';
-import { OperationError, ReadingFields } from '../../components/business';
+import {
+  Notice,
+  OperationError,
+  ReadingFields,
+} from '../../components/business';
 import {
   Button,
   Card,
@@ -400,7 +404,13 @@ export default function SignLease({
                   }}
                   hint="合同内附加费按月填写，选择月度费用后带入默认单价，可修改金额。"
                 >
-                  <OperationError error={types.error} />
+                  {types.error && (
+                    <Notice
+                      error={types.error}
+                      busy={types.isFetching}
+                      retry={() => void types.refetch()}
+                    />
+                  )}
                   <Button
                     appearance="soft"
                     icon="Add"

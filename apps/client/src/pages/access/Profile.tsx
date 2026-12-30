@@ -19,6 +19,8 @@ import {
   Drawer,
   TextInput,
   Button,
+  Empty,
+  LoadingState,
 } from '../../components/ui';
 import { Notice } from '../../components/business';
 import { read } from '../../lib/read';
@@ -40,13 +42,14 @@ export default function Profile({ logout }: { logout: () => void }) {
     inbox = useAccountAccessControllerInbox();
   const user = self.data?.data;
   if (!user)
-    return (
+    return self.error ? (
       <Notice
         error={self.error}
-        message={self.error ? undefined : '正在读取账号…'}
         busy={self.isFetching}
         retry={() => void self.refetch()}
       />
+    ) : (
+      <LoadingState>正在读取账号…</LoadingState>
     );
   const display = apartmentNames(choices.data?.data ?? []);
   const close = () => void nav('/profile', { replace: true });
@@ -151,11 +154,14 @@ export default function Profile({ logout }: { logout: () => void }) {
       ) : section === 'account' ? (
         <Drawer title="个人账号" onClose={close}>
           {profile.data?.status !== 200 ? (
-            <Notice
-              error={profile.error}
-              message={profile.isError ? undefined : '正在读取个人信息…'}
-              retry={() => void profile.refetch()}
-            />
+            profile.isError ? (
+              <Notice
+                error={profile.error}
+                retry={() => void profile.refetch()}
+              />
+            ) : (
+              <LoadingState>正在读取个人信息…</LoadingState>
+            )
           ) : (
             <Submit
               footer
@@ -204,9 +210,9 @@ export default function Profile({ logout }: { logout: () => void }) {
               retry={() => void choices.refetch()}
             />
           ) : !choices.data ? (
-            <Notice message="正在读取岗位…" />
+            <LoadingState>正在读取岗位…</LoadingState>
           ) : !choices.data.data.length ? (
-            <Notice message="暂无可切换的公寓，可新建公寓或接受邀请。" />
+            <Empty>暂无可切换的公寓，可新建公寓或接受邀请。</Empty>
           ) : null}
           {choices.data?.data.map((c) => (
             <ListRow

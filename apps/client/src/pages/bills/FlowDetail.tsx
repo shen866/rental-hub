@@ -6,11 +6,7 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
-import {
-  methods,
-  DetailSummary,
-  OperationError,
-} from '../../components/business';
+import { methods, DetailSummary, Notice } from '../../components/business';
 import {
   Card,
   type Action,
@@ -137,7 +133,21 @@ export function FlowDetail({
           {!p && !d && !original && row.note && <p>{row.note}</p>}
         </Card>
         <ActionGrid gapBefore="none" items={links} />
-        <OperationError error={payment.error ?? paid.error} />
+        {payment.error ? (
+          <Notice
+            error={payment.error}
+            busy={payment.isFetching}
+            retry={() => void payment.refetch()}
+          />
+        ) : (
+          paid.error && (
+            <Notice
+              error={paid.error}
+              busy={paid.isFetching}
+              retry={() => void paid.refetch()}
+            />
+          )
+        )}
         {p && (
           <>
             <Card stack>

@@ -4,7 +4,7 @@ import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { Notice, Picker, TaskDrawer, toggle } from '../../components/business';
-import { DrawerFooter, Button } from '../../components/ui';
+import { DrawerFooter, Button, Note } from '../../components/ui';
 import { allPages } from '../../lib/allPages';
 import { NewOrder } from './NewOrder';
 
@@ -104,9 +104,7 @@ export function OrderPicker({
       />
       {!writing && (
         <>
-          {mixed && (
-            <Notice message="每张工单限同一公寓，请取消原选择或分单办理" />
-          )}
+          {mixed && <Note>每张工单限同一公寓，请取消原选择或分单办理</Note>}
           <small className="tw:px-(--panel-x) tw:py-sm tw:wrap-anywhere tw:max-h-18 tw:overflow-auto tw:shrink-0">
             已选 {chosen.length} 间 · {apt?.apartment}{' '}
             {chosen.map((r) => r.roomNo).join('、')}

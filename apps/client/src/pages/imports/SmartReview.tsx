@@ -135,7 +135,11 @@ export default function SmartReview({
                       </OperatingAction>
                     </Disclosure>
                   )}
-                  {region.issue && <Notice message={region.issue} />}
+                  {region.issue && (
+                    <p className="tw:text-error-fg tw:wrap-anywhere">
+                      {region.issue}
+                    </p>
+                  )}
                   {region.reasons.map((reason, i) => (
                     <small key={i}>{reason}</small>
                   ))}
@@ -162,7 +166,11 @@ export default function SmartReview({
                           summary={'记录 · ' + (rec.rowNumber ?? rec.id)}
                         >
                           {rec.periodHint && <p>对应账期 {rec.periodHint}</p>}
-                          {rec.issue && <Notice message={rec.issue} />}
+                          {rec.issue && (
+                            <p className="tw:text-error-fg tw:wrap-anywhere">
+                              {rec.issue}
+                            </p>
+                          )}
                           {rec.fields.map((f) => {
                             const selected =
                               f.recommendation ?? f.selected ?? f.field;

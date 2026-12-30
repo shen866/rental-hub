@@ -6,8 +6,15 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useApartmentLabel } from '../../auth/useApartmentLabel';
 import { useScope } from '../../auth/useScope';
-import { OperationError } from '../../components/business';
-import { Button, Card, Drawer, Grid, Pager } from '../../components/ui';
+import { Notice } from '../../components/business';
+import {
+  Button,
+  Card,
+  Drawer,
+  Grid,
+  Pager,
+  LoadingState,
+} from '../../components/ui';
 import { allPages } from '../../lib/allPages';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
@@ -67,13 +74,27 @@ export function Contracts({ id }: { id: string }) {
     (apt.data.currentMasterLeaseId || can(id, 'landlord:view'));
   return (
     <>
-      <OperationError error={list.error ?? apt.error} />
+      {list.error ? (
+        <Notice
+          error={list.error}
+          busy={list.isFetching}
+          retry={() => void list.refetch()}
+        />
+      ) : (
+        apt.error && (
+          <Notice
+            error={apt.error}
+            busy={apt.isFetching}
+            retry={() => void apt.refetch()}
+          />
+        )
+      )}
       {canStart && (
         <Button appearance="link" onClick={() => choose('new')}>
           签约与接管
         </Button>
       )}
-      {list.isPending && <small>正在读取合同…</small>}
+      {list.isPending && <LoadingState>正在读取合同…</LoadingState>}
       {list.data &&
         groups.map(({ title, items }) => (
           <Grid key={title}>

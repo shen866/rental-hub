@@ -18,6 +18,7 @@ import {
   TextInput,
   useConfirmation,
   useSuccess,
+  LoadingState,
 } from '../../components/ui';
 import { useRead } from '../../auth/useRead';
 import { apartmentHeaderClasses } from '../../components/business/styles';
@@ -111,11 +112,11 @@ export function ApartmentData({
       }
     >
       {!a || query.error ? (
-        <Notice
-          error={query.error}
-          message={query.error ? undefined : '核对公寓数据…'}
-          retry={() => void query.refetch()}
-        />
+        query.error ? (
+          <Notice error={query.error} retry={() => void query.refetch()} />
+        ) : (
+          <LoadingState>核对公寓数据…</LoadingState>
+        )
       ) : !token ? (
         <>
           <section className={apartmentHeaderClasses}>

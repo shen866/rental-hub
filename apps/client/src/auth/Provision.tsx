@@ -17,6 +17,8 @@ import {
   FieldStack,
   FormStack,
   TextInput,
+  LoadingState,
+  Note,
 } from '../components/ui';
 import { adminDrawerClasses } from '../styles/drawerLayouts';
 
@@ -115,7 +117,7 @@ export default function Provision({ onClose, enter }: EntryProps) {
               </DrawerFooter>
             </>
           ) : (
-            <small>正在准备房间初始化…</small>
+            <LoadingState>正在准备房间初始化…</LoadingState>
           )}
         </Card>
       ) : (
@@ -127,7 +129,7 @@ export default function Provision({ onClose, enter }: EntryProps) {
               retry={() => void self.refetch()}
             />
           ) : !quota ? (
-            <Notice message="正在查询创建额度…" />
+            <LoadingState>正在查询创建额度…</LoadingState>
           ) : (
             <>
               <small>
@@ -137,7 +139,7 @@ export default function Provision({ onClose, enter }: EntryProps) {
                   : '上限 ' + quota.apartments + ' 栋'}
               </small>
               {limit ? (
-                <Notice message="已达公寓创建上限，可联系管理员调整额度。" />
+                <Note>已达公寓创建上限，可联系管理员调整额度。</Note>
               ) : (
                 <FormStack className="" onSubmit={submit}>
                   <FieldStack disabled={create.isPending}>

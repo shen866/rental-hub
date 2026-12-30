@@ -10,6 +10,7 @@ import {
   Card,
   Empty,
   ListRow,
+  LoadingState,
 } from '../../components/ui';
 import { useRead } from '../../auth/useRead';
 import { Batch } from '../meter-readings/Batch';
@@ -66,7 +67,7 @@ export function RoomMeterTask({
       />
     );
   if (occupied && tasks.isPending)
-    return <Notice message="正在读取待抄月份…" />;
+    return <LoadingState>正在读取待抄月份…</LoadingState>;
   if (task?.readingStatus === 'INVALID') {
     return (
       <Card stack>

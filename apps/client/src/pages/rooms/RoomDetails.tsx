@@ -30,13 +30,11 @@ export default function RoomDetails({
   room,
   today,
   close,
-  calendar,
   initialEdit = false,
 }: {
   room: WorkspaceRoomDto;
   today: string;
   close: () => void;
-  calendar: () => void;
   initialEdit?: boolean;
 }) {
   const { scope, can } = useScope();
@@ -122,7 +120,6 @@ export default function RoomDetails({
             data={data}
             go={go}
             openLease={openLease}
-            calendar={calendar}
             close={close}
             openRecords={openRecords}
           />

@@ -1,3 +1,4 @@
+import { Empty, LoadingState } from '../../components/ui';
 import { expensesControllerHistory } from '@rental-hub/api-client';
 import { businessDay } from '../../lib/today';
 import { useRead } from '../../auth/useRead';
@@ -15,7 +16,7 @@ export function ExpenseHistory({ id, item }: { id: string; item: string }) {
         retry={() => void history.refetch()}
       />
     );
-  if (!history.data) return <Notice message="正在读取变更记录…" />;
+  if (!history.data) return <LoadingState>正在读取变更记录…</LoadingState>;
   return (
     <>
       {history.data.map((h) => (
@@ -23,7 +24,7 @@ export function ExpenseHistory({ id, item }: { id: string; item: string }) {
           {businessDay(h.createdAt)} · {h.action} · {h.reason}
         </p>
       ))}
-      {history.data.length === 0 && <p>暂无变更记录</p>}
+      {history.data.length === 0 && <Empty>暂无变更记录</Empty>}
     </>
   );
 }

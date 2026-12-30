@@ -8,7 +8,15 @@ import { useEntry } from '../../auth/entry';
 import { useScope } from '../../auth/useScope';
 import { apartmentHeaderClasses } from '../../components/business/styles';
 import { Notice } from '../../components/business';
-import { Button, Card, Flex, Grid, ListRow } from '../../components/ui';
+import {
+  Button,
+  Card,
+  Flex,
+  Grid,
+  ListRow,
+  Empty,
+  LoadingState,
+} from '../../components/ui';
 import { ApartmentDetail } from './ApartmentDetail';
 
 /** 账号公寓列表包含全部有效成员关系，完整档案按目标公寓授权读取。 */
@@ -38,7 +46,7 @@ export default function ApartmentsPage() {
         retry={() => void choices.refetch()}
       />
     );
-  if (!items) return <Notice message="正在读取公寓…" />;
+  if (!items) return <LoadingState>正在读取公寓…</LoadingState>;
   if (!id)
     return (
       <Flex
@@ -101,7 +109,7 @@ export default function ApartmentsPage() {
             ))}
           </Card>
         ) : (
-          <Notice message="暂无公寓，可新建公寓或接受邀请加入公寓。" />
+          <Empty>暂无公寓，可新建公寓或接受邀请加入公寓。</Empty>
         )}
       </Flex>
     );

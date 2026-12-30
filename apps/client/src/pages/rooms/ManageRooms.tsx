@@ -8,7 +8,7 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
 import { Notice, OperationError } from '../../components/business';
-import { useDrawerBusy } from '../../components/ui';
+import { useDrawerBusy, LoadingState, Note } from '../../components/ui';
 import { allPages } from '../../lib/allPages';
 import { useRead } from '../../auth/useRead';
 import { listing } from './listing';
@@ -59,11 +59,11 @@ export default function ManageRooms({
         retry={() => void query.refetch()}
       />
     );
-  if (!query.data) return <small>正在加载房间…</small>;
+  if (!query.data) return <LoadingState>正在加载房间…</LoadingState>;
   const byId = new Map(query.data.map((r) => [r.id, r]));
   const selected = new Set(ids);
   if (ids?.length > 1000)
-    return <Notice message="每批最多可设置 1000 间房，请减少所选房间" />;
+    return <Note>每批最多可设置 1000 间房，请减少所选房间</Note>;
   if (
     rooms.some((r) => !byId.has(r.roomId)) ||
     ids?.some((id) => !rooms.some((r) => r.roomId === id))

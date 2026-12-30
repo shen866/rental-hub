@@ -3,8 +3,13 @@ import { quotaLabel } from './platformLabels';
 import * as api from '@rental-hub/api-client';
 import { useState } from 'react';
 import { apartmentNames } from '../../auth/apartmentNames';
-import { Notice } from '../../components/business';
-import { Disclosure, FieldStack, SearchField } from '../../components/ui';
+import { ListEmpty, Notice } from '../../components/business';
+import {
+  Disclosure,
+  FieldStack,
+  SearchField,
+  LoadingState,
+} from '../../components/ui';
 import { Submit } from './Submit';
 import { PlatformQuota } from './PlatformQuota';
 import { reason, type Can } from './platformShared';
@@ -14,8 +19,10 @@ export function PlatformApartments({ can }: { can: Can }) {
   const q = api.usePlatformControllerApartments();
   const [term, set] = useState('');
   if (!q.data)
-    return (
-      <Notice error={q.error} message={q.error ? undefined : '正在读取公寓…'} />
+    return q.error ? (
+      <Notice error={q.error} />
+    ) : (
+      <LoadingState>正在读取公寓…</LoadingState>
     );
   const display = apartmentNames(q.data.data);
   const rows = q.data.data.filter((a) =>
@@ -27,7 +34,12 @@ export function PlatformApartments({ can }: { can: Can }) {
   return (
     <FieldStack>
       <SearchField label="搜索公寓、地址或所有者" value={term} onChange={set} />
-      {!rows.length && <Notice message="没有匹配的公寓" />}
+      {!rows.length && (
+        <ListEmpty
+          message="没有匹配的公寓"
+          reset={term.trim() ? () => set('') : undefined}
+        />
+      )}
       {rows.map((a) => (
         <Disclosure
           card

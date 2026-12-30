@@ -1,12 +1,13 @@
 import { quotaLabel } from './platformLabels';
 import * as api from '@rental-hub/api-client';
 import { useState } from 'react';
-import { Notice } from '../../components/business';
+import { ListEmpty, Notice } from '../../components/business';
 import {
   Disclosure,
   FieldStack,
   SearchField,
   TextInput,
+  LoadingState,
 } from '../../components/ui';
 import { read } from '../../lib/read';
 import { Submit } from './Submit';
@@ -32,11 +33,10 @@ export function PlatformUsers({
   const [created, refresh] = useState(0);
   const [term, set] = useState('');
   if (!q.data)
-    return (
-      <Notice
-        error={q.error}
-        message={q.error ? undefined : '正在读取系统用户…'}
-      />
+    return q.error ? (
+      <Notice error={q.error} />
+    ) : (
+      <LoadingState>正在读取系统用户…</LoadingState>
     );
   const users = q.data.data.filter(
     (u) =>
@@ -92,8 +92,9 @@ export function PlatformUsers({
       )}
       <SearchField label="搜索账号、姓名或角色" value={term} onChange={set} />
       {!users.length && (
-        <Notice
+        <ListEmpty
           message={handover ? '没有符合条件的已验证手机用户' : '没有匹配用户'}
+          reset={term.trim() ? () => set('') : undefined}
         />
       )}
       {roles.error && <Notice error={roles.error} />}
