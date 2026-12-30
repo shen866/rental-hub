@@ -70,6 +70,12 @@ await scenario(async (client) => {
     ' 账单明细',
     '',
   );
+  const copyRequests = [];
+  const trackCopy = (request) => {
+    if (/\/statements\/[^/]+\/copies$/.test(new URL(request.url()).pathname))
+      copyRequests.push(request.method());
+  };
+  page.on('request', trackCopy);
   await invoice.click();
   await user.press('复制账单');
   await user.dialog
@@ -81,7 +87,11 @@ await scenario(async (client) => {
   assert.match(copy, /已收 ¥125[.]00 · 待收 ¥1,875[.]00$/);
   await user.dialog.getByRole('button', { name: '返回', exact: true }).click();
   await text('账单详情', user.dialog).waitFor();
-  assert((await user.dialog.innerText()).includes(title));
+  const details = await user.dialog.innerText();
+  assert(details.includes(title));
+  assert.doesNotMatch(details, /已复制|未复制|复制记录/);
+  page.off('request', trackCopy);
+  assert.deepEqual(copyRequests, []);
 
   await user.dialog.getByRole('button', { name: '关闭', exact: true }).click();
   assert.equal(await search.inputValue(), '101');

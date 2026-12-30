@@ -63,9 +63,3 @@ export class BillStatementDto {
   recoverableAmount: number;
   fees: Bill[];
 }
-
-/** 仅记录已复制的时间，不保存账单文本或接收人。 */
-export class StatementCopyDto {
-  id: string;
-  createdAt: Date;
-}

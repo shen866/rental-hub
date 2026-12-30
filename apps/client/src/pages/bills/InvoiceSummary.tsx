@@ -15,7 +15,7 @@ export function InvoiceSummary({
   title: string;
   tenant: string | null;
   period: string;
-  tag: React.ReactNode;
+  tag?: React.ReactNode;
   due: string;
   total: string;
   paid: string;

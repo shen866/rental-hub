@@ -3885,65 +3885,6 @@
         "tags": ["Bills"]
       }
     },
-    "/api/v1/staff/bills/statements/{id}/copies": {
-      "get": {
-        "operationId": "BillsController_copies",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/StatementCopyDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "summary": "查询本公寓账单分享复制记录",
-        "tags": ["Bills"]
-      },
-      "post": {
-        "operationId": "BillsController_recordCopy",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatementCopyDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "账单文本复制成功后登记时间",
-        "tags": ["Bills"]
-      }
-    },
     "/api/v1/staff/bills/{id}": {
       "get": {
         "operationId": "BillsController_getById",
@@ -15654,19 +15595,6 @@
           }
         },
         "required": ["items", "total"]
-      },
-      "StatementCopyDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": ["id", "createdAt"]
       },
       "BillResponseDto": {
         "type": "object",

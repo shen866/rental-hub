@@ -2,10 +2,8 @@ import {
   operationTitles,
   type StatementOperation,
 } from './statementOperations';
-import type { StatementRowDto } from '@rental-hub/api-client';
 import {
-  billsControllerCopies,
-  billsControllerRecordCopy,
+  type StatementRowDto,
   billsControllerStatement,
 } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
@@ -16,7 +14,6 @@ import {
   DrawerFooter,
   TextInput,
   ActionGrid,
-  Tag,
   type Action,
   Button,
   Drawer,
@@ -32,7 +29,6 @@ import { InvoiceDetails } from './InvoiceDetails';
 import { StatementFee } from './StatementFee';
 import { InvoiceSummary } from './InvoiceSummary';
 
-/** 只有剪贴板写入成功才登记复制，不推断送达状态。 */
 export function Statement({
   row,
   view = 'detail',
@@ -47,7 +43,7 @@ export function Statement({
   collect?: () => void;
   close: () => void;
 }) {
-  const { scope, can, label } = useScope();
+  const { can, label } = useScope();
   const { apartmentId: id, id: item } = row;
   const [task, set] = useState<StatementOperation>();
   const sharing = view === 'share';
@@ -58,9 +54,6 @@ export function Statement({
     billsControllerStatement(item, r),
   );
   const b = query.data;
-  const copies = useRead(id, ['copies', item], (r) =>
-    billsControllerCopies(item, r),
-  );
   const copy = useMutation({
     mutationFn: async (value: string) => {
       try {
@@ -68,13 +61,7 @@ export function Statement({
       } catch {
         throw Error('复制失败，请允许浏览器访问剪贴板后重试');
       }
-      try {
-        await billsControllerRecordCopy(item, (await scope.enter(id)).request);
-      } catch {
-        throw Error('已复制，但复制记录未确认，请刷新核对');
-      }
     },
-    onSuccess: () => copies.refetch(),
   });
   if (!b)
     return (
@@ -150,7 +137,7 @@ export function Statement({
         <Note>
           {copy.isSuccess
             ? '已复制，请自行转发给租客'
-            : '复制账单后请自行转发，复制记录不代表送达。'}
+            : '复制账单后请自行转发给租客。'}
         </Note>
         <DrawerFooter>
           <Button
@@ -239,13 +226,6 @@ export function Statement({
         period={monthLabel(start.slice(0, 7)) + '账单'}
         title={label(id, row.apartmentName) + ' · ' + (row.roomNo ?? b.ref)}
         tenant={row.tenantName}
-        tag={
-          copies.data && (
-            <Tag tone={copies.data?.length ? 'success' : 'neutral'}>
-              {copies.data?.length ? '已复制' : '未复制'}
-            </Tag>
-          )
-        }
         due={money(b.collectibleAmount)}
         total={money(b.totalAmount)}
         paid={money(b.paidAmount)}
