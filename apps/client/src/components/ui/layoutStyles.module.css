@@ -1,3 +1,33 @@
+/* 有快捷操作时，仅由主按钮触发整卡反馈。 */
+@media (hover: hover) {
+  .listCard:has(.cardTrigger:enabled:hover) {
+    opacity: var(--hover-opacity);
+  }
+}
+button.listCard {
+  position: relative;
+}
+.listCard:has(.cardTrigger:enabled:active) {
+  opacity: var(--press-opacity);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .listCard:has(.cardTrigger) {
+    transition: transform 0.16s;
+  }
+  .listCard:has(.cardTrigger:enabled:active) {
+    transform: scale(var(--press-scale));
+  }
+
+  /* 整卡缩小时保留原命中范围，避免边缘按下后在卡片外松开。 */
+  button.listCard:enabled:active::after,
+  .cardTrigger:enabled:active::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: scale(calc(1 / var(--press-scale)));
+  }
+}
+
 .footer [data-primary] {
   margin: 0;
   width: 100%;

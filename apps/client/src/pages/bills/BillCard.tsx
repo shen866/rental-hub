@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react';
 import { clsx } from 'clsx';
-import { surfaceClasses } from '../../components/ui/styles';
+import {
+  surfaceClasses,
+  listCardClasses,
+  cardTriggerClasses,
+} from '../../components/ui/styles';
 import { Button, Tag } from '../../components/ui';
 
 export function BillCard({
@@ -11,23 +15,21 @@ export function BillCard({
   collectible,
   amountLabel,
   statusLabel,
-  onSend,
   onCollect,
   onDetail,
-  onView,
+  onShare,
   blocked,
 }: {
   apartment: string;
   roomNo: string;
   detail: ReactNode;
   amount: string;
-  onView?: () => void;
-  onDetail?: () => void;
+  onDetail: () => void;
+  onShare: () => void;
   blocked?: boolean;
   collectible: boolean;
   amountLabel: string;
   statusLabel: string;
-  onSend?: () => void;
   onCollect?: () => void;
 }) {
   const title = roomNo + ' · ' + apartment;
@@ -35,6 +37,8 @@ export function BillCard({
     <section
       className={clsx(
         surfaceClasses,
+        listCardClasses,
+        'tw:relative tw:isolate',
         'tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:gap-x-sm tw:gap-y-xs tw:items-center',
         'tw:max-desktop:row-span-3 tw:max-desktop:grid-rows-subgrid',
         'tw:wrap-anywhere tw:desktop:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.65fr)_auto] tw:desktop:gap-x-lg',
@@ -49,18 +53,17 @@ export function BillCard({
           'tw:text-row-title tw:leading-[1.4] tw:font-semibold',
         )}
       >
-        {onDetail ? (
-          <Button
-            appearance="plain"
-            className="tw:min-w-0 tw:text-left tw:text-text tw:p-0 tw:min-h-0 tw:font-semibold"
-            aria-label={apartment + ' · ' + roomNo + ' 账单明细'}
-            onClick={onDetail}
-          >
-            {title}
-          </Button>
-        ) : (
-          <span>{title}</span>
-        )}
+        <Button
+          appearance="plain"
+          className={clsx(
+            'tw:min-w-0 tw:text-left tw:text-text tw:p-0 tw:min-h-0 tw:font-semibold',
+            cardTriggerClasses,
+          )}
+          aria-label={apartment + ' · ' + roomNo + ' 账单明细'}
+          onClick={onDetail}
+        >
+          {title}
+        </Button>
         <Tag
           compact
           tone={
@@ -89,25 +92,18 @@ export function BillCard({
         {amount}
       </h2>
       <div className="tw:col-start-2 tw:row-[2/4] tw:desktop:col-start-4 tw:desktop:row-[1/2] tw:self-center tw:gap-sm tw:max-narrow:gap-1.25 tw:flex tw:items-center">
-        {onSend && (
-          <Button
-            className={iconClasses}
-            aria-label="查看并复制账单"
-            title="查看并复制账单"
-            appearance="outlinedIcon"
-            icon="Send"
-            iconSize={20}
-            onClick={onSend}
-          >
-            <span className="tw:desktop:hidden">账单</span>
-            <span className="tw:max-desktop:hidden">查看账单</span>
-          </Button>
-        )}
-        {onView && (
-          <Button appearance="soft" className="tw:min-h-hit" onClick={onView}>
-            查看账单
-          </Button>
-        )}
+        <Button
+          className={iconClasses}
+          aria-label="分享账单"
+          title="分享账单"
+          appearance="outlinedIcon"
+          icon="Send"
+          iconSize={20}
+          onClick={onShare}
+        >
+          <span className="tw:desktop:hidden">分享</span>
+          <span className="tw:max-desktop:hidden">分享账单</span>
+        </Button>
         {onCollect && (
           <Button
             className={iconClasses}
@@ -129,6 +125,7 @@ export function BillCard({
 }
 
 const iconClasses = clsx(
+  'tw:relative tw:z-1',
   'tw:size-hit tw:p-0 tw:desktop:w-auto tw:desktop:px-md tw:desktop:text-label tw:desktop:gap-xs tw:max-desktop:flex-col tw:max-desktop:gap-0 tw:max-desktop:text-micro',
   'tw:[--icon-height:var(--hit)] tw:[--icon-radius:var(--group-radius)] tw:rounded-group',
 );

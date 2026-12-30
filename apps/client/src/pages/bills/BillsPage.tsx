@@ -83,7 +83,11 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
           (await feeTypesControllerList((await scope.enter(id)).request)).data,
       })),
   });
-  const [detail, show] = useState<StatementRowDto>();
+  const [statement, show] = useState<{
+    row: StatementRowDto;
+    view: 'detail' | 'share';
+  }>();
+  const detail = statement?.row;
   const [selected, setSelected] = useState<StatementRowDto>();
   const charge = params.get('view') === 'charge';
   const permitted = scope.apartments.some((a) => canCharge(can, a.apartmentId));
@@ -345,9 +349,8 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
                       amountLabel={summary.label}
                       collectible={due}
                       statusLabel={summary.status}
-                      onDetail={due ? () => show(row) : undefined}
-                      onSend={due ? () => show(row) : undefined}
-                      onView={!due ? () => show(row) : undefined}
+                      onDetail={() => show({ row, view: 'detail' })}
+                      onShare={() => show({ row, view: 'share' })}
                       blocked={blocked.has(row.apartmentId)}
                       onCollect={
                         due && can(row.apartmentId, 'payment:collect')
@@ -415,6 +418,7 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
       {detail && !selected && (
         <Statement
           row={detail}
+          view={statement.view}
           collect={
             blocked.has(detail.apartmentId)
               ? undefined

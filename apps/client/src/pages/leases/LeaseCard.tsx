@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import { type ReactNode } from 'react';
-import { surfaceClasses } from '../../components/ui/styles';
+import { surfaceClasses, listCardClasses } from '../../components/ui/styles';
 import { Button, Icon } from '../../components/ui';
 
 export function LeaseCard({
@@ -23,6 +23,7 @@ export function LeaseCard({
       appearance="plain"
       className={clsx(
         surfaceClasses,
+        listCardClasses,
         'tw:w-full tw:@3xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,2fr)_6em_minmax(0,1fr)_auto] tw:@3xl:items-center tw:@3xl:gap-x-lg',
         'tw:grid tw:grid-cols-[minmax(0,1fr)_fit-content(55%)_auto] tw:gap-y-0.75 tw:gap-x-sm',
         'tw:max-narrow:gap-x-xs tw:grid-rows-[auto_1fr_auto] tw:@3xl:grid-rows-1',

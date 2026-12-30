@@ -3,6 +3,12 @@ import styles from './layoutStyles.module.css';
 export const surfaceClasses =
   'tw:min-w-0 tw:border-0 tw:bg-[var(--card-background,var(--surface))] tw:shadow-card tw:rounded-card';
 export const cardClasses = clsx(surfaceClasses, 'tw:p-card-pad');
+export const listCardClasses = styles.listCard;
+export const cardTriggerClasses = clsx(
+  styles.cardTrigger,
+  'tw:hover:opacity-100 tw:active:opacity-100 tw:active:transform-none',
+  "tw:static tw:after:absolute tw:after:inset-0 tw:after:content-['']",
+);
 export const rowClasses = 'tw:flex tw:items-center tw:justify-between';
 export const betweenClasses = clsx(rowClasses, 'tw:gap-md');
 export const actionRowClasses =

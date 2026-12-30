@@ -87,11 +87,11 @@
   }
   @media (hover: hover) {
     :is(button:enabled, a):hover {
-      opacity: 0.76;
+      opacity: var(--hover-opacity);
     }
   }
   :is(a, button:enabled):active {
-    opacity: 0.62;
+    opacity: var(--press-opacity);
   }
   @media (prefers-reduced-motion: no-preference) {
     a,
@@ -101,7 +101,7 @@
         transform 0.16s;
     }
     :is(a, button:enabled):active {
-      transform: scale(0.978);
+      transform: scale(var(--press-scale));
     }
   }
   fieldset {

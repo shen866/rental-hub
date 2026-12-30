@@ -15,6 +15,8 @@ export {
   actionRowClasses,
   betweenClasses,
   cardClasses,
+  cardTriggerClasses,
+  listCardClasses,
   drawerBodyPadding,
   lineClasses,
   rowClasses,

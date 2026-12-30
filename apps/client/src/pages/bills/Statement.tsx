@@ -29,12 +29,13 @@ import { useRead } from '../../auth/useRead';
 import { BillDetail } from './BillDetail';
 import { statuses } from './billStatuses';
 import { InvoiceDetails } from './InvoiceDetails';
+import { StatementFee } from './StatementFee';
 import { InvoiceSummary } from './InvoiceSummary';
 
 /** 只有剪贴板写入成功才登记复制，不推断送达状态。 */
 export function Statement({
   row,
-
+  view = 'detail',
   collect,
   close,
 }: {
@@ -42,13 +43,15 @@ export function Statement({
     StatementRowDto,
     'id' | 'apartmentId' | 'roomNo' | 'tenantName' | 'apartmentName'
   >;
-
+  view?: 'detail' | 'share';
   collect?: () => void;
   close: () => void;
 }) {
   const { scope, can, label } = useScope();
   const { apartmentId: id, id: item } = row;
-  const [operation, set] = useState<StatementOperation>();
+  const [task, set] = useState<StatementOperation>();
+  const sharing = view === 'share';
+  const operation = sharing ? 'copy' : task;
   const [note, setNote] = useState('');
   const [fee, select] = useState('');
   const query = useRead(id, ['statement', item], (r) =>
@@ -75,7 +78,12 @@ export function Statement({
   });
   if (!b)
     return (
-      <Drawer busy={copy.isPending} title="账单详情" grouped onClose={close}>
+      <Drawer
+        busy={copy.isPending}
+        title={sharing ? '分享账单' : '账单详情'}
+        grouped
+        onClose={close}
+      >
         <Notice
           message={query.error ? undefined : '读取账单中…'}
           error={query.error}
@@ -103,119 +111,88 @@ export function Statement({
   if (b.recoverableAmount > 0 && can(id, 'bill:write_off'))
     add('restore', 'Reset');
   if (b.paidAmount > 0 && can(id, 'payment:refund')) add('refund', 'Outgo');
-  if (b.collectibleAmount > 0 && can(id, 'bill:adjust')) add('adjust', 'EditS');
-  add('detail', 'File');
   add('copy', 'File', () => {
     copy.reset();
     set('copy');
   });
-  if (copies.data?.length || copies.error) add('copies', 'History');
-  add('history', 'History');
-  if (b.collectibleAmount > 0) {
-    if (can(id, 'bill:write_off')) add('writeOff', 'Receipt');
-    if (can(id, 'bill:void')) add('void', 'Cancel');
-  }
   const start =
     b.fees.find((f) => f.periodStart)?.periodStart?.slice(0, 10) ?? b.dueDate;
   const fees = b.fees.filter(
     (f) =>
-      operation === 'history' ||
-      operation === 'detail' ||
-      (f.status !== 'VOID' &&
-        (operation !== 'restore' || f.status === 'WRITTEN_OFF') &&
-        (operation !== 'writeOff' ||
-          f.status === 'UNPAID' ||
-          f.status === 'PARTIAL') &&
-        (operation !== 'refund' || f.paidAmount > 0)),
+      f.status !== 'VOID' &&
+      (operation !== 'restore' || f.status === 'WRITTEN_OFF') &&
+      (operation !== 'refund' || f.paidAmount > 0),
   );
-  if (operation === 'copy' || operation === 'copies')
+  if (operation === 'copy')
     return (
       <Drawer
-        title={operationTitles[operation]}
+        title={sharing ? '分享账单' : operationTitles[operation]}
         busy={copy.isPending}
-        onBack={() => set(undefined)}
+        onBack={sharing ? undefined : () => set(undefined)}
         onClose={close}
       >
         <h3>
           {label(id, row.apartmentName)} · {row.roomNo ?? b.ref} ·{' '}
           {row.tenantName}
         </h3>
-        {operation === 'copy' ? (
-          <>
-            <Info label="待收">{money(b.collectibleAmount)}</Info>
-            <TextInput
-              label="账单备注"
-              name="note"
-              value={note}
-              disabled={copy.isPending}
-              onChange={(e) => {
-                setNote(e.target.value);
-                copy.reset();
-              }}
-            />
-            {copy.error && <Notice message={copy.error.message} />}
-            <Note>
-              {copy.isSuccess
-                ? '已复制，请自行转发给租客'
-                : '复制账单后请自行转发，复制记录不代表送达。'}
-            </Note>
-            <DrawerFooter>
-              <Button
-                disabled={copy.isPending}
-                onClick={() =>
-                  copy.mutate(
-                    [
-                      label(id, row.apartmentName) +
-                        ' · ' +
-                        (row.roomNo ?? b.ref) +
-                        ' 账单',
-                      monthLabel(start.slice(0, 7)) + '账单',
-                      '到期日 ' + b.dueDate.slice(0, 10),
-                      ...b.fees
-                        .filter((f) => f.status !== 'VOID')
-                        .map(
-                          (f) =>
-                            f.name +
-                            ' ' +
-                            (f.totalAmount == null
-                              ? '待确认'
-                              : money(f.totalAmount)),
-                        ),
-                      '已收 ' +
-                        money(b.paidAmount) +
-                        ' · 待收 ' +
-                        money(b.collectibleAmount),
-                      ...(note.trim() ? ['备注：' + note.trim()] : []),
-                    ].join('\n'),
-                  )
-                }
-              >
-                复制账单
-              </Button>
-            </DrawerFooter>
-          </>
-        ) : (
-          <>
-            {copies.error ? (
-              <Notice error={copies.error} />
-            ) : (
-              copies.data?.map((c) => (
-                <Info key={c.id} label="复制记录">
-                  {new Date(c.createdAt).toLocaleString('zh-CN', {
-                    timeZone: 'Asia/Shanghai',
-                  })}
-                </Info>
-              ))
-            )}
-          </>
-        )}
+        <Info label="待收">{money(b.collectibleAmount)}</Info>
+        <TextInput
+          label="账单备注"
+          name="note"
+          value={note}
+          disabled={copy.isPending}
+          onChange={(e) => {
+            setNote(e.target.value);
+            copy.reset();
+          }}
+        />
+        {copy.error && <Notice message={copy.error.message} />}
+        <Note>
+          {copy.isSuccess
+            ? '已复制，请自行转发给租客'
+            : '复制账单后请自行转发，复制记录不代表送达。'}
+        </Note>
+        <DrawerFooter>
+          <Button
+            disabled={copy.isPending}
+            onClick={() =>
+              copy.mutate(
+                [
+                  label(id, row.apartmentName) +
+                    ' · ' +
+                    (row.roomNo ?? b.ref) +
+                    ' 账单',
+                  monthLabel(start.slice(0, 7)) + '账单',
+                  '到期日 ' + b.dueDate.slice(0, 10),
+                  ...b.fees
+                    .filter((f) => f.status !== 'VOID')
+                    .map(
+                      (f) =>
+                        f.name +
+                        ' ' +
+                        (f.totalAmount == null
+                          ? '待确认'
+                          : money(f.totalAmount)),
+                    ),
+                  '已收 ' +
+                    money(b.paidAmount) +
+                    ' · 待收 ' +
+                    money(b.collectibleAmount),
+                  ...(note.trim() ? ['备注：' + note.trim()] : []),
+                ].join('\n'),
+              )
+            }
+          >
+            复制账单
+          </Button>
+        </DrawerFooter>
       </Drawer>
     );
-  if (operation)
+  if (operation || fee)
     return (
       <Drawer
         busy={copy.isPending}
-        title={operationTitles[operation]}
+        title={operation ? operationTitles[operation] : '单项费用'}
         onClose={close}
         onBack={() => {
           if (fee) select('');
@@ -228,7 +205,7 @@ export function Statement({
             id={id}
             item={fee}
             inspect={select}
-            operation={operation === 'detail' ? undefined : operation}
+            operation={operation}
             done={() => {
               select('');
               set(undefined);
@@ -263,9 +240,11 @@ export function Statement({
         title={label(id, row.apartmentName) + ' · ' + (row.roomNo ?? b.ref)}
         tenant={row.tenantName}
         tag={
-          <Tag tone={copies.data?.length ? 'success' : 'neutral'}>
-            {copies.data?.length ? '已复制' : '未复制'}
-          </Tag>
+          copies.data && (
+            <Tag tone={copies.data?.length ? 'success' : 'neutral'}>
+              {copies.data?.length ? '已复制' : '未复制'}
+            </Tag>
+          )
         }
         due={money(b.collectibleAmount)}
         total={money(b.totalAmount)}
@@ -273,13 +252,9 @@ export function Statement({
       />
       <div>
         <Info label="计费起始日">{start}</Info>
-        {b.fees
-          .filter((f) => f.status !== 'VOID')
-          .map((f) => (
-            <Info key={f.id} label={f.name}>
-              {f.totalAmount == null ? '待确认' : money(f.totalAmount)}
-            </Info>
-          ))}
+        {b.fees.map((f) => (
+          <StatementFee key={f.id} fee={f} onOpen={() => select(f.id)} />
+        ))}
       </div>
       <ActionGrid items={actions} />
     </Drawer>

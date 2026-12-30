@@ -394,6 +394,9 @@
   --card-gap: var(--md);
   --group-gap: var(--lg);
   --action-gap: var(--sm);
+  --hover-opacity: 0.76;
+  --press-scale: 0.978;
+  --press-opacity: 0.62;
   --card-shadow: 0 1px 4px var(--drop);
   --card-edge: inset 0 0 0 1px var(--divider);
   --action-pad: 10px 2px;
@@ -484,7 +487,6 @@
   --shadow-choice: 0 10px 38px var(--drop), 0 2px 6px var(--drop);
   --shadow-trigger: 0 0 0 3px var(--selected);
   --shadow-badge: 0 0 0 2px var(--surface);
-  --shadow-hover-card: var(--card-shadow), 0 0 0 1px var(--focus);
   --shadow-hover-cell: inset 0 0 0 2px currentColor;
   /* 与原型的折行和布局切换点保持一致，所有断点统一使用 px。 */
   --breakpoint-mini: 351px;

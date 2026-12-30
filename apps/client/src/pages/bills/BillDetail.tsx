@@ -87,20 +87,12 @@ export function BillDetail({
             </>
           }
         >
-          <PaymentActions id={id} row={p} readOnly={operation === 'history'} />
+          <PaymentActions id={id} row={p} readOnly={openTask === 'history'} />
         </Disclosure>
       ))}
       {!b.payments.length && <p>暂无收付流水</p>}
     </>
   );
-  if (operation === 'history')
-    return (
-      <>
-        {subject}
-        {records}
-        {payments}
-      </>
-    );
   const tasks: Task[] = [];
   if (b.status !== 'VOID') {
     if (b.status === 'UNVERIFIED' && can(id, 'bill:manage'))
@@ -197,7 +189,12 @@ export function BillDetail({
     id: 'history',
     label: '变更记录',
     icon: 'History',
-    render: () => records,
+    render: () => (
+      <>
+        {records}
+        {b.payments.length > 0 && payments}
+      </>
+    ),
   });
   const current = tasks.find((task) => task.id === openTask);
   const close = () => setOpenTask(undefined);
@@ -214,6 +211,7 @@ export function BillDetail({
         {money(b.paidAmount)} · 抵扣 {money(b.settlementOffsetAmount)}
       </p>
       {b.confirmationReason && <p>{b.confirmationReason}</p>}
+      {b.note && <p className="tw:wrap-anywhere">备注：{b.note}</p>}
       {b.originalBill && (
         <Button appearance="link" onClick={() => inspect(b.originalBill.id)}>
           原单 {b.originalBill.ref}

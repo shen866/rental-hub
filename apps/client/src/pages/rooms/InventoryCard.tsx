@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import { RoomMarkers, type Unit } from '../../components/business';
-import { cardClasses } from '../../components/ui/styles';
+import { cardClasses, listCardClasses } from '../../components/ui/styles';
 import { Button, Icon } from '../../components/ui';
 
 export type InventoryRow = Unit & {
@@ -27,6 +27,7 @@ export function InventoryCard({
       data-drawer-surface=""
       className={clsx(
         cardClasses,
+        listCardClasses,
         'tw:grid tw:grid-rows-[auto_1fr_auto] tw:grid-cols-[minmax(0,1fr)_auto_auto]',
         'tw:items-start tw:gap-x-sm tw:gap-y-xs tw:text-left tw:text-text tw:font-normal tw:wrap-anywhere',
       )}

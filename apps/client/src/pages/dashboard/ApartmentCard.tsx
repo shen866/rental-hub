@@ -1,6 +1,10 @@
 import { clsx } from 'clsx';
 import { type ReactNode } from 'react';
-import { surfaceClasses } from '../../components/ui/styles';
+import {
+  surfaceClasses,
+  listCardClasses,
+  cardTriggerClasses,
+} from '../../components/ui/styles';
 import { Button, Icon, Tag } from '../../components/ui';
 
 type Apartment = {
@@ -31,10 +35,10 @@ export function ApartmentCard({
       data-drawer-surface=""
       className={clsx(
         surfaceClasses,
+        listCardClasses,
         'tw:scroll-mt-(--room-top)',
-        'tw:hover:not-has-[button:hover:last-child]:shadow-hover-card',
         'tw:p-[var(--row-pad)]',
-        'tw:relative tw:overflow-hidden',
+        'tw:relative tw:isolate',
         'tw:cursor-pointer',
       )}
     >
@@ -42,8 +46,8 @@ export function ApartmentCard({
         <Button
           appearance="plain"
           className={clsx(
-            "tw:after:absolute tw:after:inset-0 tw:after:content-['']",
-            'tw:flex tw:flex-col tw:items-start tw:gap-2.25 tw:static',
+            cardTriggerClasses,
+            'tw:flex tw:flex-col tw:items-start tw:gap-2.25',
             'tw:min-w-0 tw:p-0',
             'tw:text-inherit tw:font-normal',
             'tw:rounded-button',
