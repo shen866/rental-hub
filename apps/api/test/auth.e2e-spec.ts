@@ -14,7 +14,7 @@ describe('Auth (e2e)', () => {
   });
 
   describe('POST /api/auth/login', () => {
-    it('修改姓名保留联系电话，清空联系电话不改变登录账号', async () => {
+    it('修改姓名保留联系电话和登录账号', async () => {
       const { account, headers, phone } = await createUser(app);
       await request(app.getHttpServer())
         .patch('/api/v1/staff/auth/profile')
@@ -36,16 +36,6 @@ describe('Auth (e2e)', () => {
         phone,
       });
       expect(res.body.data.accessToken).toEqual(expect.any(String));
-      await request(app.getHttpServer())
-        .patch('/api/v1/staff/auth/profile')
-        .set(headers)
-        .send({ username: '新姓名', phone: null })
-        .expect(200);
-      const login = await request(app.getHttpServer())
-        .post('/api/v1/staff/auth/login')
-        .send({ account, password: 'e2e-pass-123456' })
-        .expect(201);
-      expect(login.body.data.user).toMatchObject({ account, phone: null });
     });
 
     it('密码错误返回 401', async () => {
@@ -219,6 +209,26 @@ it('同一出口并发登录遵守五次上限，已登录账号仍能独立修�
         username: '并发成员' + i,
       });
     });
+  } finally {
+    await app.close();
+  }
+});
+
+// 此用例需要再次登录，使用独立的限流窗口，避免占用改密用例的登录次数。
+it('清空联系电话后仍能用原账号登录', async () => {
+  const app = await createTestApp();
+  try {
+    const { account, headers } = await createUser(app);
+    await request(app.getHttpServer())
+      .patch('/api/v1/staff/auth/profile')
+      .set(headers)
+      .send({ username: '新姓名', phone: null })
+      .expect(200);
+    const login = await request(app.getHttpServer())
+      .post('/api/v1/staff/auth/login')
+      .send({ account, password: 'e2e-pass-123456' })
+      .expect(201);
+    expect(login.body.data.user).toMatchObject({ account, phone: null });
   } finally {
     await app.close();
   }
