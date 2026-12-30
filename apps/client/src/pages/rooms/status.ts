@@ -9,18 +9,17 @@ export function status(day?: RoomDayDto): keyof typeof labels {
   if (day.operation !== 'OPERATING') return 'inactive';
   if (day.maintenance === 'BLOCKING') return 'repair';
   if (day.occupancy === 'OCCUPIED') return 'occupied';
-  if (day.occupancy === 'VACANT') return 'vacant';
+  if (day.occupancy === 'VACANT')
+    return day.booking === 'RESERVED' ? 'reserved' : 'vacant';
   return 'unknown';
 }
 
-/** 预订只标注空房。待入住和退房计划可以同时存在，均不改变占用。 */
+/** 待入住和退房计划可以同时存在，均不改变占用。 */
 export function roomDisplay(day?: RoomDayDto) {
   const tone = status(day);
   if (!day || tone === 'unknown' || tone === 'inactive')
     return { tone, markers: '' };
   const markers: string[] = [];
-  if (day.occupancy === 'VACANT' && day.booking === 'RESERVED')
-    markers.push('已预订');
   if (day.fulfillment === 'PENDING_MOVE_IN' || day.plan === 'TRANSFER_IN')
     markers.push('将入住');
   if (

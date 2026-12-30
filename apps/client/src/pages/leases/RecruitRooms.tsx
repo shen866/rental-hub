@@ -135,13 +135,13 @@ export function RecruitRooms({
         }
       >
         <div className="tw:flex tw:items-center tw:gap-sm tw:flex-wrap tw:text-caption tw:py-sm tw:tabular-nums">
-          <b className="tw:text-vacant-fg">可出租 {free} 间</b>
+          <b className="tw:text-success-fg">可出租 {free} 间</b>
           {browse && (
             <>
-              <b className="tw:text-info-fg">
+              <b className="tw:text-warning-fg">
                 即将退租 {rows.length - free - booked} 间
               </b>
-              <b className="tw:text-booked-fg">已预订 {booked} 间</b>
+              <b className="tw:text-info-fg">已预订 {booked} 间</b>
             </>
           )}
           {count || active.length || query || apt ? (

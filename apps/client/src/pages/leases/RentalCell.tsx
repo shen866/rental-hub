@@ -2,7 +2,7 @@ import { clsx } from 'clsx';
 import { floorButtonClasses } from '../../components/business/styles';
 
 import { Button } from '../../components/ui';
-import styles from './RentalCell.module.css';
+
 /** 可带看矩阵区分可出租、已预订和即将退租。 */
 export function RentalCell({
   r,
@@ -20,33 +20,41 @@ export function RentalCell({
   selected: boolean;
   open: () => void;
 }) {
+  const status = r.vacant ? '可出租' : r.reserved ? '已预订' : '即将退租';
+  const date = (r.checkout ?? r.expires)?.slice(5, 10);
+  const timing =
+    !r.reserved && !r.vacant && date
+      ? `${date} ${r.checkout ? '退房' : '到期'}`
+      : undefined;
   return (
     <Button
       appearance="plain"
       aria-pressed={selected}
+      aria-label={[r.no, r.price, status, timing].filter(Boolean).join(' ')}
       className={clsx(
         floorButtonClasses,
-        styles.room,
-        'tw:hover:shadow-hover-cell',
+        'tw:min-w-0 tw:leading-tight tw:hover:shadow-hover-cell',
         r.vacant
-          ? 'tw:text-vacant-fg tw:bg-vacant-bg'
+          ? 'tw:text-success-fg tw:bg-success-bg'
           : r.reserved
-            ? 'tw:py-1.25 tw:bg-booked-bg tw:text-booked-fg'
-            : 'tw:py-1.25 tw:bg-info-bg tw:text-info-fg',
+            ? 'tw:bg-info-bg tw:text-info-fg'
+            : 'tw:bg-warning-bg tw:text-warning-fg',
       )}
       onClick={open}
     >
-      <b>{r.no}</b>
-      <span className="tw:text-micro tw:tabular-nums">{r.price}</span>
-      {r.reserved ? (
-        <span className="tw:text-fine tw:font-semibold">已预订</span>
-      ) : (
-        !r.vacant && (
-          <span className={clsx(styles.expiry, 'tw:text-fine tw:tabular-nums')}>
-            {(r.checkout ?? r.expires)?.slice(5, 10)}{' '}
-            {r.checkout ? '退房' : '到期'}
-          </span>
-        )
+      <b className="tw:max-w-full tw:truncate" title={r.no}>
+        {r.no}
+      </b>
+      <span
+        className="tw:max-w-full tw:truncate tw:text-micro tw:tabular-nums"
+        title={r.price}
+      >
+        {r.price}
+      </span>
+      {timing && (
+        <span className="tw:text-fine tw:leading-none tw:tracking-tight tw:whitespace-nowrap tw:tabular-nums">
+          {timing}
+        </span>
       )}
     </Button>
   );

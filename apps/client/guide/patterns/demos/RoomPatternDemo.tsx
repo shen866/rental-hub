@@ -13,8 +13,8 @@ const units: B.Unit[] = Array.from({ length: 12 }, (_, i) => {
     id: no,
     no,
     floor,
-    tone,
-    markers: no === '302' ? '已预订 15日到期' : undefined,
+    tone: no === '302' ? 'reserved' : tone,
+    markers: no === '303' ? '将退房' : undefined,
   };
 });
 const pickerItems = units.map((unit, i) => ({

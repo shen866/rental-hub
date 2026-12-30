@@ -104,6 +104,44 @@ await scenario(async (client) => {
   await d.text('已预订 1 间').waitFor();
   await d.text('可出租 3 间').waitFor();
   await d.text('201').waitFor();
+  const booked = d.page.getByRole('button', { name: /201.*已预订/ });
+  assert.doesNotMatch(await booked.innerText(), /已预订/);
+  const background = (card) =>
+    card.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const available = d.page.getByRole('button', { name: /101.*可出租/ });
+  const bookedColor = await background(booked);
+  assert.notEqual(bookedColor, await background(available));
+  const foreground = (item) =>
+    item.evaluate((element) => getComputedStyle(element).color);
+  assert.equal(
+    await foreground(available),
+    await foreground(d.text('可出租 3 间')),
+  );
+  assert.equal(
+    await foreground(booked),
+    await foreground(d.text('已预订 1 间')),
+  );
+  for (const width of [375, 1366, 320]) {
+    await d.page.setViewportSize({ width, height: 844 });
+    const sizes = await d.page
+      .locator('[data-matrix-expanded] button')
+      .evaluateAll((cards) =>
+        cards.map((card) => ({
+          width: card.offsetWidth,
+          height: card.offsetHeight,
+          overflow: card.scrollHeight > card.clientHeight,
+        })),
+      );
+    assert.equal(sizes.length, 4);
+    assert.equal(sizes[0].height, 56);
+    for (const size of sizes) {
+      assert.equal(size.height, sizes[0].height);
+      assert(Math.abs(size.width - sizes[0].width) <= 1);
+      assert.equal(size.overflow, false);
+    }
+    await d.check();
+  }
+  await d.page.setViewportSize({ width: 375, height: 844 });
   for (const action of ['新增预订', '直接签约']) {
     await d.click(action);
     await d.text('101', dialog).waitFor();
@@ -118,5 +156,13 @@ await scenario(async (client) => {
   await d.click('201');
   await d.text('办理签约', dialog).waitFor();
   await d.text('意向租客', dialog).waitFor();
+  await d.check();
+  await go('/rooms');
+  const room = d.page
+    .locator('[data-room-cell][data-tone="reserved"]')
+    .filter({ hasText: '201' });
+  await room.waitFor();
+  assert.equal(await room.getAttribute('aria-label'), '201 已预订');
+  assert.notEqual(await background(room), bookedColor);
   await d.check();
 });
