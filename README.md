@@ -64,6 +64,6 @@ pnpm dev
 
 本地调试和定向验证见[后端说明](apps/api/README.md#定向验证)、[客户端开发指南](apps/client/README.md#定向验证)和[测试环境](docs/development.md#测试环境)。持续集成检查见 [CI 工作流](.github/workflows/ci.yml)。
 
-界面设计见[前端设计系统](apps/client/DESIGN-SYSTEM.md)。使用智能体协作时，可查阅[仓库规则](AGENTS.md)、[后端规则](apps/api/AGENTS.md)和[前端规则](apps/client/AGENTS.md)。
+界面设计见[前端设计系统](apps/client/DESIGN-SYSTEM.md)和[页面组织与交互](apps/client/PAGE-STRUCTURE.md)。使用智能体协作时，可查阅[仓库规则](AGENTS.md)、[后端规则](apps/api/AGENTS.md)和[前端规则](apps/client/AGENTS.md)。
 
 业务术语、领域边界与状态转换见[领域模型](docs/domain/model.md)。经营任务见[用户故事](docs/domain/user-journeys.md)，小栖的工具和执行机制见[助手架构](docs/architecture/assistant.md)。需求和开发进度见 [Notion 项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)。

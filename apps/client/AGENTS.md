@@ -1,8 +1,8 @@
 # 前端工程规则
 
 继承[仓库规则](../../AGENTS.md)。开发环境、代码组织示例和验证命令见[客户端开发指南](README.md)。
-设计、开发或评审页面与交互前，必读[页面职责与交互设计规范](DESIGN-SYSTEM.md#页面职责与交互设计规范)和[基础设计语言](DESIGN-SYSTEM.md#基础设计语言)。
-按任务查阅[组件规范](DESIGN-SYSTEM.md#组件规范)、[页面组织](DESIGN-SYSTEM.md#页面组织)、[样式实现](DESIGN-SYSTEM.md#样式实现)和[设计验收](DESIGN-SYSTEM.md#设计交付与验收)。视觉和交互规则只维护在设计系统中。
+设计、开发或评审页面与交互前，必读[页面职责与交互设计规范](PAGE-STRUCTURE.md#页面职责与交互设计规范)和[基础设计语言](DESIGN-SYSTEM.md#基础设计语言)。
+按任务查阅[组件规范](DESIGN-SYSTEM.md#组件规范)、[样式实现](DESIGN-SYSTEM.md#样式实现)和[设计验收](DESIGN-SYSTEM.md#设计交付与验收)。涉及页面时，按[页面组织](PAGE-STRUCTURE.md#页面组织)核对导航和布局，按[页面验收](PAGE-STRUCTURE.md#页面验收)验证。
 
 ## SOLID 设计原则
 

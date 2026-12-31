@@ -4,7 +4,7 @@
 
 - 开发和评审遵循当前分支各级规则。修改某端代码前，必须先读对应的[后端规范](apps/api/AGENTS.md)或[前端规范](apps/client/AGENTS.md)。跨端改动同时读取两端规范，具体实现遵循所属目录的细则。
 - [项目首页](README.md)面向开发者。环境与命令见[开发指南](docs/development.md)、[后端说明](apps/api/README.md)和[客户端说明](apps/client/README.md)。发布、备份、恢复见[运维手册](deploy/README.md)。
-- 业务术语、领域边界和状态转换以[领域模型](docs/domain/model.md)为准，视觉与交互见[前端设计系统](apps/client/DESIGN-SYSTEM.md)。实现变化时同步更新对应文档，直接替换过时表述，每条规则只维护一处。
+- 业务术语、领域边界和状态转换以[领域模型](docs/domain/model.md)为准，界面规范见[前端设计系统](apps/client/DESIGN-SYSTEM.md)和[页面组织与交互](apps/client/PAGE-STRUCTURE.md)。实现变化时同步更新对应文档，直接替换过时表述，每条规则只维护一处。
 
 ## 全局设计原则
 

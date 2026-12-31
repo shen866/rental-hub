@@ -1,6 +1,9 @@
 # 客户端开发指南
 
-首次准备环境见[仓库 README](../../README.md)。组件职责与依赖见[前端工程规则](AGENTS.md)，页面、交互和样式见[设计系统](DESIGN-SYSTEM.md)。
+首次准备环境见[仓库 README](../../README.md)。组件职责与依赖见[前端工程规则](AGENTS.md)。
+
+- [设计系统](DESIGN-SYSTEM.md)涵盖设计语言、组件和公共样式。
+- [页面组织与交互](PAGE-STRUCTURE.md)说明页面职责、导航、状态和验收要求。
 
 ## 启动与配置
 
