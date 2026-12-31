@@ -30,7 +30,7 @@ export enum ExpenseStatus {
 
 /**
  * 应付来源：合同周期应付（CONTRACT）/ 手工支出（MANUAL）/ 押金应付（DEPOSIT）。
- * DEPOSIT 为签约/续租时按押金差额单独生成的账单，不参与周期出账游标与合同级付款分摊。
+ * DEPOSIT 为签约/续租时按押金差额单独生成的账单，不参与周期出账游标推进。
  */
 export enum ExpenseSource {
   CONTRACT = 'CONTRACT',

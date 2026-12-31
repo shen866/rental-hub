@@ -1,5 +1,0 @@
-.panel > div {
-  padding-top: calc(var(--tw-spacing) * 2.25);
-  padding-bottom: 0;
-  border-width: 0;
-}

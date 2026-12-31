@@ -4,9 +4,13 @@ import {
   utilityDefaults,
 } from '../billing/apartment-lease-defaults';
 import type { MigrationBatchRows } from '../types/migration-batch.type';
-import { normalizeApartmentCode } from '../validators/migration-cross-sheet.validator';
 
-/** 新接管及补录已有公寓都必须能从工作簿确定唯一公寓编号。 */
+/** 跨表比较公寓编号时忽略首尾空白和大小写。 */
+export function normalizeApartmentCode(code: string): string {
+  return code.trim().toLowerCase();
+}
+
+/** 工作簿只允许一栋公寓。未填写编号时由调用方根据目标公寓补齐。 */
 export function workbookApartmentCode(rows: MigrationBatchRows) {
   if (rows.apartments.length > 1)
     throw new BadRequestException('一个文件只能迁入一个公寓，请按公寓拆分文件');

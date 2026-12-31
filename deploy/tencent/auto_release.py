@@ -16,6 +16,8 @@ STATE = HOME / ".rental-hub-auto.json"
 STAMP = HOME / ".rental-hub-auto-revision"
 STABLE_SECONDS = 5 * 60
 MAX_RETRIES = 3
+# 主机发布器仅在未取得发布锁且尚未开始发布时返回此码。
+RELEASE_LOCK_BUSY = 75
 KEEP_RELEASES = 4
 TAG = re.compile(r"local\.[a-zA-Z0-9]{8}")
 
@@ -122,6 +124,12 @@ def poll(sha, now):
     save()
     print(f'{sha} 第 {state["attempts"]} 次发布', flush=True)
     result = deploy(sha)
+    if result == RELEASE_LOCK_BUSY:
+        # 预检释放锁到发布器加锁之间，备份可能先获得锁。
+        state["attempts"] -= 1
+        save()
+        print("发布器未取得锁，等待下一轮")
+        return
     if result:
         raise SystemExit(result)
     write(STAMP, sha + "\n")

@@ -9,7 +9,7 @@ import {
 } from 'class-validator';
 import { PaymentMethod } from '../../../shared/payment-method.enum';
 
-/** 付款请求（应付级与合同级共用，无抹零） */
+/** 单笔应付付款请求 */
 export class RecordDisbursementDto {
   /** 一次付款意图的稳定请求 ID，重试时原样使用。 */
   @IsUUID()

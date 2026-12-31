@@ -19,7 +19,6 @@ import { Expense } from './entities/expense.entity';
 import { ExpenseEngineService } from './services/expense-engine.service';
 import { ExpensePaymentsService } from './services/expense-payments.service';
 import { ExpensesService } from './services/expenses.service';
-import { MasterLeaseExpenseSettlementService } from './services/master-lease-expense-settlement.service';
 
 /**
  * 应付模块：应付出账引擎（免租/递增）、经营支出、付款和历史水电原件查询。
@@ -53,13 +52,11 @@ import { MasterLeaseExpenseSettlementService } from './services/master-lease-exp
     UtilityStatementsService,
     ExpensePaymentsService,
     ExpensesService,
-    MasterLeaseExpenseSettlementService,
   ],
   exports: [
     ManualExpensesService,
     ExpenseEngineService,
     ExpensePaymentsService,
-    MasterLeaseExpenseSettlementService,
   ],
 })
 export class ExpensesModule {}

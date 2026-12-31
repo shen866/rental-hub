@@ -462,6 +462,13 @@ test('平台配额区分继承、不限和零，单栋审计不显示占位建�
     '1',
   ]);
   assert.equal(actionLabel('system.initialize'), '初始化系统');
+  assert.equal(auditSummary('quota.apartment', '成员 -1'), '成员 不限');
+  assert.equal(auditSummary('quota.apartment', '成员 3'), '成员 3');
+  assert.equal(
+    auditSummary('quota.apartment', '失败 · 成员 -1'),
+    '失败 · 成员 不限',
+  );
+  assert.equal(auditSummary('other', '成员 -1'), '成员 -1');
   assert.equal(
     auditSummary('quota.user', '公寓 -2 成员 -1 房间 0'),
     '公寓 继承默认 · 成员 不限 · 房间 0',

@@ -17,9 +17,10 @@ export function reviewJobs(sha, reports) {
   const ignored = [];
   const requireSteps = new Map([
     ['static', ['pnpm check']],
+    ['postgres (special)', ['pnpm test:workspace-scale']],
     [
       'postgres (integration)',
-      ['scripts/test-apartment-restore.sh', 'pnpm test:recognition'],
+      ['bash scripts/test-apartment-restore.sh', 'pnpm test:recognition'],
     ],
   ]);
   let repository;
@@ -43,7 +44,7 @@ export function reviewJobs(sha, reports) {
       for (const command of requireSteps.get(name) ?? []) {
         if (
           steps.some(
-            (s) => s.name.includes(command) && s.conclusion === 'success',
+            (s) => s.name === 'Run ' + command && s.conclusion === 'success',
           )
         )
           evidence.set(command, html_url);

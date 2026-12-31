@@ -62,10 +62,10 @@ curl -fsS http://127.0.0.1:5178/api/v1/setup/status
 
 - [发布任务](tencent/auto_release.py)每次结束约 1 分钟后再次检查 Gitee 镜像。首次观察到新的 `main` 提交后等待 5 分钟，期间观察到其他提交则重新计时。只有 GitHub 与 Gitee 的 `main` 一致且该提交的 push CI 成功才构建。镜像延迟时先检查同步状态。
 - 发布器与备份共用锁。构建后再次核对两个远端和 CI，再执行备份、迁移、切换和健康检查。新推送不会中断已开始的迁移，下一轮检查会处理新版本。
-- 每个候选提交首次发布失败后最多再试 3 次。等待稳定、CI 未通过和预检发现锁忙不计次数。达到上限后检查日志，修复并提交新版本。需要重试同一提交时先停定时器、等待任务结束，确认原因已消除后将发布账号 `~/.rental-hub-auto.json` 中对应提交的 `attempts` 改成 0，再启动定时器。
+- 每个候选提交首次发布失败后最多再试 3 次。等待稳定、CI 未通过、预检发现锁忙或发布器明确报告锁忙均不计次数。达到上限后检查日志，修复并提交新版本。需要重试同一提交时先停定时器、等待任务结束，确认原因已消除后将发布账号 `~/.rental-hub-auto.json` 中对应提交的 `attempts` 改成 0，再启动定时器。
 - 成功后保留最近 4 个受管成功版本（含当前版本）。仅清理受管旧版本目录及其 API、Web 镜像标签，跳过当前、回滚目标和其他发布仍引用的镜像。首次安装时仅接管与原成功记录一致的当前版本。手工版本、未登记的历史目录和失败构建应另行核查。
 
-现有腾讯云主机已配置 `rentaldeploy` 账号、Gitee 只读密钥、源码仓库、`rentalbuild.slice` 和主机脚本 `/usr/local/bin/rental-hub-ci`、`/usr/local/bin/rental-hub-release`。在具备这些条件的主机上，从仓库根目录安装或更新定时任务。
+现有腾讯云主机已配置 `rentaldeploy` 账号、Gitee 只读密钥、源码仓库、`rentalbuild.slice` 和主机脚本 `/usr/local/bin/rental-hub-ci`、`/usr/local/bin/rental-hub-release`。更新定时任务前核对主机发布器的退出码约定。仅在未取得 `~/.release.lock` 且尚未开始发布时返回 `75`（例如用 `flock -n -E 75` 取得锁）。其他失败必须使用不同的非零退出码。这样即使备份在预检后抢先取得锁，轮询器也能退还本次尝试。主机发布器由服务器单独维护，以下安装命令只更新轮询器和定时任务。
 
 ```sh
 sudo install -m 755 deploy/tencent/auto_release.py /usr/local/bin/rental-hub-auto

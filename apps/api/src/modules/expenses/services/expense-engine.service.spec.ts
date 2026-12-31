@@ -451,26 +451,26 @@ describe('ExpenseEngineService', () => {
       });
     });
 
-    it('终止结算：越过日常 12 期上限完整补账', async () => {
-      masterLeasesRepo.findOne.mockResolvedValue(
-        buildMasterLease({
-          status: MasterLeaseStatus.ACTIVE,
-          startDate: utc('2025-01-01'),
-          endDate: utc('2027-12-31'),
-          nextBillingDate: utc('2025-01-01'),
-        }),
+    it('超出单次上限的账期从已保存的游标继续补齐，不重复出账', async () => {
+      const contract = buildMasterLease({
+        startDate: utc('2025-01-01'),
+        endDate: utc('2027-12-31'),
+        nextBillingDate: utc('2025-01-01'),
+      });
+      masterLeasesRepo.findOne.mockResolvedValue(contract);
+      masterLeasesRepo.update.mockImplementation((_id, changes) =>
+        Object.assign(contract, changes),
       );
-      expensesRepo.find.mockResolvedValue([]);
-
-      const result = await service.billExpensesUpTo('ml1', {
-        horizon: utc('2026-06-01'),
-        forTermination: true,
+      const options = { horizon: utc('2026-06-01') };
+      const first = await service.billExpensesUpTo('ml1', options);
+      const second = await service.billExpensesUpTo('ml1', options);
+      expect(first.expenseIds).toHaveLength(BILLING_CATCH_UP_LIMIT);
+      expect([...first.expenseIds, ...second.expenseIds]).toHaveLength(18);
+      expect(contract.nextBillingDate).toEqual(utc('2026-07-01'));
+      await expect(service.billExpensesUpTo('ml1', options)).resolves.toEqual({
+        expenseIds: [],
       });
-
-      expect(result.expenseIds).toHaveLength(18);
-      expect(masterLeasesRepo.update).toHaveBeenCalledWith('ml1', {
-        nextBillingDate: utc('2026-07-01'),
-      });
+      expect(expensesRepo.save).toHaveBeenCalledTimes(18);
     });
 
     it('日常出账：已退出合同不出应付且不更新游标', async () => {

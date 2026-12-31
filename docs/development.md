@@ -173,15 +173,16 @@ rental_dev_postgres pg_restore --list < "$archive" > /dev/null &&
 - PostgreSQL 集成和 HTTP E2E 使用 [TEST_DATABASE_URL](../apps/api/test/test-database.ts)。仅连接本地或专用测试实例，路径是临时库名前缀，须以字母或下划线开头，只含字母、数字和下划线。测试账号需能连接维护库 `postgres` 并创建数据库，涉及临时角色的测试还需相应建角色权限。不要给 API 运行账号增加这些权限。临时测试角色默认一小时有效，持续负载按测试时长加十分钟收尾时间与一小时取较大值，套件结束后随临时库清理。
 - [Jest 配置](../apps/api/test/jest-postgres.cjs) 默认最多两个 worker、超时 60 秒。测试使用模板库，每个文件有独立临时库，结束时清理。优先按文件选择，整套 `pnpm test:e2e` 还包含负载、规模、季度和年度经营场景。
 - 按[年度验收方案](acceptance/README.md)依次运行 `pnpm test:quarter` 和 `pnpm test:year`。季度用逐日任务验证调度，年度用固定合同及交易安排推进 12 个月，按业务日期调用出账服务和真实 HTTP 接口。两者各用独立临时库，均归入 CI 专项组。
+- 工作台规模专项用 `pnpm test:workspace-scale`。串行验证 3 栋 300 间和 10 栋 2000 间的汇总、房间、租约和账单，核对数量与金额，记录 P50 和 P95。CI 在 PostgreSQL 专项组的其他用例结束后单独运行。
 - 中、大规模回归用 `RENTAL_SCALE="medium large" pnpm test:scale`，每档独立临时库，预热后每个接口测量 20 次。造数事务按月出账，临时禁用位图扫描，保留触发器和外键。事务结束后用建库账号刷新临时库统计并断开，API 全程使用受限账号与默认查询配置。样本准备时间不计入接口 P95。失败时查看各项耗时、SQL 数和汇总的失败接口。
 - 轮换并发用 `pnpm test:load`，默认 300 秒，另含单独的连接耗尽恢复场景。复现 35 秒窗口可用 `RENTAL_LOAD_SECONDS=35 pnpm test:load`。停机回归见[客户端断开与事务等待](../apps/api/test/request-drain.e2e-spec.ts)。
 - 混合负载用 `pnpm test:mixed`，默认 300 秒。可用 `RENTAL_MIX_SECONDS=120 pnpm test:mixed` 短测，按完整窗口结束。每窗计划施压 20 秒，最后响应后至少留 10 秒低谷，慢轮延长窗口并记录超出预算的时间。可加 `RENTAL_MIX_EXPENSES=13340` 在同月预置已付费用（0 至 172800 笔，不计入新付款或投递量）。普通 CI 专项只跑一个不等待的窗口。完整长稳用 `pnpm test:soak`，固定连续 72 小时。使用不休眠的独立主机、独占测试库，保存标准输出和错误流，确认进程退出码。每个窗口五人分 20 轮并发共 100 次请求，目标 72 小时约 86.4 万次请求、17.28 万笔 1 元实付。预留数据库、日志和测试临时空间。
 - 五档同月费用基准命令见[第七批复测](acceptance/performance.md#第七批同月费用增长回归)，本地模拟云端配额的执行计划见[第八批回归](acceptance/performance.md#第八批数据库限额回归)，月度汇总效果见[第九批回归](acceptance/performance.md#第九批月度增量汇总)。独立打包测试时一并包含 `apps/api/test/expense-month-audit.ts` 和 [原表核对脚本](../apps/api/scripts/check-expense-months.sql)，维护操作见[汇总与核对](../apps/api/README.md#台账月度汇总与核对)。
 - 关注 JSON 行 `D5_SAMPLE`、`D5_DAY`、`D5_RESULT`。`routes` 按接口记录请求数、失败、超时及 P50、P95、最大耗时。`loadMs`、`overrunMs`、`recoveryMs` 分别为施压时长、超预算时长和采样前低谷时长。`dispatched`、`dispatchP95Ms`、`dispatchMaxMs` 按付款事件从创建至进程内投递统计，跨窗待投递在完成时计一次。`oldestPendingMs` 为全队列最老待投递年龄。按上海业务日归集，跨零点的窗口按发起日入账。超 60 秒无采样、事件积压超过五分钟、连续十个窗口连接或队列未回落、六个小时堆低值连续上升、日任务漏跑或重试、付款明细不符均需排查。结论须核对完整时长、三次跨日、主机监控与测试退出状态。进程被杀或休眠不能补拼短测。
 - 严格恢复演练用 `pnpm test:recovery`。依赖 Docker Compose、jq、age 和 age-keygen。仅使用脚本临时项目及合成业务，临时密钥不复用生产密钥。第三笔确认后等待一分钟再备份，第五分钟写第四笔，检查截点、增量、刷新及恢复库读写。正式验收另核验实际定时器、异地副本和密钥取回，使用上个发布版本与候选版本演练。
-- CI 取证用 `node scripts/check-release-jobs.mjs "$(git rev-parse HEAD)" jobs.json 补测.json`。每个输入为同一仓库同一提交的 GitHub Actions CI jobs 响应，含 jobs 数组、步骤和日志链接，分页逐文件传入。自动核对完整矩阵及契约、恢复、识别步骤，缺失退出非零。清单离线核对，仍需复查链接、失败和跳过原因，确认成功补测晚于失败，记录签字。
+- CI 取证用 `node scripts/check-release-jobs.mjs "$(git rev-parse HEAD)" jobs.json 补测.json`。每个输入为同一仓库同一提交的 GitHub Actions CI jobs 响应，含 jobs 数组、步骤和日志链接，分页逐文件传入。自动核对完整矩阵，按所在任务及完整步骤名核对契约、恢复、识别和工作台规模专项，缺失退出非零。清单离线核对，仍需复查链接、失败和跳过原因，确认成功补测晚于失败，记录签字。
 - 浏览器测试按需运行 `pnpm --filter @rental-hub/client exec playwright install --only-shell chromium` 安装浏览器。命令和覆盖范围见[客户端开发指南](../apps/client/README.md#定向验证)。
-- 本地按[仓库测试规则](../AGENTS.md#agent-本地测试运行规则)选最小验证范围。CI 检查以[工作流](../.github/workflows/ci.yml)为准。
+- 本地按[仓库测试规则](../AGENTS.md#agent-本地测试运行规则)选最小验证范围。PR 仅改文档时仍执行静态检查。经营范围及公寓组合授权变更执行完整矩阵。CI 检查以[工作流](../.github/workflows/ci.yml)为准。
 
 ## 常见问题
 

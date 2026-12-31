@@ -3,6 +3,7 @@ import { scenario } from './session.mjs';
 import './getting-started.mjs';
 await import('./profile.mjs');
 await import('./group-rename.mjs');
+await import('./sms-settings.mjs');
 
 await scenario(
   async (client) => {

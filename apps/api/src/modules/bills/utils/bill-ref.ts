@@ -6,10 +6,10 @@ import { Bill } from '../entities/bill.entity';
 export const BILL_REF_PREFIX = 'ZD';
 
 /** 编号序号位宽，不足补零（ZD2026090001） */
-export const BILL_REF_SEQUENCE_PAD = 4;
+const BILL_REF_SEQUENCE_PAD = 4;
 
 /** 编号分配的咨询锁键：同事务内取号防并发重号（与租约编号锁键错开） */
-export const BILL_REF_LOCK_KEY = 1789800010;
+const BILL_REF_LOCK_KEY = 1789800010;
 
 /** 编号月份段格式（YYYYMM） */
 const BILL_REF_MONTH_FORMAT = 'YYYYMM';
@@ -20,10 +20,6 @@ const BILL_REF_PATTERN = /^ZD(\d{6})(\d+)$/;
 /** 按出账月份段与序号格式化账单编号 */
 export const formatBillRef = (month: string, number: number): string =>
   `${BILL_REF_PREFIX}${month}${String(number).padStart(BILL_REF_SEQUENCE_PAD, '0')}`;
-
-/** 解析编号的月份段；非本系统形态的外部编号返回 null */
-export const billRefMonthOf = (ref: string): string | null =>
-  BILL_REF_PATTERN.exec(ref)?.[1] ?? null;
 
 /** 分配指定出账月份内最小可用序号：跳过同月已占用编号 */
 export const nextBillRef = (used: Iterable<string>, month: string): string => {

@@ -1,25 +1,9 @@
-import {
-  BILL_REF_PREFIX,
-  billRefMonthOf,
-  formatBillRef,
-  nextBillRef,
-} from './bill-ref';
+import { BILL_REF_PREFIX, formatBillRef, nextBillRef } from './bill-ref';
 
 describe('formatBillRef', () => {
   it('按月份段与序号格式化（不足位补零）', () => {
     expect(formatBillRef('202609', 1)).toBe('ZD2026090001');
     expect(formatBillRef('202609', 1234)).toBe('ZD2026091234');
-  });
-});
-
-describe('billRefMonthOf', () => {
-  it('解析本系统编号的月份段', () => {
-    expect(billRefMonthOf('ZD2026090001')).toBe('202609');
-  });
-
-  it('非本系统形态的外部编号返回 null', () => {
-    expect(billRefMonthOf('EXT-2026-001')).toBeNull();
-    expect(billRefMonthOf('ZD2026')).toBeNull();
   });
 });
 
@@ -31,20 +15,22 @@ describe('nextBillRef', () => {
     );
   });
 
-  it('月中空缺优先复用（软删后编号可回收）', () => {
+  it('优先复用同月序号中的空缺', () => {
     expect(nextBillRef(['ZD2026090001', 'ZD2026090003'], '202609')).toBe(
       'ZD2026090002',
     );
   });
 
-  it('不同月份的编号不参与同月序号占用', () => {
-    expect(nextBillRef(['ZD2026080001', 'ZD2026100002'], '202609')).toBe(
-      'ZD2026090001',
-    );
+  it('每个编号只占用其出账月份的序号', () => {
+    const used = ['ZD2026080001', 'ZD2026100002'];
+    expect(nextBillRef(used, '202608')).toBe('ZD2026080002');
+    expect(nextBillRef(used, '202609')).toBe('ZD2026090001');
+    expect(nextBillRef(used, '202610')).toBe('ZD2026100001');
   });
 
-  it('忽略外部形态编号，前缀常量为 ZD', () => {
-    expect(nextBillRef(['EXT-1', 'ZD202609X'], '202609')).toBe('ZD2026090001');
+  it('忽略外部和残缺编号，使用 ZD 前缀', () => {
+    const used = ['EXT-1', 'ZD202609X', 'EXT-2026-001', 'ZD2026'];
+    expect(nextBillRef(used, '202609')).toBe('ZD2026090001');
     expect(BILL_REF_PREFIX).toBe('ZD');
   });
 });

@@ -113,7 +113,7 @@ describe('ExpensePaymentsService', () => {
       transaction: jest.fn((cb: (manager: unknown) => unknown) =>
         cb({
           getRepository: (entity: unknown) => repoMap.get(entity),
-          query: jest.fn(),
+          query: jest.fn().mockResolvedValue([]),
         }),
       ),
     };
@@ -159,6 +159,31 @@ describe('ExpensePaymentsService', () => {
       ]);
       expect(page.items[0].paidBy).not.toHaveProperty('passwordHash');
     });
+    it.each([
+      [ExpenseStatus.UNPAID, 50, 0, ExpenseStatus.UNPAID],
+      [ExpenseStatus.UNPAID, 80, 20, ExpenseStatus.PAID],
+      [ExpenseStatus.PAID, 110, 0, ExpenseStatus.REFUND_PENDING],
+      [ExpenseStatus.REFUND_PENDING, 100, 0, ExpenseStatus.PAID],
+      [ExpenseStatus.VOID, 100, 0, ExpenseStatus.VOID],
+    ] as const)(
+      '原状态 %s，净付 %d、抵扣 %d 时回写 %s',
+      async (status, paidAmount, settlementOffsetAmount, expected) => {
+        expensesRepo.findOne.mockResolvedValue({
+          id: 'e1',
+          status,
+          settlementOffsetAmount,
+          items: [{ amount: 100 }],
+          disbursements: [{ amount: paidAmount }],
+        });
+        await service.refreshExpenseTotals('e1');
+        expect(expensesRepo.update).toHaveBeenCalledWith('e1', {
+          totalAmount: 100,
+          paidAmount,
+          status: expected,
+        });
+      },
+    );
+
     it('期初已付与后续付款流水共同推导已付并结清', async () => {
       expensesRepo.findOne.mockResolvedValue({
         id: 'e1',
@@ -215,14 +240,19 @@ describe('ExpensePaymentsService', () => {
       });
     });
 
-    it('记录付款并回写应付总额（无抹零）', async () => {
+    it('部分付款只回写实付金额，剩余应付仍未结清', async () => {
+      const disbursements: Disbursement[] = [];
       expensesRepo.findOne.mockResolvedValue({
         id: 'e1',
         status: ExpenseStatus.UNPAID,
         totalAmount: 1000,
         paidAmount: 0,
         items: [{ amount: 1000 }],
-        disbursements: [],
+        disbursements,
+      });
+      disbursementsRepo.save.mockImplementation((row: Disbursement) => {
+        disbursements.push(row);
+        return Promise.resolve(row);
       });
       const disbursement = await service.recordExpensePayment('e1', 'u1', {
         amount: 600,
@@ -236,139 +266,62 @@ describe('ExpensePaymentsService', () => {
           method: PaymentMethod.BANK_TRANSFER,
         }),
       );
-      expect(expensesRepo.findOne).toHaveBeenCalledTimes(4); // 目标、校验、刷新加锁及读取明细
+      expect(expensesRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 'e1' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      expect(expensesRepo.update).toHaveBeenCalledWith('e1', {
+        totalAmount: 1000,
+        paidAmount: 600,
+        status: ExpenseStatus.UNPAID,
+      });
       expect(disbursement.amount).toBe(600);
     });
   });
 
-  describe('recordMasterLeasePayment（合同级分摊）', () => {
-    it('拿房合同不存在时抛出 404', async () => {
-      masterLeaseRepo.findOne.mockResolvedValue(null);
-      await expect(
-        service.recordMasterLeasePayment('ml9', 'u1', {
-          amount: 100,
-          method: PaymentMethod.CASH,
-        }),
-      ).rejects.toThrow(NotFoundException);
-      expect(masterLeaseRepo.findOne).toHaveBeenCalledWith({
-        where: { id: 'ml9' },
-        lock: { mode: 'pessimistic_write' },
+  describe('单笔付款重放', () => {
+    const request = {
+      requestId: 'request-1',
+      amount: 100,
+      method: PaymentMethod.CASH,
+    };
+    const payment = { ...request, id: 'd1', expenseId: 'e1' };
+
+    beforeEach(() => {
+      expensesRepo.findOne.mockResolvedValue({
+        id: 'e1',
+        status: ExpenseStatus.PAID,
       });
+      disbursementsRepo.find.mockResolvedValue([payment]);
+    });
+
+    it('结清后同键重试返回原流水，不再付款', async () => {
+      await expect(
+        service.recordExpensePayment('e1', 'u1', request),
+      ).resolves.toEqual(payment);
       expect(disbursementsRepo.save).not.toHaveBeenCalled();
     });
 
-    it('同一 requestId 重放整个付款组，不重新分摊或新增流水', async () => {
-      masterLeaseRepo.findOne.mockResolvedValue({ id: 'ml1' });
-      const previous = [
-        {
-          id: 'd1',
-          expenseId: 'e1',
-          expense: { masterLeaseId: 'ml1' },
-          amount: 1000,
-          method: PaymentMethod.CASH,
-          note: null,
-          paidAt: new Date(),
-        },
-        {
-          id: 'd2',
-          expenseId: 'e2',
-          expense: { masterLeaseId: 'ml1' },
-          amount: 200,
-          method: PaymentMethod.CASH,
-          note: null,
-          paidAt: new Date(),
-        },
-      ];
-      disbursementsRepo.find.mockResolvedValue(previous);
-
-      const result = await service.recordMasterLeasePayment('ml1', 'u1', {
-        requestId: 'request-1',
-        amount: 1200,
-        method: PaymentMethod.CASH,
-      });
-
-      expect(result).toEqual(previous);
-      expect(expensesRepo.find).not.toHaveBeenCalled();
-      expect(disbursementsRepo.save).not.toHaveBeenCalled();
-    });
-
-    it('同一 requestId 更改合同级付款金额时返回 409', async () => {
-      masterLeaseRepo.findOne.mockResolvedValue({ id: 'ml1' });
-      disbursementsRepo.find.mockResolvedValue([
-        {
-          id: 'd1',
-          expenseId: 'e1',
-          expense: { masterLeaseId: 'ml1' },
-          amount: 1200,
-          method: PaymentMethod.CASH,
-          note: null,
-          paidAt: new Date(),
-        },
-      ]);
-
+    it.each([
+      { amount: 99 },
+      { method: PaymentMethod.BANK_TRANSFER },
+      { note: '新备注' },
+    ])('拒绝更改原付款参数 %j', async (change) => {
       await expect(
-        service.recordMasterLeasePayment('ml1', 'u1', {
-          requestId: 'request-1',
-          amount: 1300,
-          method: PaymentMethod.CASH,
-        }),
+        service.recordExpensePayment('e1', 'u1', { ...request, ...change }),
       ).rejects.toThrow(ConflictException);
+      expect(disbursementsRepo.save).not.toHaveBeenCalled();
     });
 
-    it('付款金额超过剩余应付合计时抛出 400', async () => {
-      masterLeaseRepo.findOne.mockResolvedValue({ id: 'ml1' });
-      expensesRepo.find.mockResolvedValue([
-        { id: 'e1', totalAmount: 1000, paidAmount: 900 },
+    it('历史同键多笔流水不能按第一笔重放', async () => {
+      disbursementsRepo.find.mockResolvedValue([
+        payment,
+        { ...payment, id: 'd2', expenseId: 'e2' },
       ]);
       await expect(
-        service.recordMasterLeasePayment('ml1', 'u1', {
-          amount: 200,
-          method: PaymentMethod.CASH,
-        }),
-      ).rejects.toThrow(BadRequestException);
-    });
-
-    it('按账期从旧到新分摊，优先填满旧应付', async () => {
-      masterLeaseRepo.findOne.mockResolvedValue({ id: 'ml1' });
-      expensesRepo.find.mockResolvedValue([
-        {
-          id: 'e1',
-          totalAmount: 1000,
-          paidAmount: 0,
-          status: ExpenseStatus.UNPAID,
-        },
-        {
-          id: 'e2',
-          totalAmount: 800,
-          paidAmount: 0,
-          status: ExpenseStatus.UNPAID,
-        },
-      ]);
-      expensesRepo.findOne.mockImplementation(
-        ({ where }: { where: { id: string } }) =>
-          Promise.resolve({
-            id: where.id,
-            totalAmount: where.id === 'e1' ? 1000 : 800,
-            paidAmount: 0,
-            status: ExpenseStatus.UNPAID,
-            items: [],
-            disbursements: [],
-          }),
-      );
-      const disbursements = await service.recordMasterLeasePayment(
-        'ml1',
-        'u1',
-        { amount: 1200, method: PaymentMethod.BANK_TRANSFER },
-      );
-      expect(disbursements).toHaveLength(2);
-      expect(disbursementsRepo.save).toHaveBeenNthCalledWith(
-        1,
-        expect.objectContaining({ expenseId: 'e1', amount: 1000 }),
-      );
-      expect(disbursementsRepo.save).toHaveBeenNthCalledWith(
-        2,
-        expect.objectContaining({ expenseId: 'e2', amount: 200 }),
-      );
+        service.recordExpensePayment('e1', 'u1', request),
+      ).rejects.toThrow(ConflictException);
+      expect(disbursementsRepo.save).not.toHaveBeenCalled();
     });
   });
 

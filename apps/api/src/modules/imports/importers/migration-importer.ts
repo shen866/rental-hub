@@ -36,7 +36,7 @@ import {
   ROOMS_SHEET,
 } from '../types/migration-sheet.type';
 import { OperationImporter } from './operation-importer';
-import { normalizeApartmentCode } from '../validators/migration-cross-sheet.validator';
+import { normalizeApartmentCode } from '../workbook/apartment-workbook';
 import { ApartmentMasterLeaseImporter } from './apartment-master-lease-importer';
 import {
   HistoryImporter,

@@ -6,16 +6,17 @@ export function plan(event, files = []) {
   const pr = event === 'pull_request';
   const nightly = event === 'schedule';
   const main = event === 'push';
-  const changed = (pattern) => files.some((file) => pattern.test(file));
+  const inputs = files.filter(
+    (file) => !file.startsWith('docs/') && !file.endsWith('.md'),
+  );
+  const changed = (pattern) => inputs.some((file) => pattern.test(file));
   const full =
     (!pr && !main && !nightly) ||
     (pr &&
       (!files.length ||
-        files.some(
-          (file) => !/^(apps\/(api|client)\/|docs\/|.*\.md$)/.test(file),
-        ) ||
+        inputs.some((file) => !/^apps\/(api|client)\//.test(file)) ||
         changed(
-          /Dockerfile|\/package.json$|^apps\/api\/(src\/(database|common|shared|config|modules\/(auth|identity|setup))\/|scripts\/|test\/.*setup|.*jest)|^apps\/client\/src\/auth\//,
+          /Dockerfile|\/package\.json$|^apps\/api\/(src\/(database|common|shared|config|modules\/(auth|identity|setup|operating-scope|apartment-groups))\/|scripts\/|test\/.*setup|.*jest)|^apps\/client\/src\/auth\//,
         )));
   const core = main || full;
   const web = core || changed(/^apps\/client\//);
@@ -24,12 +25,15 @@ export function plan(event, files = []) {
     full ||
     nightly ||
     changed(
-      /^apps\/api\/(test\/|src\/modules\/(accounting|bills|checkouts|deposit-accounts|expenses|leases|ledger|master-leases|reminders|apartments)\/)/,
+      /^apps\/api\/(test\/|src\/modules\/(accounting|bills|checkouts|deposit-accounts|expenses|leases|ledger|master-leases|reminders|apartments|workspace)\/)/,
     );
-  const recognition = core || changed(/recognition|import/i);
+  const recognition =
+    core ||
+    changed(
+      /^apps\/api\/(recognition\/|src\/modules\/imports\/|(?:src|test)\/(?:.*\/)?(?:[\w-]+-)?(?:import|recognition)[.-])/,
+    );
   const postgres = [];
-  if (api || recognition) postgres.push('integration');
-  if (api) postgres.push('core');
+  if (api) postgres.push('integration', 'core');
   if (web || api) postgres.push('browser');
   if (special) postgres.push('special');
   const images = [];
@@ -40,6 +44,7 @@ export function plan(event, files = []) {
 
 /** Each Jest file belongs to one runner, including the browser-backed import suite. */
 export function suiteFor(path) {
+  if (path === 'test/workspace-scale.e2e-spec.ts') return 'workspace-scale';
   if (/\/(.*-browser\.e2e|import-model\.integration)-spec\.ts$/.test(path))
     return 'browser';
   if (
@@ -85,6 +90,7 @@ function runSuite(suite) {
       'jest',
       '--config',
       './test/jest-postgres.cjs',
+      ...(suite === 'workspace-scale' ? ['--runInBand'] : []),
       '--runTestsByPath',
       ...paths,
     ],

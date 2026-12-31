@@ -32,12 +32,12 @@
 
 根据[仓库测试规则](../../AGENTS.md#agent-本地测试运行规则)选择相关检查。在仓库根目录运行 `pnpm --filter @rental-hub/client <脚本>`，脚本定义见 [package.json](package.json)。
 
-| 脚本              | 验证内容                                                 |
-| ----------------- | -------------------------------------------------------- |
-| `typecheck`       | 客户端 TypeScript 类型                                   |
-| `lint:ci`         | 客户端源码 ESLint                                        |
-| `build`           | 类型检查及 Vite 生产构建                                 |
-| `test:components` | [焦点、校验与弹层交互](test/modal.mjs)                   |
-| `test:browser`    | 先构建，再运行[登录与注册等浏览器回归](test/browser.mjs) |
+| 脚本              | 验证内容                                               |
+| ----------------- | ------------------------------------------------------ |
+| `typecheck`       | 客户端 TypeScript 类型                                 |
+| `lint:ci`         | 客户端源码 ESLint                                      |
+| `build`           | 类型检查及 Vite 生产构建                               |
+| `test:components` | [焦点、校验与弹层交互](test/modal.mjs)                 |
+| `test:browser`    | 先构建，再测[登录、审计和短信设置等](test/browser.mjs) |
 
 跨端经营和公寓授权专项在仓库根目录运行 `pnpm test:operations`。仅在任务需要对应场景或明确要求时运行。

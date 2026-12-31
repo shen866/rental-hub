@@ -2,9 +2,9 @@ import { BadRequestException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { Checkout, CheckoutStatus } from './entities/checkout.entity';
 import { CheckoutExtraFeeDto } from './dto/checkout-extra-fee.dto';
-type InspectionInput = Pick<Checkout, 'inspectionNote' | 'damageDeduction'> &
-  ({ leaseId: string } | { masterLeaseId: string }) &
-  Partial<
+type InspectionInput = Pick<Checkout, 'inspectionNote' | 'damageDeduction'> & {
+  leaseId: string;
+} & Partial<
     Pick<
       Checkout,
       | 'returnedKeyCount'
@@ -34,18 +34,15 @@ export async function recordInspection(
     );
   return checkout;
 }
-export async function settleInspection(
-  manager: EntityManager,
-  id: string,
-  conflictMessage: string,
-) {
+export async function settleInspection(manager: EntityManager, id: string) {
   const result = await manager
     .getRepository(Checkout)
     .update(
       { id, status: CheckoutStatus.INSPECTED },
       { status: CheckoutStatus.SETTLED },
     );
-  if (!result.affected) throw new BadRequestException(conflictMessage);
+  if (!result.affected)
+    throw new BadRequestException('验收单状态已变化，不能重复完成结算');
 }
 export async function voidInspection(manager: EntityManager, id: string) {
   await manager

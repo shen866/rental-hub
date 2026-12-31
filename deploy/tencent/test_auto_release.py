@@ -49,6 +49,22 @@ class ReleaseTest(unittest.TestCase):
             app.poll("b", 606)
         self.deploy.assert_called_with("b")
 
+    def test_lock_taken_after_preflight_preserves_last_retry(self):
+        app.poll("a", 0)
+        self.deploy.side_effect = [1, 1, 1, 75, 1]
+        for now in range(300, 303):
+            with self.assertRaises(SystemExit):
+                app.poll("a", now)
+        app.poll("a", 303)
+        self.assertEqual(app.json.loads(app.STATE.read_text())["attempts"], 3)
+        self.assertFalse(app.STAMP.exists())
+        with self.assertRaises(SystemExit) as failed:
+            app.poll("a", 304)
+        self.assertEqual(failed.exception.code, 1)
+        app.poll("a", 305)
+        self.assertEqual(self.deploy.call_count, 5)
+        self.assertEqual(app.json.loads(app.STATE.read_text())["attempts"], 4)
+
     def test_success_then_manual_rollback(self):
         old, new = [self.root / "releases" / f"local.{sha * 8}" for sha in "ab"]
         for directory, sha in [(old, "a"), (new, "b")]:

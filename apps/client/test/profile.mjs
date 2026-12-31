@@ -103,7 +103,20 @@ await scenario(
       user.grants = ['audit'];
       user.roleNames = ['审计员'];
       await page.route('**/platform/audits', (route) =>
-        route.fulfill({ json: { data: [] } }),
+        route.fulfill({
+          json: {
+            data: [
+              {
+                action: 'quota.apartment',
+                summary: '成员 -1',
+                actorId: 'admin',
+                targetId: 'apartment',
+                createdAt: '2026-01-01T00:00:00Z',
+                reason: '',
+              },
+            ],
+          },
+        }),
       );
       await go('/profile');
       await text('个人中心').waitFor();
@@ -117,6 +130,8 @@ await scenario(
       assert.equal(await text('系统用户').count(), 0);
       await click('系统审计');
       await dialog.getByText(/最近 100 条平台操作/).waitFor();
+      await dialog.getByText(/成员 不限/).waitFor();
+      await check();
       await page.keyboard.press('Escape');
       await page.waitForURL('**/system');
       await page.getByRole('button', { name: '返回', exact: true }).click();

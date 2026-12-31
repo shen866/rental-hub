@@ -18,7 +18,6 @@ export {
   LandlordDepositService,
   landlordSettlementSince,
 } from './services/landlord-deposit.service';
-export { SettleLandlordDepositService } from './services/settle-landlord-deposit.service';
 export { LandlordDepositDetailDto } from './dto/landlord-deposit-detail.dto';
 export {
   landlordDepositHistory,

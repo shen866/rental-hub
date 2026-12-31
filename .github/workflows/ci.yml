@@ -39,10 +39,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      - run: node --test scripts/ci-scope.test.mjs
+      - run: node --test scripts/*.test.mjs
       - run: python3 -B -m unittest discover -s deploy/tencent
       - run: node scripts/test-api-healthcheck.mjs
-      - run: pnpm check
+      - name: Run pnpm check
+        run: pnpm check
 
   web:
     needs: plan
@@ -91,9 +92,14 @@ jobs:
           E2E_OPERATIONS_BROWSER: '1'
           E2E_IMPORT_BROWSER: '1'
       - if: matrix.suite == 'integration' && needs.plan.outputs.restore == 'true'
+        name: Run bash scripts/test-apartment-restore.sh
         run: bash scripts/test-apartment-restore.sh
       - if: matrix.suite == 'integration' && needs.plan.outputs.recognition == 'true'
+        name: Run pnpm test:recognition
         run: pnpm test:recognition
+      - if: matrix.suite == 'special'
+        name: Run pnpm test:workspace-scale
+        run: pnpm test:workspace-scale
 
   test-images:
     needs: plan

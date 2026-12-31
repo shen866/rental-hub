@@ -5,7 +5,6 @@ import { RentSettlementService } from './services/rent-settlement.service';
 import { CheckoutQueryService } from './services/checkout-query.service';
 import { CheckoutVoidService } from './services/checkout-void.service';
 import { DepositSettlementService } from './services/deposit-settlement.service';
-import { LandlordCheckoutService } from './services/landlord-checkout.service';
 import { LeaseCheckoutService } from './services/lease-checkout.service';
 import { Module } from '@nestjs/common';
 import { RentalPropertiesModule } from '../rental-properties/rental-properties.module';
@@ -37,9 +36,8 @@ import { CheckoutService } from './checkout.service';
     LeaseCheckoutService,
     CheckoutVoidService,
     DepositSettlementService,
-    LandlordCheckoutService,
     RentSettlementService,
   ],
-  exports: [LandlordCheckoutService, LeaseCheckoutService],
+  exports: [LeaseCheckoutService],
 })
 export class CheckoutsModule {}

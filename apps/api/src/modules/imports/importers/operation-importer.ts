@@ -21,7 +21,7 @@ import {
   ROOM_IMPORT_STATUS_HINT,
   ROOM_IMPORT_STATUSES,
 } from '../sheets/operation-import-columns';
-import { normalizeApartmentCode } from '../validators/migration-cross-sheet.validator';
+import { normalizeApartmentCode } from '../workbook/apartment-workbook';
 
 @Injectable()
 export class OperationImporter {

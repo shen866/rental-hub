@@ -39,6 +39,11 @@ export function quotaLabel(value: number) {
 /** 平台日志是只读摘要，保留原始内容供导出。单栋配额不含建寓数。 */
 export function auditSummary(action: string, summary: string) {
   if (!action.startsWith('quota.')) return summary;
+  if (action === 'quota.apartment')
+    summary = summary.replace(
+      /成员 (-?\d+)$/,
+      (_, members: string) => '成员 ' + quotaLabel(Number(members)),
+    );
   return summary.replace(
     /公寓 (-?\d+) 成员 (-?\d+) 房间 (-?\d+)/,
     (_, apartments: string, members: string, rooms: string) =>

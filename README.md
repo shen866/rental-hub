@@ -90,7 +90,7 @@ curl -fsS http://localhost:5178/api/v1/setup/status
 | 修改后端接口后重新导出契约并生成客户端 | `pnpm codegen`                           |
 | 检查契约、代码规范、类型和单元测试     | `pnpm check`                             |
 | 运行数据库集成测试和端到端测试         | `pnpm test:integration`、`pnpm test:e2e` |
-| 构建前后端                             | `pnpm build`                             |
+| 按 OpenAPI 生成客户端并构建前后端      | `pnpm build`                             |
 
 [开发指南](docs/development.md) 包含多租户建库、数据迁入、测试配置和常见故障处理。[部署与运维手册](deploy/README.md) 包含服务器安装、版本升级、备份、恢复和回滚。
 

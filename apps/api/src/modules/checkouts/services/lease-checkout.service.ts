@@ -727,11 +727,7 @@ export class LeaseCheckoutService {
     manager: EntityManager,
     moveOutOn?: string,
   ) {
-    await settleInspection(
-      manager,
-      checkout.id,
-      '验收单状态已变化，不能重复完成结算',
-    );
+    await settleInspection(manager, checkout.id);
     if (settlementBillIds.length) {
       await manager.query(
         `INSERT INTO checkout_settlement_bills ("checkoutId","billId",position)

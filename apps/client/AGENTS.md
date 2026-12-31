@@ -30,7 +30,7 @@
 
 ## 路由与状态
 
-- 手机、桌面共用路由、页面和组件。一级页共用 `ManagementShell`，直达或可刷新的任务在 `src/App.tsx` 注册，旧链接由 `src/auth/Legacy.tsx` 解析。
+- 手机、桌面共用路由、页面和组件。一级页共用 `ManagementShell`。在 [App.tsx](src/App.tsx) 注册直达或可刷新的任务，并配置旧链接重定向。旧链接 `/profile/roles` 和 `/profile/apartments` 由 [ManagementShell](src/layout/ManagementShell.tsx) 打开经营范围选择器。
 - 临时任务由父页控制。使用稳定标识和各自的参数类型，文案仅用于展示。互斥任务避免多组布尔开关或全部可选的参数集合。
 - 搜索、筛选、排序从 query 初始化，页内只改组件状态。跨页时用已生效条件构造目标 query。可直达的任务视图（如 `view`）保留在 query 中，切换用 replace 同步，不新增历史。
 

@@ -153,15 +153,13 @@ describe('收款、退款与冲正并发一致性', () => {
     ).toBe(0);
   });
 
-  it('反序录入两期应付，合同付款优先核销旧账期', async () => {
+  it('同合同分期独立付款，重试不重复入账且不能换单或改付款参数', async () => {
     enterFixture(app, owner.headers);
     const { id } = await createPaidLease(app, owner.headers);
     const { masterLeaseId } = await db.manager.findOneByOrFail(Lease, { id });
-    const [recentId, oldestId] = [randomUUID(), randomUUID()].sort();
-    const insert = async (id: string, date: string, amount: number) => {
+    const insert = async (date: string, amount: number) => {
       const billingDate = new Date(date);
       const row = await db.manager.save(Expense, {
-        id,
         masterLeaseId,
         billingDate,
         periodStart: billingDate,
@@ -180,25 +178,69 @@ describe('收款、退款与冲正并发一致性', () => {
       });
       return row.id;
     };
-    const recent = await insert(recentId, '2020-02-01', 800);
-    const oldest = await insert(oldestId, '2020-01-01', 1000);
-    const requestId = randomUUID();
-    await app
-      .get(ExpensePaymentsService)
-      .recordMasterLeasePayment(masterLeaseId, owner.userId, {
-        amount: 1200,
+    const recent = await insert('2020-02-01', 800);
+    const oldest = await insert('2020-01-01', 1000);
+    const expenses = app.get(ExpensePaymentsService);
+    const request = {
+      requestId: randomUUID(),
+      amount: 200,
+      method: PaymentMethod.CASH,
+      paidAt: new Date(),
+    };
+    const pay = () =>
+      expenses.recordExpensePayment(recent, owner.userId, request);
+    const [first, replay] = await Promise.all([pay(), pay()]);
+    expect(replay.id).toBe(first.id);
+    expect(
+      await db.manager.findOneByOrFail(Expense, { id: oldest }),
+    ).toMatchObject({ paidAmount: 0, status: ExpenseStatus.UNPAID });
+    await expect(
+      expenses.recordExpensePayment(oldest, owner.userId, request),
+    ).rejects.toThrow(ConflictException);
+    for (const change of [
+      { amount: 201 },
+      { paidAt: undefined },
+      { method: PaymentMethod.BANK_TRANSFER },
+    ]) {
+      await expect(
+        expenses.recordExpensePayment(recent, owner.userId, {
+          ...request,
+          ...change,
+        }),
+      ).rejects.toThrow(ConflictException);
+    }
+    const oldRequestId = randomUUID();
+    await db.query(
+      `INSERT INTO cash_request_ids ("requestId",kind,"targetId") VALUES ($1,'master-lease-payment',$2)`,
+      [oldRequestId, masterLeaseId],
+    );
+    await expect(
+      expenses.recordExpensePayment(recent, owner.userId, {
+        requestId: oldRequestId,
+        amount: 200,
         method: PaymentMethod.CASH,
-        requestId,
-      });
-    const cash = await db.manager.findBy(Disbursement, { requestId });
-    expect(cash).toHaveLength(2);
+      }),
+    ).rejects.toThrow(ConflictException);
+    const full = {
+      requestId: randomUUID(),
+      amount: 1000,
+      method: PaymentMethod.CASH,
+    };
+    const paid = await expenses.recordExpensePayment(
+      oldest,
+      owner.userId,
+      full,
+    );
+    await expect(
+      expenses.recordExpensePayment(oldest, owner.userId, full),
+    ).resolves.toMatchObject({ id: paid.id });
     for (const [expenseId, amount, status] of [
       [oldest, 1000, ExpenseStatus.PAID],
       [recent, 200, ExpenseStatus.UNPAID],
     ] as const) {
-      expect(cash).toContainEqual(
+      expect(await db.manager.findBy(Disbursement, { expenseId })).toEqual([
         expect.objectContaining({ expenseId, amount }),
-      );
+      ]);
       expect(
         await db.manager.findOneByOrFail(Expense, { id: expenseId }),
       ).toMatchObject({ paidAmount: amount, status });
@@ -300,7 +342,7 @@ describe('收款、退款与冲正并发一致性', () => {
     expect(await db.manager.countBy(Disbursement, { expenseId: id })).toBe(0);
   });
 
-  it('整租付款和单笔付款争用同一应付，禁止超付，重复冲正只产生一笔负流水', async () => {
+  it('两个不同请求争用同一应付，禁止超付，重复冲正只产生一笔负流水', async () => {
     enterFixture(app, owner.headers);
     const { id } = await createPaidLease(app, owner.headers);
     const { masterLeaseId } = await db.manager.findOneByOrFail(Lease, { id });
@@ -314,7 +356,7 @@ describe('收款、退款与冲正并发一致性', () => {
     const expenses = app.get(ExpensePaymentsService);
     const input = { amount: 2000, method: PaymentMethod.BANK_TRANSFER };
     const result = await Promise.allSettled([
-      expenses.recordMasterLeasePayment(masterLeaseId, owner.userId, {
+      expenses.recordExpensePayment(rent.id, owner.userId, {
         ...input,
         requestId: randomUUID(),
       }),

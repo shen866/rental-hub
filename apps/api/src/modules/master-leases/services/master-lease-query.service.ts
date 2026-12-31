@@ -50,16 +50,6 @@ export class MasterLeaseQueryService {
     });
   }
 
-  /** 查公寓当前生效的拿房合同（排他约束下最多一份） */
-  findEffectiveByApartment(apartmentId: string): Promise<MasterLease | null> {
-    return this.masterLeasesRepository.findOne({
-      where: {
-        apartmentId,
-        status: MasterLeaseStatus.ACTIVE,
-      },
-    });
-  }
-
   activeEndingBy(end: Date) {
     return this.masterLeasesRepository.find({
       where: {

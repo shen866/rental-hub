@@ -9,6 +9,8 @@ import {
 import { OutboxEvent } from '../src/modules/events/outbox-event.entity';
 import { DomainEventType } from '../src/modules/events/domain-event';
 import * as businessDates from '../src/common/utils/date.util';
+import { Checkout } from '../src/modules/inspections/entities/checkout.entity';
+import { LandlordDepositTransaction } from '../src/modules/deposit-accounts/entities/landlord-deposit-transaction.entity';
 import { LandlordDeposit } from '../src/modules/deposit-accounts/entities/landlord-deposit.entity';
 import {
   ExpenseEngineService,
@@ -1762,9 +1764,46 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     ).toMatchObject({ exitIncome: 125, exitExpense: 30 });
   });
 
-  it('合同期内可终止，公寓与房间同步退出经营', async () => {
+  it('合同期内可终止，公寓与房间同步退出经营，保留原押金和应付', async () => {
     enterFixture(app, headers);
-    const fixture = await recordContract();
+    const fixture = await recordContract(1000);
+    const masterLeaseId = fixture.id;
+    const expense = await dataSource.manager.findOneByOrFail(Expense, {
+      masterLeaseId,
+      source: ExpenseSource.DEPOSIT,
+    });
+    await request(app.getHttpServer())
+      .post(`/api/v1/staff/expenses/${expense.id}/pay`)
+      .set(headers)
+      .send({ amount: 600, method: 'CASH', requestId: randomUUID() })
+      .expect(201);
+    const balances = async () => {
+      const deposit = await dataSource.manager.findOneByOrFail(
+        LandlordDeposit,
+        { masterLeaseId },
+      );
+      return {
+        deposit,
+        transactions: await dataSource.manager.findBy(
+          LandlordDepositTransaction,
+          { landlordDepositId: deposit.id },
+        ),
+        expenses: await dataSource.manager.find(Expense, {
+          where: { masterLeaseId },
+          order: { id: 'ASC' },
+        }),
+      };
+    };
+    const before = await balances();
+    expect(before.deposit.paidAmount).toBe(600);
+    expect(before.transactions).toHaveLength(1);
+    expect(before.expenses).toContainEqual(
+      expect.objectContaining({
+        id: expense.id,
+        paidAmount: 600,
+        status: ExpenseStatus.UNPAID,
+      }),
+    );
     await request(app.getHttpServer())
       .post(`/api/v1/staff/master-leases/${fixture.id}/exit`)
       .set(headers)
@@ -1783,8 +1822,14 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
         .findOneByOrFail({ id: fixture.id }),
     ).toMatchObject({
       status: MasterLeaseStatus.TERMINATED,
+      exitIncome: 125,
+      exitExpense: 30,
       exitProgress: 'COMPLETED',
     });
+    expect(await balances()).toEqual(before);
+    expect(await dataSource.manager.countBy(Checkout, { masterLeaseId })).toBe(
+      0,
+    );
     expect(
       await dataSource
         .getRepository(Apartment)

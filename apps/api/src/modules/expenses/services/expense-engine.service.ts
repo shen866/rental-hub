@@ -576,18 +576,14 @@ export class ExpenseEngineService {
   }
 
   /**
-   * 应付出账唯一入口（定时/手动/签约/续租/退房共用）：把合同出账推进到 horizon（缺省今天）。
-   * 游标主幂等：应付与游标推进同事务提交，重复调用自然空转；
-   * 存在性检查仅作废回滚窗口的兜底。上界钳 endDate（到期后不再出应付）。
-   * 日常调用最多补 12 期，终止结算通过 forTermination 完整推进到 horizon，
-   * 避免未收敛账期随合同进入终态。
+   * 在同一事务内补出应付并推进游标，最多处理 BILLING_CATCH_UP_LIMIT 个出账日。
+   * 按指定日期（默认经营日）加提前天数计算上界，不超过合同结束日。
    */
   async billExpensesUpTo(
     masterLeaseId: string,
     options?: {
       horizon?: Date;
       manager?: EntityManager;
-      forTermination?: boolean;
     },
   ): Promise<{ expenseIds: string[] }> {
     if (!options?.manager) {
@@ -622,11 +618,11 @@ export class ExpenseEngineService {
     const bound = startOfDay(this.expenseBillingBound(masterLease, horizon));
 
     const expenseIds: string[] = [];
-    const processLimit = options.forTermination
-      ? Number.POSITIVE_INFINITY
-      : BILLING_CATCH_UP_LIMIT;
     let processed = 0;
-    while (!cursor.isAfter(bound, 'day') && processed < processLimit) {
+    while (
+      !cursor.isAfter(bound, 'day') &&
+      processed < BILLING_CATCH_UP_LIMIT
+    ) {
       const created = cursor.isBefore(
         this.rentStartOn(masterLease, cursor.toDate()),
         'day',
