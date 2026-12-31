@@ -77,6 +77,8 @@ export async function prepareApartmentRuntime(
  REVOKE UPDATE ON system_state FROM ${user};
  GRANT SELECT,UPDATE (initialized,"initializedAt","initializedBy","updatedAt") ON system_state TO ${user};
  GRANT UPDATE ("confirmedAt") ON apartment_service_breaks TO ${user};
+ GRANT SELECT,INSERT,UPDATE,DELETE ON assistant_sessions TO ${user};
+ GRANT SELECT,INSERT ON assistant_turns TO ${user};
  GRANT SELECT,INSERT,UPDATE ON account_visits TO ${user};
  GRANT SELECT,INSERT,UPDATE,DELETE ON leasing_visits TO ${user};
  GRANT SELECT,INSERT ON lease_move_ins TO ${user};

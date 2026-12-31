@@ -78,6 +78,109 @@ await scenario(async (client) => {
   await page.getByRole('button', { name: '发送', exact: true }).click();
   await page.getByText(/已核对空房情况.*空置.*间/s).waitFor();
   await page.getByText(/AI 生成.*空房/).waitFor();
+  const result = page.getByRole('article').filter({ hasText: '空置' });
+  await result.getByText(/覆盖 .*栋/).waitFor();
+  await result.getByRole('button', { name: '查看空房' }).waitFor();
+  const sendQuestion = async (question) => {
+    await field('q').fill(question);
+    const request = page.waitForRequest((r) =>
+      r.url().endsWith('/workspace/ask'),
+    );
+    await page.getByRole('button', { name: '发送', exact: true }).click();
+    return (await request).postDataJSON();
+  };
+  const next = await sendQuestion('再查一次');
+  assert.deepEqual(next.context, [{ tools: ['vacancy'] }]);
+  await result.nth(1).waitFor();
+  await page.getByRole('button', { name: '新建会话' }).click();
+  assert.equal(await result.count(), 0);
+  const fresh = await sendQuestion('查空房');
+  assert.equal(fresh.context, undefined);
+  await result.first().waitFor();
+  await page.getByRole('button', { name: '历史', exact: true }).click();
+  await dialog
+    .getByRole('button', { name: /帮我看看有多少间房还没租出去.*2 轮/ })
+    .click();
+  await result.nth(1).waitFor();
+  const resumed = await sendQuestion('现在呢');
+  assert.deepEqual(resumed.context, [
+    { tools: ['vacancy'] },
+    { tools: ['vacancy'] },
+  ]);
+  await result.nth(2).waitFor();
+  const snapshot = await result.allTextContents();
+  await page.reload();
+  await result.nth(2).waitFor();
+  assert.deepEqual(await result.allTextContents(), snapshot);
+  assert.equal(await page.getByText('重新查询', { exact: true }).count(), 0);
+  await page
+    .getByText('帮我看看有多少间房还没租出去', { exact: true })
+    .waitFor();
+  const other = await client(390);
+  await other.page.addInitScript(
+    (token) => localStorage.setItem('token', token),
+    process.env.TEST_TOKEN,
+  );
+  await other.go('/assistant');
+  const restored = other.page.getByRole('article').filter({ hasText: '空置' });
+  await restored.nth(2).waitFor();
+  assert.deepEqual(await restored.allTextContents(), snapshot);
+  await other.text('现在呢').waitFor();
+  await page.getByRole('button', { name: '历史', exact: true }).click();
+  await dialog.getByRole('button', { name: /重命名会话 帮我看看/ }).click();
+  await field('title').fill('   ');
+  assert.equal(
+    await dialog.getByRole('button', { name: '保存' }).isDisabled(),
+    true,
+  );
+  await field('title').fill('  空房跟进  ');
+  await press('保存');
+  await dialog.getByText('空房跟进', { exact: true }).waitFor();
+  await other.page.getByRole('button', { name: '历史', exact: true }).click();
+  await other.dialog.getByText('空房跟进', { exact: true }).waitFor();
+  const removeOther = other.page.getByRole('button', {
+    name: '删除会话 查空房',
+  });
+  let deletes = 0;
+  other.page.on('request', (req) => {
+    if (req.url().endsWith('/assistant-history/delete')) deletes++;
+  });
+  await removeOther.click();
+  await other.dialog.getByText(/「查空房」.*1 轮.*无法恢复/).waitFor();
+  await other.press('取消');
+  await removeOther.waitFor();
+  assert.equal(deletes, 0);
+  await removeOther.click();
+  await other.press('确认删除');
+  await removeOther.waitFor({ state: 'detached' });
+  await other.dialog.getByText('空房跟进', { exact: true }).waitFor();
+  assert.equal(deletes, 1);
+  assert.equal(await removeOther.count(), 0);
+  await other.check();
+  await other.page.keyboard.press('Escape');
+  assert.deepEqual(await restored.allTextContents(), snapshot);
+  await other.page.route('**/workspace/summary', (route) =>
+    route.fulfill({ status: 400, json: { message: '实时摘要暂不可用' } }),
+  );
+  await other.page.reload();
+  await restored.nth(2).waitFor();
+  await other.page
+    .getByRole('status')
+    .filter({ hasText: '实时摘要暂不可用，以下为已保存的历史记录' })
+    .waitFor();
+  assert.equal(await restored.getByRole('button').count(), 0);
+  await other.check();
+  await other.page.close();
+  await dialog.getByRole('button', { name: '删除会话 空房跟进' }).click();
+  await dialog.getByText(/「空房跟进」.*3 轮/).waitFor();
+  await press('确认删除');
+  await dialog.getByText('暂无历史').waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await result.count(), 0);
+  await page.reload();
+  await page.getByRole('button', { name: '历史', exact: true }).click();
+  await dialog.getByText('暂无历史').waitFor();
+  await page.keyboard.press('Escape');
   await go('/imports');
   await press('合成公寓浏览器');
   await field('smart').check();

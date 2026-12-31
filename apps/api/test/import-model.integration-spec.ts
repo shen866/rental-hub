@@ -214,6 +214,15 @@ describe('模型配置与智能导入', () => {
     const brief = await query().expect(200);
     expect(brief.body.data.sources).toEqual(['待收账款', '空房', '今日待办']);
     expect(brief.body.data.answer).toContain('空置');
+    expect(brief.body.data.cards).toEqual([
+      { id: 'receivables', name: '待收账款', status: 'unavailable' },
+      expect.objectContaining({
+        id: 'vacancy',
+        status: 'ok',
+        metrics: expect.any(Array),
+      }),
+      { id: 'today', name: '今日待办', status: 'unavailable' },
+    ]);
     expect(calls).toHaveLength(2);
     expect(JSON.parse(calls[0]).model).toBe('second');
     expect(calls[1]).toContain('当前范围无可查看数据');
@@ -235,6 +244,13 @@ describe('模型配置与智能导入', () => {
         .answer,
     ).toBe('');
     expect(calls.at(-1)).not.toContain('13800000000');
+    const context = [{ tools: ['vacancy', 'receivables', 'unknownTool'] }];
+    await query({ question: '那现在呢', context }).expect(200);
+    const followUpPrompt = JSON.parse(calls.at(-1)!).messages.at(-1).content;
+    expect(followUpPrompt).toContain('"previous":[["空房"]]');
+    expect(followUpPrompt).not.toMatch(/unknownTool|receivables|13800000000/);
+    await query({ context: Array(6).fill(context[0]) }).expect(400);
+    await query({ context: [{ tools: ['不允许的文本'] }] }).expect(400);
     const removed = await req
       .delete(base + '/' + second)
       .auth(owner.token, { type: 'bearer' })

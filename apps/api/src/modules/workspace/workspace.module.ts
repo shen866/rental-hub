@@ -1,3 +1,4 @@
+import { AssistantSessionsService } from './assistant-sessions.service';
 import { AiModule } from '../ai/ai.module';
 import { AssistantService } from './assistant.service';
 import { WorkspaceLeasesService } from './workspace-leases.service';
@@ -23,6 +24,7 @@ import { WorkspaceService } from './workspace.service';
   controllers: [WorkspaceController],
   providers: [
     AssistantService,
+    AssistantSessionsService,
     WorkspaceService,
     WorkspaceLeasesService,
     WorkspaceReader,

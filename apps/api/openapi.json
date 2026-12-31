@@ -5956,6 +5956,97 @@
         "tags": ["Workspace"]
       }
     },
+    "/api/v1/staff/auth/workspace/assistant-history": {
+      "post": {
+        "operationId": "WorkspaceController_assistantHistory",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantHistoryQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantHistoryDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "读取当前账号和公寓组合的会话目录及选中会话",
+        "tags": ["Workspace"]
+      }
+    },
+    "/api/v1/staff/auth/workspace/assistant-history/rename": {
+      "post": {
+        "operationId": "WorkspaceController_renameAssistantSession",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameAssistantSessionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "重命名当前账号的助手会话",
+        "tags": ["Workspace"]
+      }
+    },
+    "/api/v1/staff/auth/workspace/assistant-history/delete": {
+      "post": {
+        "operationId": "WorkspaceController_deleteAssistantSession",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAssistantSessionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除当前账号的助手会话及全部问答",
+        "tags": ["Workspace"]
+      }
+    },
     "/api/v1/staff/auth/workspace/summary": {
       "post": {
         "operationId": "WorkspaceController_summary",
@@ -18624,6 +18715,45 @@
         },
         "required": ["apartments", "accountId", "sessionVersion"]
       },
+      "AssistantContextTurnDto": {
+        "type": "object",
+        "properties": {
+          "tools": {
+            "minItems": 1,
+            "uniqueItems": true,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,39}$"
+            }
+          }
+        },
+        "required": ["tools"]
+      },
+      "AssistantSessionInputDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "fallback": {
+            "type": "string",
+            "enum": ["receivables", "vacancy", "today", "clarify"]
+          }
+        },
+        "required": ["id", "requestId", "revision"]
+      },
       "AssistantQuestionDto": {
         "type": "object",
         "properties": {
@@ -18646,6 +18776,16 @@
               "format": "uuid"
             }
           },
+          "context": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantContextTurnDto"
+            }
+          },
+          "session": {
+            "$ref": "#/components/schemas/AssistantSessionInputDto"
+          },
           "question": {
             "type": "string",
             "maxLength": 120,
@@ -18654,9 +18794,70 @@
         },
         "required": ["type", "question"]
       },
+      "AssistantMetricDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": ["label", "value", "unit"]
+      },
+      "AssistantCardDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "enum": ["ok", "unavailable", "incomplete", "failed"],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "businessDay": {
+            "type": "string"
+          },
+          "covered": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantMetricDto"
+            }
+          }
+        },
+        "required": ["status", "id", "name"]
+      },
       "AssistantAnswerDto": {
         "type": "object",
         "properties": {
+          "local": {
+            "type": "boolean"
+          },
+          "guide": {
+            "type": "boolean"
+          },
+          "cards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantCardDto"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
           "answer": {
             "type": "string"
           },
@@ -18668,6 +18869,176 @@
           }
         },
         "required": ["answer", "sources"]
+      },
+      "AssistantHistoryQueryDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": ["ALL", "GROUP", "APARTMENT"],
+            "type": "string",
+            "description": "全部公寓、自定义组合或单个公寓"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "组合或公寓 ID，选择全部公寓时不传"
+          },
+          "apartmentIds": {
+            "uniqueItems": true,
+            "description": "页面筛选，省略表示不限制，空数组表示不选任何公寓",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": ["type"]
+      },
+      "AssistantSessionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "number"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "title", "revision", "updatedAt"]
+      },
+      "AssistantTurnDto": {
+        "type": "object",
+        "properties": {
+          "ordinal": {
+            "type": "number"
+          },
+          "input": {
+            "type": "string"
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "reply": {
+            "$ref": "#/components/schemas/AssistantAnswerDto"
+          }
+        },
+        "required": ["ordinal", "input", "createdAt", "reply"]
+      },
+      "AssistantHistoryDto": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantSessionDto"
+            }
+          },
+          "active": {
+            "type": "string"
+          },
+          "turns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantTurnDto"
+            }
+          }
+        },
+        "required": ["sessions", "turns"]
+      },
+      "RenameAssistantSessionDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": ["ALL", "GROUP", "APARTMENT"],
+            "type": "string",
+            "description": "全部公寓、自定义组合或单个公寓"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "组合或公寓 ID，选择全部公寓时不传"
+          },
+          "apartmentIds": {
+            "uniqueItems": true,
+            "description": "页面筛选，省略表示不限制，空数组表示不选任何公寓",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[^\\r\\n]+$"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "expectedTitle": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "required": ["type", "title", "sessionId", "revision", "expectedTitle"]
+      },
+      "DeleteAssistantSessionDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": ["ALL", "GROUP", "APARTMENT"],
+            "type": "string",
+            "description": "全部公寓、自定义组合或单个公寓"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "组合或公寓 ID，选择全部公寓时不传"
+          },
+          "apartmentIds": {
+            "uniqueItems": true,
+            "description": "页面筛选，省略表示不限制，空数组表示不选任何公寓",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "expectedTitle": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "required": ["type", "sessionId", "revision", "expectedTitle"]
       },
       "WorkspaceSummaryQueryDto": {
         "type": "object",

@@ -1,10 +1,19 @@
+import { AssistantSessionsService } from './assistant-sessions.service';
 import { Throttle } from '@nestjs/throttler';
 import { AssistantService } from './assistant.service';
-import { AssistantQuestionDto, AssistantAnswerDto } from './assistant.dto';
+import {
+  AssistantQuestionDto,
+  AssistantAnswerDto,
+  AssistantHistoryQueryDto,
+  DeleteAssistantSessionDto,
+  RenameAssistantSessionDto,
+  AssistantHistoryDto,
+} from './assistant.dto';
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
+  ApiNoContentResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
@@ -33,6 +42,7 @@ export class WorkspaceController {
   constructor(
     private readonly workspace: WorkspaceService,
     private readonly assistant: AssistantService,
+    private readonly sessions: AssistantSessionsService,
   ) {}
 
   @Post('ask')
@@ -41,7 +51,42 @@ export class WorkspaceController {
   @ApiOperation({ summary: '智能助手按授权范围调用只读工具' })
   @ApiOkResponse({ type: AssistantAnswerDto })
   ask(@CurrentUser() user: User, @Body() input: AssistantQuestionDto) {
-    return this.assistant.run(user, input);
+    return input.session
+      ? this.sessions.ask(user, input, input.session)
+      : this.assistant.run(user, input);
+  }
+
+  @Post('assistant-history')
+  @HttpCode(200)
+  @ApiOperation({ summary: '读取当前账号和公寓组合的会话目录及选中会话' })
+  @ApiOkResponse({ type: AssistantHistoryDto })
+  assistantHistory(
+    @CurrentUser() user: User,
+    @Body() input: AssistantHistoryQueryDto,
+  ) {
+    return this.sessions.history(user, input);
+  }
+
+  @Post('assistant-history/rename')
+  @HttpCode(204)
+  @ApiOperation({ summary: '重命名当前账号的助手会话' })
+  @ApiNoContentResponse()
+  renameAssistantSession(
+    @CurrentUser() user: User,
+    @Body() input: RenameAssistantSessionDto,
+  ) {
+    return this.sessions.rename(user, input);
+  }
+
+  @Post('assistant-history/delete')
+  @HttpCode(204)
+  @ApiOperation({ summary: '删除当前账号的助手会话及全部问答' })
+  @ApiNoContentResponse()
+  deleteAssistantSession(
+    @CurrentUser() user: User,
+    @Body() input: DeleteAssistantSessionDto,
+  ) {
+    return this.sessions.remove(user, input);
   }
 
   @Post('summary')
