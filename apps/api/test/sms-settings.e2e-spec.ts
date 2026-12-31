@@ -62,7 +62,7 @@ it('仅系统管理员能更换短信接口，停用后可测试但不能取得�
       'sms-v1',
       32,
     );
-    const cipher = createCipheriv('aes-256-gcm', keyBytes, iv);
+    const cipher = createCipheriv('aes-256-gcm', Buffer.from(keyBytes), iv);
     cipher.setAAD(Buffer.from(JSON.stringify(['spug', spug.url, spug.header])));
     const sealed = Buffer.concat([
       iv,

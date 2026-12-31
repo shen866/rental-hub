@@ -23,6 +23,7 @@ import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
 
 describe('模型配置与智能导入', () => {
   let app: INestApplication;
+  let browserApp: INestApplication | undefined;
   let owner: Awaited<ReturnType<typeof createUser>>;
   const base = '/api/v1/staff/imports/model';
   const batches = '/api/v1/staff/imports/migration/batches';
@@ -117,6 +118,15 @@ describe('模型配置与智能导入', () => {
     delete process.env.IMPORT_LLM_PRIVATE_ENDPOINT;
     server.close();
     await app?.close();
+  });
+  // 浏览器与接口测试共用临时库，但同一回环地址的请求不应共用限流窗口。
+  async function browserOrigin() {
+    browserApp ??= await createTestApp();
+    return browserApp.getUrl();
+  }
+  afterEach(async () => {
+    await browserApp?.close();
+    browserApp = undefined;
   });
   beforeEach(async () => {
     calls.length = 0;
@@ -744,7 +754,7 @@ describe('模型配置与智能导入', () => {
             HOME: process.env.HOME,
             NODE_PATH: process.env.NODE_PATH,
             CHROMIUM_PATH: process.env.CHROMIUM_PATH,
-            TEST_APP_ORIGIN: await app.getUrl(),
+            TEST_APP_ORIGIN: await browserOrigin(),
             TEST_TOKEN: owner.token,
           },
           stdio: ['pipe', 'inherit', 'inherit', 'ipc'],
@@ -931,7 +941,7 @@ describe('模型配置与智能导入', () => {
             PATH: process.env.PATH,
             HOME: process.env.HOME,
             CHROMIUM_PATH: process.env.CHROMIUM_PATH,
-            TEST_APP_ORIGIN: await app.getUrl(),
+            TEST_APP_ORIGIN: await browserOrigin(),
             TEST_TOKEN: owner.token,
           },
           stdio: ['pipe', 'inherit', 'inherit'],
