@@ -2,7 +2,61 @@
 
 [项目首页](../README.md) · [生产部署](../deploy/README.md)
 
-首次搭建请从[安装依赖和配置环境](../README.md#分步安装和启动)开始。以下命令在仓库根目录的 Bash 中执行。
+本文维护本地环境、数据库准备、调试和测试配置。默认环境可直接[快速启动](../README.md#快速启动)。以下命令在仓库根目录的 Bash 中执行。
+
+## 分步安装和启动
+
+需要自定义端口、检查迁移或单独调试前后端时，先按[快速启动](../README.md#快速启动)安装工具并选择数据库，再按下面的顺序操作。已运行 `pnpm dev` 的工作区无需再执行一遍。
+
+### 1. 安装依赖并配置环境
+
+```sh
+pnpm install --frozen-lockfile
+test -f .env.local || cp .env.example .env.local
+```
+
+从根目录安装一次即可覆盖所有工作区。编辑 `.env.local`，确认 `DATABASE_URL` 和 `DEV_APARTMENT_DATABASE_URL` 分别使用同一开发库的迁移账号和受限运行账号，且 `DB_SYNCHRONIZE=false`。默认端口为 PostgreSQL 5432、API 3006、Web 5178。改端口时同步调整[数据库连接和前端代理](#先确认当前环境)。
+
+### 2. 启动数据库并执行迁移
+
+仅对空库或已迁移的多租户开发库执行。已有单组织数据请走[独立副本转换流程](#把现有单组织数据迁入独立库)。
+
+```sh
+pnpm db:dev
+pnpm db:show
+pnpm db:migrate
+pnpm db:show
+```
+
+`pnpm db:dev` 启动 [Docker 开发数据库](../docker-compose.dev.yml)。`pnpm db:show` 中的 `[ ]` 表示待执行，`[X]` 表示已执行。`pnpm db:migrate` 按顺序运行[迁移文件](../apps/api/src/database/migrations/)，空库会从基线建表，已有库只应用尚未执行的迁移。拉取包含新迁移的代码后也适用。
+
+**迁移只作用于 `DATABASE_URL` 指向的库。** 从另一台机器带入已有记录需要单独[恢复备份](#从备份恢复本地开发数据)。下一步的 `pnpm dev:setup` 会自动准备默认受限账号和授权，详见[多租户开发步骤](#新建多租户开发库)。
+
+### 3. 生成客户端并启动开发服务
+
+```sh
+pnpm dev:setup
+```
+
+该命令会准备依赖、迁移和数据库授权，并按已提交的 [OpenAPI 契约](../apps/api/openapi.json) 生成客户端。它不会启动前后端。
+
+在两个终端中分别执行以下命令，两个进程都支持热更新。
+
+| 终端 | 命令              | 默认地址                                       |
+| ---- | ----------------- | ---------------------------------------------- |
+| 后端 | `pnpm dev:api`    | [API 文档](http://localhost:3006/api/api-docs) |
+| 前端 | `pnpm dev:client` | [Web 开发服务器](http://localhost:5178/)       |
+
+### 4. 验证启动结果
+
+```sh
+curl -fsS http://localhost:3006/api/health/ready
+curl -fsS http://localhost:5178/api/v1/setup/status
+```
+
+第一条检查 API 与数据库是否就绪，预期返回 `"status":"ok"`。第二条通过 Vite 代理访问 API。新库首次启动时 `data.initialized=false` 属于正常情况，可打开 [初始化页面](http://localhost:5178/setup)。初始化后以平台管理员登录。
+
+按 Ctrl+C 停止开发服务。数据库会继续运行，执行 `pnpm db:dev:down` 可停止数据库并保留数据。下次开发直接运行 `pnpm dev`。
 
 ## 先确认当前环境
 
@@ -17,11 +71,11 @@
 | `API_PORT`、`WEB_HTTP_PORT`  | 默认 3006 和 5178。若设置了 `VITE_API_TARGET`，同时核对代理目标                        |
 | `DB_SYNCHRONIZE`             | 保持 `false`，通过迁移维护表结构                                                       |
 
-确认两条连接均指向空库或已完成公寓隔离的开发库后，运行 `pnpm dev`，再[检查启动结果](../README.md#4-验证启动结果)。以下步骤用于新建开发库或迁入数据，按需要选一条路径。
+确认两条连接均指向空库或已完成公寓隔离的开发库后，运行 `pnpm dev`，再[检查启动结果](#4-验证启动结果)。以下步骤用于新建开发库或迁入数据，按需要选一条路径。
 
 ## 准备本地数据库
 
-先完成[依赖安装与环境配置](../README.md#1-安装依赖并配置环境)。以下使用开发模板的默认 PostgreSQL 用户、端口和密码。若本地改过配置，须相应调整。先停掉本项目的前后端，保留数据库。执行下面的命令启动开发数据库，查看已有库和角色，避免重名。
+先完成[依赖安装与环境配置](#1-安装依赖并配置环境)。以下使用开发模板的默认 PostgreSQL 用户、端口和密码。若本地改过配置，须相应调整。先停掉本项目的前后端，保留数据库。执行下面的命令启动开发数据库，查看已有库和角色，避免重名。
 
 ```sh
 pnpm db:dev
@@ -78,7 +132,7 @@ pnpm dev:setup
 pnpm db:show
 ```
 
-确认没有待应用的迁移后运行 `pnpm dev`。看到「公寓独立经营」和「API 已就绪」后，按[启动检查](../README.md#4-验证启动结果)核对 API 和前端代理。日常只运行 `pnpm dev`。
+确认没有待应用的迁移后运行 `pnpm dev`。看到「公寓独立经营」和「API 已就绪」后，按[启动检查](#4-验证启动结果)核对 API 和前端代理。日常只运行 `pnpm dev`。
 
 ## 从备份恢复本地开发数据
 
@@ -141,13 +195,10 @@ rental_dev_postgres pg_restore --list < "$archive" > /dev/null &&
 
 ## 开发与验证
 
-| 场景                                     | 根目录命令                                          |
-| ---------------------------------------- | --------------------------------------------------- |
-| 启动完整开发环境                         | `pnpm dev`                                          |
-| 准备依赖、迁移、授权和客户端，不启动应用 | `pnpm dev:setup`                                    |
-| 完成准备后分终端启动                     | `pnpm dev:api` 和 `pnpm dev:client`                 |
-| 查看数据库日志或停止数据库               | `pnpm db:dev:logs`、`pnpm db:dev:down`              |
-| 全容器开发、查看日志、停止               | `pnpm dev:docker`、`pnpm dev:logs`、`pnpm dev:down` |
+| 场景                       | 根目录命令                                          |
+| -------------------------- | --------------------------------------------------- |
+| 查看数据库日志或停止数据库 | `pnpm db:dev:logs`、`pnpm db:dev:down`              |
+| 全容器开发、查看日志、停止 | `pnpm dev:docker`、`pnpm dev:logs`、`pnpm dev:down` |
 
 [全容器模式](../docker-compose.dev.yml) 使用 Compose Watch，容器内通过 `postgres:5432` 连接数据库。使用自定义库名时将 `DB_NAME` 与两条连接的库名保持一致。两种模式默认占用相同端口，切换前停止原服务。
 
@@ -176,7 +227,7 @@ rental_dev_postgres pg_restore --list < "$archive" > /dev/null &&
 - 中、大规模回归用 `RENTAL_SCALE="medium large" pnpm test:scale`，每档独立临时库，预热后每个接口测量 20 次。造数事务按月出账，临时禁用位图扫描，保留触发器和外键。事务结束后用建库账号刷新临时库统计并断开，API 全程使用受限账号与默认查询配置。样本准备时间不计入接口 P95。失败时查看各项耗时、SQL 数和汇总的失败接口。
 - 轮换并发用 `pnpm test:load`，默认 300 秒，另含单独的连接耗尽恢复场景。复现 35 秒窗口可用 `RENTAL_LOAD_SECONDS=35 pnpm test:load`。停机回归见[客户端断开与事务等待](../apps/api/test/request-drain.e2e-spec.ts)。
 - 混合负载用 `pnpm test:mixed`，默认 300 秒。可用 `RENTAL_MIX_SECONDS=120 pnpm test:mixed` 短测，按完整窗口结束。每窗计划施压 20 秒，最后响应后至少留 10 秒低谷，慢轮延长窗口并记录超出预算的时间。可加 `RENTAL_MIX_EXPENSES=13340` 在同月预置已付费用（0 至 172800 笔，不计入新付款或投递量）。普通 CI 专项只跑一个不等待的窗口。完整长稳用 `pnpm test:soak`，固定连续 72 小时。使用不休眠的独立主机、独占测试库，保存标准输出和错误流，确认进程退出码。每个窗口五人分 20 轮并发共 100 次请求，目标 72 小时约 86.4 万次请求、17.28 万笔 1 元实付。预留数据库、日志和测试临时空间。
-- 五档同月费用基准命令见[第七批复测](acceptance/performance.md#第七批同月费用增长回归)，本地模拟云端配额的执行计划见[第八批回归](acceptance/performance.md#第八批数据库限额回归)，月度汇总效果见[第九批回归](acceptance/performance.md#第九批月度增量汇总)。独立打包测试时一并包含 `apps/api/test/expense-month-audit.ts` 和 [原表核对脚本](../apps/api/scripts/check-expense-months.sql)，维护操作见[汇总与核对](../apps/api/README.md#台账月度汇总与核对)。
+- 五档同月费用基准命令见[第七批复测](acceptance/history/performance.md#第七批同月费用增长回归)，本地模拟云端配额的执行计划见[第八批回归](acceptance/history/performance.md#第八批数据库限额回归)，月度汇总效果见[第九批回归](acceptance/history/performance.md#第九批月度增量汇总)。独立打包测试时一并包含 `apps/api/test/expense-month-audit.ts` 和 [原表核对脚本](../apps/api/scripts/check-expense-months.sql)，维护操作见[汇总与核对](../apps/api/README.md#台账月度汇总与核对)。
 - 关注 JSON 行 `D5_SAMPLE`、`D5_DAY`、`D5_RESULT`。`routes` 按接口记录请求数、失败、超时及 P50、P95、最大耗时。`loadMs`、`overrunMs`、`recoveryMs` 分别为施压时长、超预算时长和采样前低谷时长。`dispatched`、`dispatchP95Ms`、`dispatchMaxMs` 按付款事件从创建至进程内投递统计，跨窗待投递在完成时计一次。`oldestPendingMs` 为全队列最老待投递年龄。按上海业务日归集，跨零点的窗口按发起日入账。超 60 秒无采样、事件积压超过五分钟、连续十个窗口连接或队列未回落、六个小时堆低值连续上升、日任务漏跑或重试、付款明细不符均需排查。结论须核对完整时长、三次跨日、主机监控与测试退出状态。进程被杀或休眠不能补拼短测。
 - 严格恢复演练用 `pnpm test:recovery`。依赖 Docker Compose、jq、age 和 age-keygen。仅使用脚本临时项目及合成业务，临时密钥不复用生产密钥。第三笔确认后等待一分钟再备份，第五分钟写第四笔，检查截点、增量、刷新及恢复库读写。正式验收另核验实际定时器、异地副本和密钥取回，使用上个发布版本与候选版本演练。
 - CI 取证用 `node scripts/check-release-jobs.mjs "$(git rev-parse HEAD)" jobs.json 补测.json`。每个输入为同一仓库同一提交的 GitHub Actions CI jobs 响应，含 jobs 数组、步骤和日志链接，分页逐文件传入。自动核对完整矩阵及契约、恢复、识别步骤，缺失退出非零。清单离线核对，仍需复查链接、失败和跳过原因，确认成功补测晚于失败，记录签字。

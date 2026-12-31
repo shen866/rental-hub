@@ -32,7 +32,7 @@
 "DASH-01","S04","P1","切换组合，点击今日到期和催收，收清后返回","完整","甲乙组合切换核对金额及到期数，进入今日到期租约，收清后返回待收从一到零，另一组付款不变","apps/api/test/operations-browser.e2e-spec.ts:238、apps/client/test/dashboard-live.mjs:6、apps/api/test/receivable-policy.e2e-spec.ts:64、apps/api/test/lease-lifecycle-cash.e2e-spec.ts:91"
 "DASH-02","S04","P0","AB 查询时令 B 不可用，再恢复重试","完整","单栋失败返回带范围部分结果，完整对账503和恢复重试有检查","apps/api/test/workspace.e2e-spec.ts:236"
 "DASH-03","S04","P1","同房登记计划退房并临近到期，查看两类提醒及多期抄表","完整","计划退房和到期任务分开统计，逐期核对抄表对象","apps/api/test/apartment-business.e2e-spec.ts:645"
-"BOOK-01","S05","P1","更新挂牌，同房安排两次带看，两人并发更新同一跟进","完整","同房同刻并发仅一条，异日两条可查，同版跟进竞争和旧版重放均防覆盖","apps/api/test/client-lifecycle.e2e-spec.ts:31、apps/api/test/client-prototype.e2e-spec.ts:12"
+"BOOK-01","S05","P1","更新挂牌，登记两次租房意向并匹配房间，两人并发更新同一跟进","完整","同房同刻并发仅一条，异日两条可查，同版跟进竞争和旧版重放均防覆盖","apps/api/test/client-lifecycle.e2e-spec.ts:31、apps/api/test/client-prototype.e2e-spec.ts:12"
 "BOOK-02","S05","P0","无定金锁房，尝试绕过预订直接签约，再取消","完整","零定金锁房阻止直签，取消后实际签约，核对零现金及首期余额","apps/api/test/room-rental-maintenance.e2e-spec.ts:1758、apps/api/test/client-prototype.e2e-spec.ts:12、apps/api/test/client-lifecycle.e2e-spec.ts:225"
 "BOOK-03","S05","P0","收定金 300，从原预订签约并重试","完整","收定 300 后原单签约，重复签约被拒，仅一笔转入，首期余 1700","apps/api/test/room-rental-maintenance.e2e-spec.ts:1758、apps/api/test/room-rental-maintenance.e2e-spec.ts:1636、apps/api/test/client-lifecycle.e2e-spec.ts:31"
 "BOOK-04","S05","P0","两份收定预订分别主动退款取消及到期未签","完整","收定过期后释放并重新出租，留存 500 不退款不转款，另测主动退款重放和正负流水","apps/api/test/room-rental-maintenance.e2e-spec.ts:1471、apps/api/test/client-prototype.e2e-spec.ts:141"
