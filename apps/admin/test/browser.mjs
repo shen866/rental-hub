@@ -22,6 +22,18 @@ try {
   let failure = 0;
   let health = 'ok';
   let opsReads = 0;
+  let overviewFailure = false;
+  let empty = false;
+  const snapshot = {
+    users: 126,
+    apartments: 58,
+    rooms: 2348,
+    fullUsers: 42,
+    fullRooms: 18,
+    fullMembers: 29,
+    exceededUsers: 4,
+    exceeded: 2,
+  };
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -61,13 +73,26 @@ try {
         path === '/api/v1/platform/overview' &&
         (grants.includes('overview') || grants.includes('admin'))
       )
-        return ok({ users: 3, apartments: 5, rooms: 10 });
+        return overviewFailure
+          ? route.fulfill({ status: 503, json: { message: '读取失败' } })
+          : ok(
+              empty
+                ? Object.fromEntries(
+                    Object.keys(snapshot).map((key) => [key, 0]),
+                  )
+                : snapshot,
+            );
       if (
         path === '/api/health/ready' ||
         path === '/api/health' ||
         path === '/api/v1/platform/operations'
       ) {
         assert.equal(request.method(), 'GET');
+        if (
+          !grants.includes('admin') &&
+          !(grants.includes('health') && path.endsWith('/ready'))
+        )
+          unexpected.push(path);
         opsReads++;
         if (health === 'offline') return route.abort();
         if (path === '/api/v1/platform/operations') {
@@ -141,6 +166,8 @@ try {
         }
       }
       if (path === '/api/v1/platform/audits') {
+        if (!grants.includes('audit') && !grants.includes('admin'))
+          unexpected.push(path);
         reads++;
         if (failure)
           return route.fulfill({
@@ -148,6 +175,12 @@ try {
             json: { message: '加载失败' },
           });
         return ok([
+          {
+            action: 'auth.login',
+            summary: '失败',
+            createdAt: '2026-02-01T09:10:00Z',
+            actorId: 'test',
+          },
           {
             action: 'quota.apartment',
             summary: '成员 -1',
@@ -214,7 +247,7 @@ try {
   grants = ['admin'];
   await page.goto(origin + '/profile/audit');
   await visible('导出日志');
-  await page.locator('summary').click();
+  await page.locator('summary').filter({ hasText: '调整公寓配额' }).click();
   await visible('操作人 · operator');
   failure = 403;
   await page.reload();
@@ -240,6 +273,25 @@ try {
   await page.getByRole('link', { name: '管理端首页' }).click();
   await page.waitForURL(origin + '/admin/');
   await visible('平台管理');
+  await visible('2,348');
+  await visible('用户超额 4 人');
+  assert.equal(await page.getByText('运行状态').count(), 0);
+  assert.equal(await page.getByText('最近操作').count(), 0);
+  overviewFailure = true;
+  await page.getByRole('button', { name: '刷新概览' }).click();
+  await visible('重新加载');
+  assert.equal(await page.getByText('2,348').count(), 0);
+  overviewFailure = false;
+  empty = true;
+  await page.getByText('重新加载').click();
+  await visible('用户超额 0 人');
+  assert.doesNotMatch(await page.locator('main').innerText(), /NaN|Infinity/);
+  await page.getByRole('button', { name: '查看配额' }).click();
+  await page.waitForURL(origin + '/admin/quotas');
+  await visible('公寓达限');
+  await page.keyboard.press('Escape');
+  await page.waitForURL(origin + '/admin/');
+  empty = false;
   await page.goto(origin + '/admin/audit');
   await visible('没有系统审计权限');
   assert.equal(reads, before);
@@ -312,6 +364,37 @@ try {
   await visible('暂无待处理申诉');
   assert.equal(reviewed, true);
   await page.goto(origin + '/admin/');
+  await visible('用户超额 4 人');
+  await visible('当前版本');
+  await visible('local.Abc12345');
+  await visible('调整公寓配额');
+  await visible('账号登录');
+  await page.getByText('失败', { exact: true }).waitFor();
+  for (const width of [1440, 320, 390, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    );
+    await page.emulateMedia({ colorScheme: width === 390 ? 'dark' : 'light' });
+    if (process.env.SNAPSHOT_DIR)
+      await page.screenshot({
+        animations: 'disabled',
+        path: process.env.SNAPSHOT_DIR + '/' + width + '.png',
+        fullPage: true,
+      });
+  }
+  await button('管理功能').click();
+  assert(
+    await page
+      .getByRole('navigation', { name: '管理功能' })
+      .evaluate((el) => document.activeElement === el),
+  );
+  await button('查看审计').click();
+  await visible('成员 不限');
+  await page.keyboard.press('Escape');
+  await page.waitForURL(origin + '/admin/');
   await button('系统运维').click();
   await page.waitForURL(origin + '/admin/ops');
   await visible('已运行 1 天 1 小时');
@@ -357,8 +440,16 @@ try {
   assert.equal(opsReads, count);
   await page.goto(origin + '/admin/');
   await visible('运行状态');
+  await visible('已就绪');
+  assert.equal(await page.getByText('当前版本').count(), 0);
+  await button('刷新状态').click();
+  await visible('已就绪');
   assert.equal(await button('系统运维').count(), 0);
   grants = ['model'];
+  await page.goto(origin + '/admin/');
+  await visible('AI 功能');
+  assert.equal(await page.getByText('用户总数').count(), 0);
+  assert.equal(await page.getByText('运行状态').count(), 0);
   await page.goto(origin + '/admin/services/ai/models');
   await visible('暂无服务商');
   assert.equal(await button('添加服务商').count(), 0);

@@ -17,10 +17,12 @@ export function ProbeCard({
   title,
   query,
   database = false,
+  compact = false,
 }: {
   title: string;
   query: UseQueryResult<HealthStatus>;
   database?: boolean;
+  compact?: boolean;
 }) {
   const { data, error, isPending } = query;
   const unavailable =
@@ -37,14 +39,28 @@ export function ProbeCard({
             ? '已就绪'
             : '运行正常';
   const sample = error ? query.errorUpdatedAt : query.dataUpdatedAt;
+  const status = (
+    <div className="tw:flex tw:items-center tw:justify-between">
+      <h3>{title}</h3>
+      <Tag tone={isPending ? 'neutral' : error ? 'error' : 'success'}>
+        {headline}
+      </Tag>
+    </div>
+  );
+  if (compact)
+    return (
+      <div>
+        {status}
+        {!database && data && !error && (
+          <p className="tw:text-caption tw:text-secondary">
+            已运行 {duration(data.uptime)}
+          </p>
+        )}
+      </div>
+    );
   return (
     <Card stack>
-      <div className="tw:flex tw:items-center tw:justify-between">
-        <h3>{title}</h3>
-        <Tag tone={isPending ? 'neutral' : error ? 'error' : 'success'}>
-          {headline}
-        </Tag>
-      </div>
+      {status}
       <p className="tw:text-label tw:text-secondary">
         {error
           ? unavailable

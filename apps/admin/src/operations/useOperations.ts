@@ -72,9 +72,10 @@ function validResult(task: TaskResultDto, restore = false) {
       return false;
   }
 }
-export function useOperations() {
+export function useOperations(includeRecords = true) {
   const records = useQuery<OperationsDto>({
     ...polling,
+    enabled: includeRecords,
     queryKey: ['operations', 'records'],
     refetchInterval: (query) =>
       forbidden(query.state.error) ? false : polling.refetchInterval,
@@ -92,9 +93,13 @@ export function useOperations() {
     },
   });
   const denied = forbidden(records.error);
-  const live = useProbe('live', healthControllerLiveness, !denied);
+  const live = useProbe(
+    'live',
+    healthControllerLiveness,
+    includeRecords && !denied,
+  );
   const ready = useProbe('ready', healthControllerReadiness, !denied);
-  const queries = [live, ready, records];
+  const queries = includeRecords ? [live, ready, records] : [ready];
   return {
     live,
     ready,

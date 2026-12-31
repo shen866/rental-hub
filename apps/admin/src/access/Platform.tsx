@@ -1,14 +1,8 @@
+import { useRef } from 'react';
 import { clsx } from 'clsx';
 import type { PlatformUserDto } from '@rental-hub/api-client';
 import { useNavigate, useLocation } from 'react-router-dom';
-import {
-  Card,
-  Drawer,
-  Button,
-  Icon,
-  type IconName,
-  Grid,
-} from '@rental-hub/ui';
+import { Card, Drawer, Button, type IconName } from '@rental-hub/ui';
 import Notice from '@rental-hub/frontend/Notice';
 import Models from '../settings/Models';
 import { AiFeatures } from '../settings/AiFeatures';
@@ -72,6 +66,7 @@ export default function Platform({
   logout: () => void;
   section: Destination | undefined;
 }) {
+  const menu = useRef<HTMLElement>(null);
   const nav = useNavigate();
   const location = useLocation();
   const state = location.state as { fromSystem?: boolean } | null;
@@ -95,6 +90,8 @@ export default function Platform({
       ),
     }))
     .filter((g) => g.rows.length);
+  const hasDashboard = can('overview') || can('health') || can('audit');
+  const sidebar = hasDashboard && groups.length > 0;
   const current = groups
     .flatMap((g) => g.rows)
     .find(([route]) => route === section);
@@ -122,6 +119,9 @@ export default function Platform({
         message={section === 'audit' ? '没有系统审计权限' : '没有该平台权限'}
       />
     );
+  function open(route: Destination) {
+    void nav(adminRoutes[route], { state: { fromSystem: true } });
+  }
   function close() {
     if (state?.fromSystem) void nav(-1);
     else void nav(adminRoutes.home, { replace: true });
@@ -129,58 +129,67 @@ export default function Platform({
   if (section === 'ops') return <Operations back={close} />;
   return (
     <>
-      <Grid columns={1} className="tw:mx-auto tw:w-full tw:max-w-3xl">
-        <h1>平台管理</h1>
+      <div
+        className={clsx(
+          'tw:grid tw:items-start tw:gap-xl',
+          sidebar
+            ? 'tw:desktop:grid-cols-[14rem_minmax(0,1fr)]'
+            : 'tw:mx-auto tw:max-w-3xl',
+        )}
+      >
+        {groups.length > 0 && (
+          <nav
+            aria-label="管理功能"
+            ref={menu}
+            tabIndex={-1}
+            className={sidebar ? 'tw:max-desktop:order-last' : 'tw:order-last'}
+          >
+            <Card
+              className={clsx(
+                'tw:grid tw:gap-lg tw:[--card-x:var(--md)]',
+                sidebar
+                  ? 'tw:panel:max-desktop:grid-cols-2'
+                  : 'tw:panel:grid-cols-2',
+              )}
+            >
+              {groups.map(({ title, rows }) => (
+                <section key={title}>
+                  <h2 className="tw:mb-xs tw:px-sm tw:text-caption tw:text-secondary">
+                    {title}
+                  </h2>
+                  <div
+                    className={clsx(
+                      'tw:grid tw:grid-cols-2 tw:gap-xs',
+                      sidebar && 'tw:desktop:grid-cols-1',
+                    )}
+                  >
+                    {rows.map(([route, label, , icon]) => (
+                      <Button
+                        key={route}
+                        appearance="plain"
+                        icon={icon}
+                        iconSize={19}
+                        className="tw:flex tw:justify-start tw:min-h-11 tw:gap-sm tw:px-sm tw:rounded-button tw:text-label tw:text-text tw:hover:bg-selected tw:hover:text-accent tw:[&_svg]:text-accent"
+                        onClick={() => open(route)}
+                      >
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </Card>
+          </nav>
+        )}
         <PlatformOverview
           can={can}
           username={user.username}
           roles={can('admin') ? '系统管理员' : user.roleNames?.join('、')}
+          open={open}
+          home={section === 'home'}
+          showMenu={sidebar ? () => menu.current?.focus() : undefined}
         />
-        {groups.map(({ title: name, rows }) => (
-          <section key={rows[0][0]}>
-            <h2 className="tw:mb-sm tw:mt-xs tw:text-label tw:text-secondary">
-              {name}
-            </h2>
-            <Card flush>
-              <div
-                className={clsx(
-                  'tw:grid tw:gap-x-md',
-                  rows.length > 1 && 'tw:grid-cols-2',
-                )}
-              >
-                {rows.map(([route, title, , icon], index) => (
-                  <Button
-                    key={route}
-                    appearance="plain"
-                    className={clsx(
-                      'tw:flex tw:min-h-14 tw:items-center tw:justify-start tw:gap-sm tw:rounded-none tw:px-0 tw:py-sm',
-                      'tw:text-left tw:text-text tw:font-medium tw:hover:bg-selected',
-                      index >= 2 && 'tw:divider-t',
-                      rows.length % 2 === 1 &&
-                        index === rows.length - 1 &&
-                        'tw:col-span-full',
-                    )}
-                    onClick={() =>
-                      void nav(adminRoutes[route], {
-                        state: { fromSystem: true },
-                      })
-                    }
-                  >
-                    <Icon
-                      name={icon}
-                      size={20}
-                      className="tw:shrink-0 tw:text-accent"
-                    />
-                    <span className="tw:min-w-0 tw:wrap-anywhere tw:[text-wrap:balance]">
-                      {title}
-                    </span>
-                  </Button>
-                ))}
-              </div>
-            </Card>
-          </section>
-        ))}
-      </Grid>
+      </div>
       {current &&
         (section === 'quota' ? (
           <UserQuotas can={can} self={user.id} close={close} />
