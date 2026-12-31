@@ -19,7 +19,7 @@ export function RentalCell({
     checkout?: string;
     expires?: string;
   };
-  selected: boolean;
+  selected?: boolean;
   open: () => void;
 }) {
   const status = r.vacant ? '可出租' : r.reserved ? '已预订' : '即将退租';

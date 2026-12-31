@@ -329,7 +329,6 @@ export default function RecruitPage({
               pool={recruitmentRooms(units)}
               bookedOnly={intent === 'bookings'}
               pick={openRoom}
-              reserve={canSign && !visit ? () => push('newBooking') : undefined}
               sign={canSign ? () => push('directSign') : undefined}
               visit={visit}
               toggleVisits={() => setVisit(!visit)}

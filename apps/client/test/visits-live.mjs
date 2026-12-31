@@ -25,20 +25,11 @@ await scenario(async (client) => {
     assert.equal(await d.text('可带看').count(), 0);
     assert.equal(await d.text('预约带看').count(), 0);
     assert.equal(await dialog.count(), 0);
-    await d.text('直接签约').waitFor();
+    assert.equal(await d.text('直接签约').count(), 0);
+    assert.equal(await d.text('新增预订').count(), 0);
     assert.equal(await d.text('预订').count(), 0);
-    const create = await d.text('新增预订').boundingBox();
-    const sign = await d.text('直接签约').boundingBox();
     assert.equal(await d.page.getByPlaceholder('搜房号').count(), 0);
-    const layout = await d.page
-      .getByRole('button', { name: '筛选户型，全部户型' })
-      .boundingBox();
-    assert(
-      create.x < sign.x &&
-        Math.abs(create.y - sign.y) < 1 &&
-        layout.y > create.y,
-    );
-
+    await d.page.getByRole('button', { name: '筛选户型，全部户型' }).waitFor();
     await d.check();
   }
   await d.click('全部户型');
@@ -53,11 +44,19 @@ await scenario(async (client) => {
   await d.page.getByRole('option', { name: '全部户型' }).click();
   await d.text('可出租 3 间').waitFor();
   assert.equal(await d.text('清空筛选').count(), 0);
-  await d.click('新增预订');
+  for (const action of ['新增预订', '直接签约']) {
+    await d.click('101');
+    await press(action);
+    await field('name').waitFor();
+    assert.match(await dialog.innerText(), /101/);
+    await dialog.getByRole('button', { name: '关闭', exact: true }).click();
+    await dialog.waitFor({ state: 'hidden' });
+  }
+  await go('/recruit?view=reserve');
   await dialog.getByPlaceholder('搜房号').waitFor();
   await d.text('101', dialog).waitFor();
   await dialog.getByRole('button', { name: '关闭', exact: true }).click();
-  await d.click('直接签约');
+  await go('/recruit?view=sign');
   await d.text('101', dialog).waitFor();
   await dialog.getByRole('button', { name: '关闭', exact: true }).click();
   assert.deepEqual(requests, []);
@@ -137,6 +136,14 @@ await scenario(async (client) => {
     await foreground(booked),
     await foreground(d.text('已预订 1 间')),
   );
+  const availableColor = await background(available);
+  await available.click();
+  await d.text('新增预订', dialog).waitFor();
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await background(available), availableColor);
+  assert.equal(await available.getAttribute('aria-pressed'), null);
+  assert.equal(await d.page.getByText(/^已选 ·/).count(), 0);
   const rentalNumber = await available
     .getByText('101', { exact: true })
     .evaluate((number) => ({
@@ -171,8 +178,8 @@ await scenario(async (client) => {
     await d.check();
   }
   await d.page.setViewportSize({ width: 375, height: 844 });
-  for (const action of ['新增预订', '直接签约']) {
-    await d.click(action);
+  for (const view of ['reserve', 'sign']) {
+    await go('/recruit?view=' + view);
     await d.text('101', dialog).waitFor();
     assert.equal(await d.text('201', dialog).count(), 0);
     await dialog.getByRole('button', { name: '关闭', exact: true }).click();

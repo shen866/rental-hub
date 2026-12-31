@@ -182,9 +182,6 @@ export function RecruitRooms({
           ([id, units]) => (
             <StickyGroup
               key={id}
-              headingClassName={
-                browse ? 'tw:[--group-top:var(--viewbar-height)]' : undefined
-              }
               title={units[0].apartment}
               count={units.length + ' 间'}
             >
@@ -203,7 +200,7 @@ export function RecruitRooms({
                     <RentalCell
                       key={r.id}
                       r={r}
-                      selected={selected?.id === r.id}
+                      selected={browse ? undefined : selected?.id === r.id}
                       open={() =>
                         pick(r, {
                           query,
