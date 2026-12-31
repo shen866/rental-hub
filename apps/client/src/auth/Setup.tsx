@@ -5,7 +5,7 @@ import {
 } from '@rental-hub/api-client';
 import { useEffect, type ReactNode } from 'react';
 import { Notice } from '../components/business';
-import { Card, TextInput, LoadingState } from '../components/ui';
+import { Card, SecretInput, TextInput, LoadingState } from '../components/ui';
 import { Submit } from '../pages/access/Submit';
 import { read } from '../lib/read';
 
@@ -50,26 +50,28 @@ export default function Setup({ children }: { children: ReactNode }) {
           }
         >
           <TextInput label="管理员姓名" name="username" required />
-          <TextInput label="登录账号" name="account" required />
+          <TextInput
+            label="登录账号"
+            name="account"
+            autoComplete="username"
+            required
+          />
           <TextInput
             label="密码 · 8–72 位字母和数字组合"
             name="password"
             type="password"
+            autoComplete="new-password"
             required
           />
           <TextInput
             label="确认密码"
             name="confirmPassword"
             type="password"
+            autoComplete="new-password"
             required
           />
           {status.data.data.setupTokenRequired && (
-            <TextInput
-              label="初始化令牌"
-              name="setupToken"
-              type="password"
-              required
-            />
+            <SecretInput label="初始化令牌" name="setupToken" required />
           )}
         </Submit>
       </Card>

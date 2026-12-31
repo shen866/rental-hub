@@ -415,6 +415,10 @@ export const usageExamples: Record<string, UsageExample> = {
   );
 }`,
   },
+  SecretInput: {
+    title: '输入短信模板编码',
+    code: `<SecretInput label="模板编码" name="secret" maxLength={512} required />`,
+  },
   SearchField: {
     title: '按房间号搜索',
     code: `function Example() {

@@ -37,6 +37,7 @@ export { Segments } from './Segments';
 export { Steps, type StepDefinition } from './Steps';
 export { StickyToolbar } from './StickyToolbar';
 export { Tag } from './Tag';
+export { SecretInput } from './SecretInput';
 export { TextInput } from './TextInput';
 export { Toast } from './FeedbackProvider/Toast';
 export { Toggle } from './Toggle';

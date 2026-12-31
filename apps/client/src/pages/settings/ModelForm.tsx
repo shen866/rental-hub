@@ -3,6 +3,7 @@ import * as api from '@rental-hub/api-client';
 import {
   Choice,
   Disclosure,
+  SecretInput,
   TextInput,
   FormItem,
   FieldStack,
@@ -79,11 +80,9 @@ export function ModelForm({
         defaultValue={d?.model}
         required
       />
-      <TextInput
+      <SecretInput
         label={d?.hasKey ? '密钥 · 同协议、同接口留空保留' : '密钥'}
-        type="password"
         name="apiKey"
-        autoComplete="new-password"
       />
       {d?.hasKey && (
         <TextInput name="clearKey" label="清除已有密钥" type="checkbox" />

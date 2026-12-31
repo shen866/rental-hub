@@ -8,6 +8,7 @@ import {
   Disclosure,
   FieldStack,
   FormItem,
+  SecretInput,
   TextInput,
 } from '../../components/ui';
 import { read } from '../../lib/read';
@@ -88,12 +89,10 @@ export function SmsForm({
           ) : (
             <small>使用 Spug 固定接口与参数映射，只需填写模板编码。</small>
           )}
-          <TextInput
+          <SecretInput
             key={provider}
             label={custom ? '接口密钥' : '模板编码'}
-            type="password"
             name="secret"
-            autoComplete="new-password"
             maxLength={512}
             required={!custom && !(d.provider === provider && d.hasSecret)}
           />

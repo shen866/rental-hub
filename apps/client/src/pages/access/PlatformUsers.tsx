@@ -127,6 +127,7 @@ export function PlatformUsers({
             >
               <TextInput
                 label="当前管理员密码"
+                autoComplete="current-password"
                 type="password"
                 name="password"
                 required

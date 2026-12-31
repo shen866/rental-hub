@@ -18,7 +18,7 @@ import {
   FormItem,
   LoadingState,
   Tag,
-  TextInput,
+  SecretInput,
 } from '../components/ui';
 import { permissionName } from '../pages/team/permissions';
 import { adminDrawerClasses } from '../styles/drawerLayouts';
@@ -136,14 +136,12 @@ export default function Invitations({ onClose, enter }: EntryProps) {
             </Flex>
           </Card>
           <small>加入后保留当前公寓组合，可从全部公寓查看。</small>
-          <TextInput
+          <SecretInput
             label="邀请凭证"
             name="token"
-            type="password"
             required
             pattern="[a-f0-9]{64}"
             title="请输入 64 位邀请凭证"
-            autoComplete="off"
           />
           {accept.isError && (
             <p role="alert">

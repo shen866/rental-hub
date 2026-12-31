@@ -105,6 +105,12 @@ const catalog: [string, [string, string, string, DemoGroup][]][] = [
         '输入与筛选',
       ],
       [
+        'SecretInput',
+        '凭证输入框',
+        '遮挡模板编码、接口密钥和令牌。账号密码使用原生密码框。',
+        '输入与筛选',
+      ],
+      [
         'SearchField',
         '搜索框',
         '输入关键词查找列表中的记录，清空关键词可恢复完整列表。',

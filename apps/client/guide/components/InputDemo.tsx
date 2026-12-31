@@ -36,6 +36,9 @@ export function InputDemo({
   };
   const day = { label: '起租日', value: date, today, onChange: pick };
   const examples: Record<string, ReactElement> = {
+    SecretInput: (
+      <U.SecretInput label="模板编码" name="secret" maxLength={512} required />
+    ),
     TextInput: (
       <U.Flex direction="column" gap="card-gap">
         <U.TextInput
