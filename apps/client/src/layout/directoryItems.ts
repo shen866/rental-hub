@@ -5,7 +5,7 @@ import type { IconName } from '../components/ui';
 type Item = readonly [
   string,
   IconName,
-  Extract<Panel, 'create' | 'join' | 'team'> | `/${string}`,
+  Extract<Panel, 'team'> | `/${string}`,
   aliases?: readonly string[],
 ];
 export const groups: readonly [string, string, readonly Item[]][] = [
@@ -80,11 +80,9 @@ export const groups: readonly [string, string, readonly Item[]][] = [
     '公寓管理',
     'apt',
     [
-      ['公寓管理', 'Building', '/apartments'],
       ['拿房合同', 'Landlord', '/contracts', ['房东合同']],
       ['房东档案', 'Landlord', '/owners', ['业主']],
       ['成员与岗位', 'Team', 'team', ['员工', '权限']],
-      ['公寓组合', 'Layers', '/apartment-groups'],
       [
         '经营设置',
         'Manage',
@@ -92,8 +90,6 @@ export const groups: readonly [string, string, readonly Item[]][] = [
         ['出账设置', '抄表提醒', '工单设置'],
       ],
       ['数据迁移', 'Upload', '/imports', ['导入', 'Excel']],
-      ['新建公寓', 'NewBuilding', 'create'],
-      ['加入公寓', 'Mail', 'join'],
     ],
   ],
 ];
@@ -107,9 +103,15 @@ export const viewTitles = new Map<string, string>(
 );
 
 /** 搜索沿用按日常经营预期使用频率排好的分组和入口顺序。 */
-export function directorySections(keyword: string) {
+export function directorySections(keyword: string, showSystem = false) {
   const query = keyword.trim().toLowerCase();
-  return groups
+  const sections: typeof groups = showSystem
+    ? [
+        ...groups,
+        ['平台管理', 'accent', [['系统设置', 'Set', '/system', ['系统管理']]]],
+      ]
+    : groups;
+  return sections
     .map(([title, tone, items]) => ({
       title,
       tone,

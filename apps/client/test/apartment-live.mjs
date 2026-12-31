@@ -40,11 +40,12 @@ await scenario(async (client) => {
   await idle();
   await staff.login('13900000101', 'ApartmentPass123');
   await staff.go('/profile/system');
-  await staff.dialog.getByText(/2 用户/).waitFor();
+  await staff.page.getByText(/2 用户/).waitFor();
   assert.equal(await staff.text('系统用户').count(), 0);
   await staff.go('/profile/users');
   await staff.text('没有该平台权限').waitFor();
-  await staff.go('/profile');
+  await staff.go('/');
+  await staff.page.getByTitle('经营范围').click();
   await staff.click('公寓管理');
   await staff.click('新建公寓');
   async function selectRegion(label, value) {

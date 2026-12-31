@@ -1,7 +1,7 @@
 import { accountPanelClasses } from './platformShared';
-import type * as api from '@rental-hub/api-client';
-import { useNavigate } from 'react-router-dom';
-import { Card, Drawer, ListRow, Grid } from '../../components/ui';
+import { useAccountAccessControllerSelf } from '@rental-hub/api-client';
+import { useNavigate, useLocation, useParams } from 'react-router-dom';
+import { Card, Drawer, ListRow, Grid, LoadingState } from '../../components/ui';
 import { Notice } from '../../components/business';
 import { Models } from '../settings/Models';
 import { SmsSettings } from '../settings/SmsSettings';
@@ -39,19 +39,27 @@ const sections = [
     ],
   },
 ];
+export const platformRoutes = sections.flatMap((group) =>
+  group.entries.map(([route]) => route),
+);
+
 /** 页面和操作分别按平台权限校验，直接访问子路由也不加载越权资源。 */
-export default function Platform({
-  user,
-  section,
-  close,
-  logout,
-}: {
-  logout: () => void;
-  user: api.PlatformUserDto;
-  section: string;
-  close: () => void;
-}) {
+export default function Platform({ logout }: { logout: () => void }) {
   const nav = useNavigate();
+  const location = useLocation();
+  const { section } = useParams();
+  const self = useAccountAccessControllerSelf();
+  const user = self.data?.data;
+  if (!user)
+    return self.error ? (
+      <Notice
+        error={self.error}
+        busy={self.isFetching}
+        retry={() => void self.refetch()}
+      />
+    ) : (
+      <LoadingState>正在读取系统权限…</LoadingState>
+    );
   const can: Can = (g) =>
     user.grants.includes('admin') || user.grants.includes(g);
   const groups = sections
@@ -63,66 +71,73 @@ export default function Platform({
   const current = groups
     .flatMap((g) => g.rows)
     .find(([route]) => route === section);
-  const home = () => void nav('/profile/system', { replace: true });
+  if (!user.grants.length || (section && !current))
+    return <Notice message="没有该平台权限" />;
+  function close() {
+    const state = location.state as { fromSystem?: boolean } | null;
+    if (state?.fromSystem) void nav(-1);
+    else void nav('/system', { replace: true });
+  }
+  function exit() {
+    sessionStorage.removeItem('operating-selection:' + user.id);
+    logout();
+  }
   return (
-    <Drawer
-      grouped={!current && section === 'system'}
-      title={current?.[1] ?? '系统管理'}
-      onClose={close}
-      onBack={current ? home : undefined}
-    >
-      {!user.grants.length || (!current && section !== 'system') ? (
-        <Notice message="没有该平台权限" />
-      ) : !current ? (
-        <Grid columns={1}>
-          <Card className={accountPanelClasses}>
-            <strong>{user.username}</strong>
-            <p>
-              系统角色 ·{' '}
-              {can('admin') ? '系统管理员' : user.roleNames.join('、')}
-            </p>
+    <>
+      <Grid columns={1} className="tw:mx-auto tw:w-full tw:max-w-3xl">
+        <Card className={accountPanelClasses}>
+          <strong>{user.username}</strong>
+          <p>
+            系统角色 · {can('admin') ? '系统管理员' : user.roleNames.join('、')}
+          </p>
+        </Card>
+        {(can('overview') || can('health')) && (
+          <Card stack>
+            <PlatformOverview can={can} />
           </Card>
-          {(can('overview') || can('health')) && (
-            <Card stack>
-              <PlatformOverview can={can} />
-            </Card>
+        )}
+        {groups.map(({ title: name, rows }) => (
+          <Card key={name}>
+            <h2>{name}</h2>
+            {rows.map(([route, title]) => (
+              <ListRow
+                key={route}
+                title={title}
+                onClick={() =>
+                  void nav('/system/' + route, { state: { fromSystem: true } })
+                }
+              />
+            ))}
+          </Card>
+        ))}
+      </Grid>
+      {current && (
+        <Drawer key={section} title={current[1]} onClose={close}>
+          {section === 'users' || section === 'handover' ? (
+            <PlatformUsers
+              logout={exit}
+              key={section}
+              self={user.id}
+              can={can}
+              handover={section === 'handover'}
+            />
+          ) : section === 'rolesAdmin' ? (
+            <PlatformRoles can={can} />
+          ) : section === 'platformApts' ? (
+            <PlatformApartments can={can} />
+          ) : section === 'quota' ? (
+            <PlatformDefaults can={can} />
+          ) : section === 'sms' ? (
+            <SmsSettings />
+          ) : section === 'model' ? (
+            <Models can={can} />
+          ) : section === 'appeals' ? (
+            <PlatformAppeals />
+          ) : (
+            <PlatformAudit can={can} />
           )}
-          {groups.map(({ title: name, rows }) => (
-            <Card key={name}>
-              <h3>{name}</h3>
-              {rows.map(([route, title]) => (
-                <ListRow
-                  key={route}
-                  title={title}
-                  onClick={() => void nav('/profile/' + route)}
-                />
-              ))}
-            </Card>
-          ))}
-        </Grid>
-      ) : section === 'users' || section === 'handover' ? (
-        <PlatformUsers
-          logout={logout}
-          key={section}
-          self={user.id}
-          can={can}
-          handover={section === 'handover'}
-        />
-      ) : section === 'rolesAdmin' ? (
-        <PlatformRoles can={can} />
-      ) : section === 'platformApts' ? (
-        <PlatformApartments can={can} />
-      ) : section === 'quota' ? (
-        <PlatformDefaults can={can} />
-      ) : section === 'sms' ? (
-        <SmsSettings />
-      ) : section === 'model' ? (
-        <Models can={can} />
-      ) : section === 'appeals' ? (
-        <PlatformAppeals />
-      ) : (
-        <PlatformAudit can={can} />
+        </Drawer>
       )}
-    </Drawer>
+    </>
   );
 }

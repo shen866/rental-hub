@@ -74,7 +74,7 @@ await scenario(async (client) => {
     0,
   );
   await viewer.go('/profile/security');
-  await viewer.press('退出登录');
+  await viewer.click('退出登录');
   const loggedOut = async () => {
     await viewer.field('account').waitFor();
     assert.equal(new URL(viewer.page.url()).pathname, '/login');

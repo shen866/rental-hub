@@ -1,3 +1,4 @@
+import { useAccountAccessControllerSelf } from '@rental-hub/api-client';
 import { clsx } from 'clsx';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { MeterPicker } from '../pages/meter-readings/MeterPicker';
@@ -50,7 +51,8 @@ export default function Directory({
       return () => cancelAnimationFrame(frame);
     }
   }, [source?.position?.scrollTop]);
-  const sections = directorySections(keyword);
+  const self = useAccountAccessControllerSelf();
+  const sections = directorySections(keyword, !!self.data?.data.grants.length);
   const reading =
     location.pathname === '/all' &&
     new URLSearchParams(location.search).get('view') === 'read';
@@ -115,10 +117,10 @@ export default function Directory({
                   <span className="tw:text-text">{name}</span>
                 </>
               );
+              const rememberPosition =
+                target.includes('?') || target === '/system';
               const handleSelect =
-                target === 'create' || target === 'join' || target === 'team'
-                  ? () => open(target)
-                  : undefined;
+                target === 'team' ? () => open(target) : undefined;
               return handleSelect ? (
                 <Button
                   appearance="plain"
@@ -133,9 +135,7 @@ export default function Directory({
                   key={name}
                   className={directoryItemClasses}
                   to={target}
-                  state={
-                    target.includes('?') ? { fromDirectory: true } : undefined
-                  }
+                  state={rememberPosition ? { fromDirectory: true } : undefined}
                   onClick={(event) => {
                     if (
                       !event.metaKey &&
@@ -144,7 +144,7 @@ export default function Directory({
                       !event.altKey
                     )
                       source?.leave(
-                        target.includes('?')
+                        rememberPosition
                           ? { keyword, scrollTop: scroller()?.scrollTop ?? 0 }
                           : undefined,
                       );

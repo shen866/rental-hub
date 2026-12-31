@@ -1,7 +1,10 @@
+import { useState } from 'react';
+import { GettingStarted } from '../access/GettingStarted';
 import { useMutation } from '@tanstack/react-query';
 import {
   accountAccessControllerSetPin,
   useAccountAccessControllerChoices,
+  useAccountAccessControllerInbox,
 } from '@rental-hub/api-client';
 import { useSearchParams } from 'react-router-dom';
 import { useEntry } from '../../auth/entry';
@@ -10,6 +13,7 @@ import { apartmentHeaderClasses } from '../../components/business/styles';
 import { Notice } from '../../components/business';
 import {
   Button,
+  Drawer,
   Card,
   Flex,
   Grid,
@@ -24,6 +28,10 @@ export default function ApartmentsPage() {
   const { label, can } = useScope();
   const open = useEntry();
   const [params, setParams] = useSearchParams();
+  const [guide, showGuide] = useState(false);
+  const inbox = useAccountAccessControllerInbox({
+    query: { enabled: !params.get('apt') },
+  });
   const choices = useAccountAccessControllerChoices();
   const pin = useMutation({
     mutationFn: ({ id, pinned }: { id: string; pinned: boolean }) =>
@@ -65,10 +73,27 @@ export default function ApartmentsPage() {
           <Button onClick={() => open('create')}>新建公寓</Button>
           <Button appearance="soft" onClick={() => open('join')}>
             加入公寓
+            {inbox.data?.data.length ? ' (' + inbox.data.data.length + ')' : ''}
           </Button>
         </Grid>
 
-        <h3>全部公寓</h3>
+        <Flex align="center" justify="space-between">
+          <h3>全部公寓</h3>
+          <Button appearance="link" icon="Book" onClick={() => showGuide(true)}>
+            新手引导
+          </Button>
+        </Flex>
+        {guide && (
+          <Drawer title="新手引导" onClose={() => showGuide(false)}>
+            <GettingStarted
+              invited={!!inbox.data?.data.length}
+              onStart={(path) => {
+                showGuide(false);
+                open(path);
+              }}
+            />
+          </Drawer>
+        )}
         {pin.isError && <Notice error={pin.error} />}
         {items.length ? (
           <Card>

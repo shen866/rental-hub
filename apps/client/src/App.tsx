@@ -2,6 +2,7 @@ import { bindAccount } from '@rental-hub/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import Platform, { platformRoutes } from './pages/access/Platform';
 import Profile from './pages/access/Profile';
 import Assistant from './pages/dashboard/Assistant';
 import Migration from './pages/imports/Migration';
@@ -60,6 +61,25 @@ export default function App() {
           path="profile/:section?"
           element={<Profile logout={() => changeAccount(null)} />}
         />
+        <Route
+          path="system/:section?"
+          element={<Platform logout={() => changeAccount(null)} />}
+        />
+        <Route
+          path="profile/security"
+          element={<Navigate replace to="/profile" />}
+        />
+        <Route
+          path="profile/system"
+          element={<Navigate replace to="/system" />}
+        />
+        {platformRoutes.map((section) => (
+          <Route
+            key={section}
+            path={'profile/' + section}
+            element={<Navigate replace to={'/system/' + section} />}
+          />
+        ))}
         <Route path="assistant" element={<Assistant />} />
         <Route path="imports" element={<Migration />} />
         <Route index element={<DashboardPage />} />

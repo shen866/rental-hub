@@ -13,7 +13,7 @@ import { Modal } from '../Modal/Modal';
  * 操作按钮优先放 footer，内层表单可通过 DrawerFooter 放入同一操作区。
  * className、bodyClassName、footerClassName 承载页面专属布局；不传时使用默认抽屉布局。
  * 正文独立滚动，子元素布局由调用方控制。cancelLabel 用文字取消并隐藏关闭按钮。
- * 抽屉的返回与关闭拥有独立语义，写入期间禁止中断。
+ * 点击遮罩或按 Esc 优先返回上一级，关闭按钮退出流程。写入期间禁止中断。
  *
  * @example
  * ```tsx
@@ -78,7 +78,7 @@ export default function Drawer({
           className,
         )}
         label={title}
-        onClose={onClose}
+        onClose={onBack ?? onClose}
         busy={busy}
       >
         <header className="tw:flex-none tw:z-5">

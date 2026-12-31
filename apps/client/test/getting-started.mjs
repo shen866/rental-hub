@@ -50,6 +50,13 @@ await scenario(
       await page.evaluate(() => localStorage.setItem('token', 'test'));
       await go('/');
       await text('签约接管').waitFor();
+      await page.getByTitle('全部功能').click();
+      await click('成员与岗位', dialog);
+      await text('选择公寓', dialog).waitFor();
+      await page.mouse.click(8, 8);
+      await text('全部功能', dialog).waitFor();
+      await page.mouse.click(8, 8);
+      await dialog.waitFor({ state: 'hidden' });
       await check();
       await click('受邀加入');
       await click('加入公寓');
@@ -65,7 +72,10 @@ await scenario(
       await click('查看新手引导');
       await text('签约接管').waitFor();
       await click('跳过引导');
-      await go('/profile');
+      const picker = page.getByTitle('经营范围');
+      await picker.click();
+      await dialog.getByText(/暂无公寓，可在/).waitFor();
+      await click('公寓管理', dialog);
       await click('新手引导');
       await text('签约接管', dialog).waitFor();
       await check();
@@ -78,10 +88,29 @@ await scenario(
       await click('加入公寓');
       await text('获授权限', dialog).waitFor();
       await check();
-      choices = [{ apartmentId: 'a', name: '样例公寓' }];
+      choices = [
+        {
+          apartmentId: 'a',
+          name: '样例公寓',
+          addressDetail: '甲路 1 号',
+          role: '管家',
+        },
+      ];
       await go('/');
       await text('切换公寓组合').waitFor();
       assert.equal(await text('跳过引导').count(), 0);
+      await picker.click();
+      await text('岗位 · 管家', dialog).waitFor();
+      await text('甲路 1 号', dialog).waitFor();
+      await click('岗位 · 管家', dialog);
+      await picker.getByText('样例公寓').waitFor();
+      await picker.click();
+      await dialog
+        .getByRole('button', { pressed: true, name: /样例公寓/ })
+        .waitFor();
+      await click('管理组合', dialog);
+      await page.waitForURL('**/apartment-groups');
+      await check();
       assert.deepEqual(writes, []);
     }
   },

@@ -13,10 +13,13 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOutletContext } from 'react-router-dom';
 import { useState } from 'react';
-import { actionRowClasses } from '../../components/ui/styles';
+import { GroupApartments } from './GroupApartments';
+import { symbolClasses } from '../../components/ui/styles';
+import { GroupCard } from './GroupCard';
 import { Notice } from '../../components/business';
 import {
   DrawerFooter,
+  Icon,
   Button,
   Card,
   Drawer,
@@ -36,12 +39,14 @@ export default function GroupsPage() {
     current: Selection;
     selectScope: (value: Selection) => void;
   }>();
+  const [sorting, setSorting] = useState(false);
   const askUser = useConfirmation();
 
   const portfolio = usePortfolio();
   const client = useQueryClient();
   const [draft, setDraft] = useState<{
     group?: ApartmentGroupDto;
+    editingName?: boolean;
     ids: string[];
     name: string;
   }>();
@@ -60,12 +65,6 @@ export default function GroupsPage() {
   const groups = list.data?.data;
   const items = choices.data?.data;
   const byId = new Map(items?.map((a) => [a.apartmentId, a]));
-  function moveApartment(index: number, by: number) {
-    if (!draft) return;
-    const next = [...ids];
-    next.splice(index + by, 0, ...next.splice(index, 1));
-    setDraft({ ...draft, ids: next });
-  }
   const busy = change.isPending;
   const group = draft?.group;
   const name = draft?.name.trim();
@@ -146,178 +145,168 @@ export default function GroupsPage() {
   );
   return (
     <>
-      <FieldStack disabled={busy || conflict}>
-        <Flex align="center" justify="space-between" wrap>
+      <FieldStack
+        className="tw:mx-auto tw:w-full tw:max-w-3xl"
+        disabled={busy || conflict}
+      >
+        <Flex align="center" justify="space-between" gap="sm" wrap>
           <h2>我的组合 · {groups.length}</h2>
-          <Button
-            icon="Add"
-            onClick={() => {
-              change.reset();
-              setDraft({ name: '', ids: [] });
-            }}
-          >
-            新建组合
-          </Button>
+          <Flex align="center" gap="sm">
+            {groups.length > 1 && (
+              <Button appearance="link" onClick={() => setSorting(!sorting)}>
+                {sorting ? '完成排序' : '排序'}
+              </Button>
+            )}
+            {!sorting && (
+              <Button
+                icon="Add"
+                onClick={() => {
+                  change.reset();
+                  setDraft({ name: '', ids: [] });
+                }}
+              >
+                新建组合
+              </Button>
+            )}
+          </Flex>
         </Flex>
-        <small>同一公寓可加入多个公寓组合。调整组合不会改变成员权限。</small>
+        {sorting && (
+          <small>每次移动自动保存，顶部切换面板会同步更新顺序。</small>
+        )}
         {!groups.length && (
           <Empty>暂无组合，可新建组合集中查看常用公寓。</Empty>
         )}
         {groups.map((g, i) => (
-          <Card stack as="section" key={g.id}>
-            <Flex align="center" justify="space-between" wrap>
-              <h3 className="tw:wrap-anywhere">
-                {g.name} · {portfolio.summary(g)}
-              </h3>
-              {current.type === 'GROUP' && current.id === g.id && (
-                <strong className="tw:text-accent">当前组合</strong>
-              )}
-            </Flex>
-            <p>
-              {g.apartments
-                .map((a) =>
-                  [a.name, byId.get(a.apartmentId)?.addressDetail]
-                    .filter(Boolean)
-                    .join(' · '),
-                )
-                .join('、') || '空组合'}
-            </p>
-            <Flex className={actionRowClasses}>
-              <Button
-                appearance="link"
-                onClick={() =>
-                  setDraft({
-                    group: g,
-                    name: g.name,
-                    ids: g.apartments.map((a) => a.apartmentId),
-                  })
-                }
-              >
-                编辑
-              </Button>
-              <Button
-                appearance="link"
-                disabled={!i}
-                onClick={() => move(i, -1)}
-              >
-                上移
-              </Button>
-              <Button
-                appearance="link"
-                disabled={i === groups.length - 1}
-                onClick={() => move(i, 1)}
-              >
-                下移
-              </Button>
-              <Button
-                appearance="plain"
-                tone="danger"
-                onClick={() => void discard(g)}
-              >
-                删除
-              </Button>
-            </Flex>
-          </Card>
+          <GroupCard
+            key={g.id}
+            name={g.name}
+            summary={portfolio.summary(g)}
+            active={current.type === 'GROUP' && current.id === g.id}
+            apartments={g.apartments.map((a) => ({
+              ...a,
+              address: byId.get(a.apartmentId)?.addressDetail,
+            }))}
+            actions={
+              sorting
+                ? {
+                    kind: 'sort',
+                    up: i ? () => move(i, -1) : undefined,
+                    down: i < groups.length - 1 ? () => move(i, 1) : undefined,
+                  }
+                : {
+                    kind: 'edit',
+                    edit: () => {
+                      change.reset();
+                      setDraft({
+                        group: g,
+                        name: g.name,
+                        ids: g.apartments.map((a) => a.apartmentId),
+                      });
+                    },
+                  }
+            }
+          />
         ))}
       </FieldStack>
       {!draft && error}
       {draft && (
         <Drawer
+          grouped
           busy={busy}
-          title={group ? '编辑组合' : '新建组合'}
+          title={
+            draft.editingName ? '重命名组合' : group ? '编辑组合' : '新建组合'
+          }
+          onBack={
+            draft.editingName && group
+              ? () => {
+                  change.reset();
+                  setDraft({ ...draft, name: group.name, editingName: false });
+                }
+              : undefined
+          }
           onClose={close}
         >
           {error}
           <FieldStack disabled={busy || conflict}>
-            <TextInput
-              label="组合名称"
-              maxLength={50}
-              disabled={membershipChanged}
-              value={draft.name}
-              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            />
-            {group && (
-              <Button
-                appearance="link"
-                disabled={!name || name === group.name}
-                onClick={() =>
-                  save(() => rename(group.id, { version: group.version, name }))
-                }
-              >
-                保存名称
-              </Button>
-            )}
-            <h3>选择公寓 · {ids.length} 栋</h3>
-            <small>
-              勾选后可上移或下移调整顺序，也可保留空组合。
-              {group && '名称与公寓名单需分别保存。'}
-            </small>
-            {ids.length > 0 && (
-              <Card stack>
-                {ids.map((id, i) => (
-                  <Flex key={id} align="center" gap="sm">
-                    <span className="tw:flex-1 tw:min-w-0 tw:wrap-anywhere">
-                      {i + 1}. {byId.get(id)?.name ?? '不可用公寓'}
-                      <small className="tw:block">
-                        {byId.get(id)?.addressDetail}
-                      </small>
-                    </span>
-                    {([-1, 1] as const).map((by) => (
-                      <Button
-                        key={by}
-                        appearance="link"
-                        disabled={
-                          (!!group && name !== group.name) || !ids[i + by]
-                        }
-                        onClick={() => moveApartment(i, by)}
-                      >
-                        {by === -1 ? '上移' : '下移'}
-                      </Button>
-                    ))}
-                  </Flex>
-                ))}
+            {group && !draft.editingName ? (
+              <Card>
+                <Flex align="center" gap="md">
+                  <span className={symbolClasses}>
+                    <Icon name="Layers" />
+                  </span>
+                  <h3 className="tw:min-w-0 tw:flex-1 tw:wrap-anywhere tw:text-section-title">
+                    {group.name}
+                  </h3>
+                  <Button
+                    appearance="link"
+                    disabled={membershipChanged}
+                    onClick={() => setDraft({ ...draft, editingName: true })}
+                  >
+                    重命名
+                  </Button>
+                </Flex>
+              </Card>
+            ) : (
+              <Card>
+                <TextInput
+                  label="组合名称"
+                  maxLength={50}
+                  placeholder="例如，城东片区"
+                  value={draft.name}
+                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                />
               </Card>
             )}
-            {items.map((a) => (
-              <TextInput
-                key={a.apartmentId}
-                label={
-                  <span>
-                    {a.name} <small>{a.addressDetail}</small>
-                  </span>
-                }
-                type="checkbox"
-                disabled={!!group && name !== group.name}
-                checked={ids.includes(a.apartmentId)}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    ids: e.target.checked
-                      ? [...ids, a.apartmentId]
-                      : ids.filter((id) => id !== a.apartmentId),
-                  })
-                }
+            {!draft.editingName && (
+              <GroupApartments
+                items={items}
+                ids={ids}
+                onChange={(next) => setDraft({ ...draft, ids: next })}
               />
-            ))}
+            )}
             <DrawerFooter>
-              <Button
-                disabled={
-                  !name ||
-                  (!!group && (name !== group.name || !membershipChanged))
-                }
-                onClick={() =>
-                  save(() =>
-                    group
-                      ? replace(group.id, {
-                          apartmentIds: ids,
-                          version: group.version,
-                        })
-                      : create({ name, apartmentIds: ids }),
-                  )
-                }
-              >
-                {group ? '保存公寓' : '创建组合'}
-              </Button>
+              {group && draft.editingName ? (
+                <Button
+                  disabled={!name || name === group.name}
+                  onClick={() =>
+                    save(() =>
+                      rename(group.id, { version: group.version, name }),
+                    )
+                  }
+                >
+                  保存名称
+                </Button>
+              ) : (
+                <Flex align="center" gap="md">
+                  {group && (
+                    <Button
+                      appearance="plain"
+                      className="tw:text-error-fg"
+                      icon="Trash"
+                      disabled={membershipChanged}
+                      onClick={() => void discard(group)}
+                    >
+                      删除组合
+                    </Button>
+                  )}
+                  <Button
+                    className="tw:flex-1"
+                    disabled={!name || (!!group && !membershipChanged)}
+                    onClick={() =>
+                      save(() =>
+                        group
+                          ? replace(group.id, {
+                              apartmentIds: ids,
+                              version: group.version,
+                            })
+                          : create({ name, apartmentIds: ids }),
+                      )
+                    }
+                  >
+                    {group ? '保存组合' : '创建组合'}
+                  </Button>
+                </Flex>
+              )}
             </DrawerFooter>
           </FieldStack>
         </Drawer>

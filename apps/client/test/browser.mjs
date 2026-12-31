@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { scenario } from './session.mjs';
 import './getting-started.mjs';
+await import('./profile.mjs');
+await import('./group-rename.mjs');
 
 await scenario(
   async (client) => {

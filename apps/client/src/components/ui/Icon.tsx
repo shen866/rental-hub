@@ -47,6 +47,7 @@ const registry = {
   Book: 'M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4zM9 10l2 2 4-4',
   Sign: 'M4 4h9M4 9h6M4 14h3M4 20h16M10 16l1-4 8-8 3 3-8 8zM17 6l3 3',
   Swap: 'M3 7h17l-4-4M21 17H4l4 4',
+  Logout: 'M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5',
   PlanExit: 'M3 5h17v6M3 5v15h9M3 9h17M7 3v4m9-4v4m-4 10h10l-4-4m4 4-4 4',
   End: 'M14 21H4V3h15v9M8 8h7m-7 4h4m4 4 5 5m0-5-5 5',
   Terms: 'M4 4h6l2 2 2-2h6v15h-6l-2 2-2-2H4zM12 6v15',

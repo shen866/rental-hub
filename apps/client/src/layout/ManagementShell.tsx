@@ -90,6 +90,7 @@ export default function ManagementShell({
   const managingApartments = useMatch('/apartments');
   const teamApartmentId = useMatch('/apartments/:apartmentId/team')?.params
     .apartmentId;
+  const system = !!useMatch('/system/*');
   const personal = pathname === '/profile' || pathname.startsWith('/profile/');
 
   const apartmentFilter =
@@ -152,7 +153,7 @@ export default function ManagementShell({
   const selection = useMemo(() => chosen ?? restore(key), [chosen, key]);
   useLayoutEffect(() => {
     content.current?.scrollTo(0, 0);
-  }, [pathname, primary]);
+  }, [system ? '/system' : pathname, primary]);
   function selectScope(value: Selection) {
     if (value.type === 'ALL') sessionStorage.removeItem(key);
     else sessionStorage.setItem(key, JSON.stringify(value));
@@ -208,16 +209,23 @@ export default function ManagementShell({
       }}
     />
   );
-  const scopePicker = ((primary && panel === 'scope') ||
+  const legacyScope =
+    pathname === '/profile/roles' || pathname === '/profile/apartments';
+  const scopePicker = (legacyScope ||
+    (primary && panel === 'scope') ||
     panel === 'create' ||
     panel === 'join') && (
     <ScopePicker
-      initial={panel === 'scope' ? undefined : panel}
+      initial={panel === 'create' || panel === 'join' ? panel : undefined}
       current={selection}
-      onClose={close}
+      onClose={
+        legacyScope ? () => void navigate('/', { replace: true }) : close
+      }
       onSelect={(value, initialize) => {
         close();
-        if (initialize) void navigate('/rooms?view=initialize&apt=' + value.id);
+        if (legacyScope) void navigate('/', { replace: true });
+        else if (initialize)
+          void navigate('/rooms?view=initialize&apt=' + value.id);
         else if (
           pathname === '/bills' ||
           pathname === '/leases' ||
@@ -235,8 +243,9 @@ export default function ManagementShell({
     viewTitle ||
     homeTitle ||
     operation?.[1] ||
+    (system && '系统设置') ||
     (personal
-      ? '个人与系统'
+      ? '个人中心'
       : ({
           '/apartments': params.get('apt') ? '公寓详情' : '公寓管理',
           '/apartment-groups': '公寓组合',
@@ -369,8 +378,8 @@ export default function ManagementShell({
                   <Button
                     appearance="plain"
                     className={headerIconClasses}
-                    aria-label="个人与系统"
-                    title="个人与系统"
+                    aria-label="个人中心"
+                    title="个人中心"
                     disabled={busy}
                     onClick={() => void navigate('/profile')}
                   >
@@ -383,8 +392,8 @@ export default function ManagementShell({
             {accountStatus ??
               (managingGroups ? (
                 <Outlet context={{ current: selection, selectScope }} />
-              ) : personal ? (
-                <Outlet context={selectScope} />
+              ) : system || personal ? (
+                <Outlet />
               ) : pathname === '/all' && !reading ? (
                 <Outlet context={{ directory }} />
               ) : (
