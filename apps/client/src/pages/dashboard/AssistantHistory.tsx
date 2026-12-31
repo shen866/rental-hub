@@ -68,6 +68,7 @@ export function AssistantHistory({
           <FormItem as="label" label="会话名称">
             <TextInput
               name="title"
+              placeholder="使用业务主题，如今日空房、待收跟进"
               required
               maxLength={120}
               value={title}

@@ -1,5 +1,7 @@
+import { migrationDatabase } from './postgres.setup';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { AssistantPrivacy1797638400041 } from '../src/database/migrations/1797638400041-AssistantPrivacy';
 import { createApartmentPair } from './apartment-pair.fixture';
 import { createMember } from './helpers';
 
@@ -78,6 +80,83 @@ describe('助手会话持久化', () => {
       [['lease:view'], pair.a.id],
     );
     await history(token, first.id).expect(404);
+  });
+
+  it('本地导航只保存主题，同主题的不同原文不能重放，改名不能写入个人信息', async () => {
+    const token = pair.owner.token;
+    const first = { ...session(), fallback: undefined };
+    const body = { session: first, question: '张三 301 收款 138-0000-0000' };
+    const result = (await post(token, 'ask', body).expect(200)).body.data;
+    expect(result).toMatchObject({ local: true, guide: true });
+    expect((await post(token, 'ask', body).expect(200)).body.data).toEqual(
+      result,
+    );
+    await post(token, 'ask', { ...body, question: '李四 302 收款' }).expect(
+      409,
+    );
+    const saved = (await history(token, first.id).expect(200)).body.data;
+    expect(saved.turns[0].input).toBe('查看账单');
+    expect(saved.sessions[0].title).toBe('查看账单');
+    await post(token, 'assistant-history/rename', {
+      sessionId: first.id,
+      revision: 1,
+      expectedTitle: '查看账单',
+      title: '张三的房租',
+    }).expect(400);
+    const rows = await pair.db.query(
+      'SELECT * FROM assistant_turns JOIN assistant_sessions ON session_id=id WHERE id=$1',
+      [first.id],
+    );
+    expect(rows).toHaveLength(1);
+    expect(JSON.stringify(rows)).not.toMatch(/张三|138-0000|李四/);
+  });
+
+  it('旧库迁移清理标题和提问，保留原始授权回答，回滚不恢复隐私', async () => {
+    const first = session();
+    const reply = (
+      await post(pair.owner.token, 'ask', {
+        session: first,
+        question: '查空房',
+      }).expect(200)
+    ).body.data;
+    const runner = (await migrationDatabase()).createQueryRunner();
+    const migration = new AssistantPrivacy1797638400041();
+    await runner.startTransaction();
+    try {
+      await migration.down(runner);
+      await runner.query(
+        "UPDATE assistant_turns SET question='张三 13800000000' WHERE session_id=$1",
+        [first.id],
+      );
+      await runner.query(
+        "UPDATE assistant_sessions SET title='张三的公寓' WHERE id=$1",
+        [first.id],
+      );
+      const emptyId = randomUUID();
+      await runner.query(
+        `INSERT INTO assistant_sessions(account_id,id,scope_key,title)
+         SELECT account_id,$2,scope_key,'张三 13800000000' FROM assistant_sessions WHERE id=$1`,
+        [first.id, emptyId],
+      );
+      await migration.up(runner);
+      expect(
+        await runner.query('SELECT title FROM assistant_sessions WHERE id=$1', [
+          emptyId,
+        ]),
+      ).toEqual([{ title: '已隐藏会话标题' }]);
+      const read = () =>
+        runner.query(
+          'SELECT title,question,answer FROM assistant_sessions JOIN assistant_turns ON id=session_id WHERE id=$1',
+          [first.id],
+        );
+      const expected = [{ title: '空房', question: '空房', answer: reply }];
+      expect(await read()).toEqual(expected);
+      await migration.down(runner);
+      expect(await read()).toEqual(expected);
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
   });
 
   it('重复请求只写一轮，并发追加只允许一方提交，不同会话可独立切换', async () => {

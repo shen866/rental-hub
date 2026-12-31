@@ -181,8 +181,7 @@ export function AssistantChat() {
           ))}
         </div>
         <small className="tw:block tw:text-center tw:mt-xs">
-          对话将保存到账号。AI
-          开启时会发送问题、近期主题和经营汇总，请勿输入隐私信息
+          提问按主题保存，回答保留历史快照。请勿输入个人信息或密码。
         </small>
         <FormStack
           key={active}

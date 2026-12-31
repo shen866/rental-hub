@@ -58,7 +58,7 @@ describe('模型配置与智能导入', () => {
         return;
       }
       if (raw.includes('公寓经营只读助手') && browserTest) {
-        const content = raw.includes('空置 ')
+        const content = raw.includes('status')
           ? '{"answer":"已核对空房情况"}'
           : '{"tool":"vacancy"}';
         res.end(JSON.stringify({ choices: [{ message: { content } }] }));
@@ -235,7 +235,15 @@ describe('模型配置与智能导入', () => {
     ]);
     expect(calls).toHaveLength(2);
     expect(JSON.parse(calls[0]).model).toBe('second');
-    expect(calls[1]).toContain('当前范围无可查看数据');
+    const state = JSON.parse(
+      JSON.parse(calls[1]).messages.at(-1).content.split('\n').at(-1),
+    );
+    expect(state.results).toEqual({
+      receivables: { status: 'unavailable' },
+      vacancy: { status: 'ok' },
+      today: { status: 'unavailable' },
+    });
+    expect(state.question).toBe('经营简报');
     expect(calls[1]).not.toMatch(/可收账单|apartmentId|secret-value/);
     await put('/assistant', { ...policy, modelId: second }).expect(200);
     await put('/' + first + '/default', {}).expect(200);
@@ -249,10 +257,13 @@ describe('模型配置与智能导入', () => {
     reply = '{"tool":"delete"}';
     expect((await query().expect(200)).body.data.sources).toEqual([]);
     reply = '{"answer":"空置 999 间"}';
+    const beforePrivate = calls.length;
     expect(
       (await query({ question: '查空房 13800000000' }).expect(200)).body.data
         .answer,
     ).toBe('');
+    await query({ question: '张三 301 赊欠房租 验证码 123456' }).expect(200);
+    expect(calls).toHaveLength(beforePrivate);
     expect(calls.at(-1)).not.toContain('13800000000');
     const context = [{ tools: ['vacancy', 'receivables', 'unknownTool'] }];
     await query({ question: '那现在呢', context }).expect(200);
