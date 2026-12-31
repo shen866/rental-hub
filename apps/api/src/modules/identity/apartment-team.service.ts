@@ -119,7 +119,7 @@ export class ApartmentTeamService {
   /** 仅向受邀人返回本寓有效岗位的权限，采用成员会话的授权范围。 */
   inbox(id: string) {
     return this.db.query<InvitationDto[]>(
-      `SELECT i.id,a.name,a.address,i."expiresAt",u.username AS inviter,${invitationRoles},
+      `SELECT i.id,a.name,a.address,a."addressDetail",i."expiresAt",u.username AS inviter,${invitationRoles},
  ARRAY(SELECT DISTINCT p.permission FROM apartment_invitation_roles l
  JOIN apartment_roles r ON r.id=l."roleId" AND r."apartmentId"=i."apartmentId"
  CROSS JOIN LATERAL unnest(r.permissions) AS p(permission)

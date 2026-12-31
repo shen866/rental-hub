@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { ListEmpty, Notice } from '../../components/business';
 import {
@@ -7,6 +7,7 @@ import {
   Drawer,
   Flex,
   Grid,
+  Icon,
   LoadingState,
 } from '../../components/ui';
 import { monthLabel } from '../../lib/today';
@@ -172,33 +173,30 @@ export default function Receipts({ today }: { today: string }) {
           {limited && <small>仅汇总当前岗位可查看的流水</small>}
         </Card>
       )}
-      <FlowList>
-        {rows.map(({ key, name, date, row }, i) => (
-          <Fragment key={key}>
-            {rows[i - 1]?.date !== date && (
-              <h3 className="tw:p-card-pad">{date}</h3>
-            )}
-            <FlowRow
-              title={[name, row.title?.split(' · ')[0]]
-                .filter(Boolean)
-                .join(' · ')}
-              detail={[
-                row.title?.split(' · ').slice(1).join(' · '),
-                row.kind,
-                row.method,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-              date={new Date(row.at).toLocaleTimeString('zh-CN', {
-                timeZone: 'Asia/Shanghai',
-              })}
-              income={row.amount > 0}
-              amount={money(row.amount)}
-              open={() => select(key)}
-            />
-          </Fragment>
-        ))}
-        {!rows.length && read.isSuccess && !failed.length && (
+      {Array.from(
+        Map.groupBy(rows, (item) => item.date),
+        ([date, entries]) => (
+          <section key={date} className="tw:mt-4">
+            <h3 className="tw:mb-2 tw:flex tw:items-center tw:gap-2 tw:px-1 tw:text-label tw:font-semibold tw:text-secondary tw:tabular-nums">
+              <Icon name="Calendar" size={16} />
+              <time dateTime={date}>{date}</time>
+              <span className="tw:h-px tw:flex-1 tw:bg-divider" />
+            </h3>
+            <FlowList>
+              {entries.map(({ key, name, row }) => (
+                <FlowRow
+                  key={key}
+                  apartment={name}
+                  row={row}
+                  open={() => select(key)}
+                />
+              ))}
+            </FlowList>
+          </section>
+        ),
+      )}
+      {!rows.length && read.isSuccess && !failed.length && (
+        <FlowList>
           <ListEmpty
             message={
               narrowed
@@ -209,8 +207,8 @@ export default function Receipts({ today }: { today: string }) {
             }
             reset={narrowed || filtered ? reset : undefined}
           />
-        )}
-      </FlowList>
+        </FlowList>
+      )}
       {read.isSuccess && !failed.length && visible < total && (
         <Button disabled={read.isFetching} onClick={loadMore}>
           加载更多

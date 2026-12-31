@@ -10,7 +10,17 @@ import {
 
 describe('ApartmentsService', () => {
   let service: ApartmentsService;
-  const apartmentsRepository = { findOne: jest.fn(), update: jest.fn() };
+  const update = jest.fn();
+  const query = jest.fn();
+  const manager = { getRepository: () => ({ update }), query };
+  const apartmentsRepository = {
+    findOne: jest.fn(),
+    update,
+    query,
+    manager: {
+      transaction: (run: (m: typeof manager) => Promise<void>) => run(manager),
+    },
+  };
 
   beforeEach(async () => {
     const module = await Test.createTestingModule({
@@ -35,7 +45,11 @@ describe('ApartmentsService', () => {
   describe('getById', () => {
     it('返回公寓', async () => {
       apartmentsRepository.findOne.mockResolvedValue({ id: 'a1' });
+      query.mockResolvedValueOnce([
+        { address: '旧地址', addressDetail: '旧地址' },
+      ]);
       const apartment = await service.getById('a1');
+      expect(apartment.addressDetail).toBe('旧地址');
       expect(apartment.id).toBe('a1');
     });
 
@@ -51,6 +65,10 @@ describe('ApartmentsService', () => {
       const data = { address: '新地址', name: '同名公寓' };
       await service.update('a1', data);
       expect(apartmentsRepository.update).toHaveBeenCalledWith('a1', data);
+      expect(query).toHaveBeenCalledWith(
+        expect.stringContaining('UPDATE apartments'),
+        ['a1', null, null, null, '新地址'],
+      );
     });
     it('未命中当前公寓时返回 404', async () => {
       apartmentsRepository.update.mockResolvedValue({ affected: 0 });

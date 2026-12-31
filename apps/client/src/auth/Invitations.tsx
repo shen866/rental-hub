@@ -110,7 +110,7 @@ export default function Invitations({ onClose, enter }: EntryProps) {
           )}
           <section className={apartmentHeaderClasses}>
             <h2>{selected.name}</h2>
-            <p>{selected.address}</p>
+            <p>{selected.addressDetail}</p>
           </section>
           <Card>
             <Info label="邀请人">{selected.inviter}</Info>

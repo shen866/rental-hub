@@ -2,7 +2,7 @@ import { useAccountAccessControllerChoices } from '@rental-hub/api-client';
 import { apartmentNames } from './apartmentNames';
 import { useScope } from './useScope';
 
-/** 单栋链接的经营范围只有一栋，仍按账号的同名公寓补充编号。 */
+/** 单栋链接的经营范围只有一栋，仍按账号的同名公寓补充地址。 */
 export function useApartmentLabel(id: string) {
   const { scope, label } = useScope();
   const choices = useAccountAccessControllerChoices({

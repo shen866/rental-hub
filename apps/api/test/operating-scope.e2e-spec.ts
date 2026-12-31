@@ -43,11 +43,11 @@ describe('公寓组合与凭证绑定', () => {
     expect(snapshot.apartments[0]).not.toHaveProperty('apartmentToken');
     expect((await resolve(selected).expect(200)).body.data).toMatchObject({
       groupVersion: 1,
-      apartments: [{ apartmentId: a.id }],
+      apartments: [{ apartmentId: a.id, address: '甲路' }],
     });
     expect(
       (await resolve(single).expect(200)).body.data.apartments,
-    ).toMatchObject([{ apartmentId: b.id }]);
+    ).toMatchObject([{ apartmentId: b.id, address: '乙路' }]);
     expect(
       (await resolve({ ...all, apartmentIds: [a.id] }).expect(200)).body.data
         .apartments,
@@ -88,7 +88,7 @@ describe('公寓组合与凭证绑定', () => {
     const all = { type: 'ALL' } as const;
     expect(
       (await resolve(all, account).expect(200)).body.data.apartments,
-    ).toMatchObject([{ apartmentId: b.id }]);
+    ).toMatchObject([{ apartmentId: b.id, address: '乙路' }]);
     expect(
       (await resolve({ ...all, permission: 'bill:view' }, account).expect(200))
         .body.data.apartments,

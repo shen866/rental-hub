@@ -51,7 +51,7 @@ export class ApartmentSessionService {
   ) {
     return manager.query<Selection[]>(
       `
- SELECT m.pinned,p.id AS "roleId",x.members,x.rooms,p.code AS "roleCode",p.system AS "systemRole",a.id AS "apartmentId", a.name,a.address,m.id AS "membershipId", m."sessionVersion" AS "memberVersion", x."accessVersion",
+ SELECT m.pinned,p.id AS "roleId",x.members,x.rooms,p.code AS "roleCode",p.system AS "systemRole",a.id AS "apartmentId", a.name,a.address,a."addressDetail",m.id AS "membershipId", m."sessionVersion" AS "memberVersion", x."accessVersion",
  x."ownerMembershipId"=m.id AS "isOwner", x."createdBy"=m."userId" AS "isCreator",
  CASE WHEN x."ownerMembershipId"=m.id THEN '所有者' ELSE p.name END AS role,
  CASE WHEN x."ownerMembershipId"=m.id THEN ARRAY['*'] ELSE ARRAY(
@@ -161,6 +161,8 @@ export class ApartmentSessionService {
         accessVersion,
         memberVersion,
         name: member.name,
+        address: member.address,
+        addressDetail: member.addressDetail,
         context,
       };
     });

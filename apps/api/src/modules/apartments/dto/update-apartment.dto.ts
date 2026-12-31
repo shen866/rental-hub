@@ -5,6 +5,7 @@ import {
   IsPositive,
   Max,
   MaxLength,
+  Matches,
   ValidateIf,
   IsNotEmpty,
   IsOptional,
@@ -30,6 +31,10 @@ export class UpdateApartmentDto {
     typeof value === 'string' ? value.trim() : value,
   )
   address?: string;
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsString()
+  @Matches(/^\d{6}$/)
+  countyCode?: string;
 
   /** 新签租约默认水费单价，传 null 清除。 */
   @ApiPropertyOptional({ type: Number, nullable: true })

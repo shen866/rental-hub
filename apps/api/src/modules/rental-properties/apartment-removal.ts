@@ -129,7 +129,7 @@ export async function removeApartment(
     [id],
   );
   await manager.query(
-    `UPDATE apartments SET name='已删除',address='已删除',code=NULL,floors=NULL,"defaultPowerUnitPrice"=NULL,"defaultWaterUnitPrice"=NULL,"deletedAt"=now(),"updatedAt"=now() WHERE id=$1`,
+    `UPDATE apartments SET name='已删除',address='已删除',"provinceCode"=NULL,"cityCode"=NULL,"countyCode"=NULL,"addressDetail"=NULL,code=NULL,floors=NULL,"defaultPowerUnitPrice"=NULL,"defaultWaterUnitPrice"=NULL,"deletedAt"=now(),"updatedAt"=now() WHERE id=$1`,
     [id],
   );
 }

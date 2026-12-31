@@ -47,10 +47,8 @@ export function PlatformApartments({ can }: { can: Can }) {
           className="tw:wrap-anywhere"
           summary={
             <>
-              <span>
-                {display(a) + (a.suspended ? ' · 已停用' : ' · 使用中')}
-              </span>
-              <small className="tw:block">{a.address}</small>
+              <span>{a.name + (a.suspended ? ' · 已停用' : ' · 使用中')}</span>
+              <small className="tw:block">{a.addressDetail}</small>
             </>
           }
         >

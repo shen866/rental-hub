@@ -11274,6 +11274,9 @@
           "address": {
             "type": "string"
           },
+          "addressDetail": {
+            "type": "string"
+          },
           "role": {
             "type": "string"
           },
@@ -11293,6 +11296,7 @@
           "systemRole",
           "name",
           "address",
+          "addressDetail",
           "role",
           "isOwner"
         ]
@@ -11322,6 +11326,10 @@
             "type": "string",
             "maxLength": 200,
             "pattern": "\\S"
+          },
+          "countyCode": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
           },
           "defaultWaterUnitPrice": {
             "type": "number",
@@ -11382,6 +11390,9 @@
           "address": {
             "type": "string"
           },
+          "addressDetail": {
+            "type": "string"
+          },
           "role": {
             "type": "string"
           },
@@ -11410,6 +11421,7 @@
           "systemRole",
           "name",
           "address",
+          "addressDetail",
           "role",
           "isOwner",
           "apartmentToken",
@@ -11435,6 +11447,9 @@
           "address": {
             "type": "string"
           },
+          "addressDetail": {
+            "type": "string"
+          },
           "roles": {
             "type": "array",
             "items": {
@@ -11454,6 +11469,7 @@
           "id",
           "name",
           "address",
+          "addressDetail",
           "roles",
           "expiresAt",
           "inviter"
@@ -11842,6 +11858,9 @@
           "address": {
             "type": "string"
           },
+          "addressDetail": {
+            "type": "string"
+          },
           "suspended": {
             "type": "boolean"
           },
@@ -11859,6 +11878,7 @@
           "apartmentId",
           "name",
           "address",
+          "addressDetail",
           "suspended",
           "accessVersion"
         ]
@@ -12745,6 +12765,22 @@
             "type": "boolean",
             "description": "当前存在影响出租的未完成工单，不改变经营状态；字段名保留兼容。"
           },
+          "provinceCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "cityCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "countyCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressDetail": {
+            "type": "string",
+            "nullable": true
+          },
           "defaultWaterUnitPrice": {
             "type": "number",
             "nullable": true,
@@ -12994,6 +13030,10 @@
           "address": {
             "type": "string",
             "maxLength": 200
+          },
+          "countyCode": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
           }
         }
       },
@@ -18164,6 +18204,12 @@
           "name": {
             "type": "string"
           },
+          "address": {
+            "type": "string"
+          },
+          "addressDetail": {
+            "type": "string"
+          },
           "membershipId": {
             "type": "string"
           },
@@ -18183,6 +18229,8 @@
         "required": [
           "apartmentId",
           "name",
+          "address",
+          "addressDetail",
           "membershipId",
           "memberVersion",
           "accessVersion",

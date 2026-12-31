@@ -1,3 +1,4 @@
+import { addressParts } from '../../shared/apartment-address';
 import { presentRoom } from './services/room-presentation';
 import { WorkOrderAvailabilityService } from '../work-orders';
 import {
@@ -50,6 +51,18 @@ export class ApartmentsService {
       relations: { rooms: true },
     });
     if (!apartment) throw new NotFoundException('公寓不存在');
+    // 经营权视图不投影结构化地址，按同一公寓读取当前档案。
+    const [address] = await this.apartmentsRepository.query<
+      Pick<
+        Apartment,
+        'address' | 'provinceCode' | 'cityCode' | 'countyCode' | 'addressDetail'
+      >[]
+    >(
+      'SELECT address,"provinceCode","cityCode","countyCode","addressDetail" FROM apartments WHERE id=$1 AND "deletedAt" IS NULL',
+      [id],
+    );
+    if (!address) throw new NotFoundException('公寓不存在');
+    Object.assign(apartment, address);
     apartment.rooms = (apartment.rooms ?? []).filter(
       (room) => !room.importBatchId || room.managedAt,
     );
@@ -65,8 +78,31 @@ export class ApartmentsService {
 
   /** 更新公寓信息 */
   async update(id: string, data: UpdateApartmentDto): Promise<void> {
-    const { affected } = await this.apartmentsRepository.update(id, data);
-    if (!affected) throw new NotFoundException('公寓不存在');
+    if (data.countyCode && !data.address)
+      throw new BadRequestException('请选择完整地址');
+    const { countyCode, ...patch } = data;
+    if (!patch.address) {
+      const { affected } = await this.apartmentsRepository.update(id, patch);
+      if (!affected) throw new NotFoundException('公寓不存在');
+      return;
+    }
+    const parts = addressParts(patch.address, countyCode);
+    await this.apartmentsRepository.manager.transaction(async (manager) => {
+      const { affected } = await manager
+        .getRepository(Apartment)
+        .update(id, patch);
+      if (!affected) throw new NotFoundException('公寓不存在');
+      await manager.query(
+        'UPDATE apartments SET "provinceCode"=$2,"cityCode"=$3,"countyCode"=$4,"addressDetail"=$5 WHERE id=$1',
+        [
+          id,
+          parts.provinceCode,
+          parts.cityCode,
+          parts.countyCode,
+          parts.addressDetail,
+        ],
+      );
+    });
   }
 
   /** 校验公寓当前是否允许维护房间 */

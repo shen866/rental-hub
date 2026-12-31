@@ -1,5 +1,4 @@
 import { useAccountAccessControllerChoices } from '@rental-hub/api-client';
-import { apartmentNames } from '../../auth/apartmentNames';
 import { ListRow } from '../ui';
 
 type Apartment = { apartmentId: string; name: string };
@@ -16,17 +15,16 @@ export function ApartmentChoices({
 }) {
   const choices = useAccountAccessControllerChoices();
   const addresses = new Map(
-    choices.data?.data.map((a) => [a.apartmentId, a.address]),
+    choices.data?.data.map((a) => [a.apartmentId, a.addressDetail]),
   );
-  const display = apartmentNames(choices.data?.data ?? items);
   return (
     <>
       {items.map(({ apartmentId: id, name }) => (
         <ListRow
           key={id}
           icon="Building"
-          title={display({ apartmentId: id, name })}
-          description={addresses.get(id) || '公寓编号 · ' + id.slice(-6)}
+          title={name}
+          description={addresses.get(id)}
           tail={tail?.(id)}
           onClick={() => onSelect(id)}
         />

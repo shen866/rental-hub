@@ -176,7 +176,7 @@ export default function GroupsPage() {
             <p>
               {g.apartments
                 .map((a) =>
-                  [a.name, byId.get(a.apartmentId)?.address]
+                  [a.name, byId.get(a.apartmentId)?.addressDetail]
                     .filter(Boolean)
                     .join(' · '),
                 )
@@ -259,7 +259,7 @@ export default function GroupsPage() {
                     <span className="tw:flex-1 tw:min-w-0 tw:wrap-anywhere">
                       {i + 1}. {byId.get(id)?.name ?? '不可用公寓'}
                       <small className="tw:block">
-                        {byId.get(id)?.address || id.slice(-6)}
+                        {byId.get(id)?.addressDetail}
                       </small>
                     </span>
                     {([-1, 1] as const).map((by) => (
@@ -283,10 +283,7 @@ export default function GroupsPage() {
                 key={a.apartmentId}
                 label={
                   <span>
-                    {a.name}{' '}
-                    <small>
-                      {a.address} · {a.apartmentId.slice(-6)}
-                    </small>
+                    {a.name} <small>{a.addressDetail}</small>
                   </span>
                 }
                 type="checkbox"

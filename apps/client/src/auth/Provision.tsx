@@ -1,3 +1,4 @@
+import { ApartmentAddress } from '../components/business/ApartmentAddress';
 import {
   apartmentGroupsControllerReplace,
   ApiError,
@@ -76,6 +77,7 @@ export default function Provision({ onClose, enter }: EntryProps) {
     const input = {
       name: (fields.get('name') as string).trim(),
       address: (fields.get('address') as string).trim(),
+      countyCode: fields.get('county') as string,
       defaultPowerUnitPrice: Number(fields.get('power')) || undefined,
       defaultWaterUnitPrice: Number(fields.get('water')) || undefined,
     };
@@ -152,13 +154,7 @@ export default function Provision({ onClose, enter }: EntryProps) {
                         pattern=".*\S.*"
                         maxLength={100}
                       />
-                      <TextInput
-                        label="详细地址"
-                        name="address"
-                        required
-                        pattern=".*\S.*"
-                        maxLength={200}
-                      />
+                      <ApartmentAddress />
                     </Card>
                     <UtilityRates />
                     <Card stack>

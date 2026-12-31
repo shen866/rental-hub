@@ -1,4 +1,5 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useMemo } from 'react';
+import { apartmentNames } from './apartmentNames';
 import { useOutletContext } from 'react-router-dom';
 import type {
   createOperatingSession,
@@ -29,14 +30,16 @@ export function useScope() {
     )?.permissions;
     return Boolean(grants?.includes('*') || grants?.includes(permission));
   }
-  /** 独立任务可只传公寓 ID，同名公寓附加编号以便核对。 */
-  function label(
-    id: string,
-    name = scope.apartments.find((a) => a.apartmentId === id)?.name ?? id,
-  ) {
-    return scope.apartments.some((a) => a.name === name && a.apartmentId !== id)
-      ? name + ' · ' + id.slice(-6)
-      : name;
+  const display = useMemo(
+    () => apartmentNames(scope.apartments),
+    [scope.apartments],
+  );
+  function label(id: string, name?: string) {
+    const apartmentName =
+      name ?? scope.apartments.find((a) => a.apartmentId === id)?.name;
+    return apartmentName
+      ? display({ apartmentId: id, name: apartmentName })
+      : '不可用公寓';
   }
   return { ...context, scope, can, label };
 }

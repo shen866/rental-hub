@@ -47,9 +47,22 @@ await scenario(async (client) => {
   await staff.go('/profile');
   await staff.click('公寓管理');
   await staff.click('新建公寓');
+  async function selectRegion(label, value) {
+    await staff.page
+      .getByRole('button', { name: new RegExp('^' + label + '，') })
+      .click();
+    await staff.page.getByRole('option', { name: value, exact: true }).click();
+  }
+  await selectRegion('省', '北京市');
+  await selectRegion('区县', '朝阳区');
+  await selectRegion('省', '广东省');
+  await staff.page.getByRole('button', { name: '市，请选择' }).waitFor();
+  await selectRegion('市', '东莞市');
+  await selectRegion('区县', '寮步镇');
+  await staff.check();
   await staff.fill({
     name: '跨端测试公寓',
-    address: '验收路 1 号',
+    addressDetail: '验收路 1 号',
     water: '4.5',
     power: '1.2',
   });
@@ -65,12 +78,30 @@ await scenario(async (client) => {
   await staff.page
     .getByRole('button', { name: '编辑档案', exact: true })
     .click();
+  for (const name of ['省，广东省', '市，东莞市', '区县，寮步镇'])
+    await staff.page.getByRole('button', { name, exact: true }).waitFor();
+  assert.equal(await staff.field('addressDetail').inputValue(), '验收路 1 号');
+  await selectRegion('市', '广州市');
+  await staff.page.getByRole('button', { name: '区县，请选择' }).waitFor();
+  await selectRegion('区县', '天河区');
   assert.equal(await staff.field('water').inputValue(), '4.5');
   assert.equal(await staff.field('power').inputValue(), '1.2');
   await staff.fill({ water: '4.8' });
   await staff.press('保存档案');
   await staff.idle();
   await staff.page.reload();
+  await staff.text('验收路 1 号').waitFor();
+  assert.equal(
+    await staff.page.getByText(/广东省广州市天河区验收路/).count(),
+    0,
+  );
+  await staff.page
+    .getByRole('button', { name: '编辑档案', exact: true })
+    .click();
+  for (const name of ['省，广东省', '市，广州市', '区县，天河区'])
+    await staff.page.getByRole('button', { name, exact: true }).waitFor();
+  assert.equal(await staff.field('addressDetail').inputValue(), '验收路 1 号');
+  await staff.dialog.getByRole('button', { name: '关闭', exact: true }).click();
   await staff.text('4.8').waitFor();
   await staff.text('1.2').waitFor();
   await staff.go('/');

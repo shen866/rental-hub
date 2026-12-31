@@ -1,3 +1,4 @@
+import { ApartmentAddress1797638400035 } from '../src/database/migrations/1797638400035-ApartmentAddress';
 import { VisitIntent1797638400033 } from '../src/database/migrations/1797638400033-VisitIntent';
 import { CurrentLogin1797638400032 } from '../src/database/migrations/1797638400032-CurrentLogin';
 import { BookingSourceVisit1797638400029 } from '../src/database/migrations/1797638400029-BookingSourceVisit';
@@ -15,6 +16,68 @@ import { AppDataSource } from '../src/database/data-source';
 describe('首次安装和重复迁移', () => {
   beforeAll(() => AppDataSource.initialize());
   afterAll(() => AppDataSource.destroy());
+
+  it('公寓地址迁移只拆分唯一匹配，回滚保留原文', async () => {
+    const runner = AppDataSource.createQueryRunner();
+    await runner.startTransaction();
+    try {
+      await runner.query(
+        'CREATE TEMP TABLE apartments(id uuid DEFAULT gen_random_uuid(), address text, "deletedAt" timestamptz)',
+      );
+      const addresses = [
+        '东莞市寮步镇验收路 1 号',
+        '广东省广州市天河区测试路',
+        '北京市朝阳区示例路',
+        '重庆市巫山县新路',
+        '河南省济源市老街',
+        '朝阳区验收路',
+        '广东省东莞市旧路',
+        '东莞市寮步镇',
+      ];
+      await runner.query(
+        'INSERT INTO apartments(address) SELECT unnest($1::text[])',
+        [addresses],
+      );
+      const migration = new ApartmentAddress1797638400035();
+      await migration.up(runner);
+      const result = await runner.query(
+        'SELECT address,"provinceCode","cityCode","countyCode","addressDetail" FROM apartments ORDER BY array_position($1::text[],address)',
+        [addresses],
+      );
+      expect(result).toEqual([
+        ...[
+          ['440000', '441900', '441928', '验收路 1 号'],
+          ['440000', '440100', '440106', '测试路'],
+          ['110000', '110100', '110105', '示例路'],
+          ['500000', '500100', '500237', '新路'],
+          ['410000', '419000', '419001', '老街'],
+        ].map(([provinceCode, cityCode, countyCode, addressDetail], i) => ({
+          address: addresses[i],
+          provinceCode,
+          cityCode,
+          countyCode,
+          addressDetail,
+        })),
+        ...addresses.slice(5).map((address) => ({
+          address,
+          provinceCode: null,
+          cityCode: null,
+          countyCode: null,
+          addressDetail: address,
+        })),
+      ]);
+      await migration.down(runner);
+      expect(
+        await runner.query(
+          'SELECT address FROM apartments ORDER BY array_position($1::text[],address)',
+          [addresses],
+        ),
+      ).toEqual(addresses.map((address) => ({ address })));
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
 
   it('存量带看保留原房号，迁移可回退，删房不再删除预约', async () => {
     const runner = AppDataSource.createQueryRunner();

@@ -217,10 +217,10 @@ export default function Profile({ logout }: { logout: () => void }) {
           {choices.data?.data.map((c) => (
             <ListRow
               key={c.membershipId}
-              title={display(c)}
+              title={c.name}
               description={
                 <>
-                  {c.address}
+                  {c.addressDetail}
                   <span className="tw:block">
                     {c.isOwner ? '所有者' : '岗位 · ' + c.role}
                   </span>
