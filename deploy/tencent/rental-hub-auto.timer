@@ -3,7 +3,7 @@ Description=Check RentalHub main for a verified release
 
 [Timer]
 OnBootSec=2min
-OnUnitInactiveSec=3min
+OnUnitInactiveSec=1min
 AccuracySec=10s
 
 [Install]
