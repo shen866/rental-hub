@@ -8,7 +8,7 @@ import {
   Grid,
   Info,
   TextInput,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
 
 type Fee = {

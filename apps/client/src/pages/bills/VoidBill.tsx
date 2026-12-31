@@ -1,6 +1,6 @@
 import { billsControllerVoid } from '@rental-hub/api-client';
 import { OperatingAction, Reason } from '../../components/business';
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 export function VoidBill({
   id,
   close,

@@ -19,9 +19,9 @@ import {
   Note,
   TextInput,
   useDrawerBusy,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 import { useDrawerStep } from '../../components/business';
 
 /** 先校验实际生效日期，再携带该日期确认变更。 */

@@ -4,7 +4,7 @@ import {
 } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
-import { Button, Disclosure, TextInput, FormStack } from '../../components/ui';
+import { Button, Disclosure, TextInput, FormStack } from '@rental-hub/ui';
 import { Notice } from '../../components/business';
 import { saveFile } from './migrationUtils';
 

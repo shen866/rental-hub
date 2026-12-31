@@ -5,7 +5,7 @@ import {
   type LeaseCharge,
 } from '@rental-hub/api-client';
 import { Amount, OperatingAction } from '../../components/business';
-import { Choice, FormItem, Note } from '../../components/ui';
+import { Choice, FormItem, Note } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 
 export function ReviseRecurringFee({

@@ -9,19 +9,20 @@
     "dev": "vite --logLevel warn",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "preview": "vite preview",
-    "lint": "eslint \"src/**/*.{ts,tsx}\" --fix",
-    "lint:ci": "eslint \"src/**/*.{ts,tsx}\"",
+    "lint": "eslint \"{src,examples}/**/*.{ts,tsx}\" --fix",
+    "lint:ci": "eslint \"{src,examples}/**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "docs:dev": "vite --config vite.guide.config.ts",
-    "docs:build": "tsc -p guide/tsconfig.json && vite build --config vite.guide.config.ts",
-    "docs:preview": "vite preview --config vite.guide.config.ts",
+    "examples:dev": "vite --config vite.examples.config.ts",
+    "examples:build": "tsc -p examples/tsconfig.json && vite build --config vite.examples.config.ts",
+    "examples:preview": "vite preview --config vite.examples.config.ts",
     "test": "node --experimental-strip-types --test test/*.test.mjs",
-    "test:browser": "pnpm build && pnpm test:browser:built",
+    "test:browser": "pnpm --filter @rental-hub/admin build && pnpm build && pnpm test:browser:built",
     "test:browser:built": "node test/browser.mjs",
     "test:components": "node test/modal.mjs"
   },
   "dependencies": {
     "@rental-hub/api-client": "workspace:*",
+    "@rental-hub/ui": "workspace:*",
     "@tanstack/react-query": "^5.101.4",
     "@vant/area-data": "2.2.0",
     "antd-mobile-icons": "^0.3.0",
@@ -29,7 +30,8 @@
     "fflate": "^0.8.3",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-router-dom": "^7.18.2"
+    "react-router-dom": "^7.18.2",
+    "@rental-hub/frontend": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

@@ -36,7 +36,11 @@ export default tseslint.config(
   },
   {
     // 浏览器端（React + Vite、契约层客户端）
-    files: ['apps/client/**/*.{ts,tsx}', 'packages/api-client/**/*.ts'],
+    files: [
+      'apps/{client,admin,guide}/**/*.{ts,tsx}',
+      'packages/{ui,frontend}/src/**/*.{ts,tsx}',
+      'packages/api-client/**/*.ts',
+    ],
     languageOptions: {
       globals: globals.browser,
       sourceType: 'module',
@@ -44,6 +48,66 @@ export default tseslint.config(
         projectService: true,
         tsconfigRootDir: import.meta.dirname,
       },
+    },
+  },
+  {
+    files: ['packages/ui/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '**/apps/**',
+            '@rental-hub/*',
+            'react-router-dom',
+            '@tanstack/react-query',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'apps/admin/src/**/*.{ts,tsx}',
+      'packages/frontend/src/**/*.{ts,tsx}',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '**/apps/**',
+            '**/client/src/**',
+            '**/guide/src/**',
+            '@rental-hub/client',
+            '@rental-hub/admin',
+            '@rental-hub/guide',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['apps/guide/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '**/apps/**',
+            '**/client/**',
+            '**/admin/**',
+            '**/packages/**',
+            '@rental-hub/api-client',
+            '@rental-hub/frontend',
+            '@rental-hub/frontend/**',
+            '@rental-hub/client',
+            '@rental-hub/admin',
+            '@tanstack/react-query',
+            'react-router-dom',
+          ],
+        },
+      ],
     },
   },
   {
@@ -166,7 +230,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/client/src/{auth,pages}/**/*.tsx'],
+    files: ['apps/client/src/{auth,pages}/**/*.tsx', 'apps/admin/src/**/*.tsx'],
     rules: {
       'no-restricted-syntax': [
         'error',
@@ -197,16 +261,12 @@ export default tseslint.config(
           patterns: [
             {
               group: [
-                '**/components/ui/controlStyles',
-                '**/components/ui/layoutStyles',
-                '**/components/ui/structureStyles',
-                '**/components/ui/fieldStyles',
                 '**/components/business/Matrix/roomMatrix',
                 '**/components/business/hero',
                 '**/components/business/Picker/usePickerSearch',
               ],
               message:
-                '公共样式从 components/ui/styles 或 components/business/styles 导入；业务值从 components/business 的公共入口导入。',
+                '公共样式从 @rental-hub/ui/styles 或 components/business/styles 导入；业务值从 components/business 的公共入口导入。',
             },
           ],
         },
@@ -236,7 +296,7 @@ export default tseslint.config(
     // 构建工具配置文件（vite / vitest config）：不在前端 tsconfig 的
     // include（仅 src）内，projectService 找不到所属工程会直接解析失败；
     // 放在末尾覆盖全局类型感知规则（如 no-floating-promises），对这类文件关闭之
-    files: ['apps/client/*.config.ts'],
+    files: ['apps/{client,admin,guide}/*.config.ts'],
     extends: [tseslint.configs.disableTypeChecked],
   },
 );

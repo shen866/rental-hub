@@ -6,7 +6,7 @@ import { DeleteRecord } from '../../../components/business';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useScope } from '../../../auth/useScope';
-import { ActionGrid, Card, Drawer, Info } from '../../../components/ui';
+import { ActionGrid, Card, Drawer, Info } from '@rental-hub/ui';
 import { TenantEditor } from './TenantEditor';
 import { optionalTenantFields } from './tenantFields';
 

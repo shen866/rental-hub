@@ -16,7 +16,7 @@ import {
   Drawer,
   Info,
   Tag,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { businessDay } from '../../lib/today';
 import { money } from '../../lib/money';
 import { AssignOrder } from './AssignOrder';

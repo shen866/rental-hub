@@ -7,7 +7,7 @@ import {
   Drawer,
   FormItem,
   Grid,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 
 export type BillRange = {
   from: string;

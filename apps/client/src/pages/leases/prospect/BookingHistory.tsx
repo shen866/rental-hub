@@ -1,6 +1,6 @@
 import { bookingsControllerHistory } from '@rental-hub/api-client';
 import { methods, Notice } from '../../../components/business';
-import { Info } from '../../../components/ui';
+import { Info } from '@rental-hub/ui';
 import { money } from '../../../lib/money';
 import { useRead } from '../../../auth/useRead';
 import { localTime, type ProspectProps } from './prospectData';

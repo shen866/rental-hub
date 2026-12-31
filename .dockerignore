@@ -20,3 +20,7 @@ apps/api/recognition/data/out
 
 apps/client/build
 apps/client/design
+apps/guide/**
+!apps/guide/package.json
+apps/client/examples
+apps/client/vite.examples.config.ts

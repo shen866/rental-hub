@@ -1,12 +1,6 @@
 import { clsx } from 'clsx';
 import { type ReactNode } from 'react';
-import {
-  DrawerFooter,
-  Button,
-  Card,
-  Grid,
-  TextInput,
-} from '../../components/ui';
+import { DrawerFooter, Button, Card, Grid, TextInput } from '@rental-hub/ui';
 
 /** 临时收费选项切换时同步项目名称、单价并重置数量。 */
 export function ChargeFields({

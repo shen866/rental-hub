@@ -15,7 +15,7 @@ import {
   useDrawerBusy,
   ConfirmationDialog,
   TextInput,
-} from '../src/components/ui';
+} from '@rental-hub/ui';
 import { ApiError } from '@rental-hub/api-client';
 import { MeterInput } from '../src/pages/meter-readings/MeterInput';
 import { Action } from '../src/components/business/OperatingAction/Action';

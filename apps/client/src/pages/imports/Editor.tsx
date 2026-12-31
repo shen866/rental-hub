@@ -1,7 +1,7 @@
 import * as api from '@rental-hub/api-client';
 import { useState } from 'react';
 import { OperatingAction } from '../../components/business';
-import { Button, Choice, FieldStack, TextInput } from '../../components/ui';
+import { Button, Choice, FieldStack, TextInput } from '@rental-hub/ui';
 import { cell, rowValues, type BatchRow } from './rows';
 
 type Sheet = (typeof api.migrationSheets)[number];

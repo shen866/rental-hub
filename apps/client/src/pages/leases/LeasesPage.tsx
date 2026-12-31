@@ -4,12 +4,12 @@ import type { WorkspaceLeasesQueryDtoView } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
-import { searchInputClasses } from '../../components/ui/styles';
+import { searchInputClasses } from '@rental-hub/ui/styles';
 
 import CashRecovery from '../bills/CashRecovery';
 
 import { TaskDrawer } from '../../components/business';
-import { Choice, SearchField, StickyToolbar } from '../../components/ui';
+import { Choice, SearchField, StickyToolbar } from '@rental-hub/ui';
 import { DepositLedger, filters, type LedgerPanel } from './DepositLedger';
 import { FilteredList } from './FilteredList';
 import LeaseDetails, { type LeaseSelection } from './LeaseDetails';

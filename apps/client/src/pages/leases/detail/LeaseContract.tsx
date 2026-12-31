@@ -1,4 +1,4 @@
-import { read } from '../../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 import { type LeasePanel } from '../leasePanels';
 import { clsx } from 'clsx';
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
@@ -13,7 +13,7 @@ import {
   Reason,
   OperationError,
 } from '../../../components/business';
-import { ActionGrid, Drawer, Flex, type Action } from '../../../components/ui';
+import { ActionGrid, Drawer, Flex, type Action } from '@rental-hub/ui';
 import { money } from '../../../lib/money';
 import { ContractFiles } from './ContractFiles';
 import { MAX_FILES } from './contractFilesLimit';

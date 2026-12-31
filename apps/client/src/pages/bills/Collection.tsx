@@ -18,7 +18,7 @@ import {
   TextInput,
   useDrawerBusy,
   useSuccess,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { InvoiceDetails } from './InvoiceDetails';
 import { InvoiceSummary } from './InvoiceSummary';

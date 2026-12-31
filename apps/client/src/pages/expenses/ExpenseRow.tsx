@@ -1,5 +1,5 @@
 import type { Expense } from '@rental-hub/api-client';
-import { Button, Card, Icon, Tag } from '../../components/ui';
+import { Button, Card, Icon, Tag } from '@rental-hub/ui';
 import { today } from '../../lib/today';
 import { money } from '../../lib/money';
 import {

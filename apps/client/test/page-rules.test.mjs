@@ -2,12 +2,7 @@ import { unbilledCharge } from '../src/pages/leases/recurringRules.ts';
 import { assistantGuide } from '../src/pages/dashboard/assistantGuide.ts';
 import { businessTime } from '../src/lib/today.ts';
 import { permissionGroups } from '../src/pages/team/permissions.ts';
-import {
-  actionLabel,
-  quotaLabel,
-  auditSummary,
-} from '../src/pages/access/platformLabels.ts';
-import { apartmentNames } from '../src/auth/apartmentNames.ts';
+import { apartmentNames } from '@rental-hub/frontend/apartmentNames';
 import {
   compareRooms,
   roomColumns,
@@ -35,7 +30,7 @@ import {
   canStartCheckout,
   bookingSubject,
 } from '../src/pages/leases/directoryRules.ts';
-import { read } from '../src/lib/read.ts';
+import { read } from '@rental-hub/frontend/read';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { preview, blank } from '../src/pages/checkouts/finalReadings.ts';
@@ -454,29 +449,7 @@ test('岗位权限按业务分组，兼任去重且未收录权限不丢失', ()
     [['room:view'], ['bill:view', 'payment:collect'], ['new:view']],
   );
 });
-test('平台配额区分继承、不限和零，单栋审计不显示占位建寓数', () => {
-  assert.deepEqual([-2, -1, 0, 1].map(quotaLabel), [
-    '继承默认',
-    '不限',
-    '0',
-    '1',
-  ]);
-  assert.equal(actionLabel('system.initialize'), '初始化系统');
-  assert.equal(auditSummary('quota.apartment', '成员 -1'), '成员 不限');
-  assert.equal(auditSummary('quota.apartment', '成员 3'), '成员 3');
-  assert.equal(
-    auditSummary('quota.apartment', '失败 · 成员 -1'),
-    '失败 · 成员 不限',
-  );
-  assert.equal(auditSummary('other', '成员 -1'), '成员 -1');
-  assert.equal(
-    auditSummary('quota.user', '公寓 -2 成员 -1 房间 0'),
-    '公寓 继承默认 · 成员 不限 · 房间 0',
-  );
-  assert.equal(
-    auditSummary('quota.apartment', '公寓 0 成员 3 房间 -1'),
-    '成员 3 · 房间 不限',
-  );
+test('办理时间显示上海时区', () => {
   assert.match(businessTime('2026-01-31T16:30:01Z'), /2026.02.01 00:30:01/);
 });
 

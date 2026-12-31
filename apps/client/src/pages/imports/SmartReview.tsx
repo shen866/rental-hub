@@ -12,8 +12,8 @@ import {
   Disclosure,
   FieldStack,
   TextInput,
-} from '../../components/ui';
-import { read } from '../../lib/read';
+} from '@rental-hub/ui';
+import { read } from '@rental-hub/frontend/read';
 
 /** 逐步核对原表、候选字段与关联，每次提交都使用服务端最新快照。 */
 export default function SmartReview({

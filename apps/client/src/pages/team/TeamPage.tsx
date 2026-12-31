@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { Notice } from '../../components/business';
-import { Flex, LoadingState } from '../../components/ui';
+import { Flex, LoadingState } from '@rental-hub/ui';
 import Team from './Team';
 
 /** 只为路由指定且拥有成员管理权限的公寓换取凭证。 */

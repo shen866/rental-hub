@@ -37,7 +37,7 @@ import {
   TextInput,
   useDrawerBusy,
   useSuccess,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 import CashRecovery from '../bills/CashRecovery';

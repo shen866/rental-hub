@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Notice } from '../components/business';
-import { LoadingState } from '../components/ui';
+import { LoadingState } from '@rental-hub/ui';
 import type { Selection } from './ScopePicker';
 
 /** 每次切换都重新解析授权。摘要在服务端独立检查房源、账单和租约权限。 */

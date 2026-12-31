@@ -1,6 +1,6 @@
 import { visitsEnabled } from '../features';
 import type { Panel } from '../auth/entry';
-import type { IconName } from '../components/ui';
+import type { IconName } from '@rental-hub/ui';
 
 type Item = readonly [
   string,
@@ -108,7 +108,7 @@ export function directorySections(keyword: string, showSystem = false) {
   const sections: typeof groups = showSystem
     ? [
         ...groups,
-        ['平台管理', 'accent', [['系统设置', 'Set', '/system', ['系统管理']]]],
+        ['平台管理', 'accent', [['系统设置', 'Set', '/admin/', ['系统管理']]]],
       ]
     : groups;
   return sections

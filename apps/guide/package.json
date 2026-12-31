@@ -1,0 +1,33 @@
+{
+  "name": "@rental-hub/guide",
+  "version": "0.0.1",
+  "description": "RentalHub 设计系统与通用组件示例",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --logLevel warn",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "lint": "eslint \"src/**/*.{ts,tsx}\" --fix",
+    "lint:ci": "eslint \"src/**/*.{ts,tsx}\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:browser": "node test/browser.mjs"
+  },
+  "dependencies": {
+    "@rental-hub/ui": "workspace:*",
+    "clsx": "2.1.1",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@vitejs/plugin-react": "^6.0.5",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.7.3",
+    "vite": "^8.2.1",
+    "playwright": "1.61.1"
+  }
+}

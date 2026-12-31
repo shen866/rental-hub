@@ -1,4 +1,4 @@
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import type { useTaskDraft } from '../../components/business/useTaskDraft';
 import type { RoomSelection } from './RecruitRooms';

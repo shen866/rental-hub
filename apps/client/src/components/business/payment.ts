@@ -1,5 +1,5 @@
 import type { PaymentMethod } from '@rental-hub/api-client';
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 
 export const methods: Record<PaymentMethod, string> = {
   CASH: '现金',

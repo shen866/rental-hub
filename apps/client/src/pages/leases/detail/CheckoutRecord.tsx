@@ -1,5 +1,5 @@
 import type { CheckoutDetailDto } from '@rental-hub/api-client';
-import { Flex } from '../../../components/ui';
+import { Flex } from '@rental-hub/ui';
 import { money } from '../../../lib/money';
 /** 结算详情与历史记录共用验收时的快照，不按当前租约重新计算。 */
 export function CheckoutRecord({ record: c }: { record: CheckoutDetailDto }) {

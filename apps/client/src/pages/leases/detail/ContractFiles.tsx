@@ -13,7 +13,7 @@ import {
   Flex,
   useConfirmation,
   useDrawerBusy,
-} from '../../../components/ui';
+} from '@rental-hub/ui';
 import { Photo } from '../Photo';
 import type { useLeaseWrite } from './useLeaseWrite';
 import { MAX_FILES } from './contractFilesLimit';

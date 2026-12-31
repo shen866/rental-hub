@@ -1,9 +1,4 @@
-import {
-  Button,
-  Choice,
-  SearchField,
-  StickyToolbar,
-} from '../../components/ui';
+import { Button, Choice, SearchField, StickyToolbar } from '@rental-hub/ui';
 
 /** 流水的文字查询、收支类型和区间筛选。 */
 export function FlowTools({

@@ -1,4 +1,4 @@
-import { Segments, Note } from '../../components/ui';
+import { Segments, Note } from '@rental-hub/ui';
 import type { DirectoryFilter } from './LeaseDirectory';
 
 export function CheckoutQueue({

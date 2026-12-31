@@ -5,7 +5,7 @@ import {
   PaymentMethodField,
 } from '../../components/business';
 import { receipt } from '../../components/business/payment';
-import { Info } from '../../components/ui';
+import { Info } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 
 export function RecoverStatement({

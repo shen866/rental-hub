@@ -13,7 +13,7 @@ import {
   Choice,
   FormStack,
   TextInput,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { PermissionSummary } from './PermissionSummary';
 
 /** 只展示可分配岗位。合伙人必须单独任职，兼任权限按并集预览。 */

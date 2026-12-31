@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import { type ComponentProps } from 'react';
-import { stackLayoutClasses } from '../../components/ui/styles';
+import { stackLayoutClasses } from '@rental-hub/ui/styles';
 import styles from './SignBody.module.css';
 
 export function SignBody(props: ComponentProps<'div'>) {

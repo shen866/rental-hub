@@ -1,5 +1,5 @@
 import { type WorkOrderDto } from '@rental-hub/api-client';
-import { Card } from '../../components/ui';
+import { Card } from '@rental-hub/ui';
 
 export function OrderHistory({ order: o }: { order: WorkOrderDto }) {
   const events = [

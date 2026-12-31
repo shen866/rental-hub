@@ -1,6 +1,6 @@
 import type { WorkspaceLeasesQueryDtoView } from '@rental-hub/api-client';
 import { useState } from 'react';
-import { Button, Flex, SearchField } from '../../components/ui';
+import { Button, Flex, SearchField } from '@rental-hub/ui';
 import { type LeaseSelection } from './LeaseDetails';
 import { LeaseList } from './LeaseList';
 import { views } from './leaseViews';

@@ -8,7 +8,7 @@ import {
 } from '@rental-hub/api-client';
 import { roomCaption } from '../../../components/business/Picker/roomSelection';
 import { useScope } from '../../../auth/useScope';
-import type { Action } from '../../../components/ui';
+import type { Action } from '@rental-hub/ui';
 import { money } from '../../../lib/money';
 import { roomLayout } from '../../rooms/roomFacts';
 

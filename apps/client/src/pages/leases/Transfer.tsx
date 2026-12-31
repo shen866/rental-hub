@@ -1,4 +1,4 @@
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 import {
   leasesControllerPrepareTransfer,
   leaseTransferControllerCancel,
@@ -20,7 +20,7 @@ import {
   shiftDay,
   useConfirmation,
   useDrawerBusy,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { TransferConfirmation } from './TransferConfirmation';
 import { TransferHandover } from './TransferHandover';

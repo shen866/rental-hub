@@ -1,7 +1,6 @@
 import { clsx } from 'clsx';
 import { type ReactNode } from 'react';
-import { Choice } from '../../ui/Choice/Choice';
-import { SearchField } from '../../ui/SearchField';
+import { Choice, SearchField } from '@rental-hub/ui';
 import styles from './PickerSearch.module.css';
 
 /**

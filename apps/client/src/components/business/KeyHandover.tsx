@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { money } from '../../lib/money';
-import { Card, Flex, Grid, Info, TextInput } from '../ui';
+import { Card, Flex, Grid, Info, TextInput } from '@rental-hub/ui';
 
 /** 退房与换房以当前持有量和余额为默认值，实际扣除金额以结算预览为准。 */
 export function KeyHandover({

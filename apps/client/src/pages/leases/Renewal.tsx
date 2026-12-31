@@ -19,9 +19,9 @@ import {
   useDrawerBusy,
   useSuccess,
   LoadingState,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 import { useRead } from '../../auth/useRead';
 
 /** 原合同只续期，核对过的退房预约随续约一起取消。 */

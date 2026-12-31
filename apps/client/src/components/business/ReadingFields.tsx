@@ -1,4 +1,4 @@
-import { Grid, TextInput } from '../ui';
+import { Grid, TextInput } from '@rental-hub/ui';
 
 /** 入住和换房读数允许为零。计划阶段可选填，实际交接须核对底数。 */
 export function ReadingFields({

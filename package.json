@@ -27,7 +27,7 @@
     "test": "pnpm -r --workspace-concurrency=1 test",
     "test:recognition": "cd apps/api/recognition && node --experimental-strip-types --test --test-concurrency=1 eval/*.test.ts eval/*.test.mjs",
     "test:e2e": "pnpm --filter @rental-hub/api test:e2e",
-    "test:operations": "pnpm --filter @rental-hub/client build && E2E_OPERATIONS_BROWSER=1 pnpm --filter @rental-hub/api exec jest --config ./test/jest-postgres.cjs --runInBand --runTestsByPath test/operations-browser.e2e-spec.ts test/apartment-browser.e2e-spec.ts",
+    "test:operations": "pnpm --filter @rental-hub/admin build && pnpm --filter @rental-hub/client build && E2E_OPERATIONS_BROWSER=1 pnpm --filter @rental-hub/api exec jest --config ./test/jest-postgres.cjs --runInBand --runTestsByPath test/operations-browser.e2e-spec.ts test/apartment-browser.e2e-spec.ts",
     "test:components": "pnpm --filter @rental-hub/client test:components",
     "test:load": "RENTAL_LOAD_SECONDS=${RENTAL_LOAD_SECONDS:-300} pnpm --filter @rental-hub/api exec node --expose-gc node_modules/jest/bin/jest.js --config ./test/jest-postgres.cjs --runInBand --runTestsByPath test/load.e2e-spec.ts",
     "test:mixed": "RENTAL_MIX_SECONDS=${RENTAL_MIX_SECONDS:-300} pnpm --filter @rental-hub/api exec node --expose-gc node_modules/jest/bin/jest.js --config ./test/jest-postgres.cjs --runInBand --runTestsByPath test/mixed-operation.e2e-spec.ts",
@@ -40,7 +40,7 @@
     "test:architecture": "node --test eslint-rules/*.test.mjs",
     "lint": "pnpm -r lint",
     "lint:ci": "pnpm -r lint:ci",
-    "typecheck": "pnpm --filter @rental-hub/api typecheck && pnpm --filter @rental-hub/client typecheck",
+    "typecheck": "pnpm --filter @rental-hub/api typecheck && pnpm --filter @rental-hub/ui typecheck && pnpm --filter @rental-hub/frontend typecheck && pnpm --filter @rental-hub/client typecheck && pnpm --filter @rental-hub/admin typecheck && pnpm --filter @rental-hub/guide typecheck",
     "format": "prettier --write \"apps/**/*.{ts,tsx}\" \"packages/**/*.ts\"",
     "format:check": "prettier --check \"apps/**/*.{ts,tsx}\" \"packages/**/*.ts\"",
     "codegen": "pnpm --filter @rental-hub/api generate:openapi && pnpm --filter @rental-hub/api-client codegen",
@@ -51,7 +51,10 @@
     "check": "pnpm codegen:check && pnpm lint:ci && pnpm format:check && pnpm typecheck && pnpm test:architecture && pnpm test",
     "test:integration": "pnpm --filter @rental-hub/api test:integration",
     "test:api": "pnpm test:architecture && pnpm --filter @rental-hub/api test && pnpm test:integration && pnpm test:e2e",
-    "dev:client": "pnpm --filter @rental-hub/client dev"
+    "dev:apps": "pnpm --parallel --filter @rental-hub/api --filter @rental-hub/client --filter @rental-hub/admin run dev",
+    "dev:client": "pnpm --parallel --filter @rental-hub/client --filter @rental-hub/admin run dev",
+    "dev:guide": "pnpm --filter @rental-hub/guide dev",
+    "dev:examples": "pnpm --filter @rental-hub/client examples:dev"
   },
   "lint-staged": {
     "*.{ts,tsx}": [

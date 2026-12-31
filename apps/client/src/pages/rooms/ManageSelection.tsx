@@ -10,7 +10,7 @@ import {
   Choice,
   Flex,
   SearchField,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { type Listing } from './ListingEditor';
 import { RoomLegend } from './RoomLegend';

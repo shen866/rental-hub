@@ -21,7 +21,7 @@ import {
   Info,
   Note,
   LoadingState,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { monthLabel } from '../../lib/today';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';

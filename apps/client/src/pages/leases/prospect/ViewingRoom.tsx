@@ -1,6 +1,6 @@
 import { useScope } from '../../../auth/useScope';
 import { SummaryActions } from '../../../components/business';
-import { ActionGrid, Info, Note, type Action } from '../../../components/ui';
+import { ActionGrid, Info, Note, type Action } from '@rental-hub/ui';
 import { RoomBrief } from '../RoomBrief';
 import {
   type ProspectProps,

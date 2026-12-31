@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Flex, Segments } from '../../components/ui';
+import { Button, Flex, Segments } from '@rental-hub/ui';
 
 type Path = 'create' | 'join';
 

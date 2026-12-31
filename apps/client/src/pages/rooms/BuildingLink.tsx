@@ -1,4 +1,4 @@
-import { Button, Icon } from '../../components/ui';
+import { Button, Icon } from '@rental-hub/ui';
 
 /** 楼栋入口在房间列表和速览中打开同一公寓。 */
 export function BuildingLink({

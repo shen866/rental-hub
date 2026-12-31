@@ -8,7 +8,7 @@ import type {
   MoveInDto,
 } from '@rental-hub/api-client';
 import { useScope } from '../../../auth/useScope';
-import { Button, Card, Icon, Flex, Note } from '../../../components/ui';
+import { Button, Card, Icon, Flex, Note } from '@rental-hub/ui';
 import { money } from '../../../lib/money';
 import { CheckoutRecord } from './CheckoutRecord';
 /** 办理记录页签使用当前租约的详情快照。 */

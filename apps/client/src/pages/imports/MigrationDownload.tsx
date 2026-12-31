@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
 import { ActionError } from '../../components/business';
-import { Button } from '../../components/ui';
+import { Button } from '@rental-hub/ui';
 import { download } from './migrationUtils';
 
 /** 下载只使用当前会员的读取权限，不生成交易号或刷新台账。 */

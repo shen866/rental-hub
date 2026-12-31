@@ -6,7 +6,7 @@ import {
   useAccountAccessControllerChoices,
 } from '@rental-hub/api-client';
 import { useEntry } from '../../auth/entry';
-import { Button, Card, Flex, ListRow, LoadingState } from '../../components/ui';
+import { Button, Card, Flex, ListRow, LoadingState } from '@rental-hub/ui';
 import { Notice } from '../../components/business';
 
 /** 区分尚未加入、空组合、已有成员关系但没有查看权限。 */

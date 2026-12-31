@@ -2,7 +2,7 @@ import { createOperatingSession } from '@rental-hub/api-client';
 import { useState, useEffect, type ReactNode } from 'react';
 import { TaskScope, useScope, type Scope } from '../../../auth/useScope';
 import { Notice } from '../../../components/business';
-import { LoadingState } from '../../../components/ui';
+import { LoadingState } from '@rental-hub/ui';
 
 /** 从匹配到签约共用独立的全部房源授权，不改变工作台组合。 */
 export function VisitScope({ children }: { children: ReactNode }) {

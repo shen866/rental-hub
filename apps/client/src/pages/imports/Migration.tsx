@@ -5,7 +5,7 @@ import { useApartmentLabel } from '../../auth/useApartmentLabel';
 import { useScope } from '../../auth/useScope';
 import { Notice, TaskDrawer } from '../../components/business';
 import { ApartmentChoices } from '../../components/business/ApartmentChoices';
-import { Card } from '../../components/ui';
+import { Card } from '@rental-hub/ui';
 import { MigrationExport } from './MigrationExport';
 import { MigrationReview } from './MigrationReview';
 import { MigrationUpload } from './MigrationUpload';

@@ -1,6 +1,5 @@
 import { type PaymentMethod } from '@rental-hub/api-client';
-import { FormItem } from '../ui/FormItem';
-import { Choice } from '../ui/Choice/Choice';
+import { FormItem, Choice } from '@rental-hub/ui';
 
 import { methods, isPaymentMethod } from './payment';
 

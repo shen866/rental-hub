@@ -1,7 +1,7 @@
 import { type TeamMemberDto } from '@rental-hub/api-client';
 import { type ReactNode } from 'react';
-import { betweenClasses } from '../../components/ui/styles';
-import { Card, Tag } from '../../components/ui';
+import { betweenClasses } from '@rental-hub/ui/styles';
+import { Card, Tag } from '@rental-hub/ui';
 
 /** 展示对象摘要，操作由调用页面根据权限提供。 */
 export function MemberRow({

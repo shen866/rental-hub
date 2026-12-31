@@ -7,7 +7,7 @@ import {
   Matrix,
   type Tone,
 } from '../../components/business';
-import { rowClasses } from '../../components/ui/styles';
+import { rowClasses } from '@rental-hub/ui/styles';
 import {
   Button,
   Choice,
@@ -16,7 +16,7 @@ import {
   StickyToolbar,
   Segments,
   TextInput,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { BuildingLink } from './BuildingLink';
 import { InventoryCard, type InventoryRow } from './InventoryCard';
 

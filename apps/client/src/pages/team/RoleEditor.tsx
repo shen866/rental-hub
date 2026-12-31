@@ -1,4 +1,4 @@
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 import {
   includePermissionRequirements,
   type ApartmentRoleDto,
@@ -11,7 +11,7 @@ import {
   Card,
   FormStack,
   TextInput,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { permissionName, permissionGroups } from './permissions';
 
 /** 依赖的权限自动勾选，移除依赖项前提示先取消上层权限。 */

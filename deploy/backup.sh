@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
+partial=
+trap 'record_operation backup "$?"; if [[ -n "$partial" ]]; then rm -f "$partial"; fi' EXIT
 BACKUP_RETAIN_DAYS=${BACKUP_RETAIN_DAYS:-30}
 [[ "$BACKUP_RETAIN_DAYS" =~ ^[0-9]+$ ]] || {
   echo "BACKUP_RETAIN_DAYS 必须为非负整数" >&2
@@ -12,7 +14,6 @@ dump="$backup_dir/backup-$stamp-$$.dump"
 
 # Stream encrypted dumps directly to a private temporary file.
 partial=$(mktemp "$backup_dir/.partial.XXXXXXXX")
-trap 'rm -f "$partial"' EXIT
 dump_database() {
   compose_at "$release" exec -T postgres sh -ec 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc'
 }

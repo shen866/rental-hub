@@ -1,4 +1,4 @@
-import { actionRowClasses } from '../../components/ui/styles';
+import { actionRowClasses, cardClasses } from '@rental-hub/ui/styles';
 import {
   apartmentAdminControllerAssign as assign,
   apartmentAdminControllerCreateRole as createRole,
@@ -23,7 +23,6 @@ import { useApartmentLabel } from '../../auth/useApartmentLabel';
 import { useScope } from '../../auth/useScope';
 import { apartmentHeaderClasses } from '../../components/business/styles';
 import { ListEmpty, Notice, OperationError } from '../../components/business';
-import { cardClasses } from '../../components/ui/styles';
 import {
   DrawerFooter,
   Button,
@@ -41,7 +40,7 @@ import {
   useConfirmation,
   useSuccess,
   Empty,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import Assignment from './Assignment';
 import { MemberRow } from './MemberRow';
 import { PermissionSummary } from './PermissionSummary';

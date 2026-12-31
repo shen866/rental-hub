@@ -24,8 +24,8 @@ import {
   FormItem,
   Grid,
   TextInput,
-} from '../../components/ui';
-import { read } from '../../lib/read';
+} from '@rental-hub/ui';
+import { read } from '@rental-hub/frontend/read';
 import { today } from '../../lib/today';
 
 import { money } from '../../lib/money';

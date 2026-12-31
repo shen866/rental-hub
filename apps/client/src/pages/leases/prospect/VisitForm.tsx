@@ -12,8 +12,8 @@ import {
   TextInput,
   shiftDay,
   useDrawerBusy,
-} from '../../../components/ui';
-import { read } from '../../../lib/read';
+} from '@rental-hub/ui';
+import { read } from '@rental-hub/frontend/read';
 import { localTime, updateVisit, type Lead } from './prospectData';
 
 export function VisitForm({

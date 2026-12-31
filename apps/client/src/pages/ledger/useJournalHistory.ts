@@ -1,7 +1,7 @@
 import { ledgerControllerOverview } from '@rental-hub/api-client';
 import { useQueries } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
-import { shiftDay } from '../../components/ui';
+import { shiftDay } from '@rental-hub/ui';
 
 const historyMonths = 3;
 export function useJournalHistory(

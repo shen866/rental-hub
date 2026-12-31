@@ -26,9 +26,9 @@ import {
   shiftDay,
   TextInput,
   useDrawerBusy,
-} from '../../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../../lib/money';
-import { read } from '../../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 import { SelectedRoom } from '../SelectedRoom';
 import { RoomBrief } from '../RoomBrief';
 import { type ProspectProps, useProspectRoom } from './prospectData';

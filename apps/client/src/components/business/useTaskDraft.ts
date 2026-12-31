@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { useConfirmation } from '../ui';
+import { useConfirmation } from '@rental-hub/ui';
 
 /** 输入由表单保管。任务切换时清除修改标记，任务内返回优先交给核对步骤。 */
 export function useTaskDraft(key?: string, message = '将丢弃未提交的输入。') {

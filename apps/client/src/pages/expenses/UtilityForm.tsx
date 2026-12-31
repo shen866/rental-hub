@@ -11,7 +11,7 @@ import {
   Flex,
   DateField,
   TextInput,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { today } from '../../lib/today';
 import { MeterFields } from '../meter-readings/MeterFields';

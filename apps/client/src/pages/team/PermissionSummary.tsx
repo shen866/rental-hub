@@ -1,4 +1,4 @@
-import { Disclosure, Flex, Tag } from '../../components/ui';
+import { Disclosure, Flex, Tag } from '@rental-hub/ui';
 import { permissionGroups, permissionName } from './permissions';
 export function PermissionSummary({ codes }: { codes: string[] }) {
   const groups = permissionGroups(codes);

@@ -6,9 +6,8 @@ import {
   useState,
   type ComponentProps,
 } from 'react';
-import { Stepped } from '../ui/formControl';
-import { drawerBodyPadding } from '../ui/layoutStyles';
-import { Drawer, Steps, type StepDefinition } from '../ui';
+import { Stepped, Drawer, Steps, type StepDefinition } from '@rental-hub/ui';
+import { drawerBodyPadding } from '@rental-hub/ui/styles';
 import { pickerLayout } from '../../styles/drawerLayouts';
 import styles from './TaskDrawer.module.css';
 

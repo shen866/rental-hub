@@ -1,4 +1,4 @@
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 /** 按表单的单位解析房间资料，保留显式填写的零。 */
 export function roomData(fields: FormData) {
   const number = (key: string) =>

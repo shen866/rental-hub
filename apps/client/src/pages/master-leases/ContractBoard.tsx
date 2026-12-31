@@ -11,7 +11,7 @@ import {
   ListRow,
   LoadingState,
   Tag,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { today } from '../../lib/today';
 import { contractExpiry, reminderDays } from './contractExpiry';
 import { allPages } from '../../lib/allPages';

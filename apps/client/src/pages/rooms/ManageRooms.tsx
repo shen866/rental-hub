@@ -8,7 +8,7 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
 import { Notice, OperationError } from '../../components/business';
-import { useDrawerBusy, LoadingState, Note } from '../../components/ui';
+import { useDrawerBusy, LoadingState, Note } from '@rental-hub/ui';
 import { allPages } from '../../lib/allPages';
 import { useRead } from '../../auth/useRead';
 import { listing } from './listing';

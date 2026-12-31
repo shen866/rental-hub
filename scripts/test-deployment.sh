@@ -20,6 +20,7 @@ unset JWT_EXPIRES_IN BCRYPT_SALT_ROUNDS CORS_ORIGINS TRUST_PROXY token
 export COMPOSE_PROJECT_NAME="rh-drill-$(openssl rand -hex 8)"
 export WEB_BIND=127.0.0.1 WEB_HTTP_PORT=0
 site=$(mktemp -d)
+export OPS_STATUS_DIR="$site/ops-status"
 state=$site/releases.state
 current() { head -1 "$state"; }
 compose() {
@@ -92,6 +93,10 @@ jq --arg key "$(sed -n 's/^SETUP_TOKEN=//p' "$site/.env")" \
   <<<"$credentials" | post setup | jq -e '.data.userId != null'
 # 系统管理员初始化后即可建寓，建寓前核对实际生效的账号额度。
 [[ $(sql rental_hub 'SELECT apartments,owned FROM effective_quotas JOIN system_admin ON id="userId"') == '-1|0' ]]
+# 仅用本次空库初始化的账号。指定拆分前基线时没有管理端，保留原升级演练。
+if [[ ${E2E_DEPLOY_BROWSER:-0} == 1 && $baseline == . ]]; then
+  TEST_APP_ORIGIN=$(origin) TEST_RELEASE=${old##*/} node apps/admin/test/deployed.mjs <<<"$credentials"
+fi
 provision() {
   token=$(login)
   post staff/auth/apartments <<<"{\"name\":\"$1\",\"address\":\"测试地址\",\"requestId\":\"$(sql rental_hub 'SELECT gen_random_uuid()')\"}" | jq -er '.data.apartmentId'
@@ -112,6 +117,7 @@ before=$(sql rental_hub 'SELECT count(*) FROM migrations')
 echo '存量升级，校验原密钥、原账号、迁移及付款'
 "$PWD/scripts/install-docker.sh" "$site"
 new=$(current)
+[[ $(cat "$OPS_STATUS_DIR/release") == "success "* ]]
 release=$new
 [[ "$new" != "$old" && $(sed -n '2p' "$state") == "$old" ]]
 check_release "$new"
@@ -250,6 +256,7 @@ curl -fsS --max-time 10 "$base/api/health" >/dev/null
 [[ $(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$base/api/health/ready") == 503 ]]
 export BACKUP_DIR="$site/snapshots"
 if "$new/deploy/backup.sh"; then exit 1; fi
+[[ $(cat "$OPS_STATUS_DIR/backup") == "failure "* ]]
 [[ -z $(ls -A "$BACKUP_DIR") ]]
 compose up -d --wait --wait-timeout 90 postgres
 check_release "$new"
@@ -272,6 +279,7 @@ echo '隔离计时器触发当前发布版本的备份'
 ( sleep 1; exec "$(current)/deploy/backup.sh" ) &
 backup_pid=$!
 wait "$backup_pid"
+[[ $(cat "$OPS_STATUS_DIR/backup") == "success "* ]]
 [[ ! -e "$expired" && ! -e "$expired.age" && -f "$expired.notes" && -f "$BACKUP_DIR/backup-manual.dump" ]]
 dumps=("$BACKUP_DIR"/backup-*Z-*.dump)
 [[ ${#dumps[@]} == 1 && -s ${dumps[0]} ]]
@@ -279,6 +287,7 @@ dumps=("$BACKUP_DIR"/backup-*Z-*.dump)
 echo '截断归档必须失败并清理隔离库'
 head -c 1024 "${dumps[0]}" >"$site/broken.dump"
 expect_failure '恢复失败，清理隔离数据库' "$new/deploy/restore.sh" "$site/broken.dump"
+[[ $(cat "$OPS_STATUS_DIR/restore") == "failure "* ]]
 [[ $(sql rental_hub "SELECT count(*) FROM pg_database WHERE datname LIKE 'rental_restore_%'") == 0 ]]
 check_release "$new"
 
@@ -318,6 +327,7 @@ later=$(provision 备份后新增)
 fault_time=$(date +%s)
 echo "模拟故障并停止演练写入 $(date -u +%FT%TZ)"
 expect_failure '存在数据差异' "$new/deploy/restore.sh" "$archive"
+[[ $(cat "$OPS_STATUS_DIR/restore") == "difference "* ]]
 restored=$(sql rental_hub "SELECT datname FROM pg_database WHERE datname LIKE 'rental_restore_%'")
 [[ $restored =~ ^rental_restore_[0-9]+_[0-9]+$ ]]
 verify_markers "$restored" 3
@@ -334,6 +344,7 @@ check_business "$restored"
 [[ $(sql rental_hub 'SELECT count(*) FROM apartment_overview') == 2 ]]
 compose stop web api
 "$new/deploy/restore.sh" --refresh
+[[ $(cat "$OPS_STATUS_DIR/restore") == "success "* ]]
 refreshed=$(sql rental_hub "SELECT datname FROM pg_database WHERE datname LIKE 'rental_restore_%' AND datname <> '$restored'")
 [[ $refreshed =~ ^rental_restore_[0-9]+_[0-9]+$ ]]
 [[ $(sql "$refreshed" 'SELECT count(*) FROM apartment_overview') == 2 ]]

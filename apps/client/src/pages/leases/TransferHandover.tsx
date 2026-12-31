@@ -1,5 +1,5 @@
 import type { TransferHandoverDto } from '@rental-hub/api-client';
-import { Button, DrawerFooter, Grid, ListRow } from '../../components/ui';
+import { Button, DrawerFooter, Grid, ListRow } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 /** 待收账单结清或足额抵扣后才允许试算。 */
 export function TransferHandover({

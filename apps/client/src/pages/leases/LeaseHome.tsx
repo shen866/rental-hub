@@ -21,7 +21,7 @@ import {
   Flex,
   Tag,
   type Action,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
 
 /** 仅展示本公寓可用的办理入口。预约换房和预约退房相互排斥。 */

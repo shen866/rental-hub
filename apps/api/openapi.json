@@ -40,7 +40,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/HealthStatus"
                 }
               }
             }
@@ -60,7 +60,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/HealthStatus"
                 }
               }
             }
@@ -456,6 +456,31 @@
           }
         ],
         "summary": "系统管理员核验并处理换号申请",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/operations": {
+      "get": {
+        "operationId": "PlatformController_operations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "系统管理员只读查看运维任务结果",
         "tags": ["Platform"]
       }
     },
@@ -11504,6 +11529,24 @@
           "createdAt"
         ]
       },
+      "HealthStatus": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "enum": ["ok", "error"],
+            "type": "string"
+          },
+          "uptime": {
+            "type": "number",
+            "description": "进程已运行秒数"
+          },
+          "timestamp": {
+            "type": "string",
+            "description": "响应生成时间（ISO 8601）"
+          }
+        },
+        "required": ["status", "uptime", "timestamp"]
+      },
       "UserOptionDto": {
         "type": "object",
         "properties": {
@@ -11933,6 +11976,46 @@
           }
         },
         "required": ["enabled"]
+      },
+      "TaskResultDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "enum": [
+              "success",
+              "failure",
+              "difference",
+              "missing",
+              "unavailable"
+            ],
+            "type": "string"
+          },
+          "completedAt": {
+            "type": "string"
+          }
+        },
+        "required": ["result"]
+      },
+      "OperationsDto": {
+        "type": "object",
+        "properties": {
+          "collectedAt": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "release": {
+            "$ref": "#/components/schemas/TaskResultDto"
+          },
+          "backup": {
+            "$ref": "#/components/schemas/TaskResultDto"
+          },
+          "restore": {
+            "$ref": "#/components/schemas/TaskResultDto"
+          }
+        },
+        "required": ["collectedAt", "release", "backup", "restore"]
       },
       "SystemOverviewDto": {
         "type": "object",

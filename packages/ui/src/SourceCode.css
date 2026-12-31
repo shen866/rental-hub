@@ -1,0 +1,67 @@
+.source-code {
+  max-height: 40vh;
+  margin: 14px 0 0;
+  padding: 14px 14px 14px 0;
+  overflow: auto;
+  border: 1px solid var(--divider);
+  border-radius: 10px;
+  background: var(--page);
+  color: var(--text);
+  font:
+    13px/1.65 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  tab-size: 2;
+  text-align: left;
+  white-space: pre;
+}
+.source-code:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.source-code code {
+  display: block;
+  min-width: max-content;
+  font: inherit;
+  white-space: inherit;
+}
+.source-line {
+  position: relative;
+  display: block;
+  min-height: 1.65em;
+  padding-left: 4.2em;
+}
+.source-line::before {
+  position: absolute;
+  left: 0;
+  width: 3.2em;
+  color: var(--muted);
+  content: attr(data-line);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+  pointer-events: none;
+  text-align: right;
+  user-select: none;
+}
+.source-comment {
+  color: var(--muted);
+  font-style: italic;
+}
+.source-keyword {
+  color: var(--accent);
+  font-weight: 600;
+}
+.source-string {
+  color: var(--success-fg);
+}
+.source-number {
+  color: var(--warning-fg);
+}
+.source-type {
+  color: var(--purple-fg);
+}
+.source-punctuation {
+  color: var(--secondary);
+}

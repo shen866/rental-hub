@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo } from 'react';
-import { apartmentNames } from './apartmentNames';
+import { apartmentNames } from '@rental-hub/frontend/apartmentNames';
 import { useOutletContext } from 'react-router-dom';
 import type {
   createOperatingSession,

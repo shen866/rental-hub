@@ -31,9 +31,9 @@ import {
   useDrawerBusy,
   useSuccess,
   Empty,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 import { useRead } from '../../auth/useRead';
 import { labels, depositKinds, type Kind } from './depositPanels';
 

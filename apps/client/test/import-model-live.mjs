@@ -35,7 +35,7 @@ await scenario(async (client) => {
   await dialog.getByRole('heading', { name: 'AI 功能配置' }).waitFor();
   await dialog.getByRole('heading', { name: '模型配置' }).waitFor();
   await press('服务商与模型');
-  await page.waitForURL('**/system/model-config');
+  await page.waitForURL('**/admin/services/ai/models');
   await page.getByRole('button', { name: '编辑服务商' }).click();
   await fill({ apiKey: 'secret-value' });
   await press('保存服务商');
@@ -62,7 +62,7 @@ await scenario(async (client) => {
   await page.getByRole('button', { name: '关闭提示' }).click();
   await idle();
   await page.getByRole('button', { name: '返回', exact: true }).click();
-  await page.waitForURL('**/system/model');
+  await page.waitForURL('**/admin/services/ai');
   await press('智能助手');
   await dialog.getByText('助手模型').waitFor();
   await page.getByRole('switch', { name: '启用 AI 辅助' }).click();

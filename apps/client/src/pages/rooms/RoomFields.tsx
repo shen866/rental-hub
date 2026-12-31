@@ -1,5 +1,5 @@
 import type { Room } from '@rental-hub/api-client';
-import { TextInput, Grid } from '../../components/ui';
+import { TextInput, Grid } from '@rental-hub/ui';
 
 /** 建房和编辑使用同样的户型、面积与配套字段，空值不解释为零。 */
 export default function RoomFields({ room }: { room?: Room }) {

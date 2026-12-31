@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { flatButtonClasses } from '../ui/controlStyles';
+import { flatButtonClasses } from '@rental-hub/ui/styles';
 
 export const heroClasses = clsx(
   flatButtonClasses,

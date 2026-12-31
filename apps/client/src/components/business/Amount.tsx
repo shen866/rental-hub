@@ -1,4 +1,4 @@
-import { TextInput } from '../ui/TextInput';
+import { TextInput } from '@rental-hub/ui';
 
 /**
  * 业务金额。按元填写单据金额。

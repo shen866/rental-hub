@@ -7,7 +7,7 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
 import { OperationError } from '../../components/business';
-import { useDrawerBusy } from '../../components/ui';
+import { useDrawerBusy } from '@rental-hub/ui';
 import { ListingEditor } from './ListingEditor';
 import { listing } from './listing';
 

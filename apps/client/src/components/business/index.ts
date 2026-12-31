@@ -1,4 +1,4 @@
-export { ListEmpty } from './ListEmpty';
+export { ListEmpty } from '@rental-hub/frontend/ListEmpty';
 export { default as ActionError } from './OperatingAction/ActionError';
 export { Amount } from './Amount';
 export { Brief } from './Brief';
@@ -8,7 +8,7 @@ export { LeaseAmounts } from './LeaseAmounts';
 export { MiniMatrix } from './Matrix/MiniMatrix';
 export { Matrix } from './Matrix/Matrix';
 export { PaymentMethodField } from './PaymentMethodField';
-export { default as Notice } from './Notice';
+export { default as Notice } from '@rental-hub/frontend/Notice';
 export { OperatingAction } from './OperatingAction/OperatingAction';
 export { default as OperationError } from './OperatingAction/OperationError';
 export { Picker, type PickerItem } from './Picker/Picker';

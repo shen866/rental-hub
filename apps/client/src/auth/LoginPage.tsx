@@ -6,8 +6,8 @@ import {
   lineClasses,
   stackLayoutClasses,
   surfaceClasses,
-} from '../components/ui/styles';
-import { Button, FormStack, TextInput } from '../components/ui';
+} from '@rental-hub/ui/styles';
+import { Button, FormStack, TextInput } from '@rental-hub/ui';
 import AccountAccess, { type AccessMode } from './AccountAccess';
 
 const loginFormClasses = clsx(

@@ -1,6 +1,6 @@
 import type { Apartment } from '@rental-hub/api-client';
 import { useState } from 'react';
-import { Choice, FormItem, Grid, TextInput } from '../ui';
+import { Choice, FormItem, Grid, TextInput } from '@rental-hub/ui';
 import { citiesOf, countiesOf, provinces, regionText } from './addressRegions';
 
 type StoredAddress = Pick<

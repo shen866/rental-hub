@@ -1,5 +1,5 @@
 import type { MeterReadingTaskDto } from '@rental-hub/api-client';
-import { Grid } from '../../components/ui';
+import { Grid } from '@rental-hub/ui';
 import { MeterInput } from './MeterInput';
 
 /** 水、电分别使用本表的前后期边界。 */

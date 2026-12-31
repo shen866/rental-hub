@@ -3,7 +3,7 @@ import {
   type LeaseRowDto,
 } from '@rental-hub/api-client';
 import { Notice } from '../../components/business';
-import { LoadingState } from '../../components/ui';
+import { LoadingState } from '@rental-hub/ui';
 import { useRead } from '../../auth/useRead';
 import Incidental from './Incidental';
 

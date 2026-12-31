@@ -1,6 +1,6 @@
 import type { AuthUserDto } from '@rental-hub/api-client';
 import { clsx } from 'clsx';
-import { Button, Card, Grid } from '../../components/ui';
+import { Button, Card, Grid } from '@rental-hub/ui';
 
 const actionStyle = clsx(
   'tw:flex tw:flex-col tw:items-center tw:justify-center tw:gap-sm tw:py-lg',

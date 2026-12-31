@@ -1,5 +1,5 @@
 import { type LeasePanel } from '../leases/leasePanels';
-import type { Action } from '../../components/ui';
+import type { Action } from '@rental-hub/ui';
 import type { RoomNavigation as Navigation } from './detail/roomViews';
 import type { RoomDetailData } from './useRoomDetails';
 

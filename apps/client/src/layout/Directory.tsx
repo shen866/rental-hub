@@ -10,18 +10,13 @@ import {
 } from 'react-router-dom';
 import { useDirectoryReturn } from '../hooks/useDirectoryReturn';
 import { useEntry } from '../auth/entry';
-import { surfaceClasses } from '../components/ui/styles';
-import {
-  Button,
-  Empty,
-  Icon,
-  SearchField,
-  StickyGroup,
-} from '../components/ui';
+import { surfaceClasses } from '@rental-hub/ui/styles';
+import { Button, Empty, Icon, SearchField, StickyGroup } from '@rental-hub/ui';
 import { directorySections } from './directoryItems';
 
 export type DirectoryPosition = { keyword: string; scrollTop: number };
 export type DirectoryNavigation = {
+  accountId?: string;
   position?: DirectoryPosition;
   leave: (position?: DirectoryPosition) => void;
 };
@@ -39,20 +34,37 @@ export default function Directory({
   const location = useLocation();
   const navigate = useNavigate();
   const open = useEntry();
-  const [keyword, setKeyword] = useState(source?.position?.keyword ?? '');
+  const returnKey = 'directory-admin:' + source?.accountId;
+  const [position] = useState<DirectoryPosition | undefined>(() => {
+    if (source?.position) return source.position;
+    const keyword = sessionStorage.getItem(returnKey);
+    if (keyword === null) return;
+    return {
+      keyword,
+      scrollTop: Number(sessionStorage.getItem(returnKey + ':top')) || 0,
+    };
+  });
+  const [keyword, setKeyword] = useState(position?.keyword ?? '');
+  useLayoutEffect(() => {
+    sessionStorage.removeItem(returnKey);
+    sessionStorage.removeItem(returnKey + ':top');
+  }, [returnKey]);
   const scroller = () =>
     root.current?.closest<HTMLElement>(
       '[data-drawer-body], [data-page-scroll]',
     );
   useLayoutEffect(() => {
-    const top = source?.position?.scrollTop;
+    const top = position?.scrollTop;
     if (top) {
       const frame = requestAnimationFrame(() => scroller()?.scrollTo(0, top));
       return () => cancelAnimationFrame(frame);
     }
-  }, [source?.position?.scrollTop]);
+  }, [position?.scrollTop]);
   const self = useAccountAccessControllerSelf();
-  const sections = directorySections(keyword, !!self.data?.data.grants.length);
+  const sections = directorySections(
+    keyword,
+    !self.error && !!self.data?.data.grants.length,
+  );
   const reading =
     location.pathname === '/all' &&
     new URLSearchParams(location.search).get('view') === 'read';
@@ -117,8 +129,32 @@ export default function Directory({
                   <span className="tw:text-text">{name}</span>
                 </>
               );
-              const rememberPosition =
-                target.includes('?') || target === '/system';
+              if (target === '/admin/')
+                return (
+                  <a
+                    key={name}
+                    className={directoryItemClasses}
+                    href={import.meta.env.BASE_URL + 'admin/'}
+                    onClick={(event) => {
+                      if (
+                        !source?.accountId ||
+                        event.metaKey ||
+                        event.ctrlKey ||
+                        event.shiftKey ||
+                        event.altKey
+                      )
+                        return;
+                      sessionStorage.setItem(returnKey, keyword);
+                      sessionStorage.setItem(
+                        returnKey + ':top',
+                        String(scroller()?.scrollTop ?? 0),
+                      );
+                    }}
+                  >
+                    {body}
+                  </a>
+                );
+              const rememberPosition = target.includes('?');
               const handleSelect =
                 target === 'team' ? () => open(target) : undefined;
               return handleSelect ? (

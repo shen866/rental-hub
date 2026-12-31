@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { flatButtonClasses } from '../../ui/controlStyles';
+import { flatButtonClasses } from '@rental-hub/ui/styles';
 
 export type Tone = keyof typeof roomStatusLabels;
 export type Unit = {

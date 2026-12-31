@@ -11,7 +11,7 @@ import {
   FormItem,
   Grid,
   TextInput,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { MonthlyFees } from './MonthlyFees';
 /** 试算结果展示时隐藏原表单以保留用户输入。 */
 export function TransferTerms({

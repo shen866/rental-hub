@@ -19,7 +19,7 @@ import {
   useConfirmation,
   useSuccess,
   LoadingState,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { useRead } from '../../auth/useRead';
 import { apartmentHeaderClasses } from '../../components/business/styles';
 

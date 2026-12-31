@@ -1,4 +1,4 @@
-import { Button, Flex } from '../../components/ui';
+import { Button, Flex } from '@rental-hub/ui';
 
 /** 带看按时间或意向区域排序，无新增权限时隐藏创建入口。 */
 export function ScheduleTools({

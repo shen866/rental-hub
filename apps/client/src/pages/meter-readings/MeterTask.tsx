@@ -1,4 +1,4 @@
-import { LoadingState } from '../../components/ui';
+import { LoadingState } from '@rental-hub/ui';
 import type { MeterReadingTaskDto } from '@rental-hub/api-client';
 import type { ReactNode } from 'react';
 import { Notice, Picker, TaskDrawer } from '../../components/business';

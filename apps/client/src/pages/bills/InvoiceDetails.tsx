@@ -1,6 +1,6 @@
 import { billsControllerStatement } from '@rental-hub/api-client';
 import { Notice } from '../../components/business';
-import { Info, LoadingState } from '../../components/ui';
+import { Info, LoadingState } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 import { statuses } from './billStatuses';

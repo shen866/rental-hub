@@ -7,7 +7,7 @@ import {
   Empty,
   FormItem,
   Pager,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { ReferenceNumber } from '../../components/business/ReferenceNumber';
 import { money } from '../../lib/money';
 import { Source, type Entry } from './Source';

@@ -22,7 +22,7 @@ import {
   Segments,
   Empty,
   LoadingState,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { balance } from './expenseSummary';
 import { money } from '../../lib/money';
 import { ExpenseRow } from './ExpenseRow';

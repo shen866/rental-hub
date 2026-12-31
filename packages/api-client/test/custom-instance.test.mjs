@@ -42,7 +42,12 @@ const staff = '/api/v1/staff/';
 const unauthorized = () =>
   Response.json({ message: '凭证无效' }, { status: 401 });
 
-for (const path of ['imports/model', 'auth/profile', 'auth/login']) {
+for (const path of [
+  'imports/model',
+  'auth/profile',
+  'auth/access',
+  'auth/login',
+]) {
   test(path + ' 返回 401 时仅平台请求和身份刷新清除会话', async (t) => {
     t.mock.method(globalThis, 'fetch', unauthorized);
     await assert.rejects(customInstance(staff + path), {
@@ -60,6 +65,7 @@ for (const path of ['imports/model', 'auth/profile', 'auth/login']) {
 test('仅有账号令牌不能读写经营数据或下载公寓文件', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', unauthorized);
   await assert.rejects(customInstance(staff + 'bills'), ApiError);
+  await assert.rejects(customInstance(staff + 'imports/model-extra'), ApiError);
   await assert.rejects(
     customInstance(staff + 'payments', {
       method: 'POST',

@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 
-import { Button, Card, Flex, SearchField } from '../../components/ui';
+import { Button, Card, Flex, SearchField } from '@rental-hub/ui';
 import { PortfolioRows } from '../../components/business/PortfolioRows';
 import { OwnerEditor } from './OwnerEditor';
 

@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
-import { useDrawerBusy, useSuccess } from '../../components/ui';
+import { useDrawerBusy, useSuccess } from '@rental-hub/ui';
 
 export function useRecurringWrite<T>(
   apartmentId: string,

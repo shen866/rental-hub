@@ -7,7 +7,7 @@
 
 ## 启动与配置
 
-在仓库根目录运行 `pnpm dev` 启动完整开发环境。已准备依赖和 API 客户端且后端可用时，用 `pnpm dev:client` 单独启动前端。
+在仓库根目录运行 `pnpm dev` 启动完整开发环境。已准备依赖和 API 客户端且后端可用时，用 `pnpm dev:client` 同时启动经营端和[管理端](../admin/README.md)。
 
 [Vite 配置](vite.config.ts) 从仓库根目录读取环境变量，本地开发使用根目录的 `.env.local`。
 
@@ -23,7 +23,11 @@
 
 事件时间按[数据库时间约定](../api/README.md#数据库时间)展示。只显示日期时使用 [businessDay](src/lib/today.ts)，当前业务日使用同文件的 `today()`。
 
-使用 [useRead](src/auth/useRead.ts) 绑定当前授权范围与请求取消信号。文本字段由 [read](src/lib/read.ts) 读取。
+使用 [useRead](src/auth/useRead.ts) 绑定当前授权范围与请求取消信号。文本字段由 [read](../../packages/frontend/src/read.ts) 读取。
+
+## 组件示例
+
+经营示例放在 [examples](examples/)，使用独立的 Vite 入口。通用组件在 [Guide](../guide/README.md) 维护，启动与验证命令见该页。
 
 ## 定向验证
 

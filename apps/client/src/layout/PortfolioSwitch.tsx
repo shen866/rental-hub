@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { Button, Icon } from '../components/ui';
+import { Button, Icon } from '@rental-hub/ui';
 
 export function PortfolioSwitch({
   name,

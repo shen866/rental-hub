@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import { useId, useState } from 'react';
-import { Button, Drawer, FieldStack, FormStack } from '../../components/ui';
+import { Button, Drawer, FieldStack, FormStack } from '@rental-hub/ui';
 import { RangeField } from './RangeField';
 import {
   availability,

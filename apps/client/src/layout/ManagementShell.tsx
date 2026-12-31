@@ -22,8 +22,8 @@ import {
   headerIconClasses,
   mainContentClasses,
   mainFrameClasses,
-} from '../components/ui/styles';
-import { Button, Drawer, Icon, LoadingState } from '../components/ui';
+} from '@rental-hub/ui/styles';
+import { Button, Drawer, Icon, LoadingState } from '@rental-hub/ui';
 import { operations } from '../pages/operations/routes';
 import ManagementApartmentPicker from './ManagementApartmentPicker';
 import Directory, {
@@ -90,8 +90,6 @@ export default function ManagementShell({
   const managingApartments = useMatch('/apartments');
   const teamApartmentId = useMatch('/apartments/:apartmentId/team')?.params
     .apartmentId;
-  const system = !!useMatch('/system/*');
-  const modelConfig = pathname === '/system/model-config';
   const personal = pathname === '/profile' || pathname.startsWith('/profile/');
 
   const apartmentFilter =
@@ -130,7 +128,14 @@ export default function ManagementShell({
     position: DirectoryPosition;
   }>();
   const position = origin?.key === location.key ? origin.position : undefined;
+  const profile = useAuthControllerGetProfile<
+    Pick<AuthUserDto, 'username' | 'id' | 'smsRegistered'>,
+    Error
+  >({
+    query: { select: ({ data }) => data || undefined },
+  });
   const directory: DirectoryNavigation = {
+    accountId: profile.data?.id,
     position,
     leave(snapshot) {
       setOrigin(
@@ -144,17 +149,11 @@ export default function ManagementShell({
   }, [primary, position]);
   const [chosen, setSelection] = useState<Selection>();
   const [version, refresh] = useReducer((n: number) => n + 1, 0);
-  const profile = useAuthControllerGetProfile<
-    Pick<AuthUserDto, 'username' | 'id' | 'smsRegistered'>,
-    Error
-  >({
-    query: { select: ({ data }) => data || undefined },
-  });
   const key = 'operating-selection:' + profile.data?.id;
   const selection = useMemo(() => chosen ?? restore(key), [chosen, key]);
   useLayoutEffect(() => {
     content.current?.scrollTo(0, 0);
-  }, [system && !modelConfig ? '/system' : pathname, primary]);
+  }, [pathname, primary]);
   function selectScope(value: Selection) {
     if (value.type === 'ALL') sessionStorage.removeItem(key);
     else sessionStorage.setItem(key, JSON.stringify(value));
@@ -244,8 +243,6 @@ export default function ManagementShell({
     viewTitle ||
     homeTitle ||
     operation?.[1] ||
-    (modelConfig && '模型配置') ||
-    (system && '系统设置') ||
     (personal
       ? '个人中心'
       : ({
@@ -262,10 +259,6 @@ export default function ManagementShell({
     });
   }
   function back() {
-    if (modelConfig && location.key === 'default') {
-      void navigate('/system/model', { replace: true });
-      return;
-    }
     if (
       pathname === '/fees' &&
       detailApartmentId &&
@@ -398,7 +391,7 @@ export default function ManagementShell({
             {accountStatus ??
               (managingGroups ? (
                 <Outlet context={{ current: selection, selectScope }} />
-              ) : system || personal ? (
+              ) : personal ? (
                 <Outlet />
               ) : pathname === '/all' && !reading ? (
                 <Outlet context={{ directory }} />

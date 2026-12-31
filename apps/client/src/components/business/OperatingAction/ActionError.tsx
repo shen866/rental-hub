@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { linkClasses } from '../../ui/controlStyles';
+import { linkClasses } from '@rental-hub/ui/styles';
 /** 展示调用方提供的错误和可选重试操作。 */
 export default function ActionError({
   message,

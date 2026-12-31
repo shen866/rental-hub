@@ -1,6 +1,6 @@
 # RentalHub 客户端设计系统
 
-本文维护基础设计语言、组件规范与公共样式。页面类型、导航和返回行为见[页面组织与交互](PAGE-STRUCTURE.md)。具体变量值以 [tokens.css](src/styles/tokens.css) 为准，[设计文档站](guide/language/LanguagePage.tsx)演示实际组件和用法。示例与规范不一致时按本文修正示例。业务规则与操作资格统一见[业务规则索引](../../docs/domain/model.md#业务规则索引)，代码组织见[前端工程规则](AGENTS.md)。
+本文维护基础设计语言、组件规范与公共样式。页面类型、导航和返回行为见[页面组织与交互](PAGE-STRUCTURE.md)。具体变量值以 [tokens.css](../../packages/ui/styles/tokens.css) 为准，[设计文档站](../guide/src/language/LanguagePage.tsx)演示实际组件和用法。示例与规范不一致时按本文修正示例。业务规则与操作资格统一见[业务规则索引](../../docs/domain/model.md#业务规则索引)，代码组织见[前端工程规则](AGENTS.md)。
 
 ## 基础设计语言
 
@@ -8,7 +8,7 @@
 
 - 中文使用全局字体，优先使用本地字体。
 - 数字、日期和编号使用 `tw:tabular-nums` 保持数字等宽。
-- 字号、圆角和间距复用 [tokens.css](src/styles/tokens.css) 中的变量，避免任意像素值。
+- 字号、圆角和间距复用 [tokens.css](../../packages/ui/styles/tokens.css) 中的变量，避免任意像素值。
 
 ### 颜色与主题
 
@@ -34,24 +34,16 @@
 
 ### 查阅组件
 
-开发前先查阅[交互示例](guide/components/ComponentsPage.tsx)、已有的 [UI 组件](src/components/ui) 和[组件组合](guide/patterns/catalog.ts)。
+开发前先查阅[交互示例](../guide/src/components/ComponentsPage.tsx)、已有的 [UI 组件](../../packages/ui/src) 和[组件组合](examples/patterns/catalog.ts)。
 
-在仓库根目录执行以下命令。
-
-| 用途         | 命令                                            |
-| ------------ | ----------------------------------------------- |
-| 启动文档站   | `pnpm --filter @rental-hub/client docs:dev`     |
-| 独立构建文档 | `pnpm --filter @rental-hub/client docs:build`   |
-| 预览构建结果 | `pnpm --filter @rental-hub/client docs:preview` |
-
-- 查阅[设计语言](guide/language/catalog.ts)和[组件目录](guide/components/catalog.ts)。
+启动、构建、预览和浏览器验证见 [Guide 开发指南](../guide/README.md)。通用组件查阅[设计语言](../guide/src/language/catalog.ts)和[组件目录](../guide/src/components/catalog.ts)，经营组件查阅[经营示例](examples/components/catalog.ts)。
 
 ### 文档站与组件示例
 
 - 文档页面和交互使用 React 与 TypeScript 实现。
-- 文档站统一使用 `guide/index.html` 作为 Vite 入口。
-- [弹层示例](guide/components/FeedbackDemo.tsx)在总览中使用静态缩略图，在交互示例中由用户触发真实弹层。
-- 文档直接引用客户端的变量、图标和组件。
+- 通用文档和经营示例各自使用独立的 Vite 入口。
+- [弹层示例](../guide/src/components/FeedbackDemo.tsx)在总览中使用静态缩略图，在交互示例中由用户触发真实弹层。
+- 通用文档直接引用共享 UI 包的变量、图标和组件。
 - 文档使用独立的示例数据。
 - 文档站不随客户端应用发布。
 - 每个示例提供标题、实际渲染结果和默认可见的用法代码。用法代码展示如何调用组件，避免直接粘贴组件实现。
@@ -59,7 +51,7 @@
 
 ### 共享业务组件
 
-- 「组件总览」只收录有独立公共契约的通用 UI 组件和共享业务组件。
+- Guide 的「组件总览」只收录有独立公共契约的通用 UI 组件。共享业务组件归入经营示例。
 - 仅用于特定任务、依赖父组件或只固定字段和文案的片段，在组合示例中说明组件用途、接口和实现位置，不单独列组件页。
 - 只有被多个业务域直接使用、调用方需要独立配置，并且接口与约束稳定的业务组件，才归入「共享业务组件」。
 - 仅供其他组件内部使用的实现不从公共入口导出，也不单独列入组件目录。
@@ -127,7 +119,7 @@
 
 | 适用范围     | 入口                                                                   |
 | ------------ | ---------------------------------------------------------------------- |
-| 通用 UI 组件 | [src/components/ui/styles.ts](src/components/ui/styles.ts)             |
+| 通用 UI 组件 | [`@rental-hub/ui/styles`](../../packages/ui/src/styles.ts)             |
 | 共享业务组件 | [src/components/business/styles.ts](src/components/business/styles.ts) |
 
 - 页面自行组合复杂布局时，从公开入口引用 `*Classes` 常量，例如 `surfaceClasses` 和 `betweenClasses`。

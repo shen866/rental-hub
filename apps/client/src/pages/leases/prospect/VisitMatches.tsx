@@ -1,12 +1,6 @@
 import { useAccountAccessControllerChoices } from '@rental-hub/api-client';
 import { Notice } from '../../../components/business';
-import {
-  Card,
-  Empty,
-  ListRow,
-  LoadingState,
-  Note,
-} from '../../../components/ui';
+import { Card, Empty, ListRow, LoadingState, Note } from '@rental-hub/ui';
 import { useRecruitment } from '../useRecruitment';
 import { availableForViewing, type RecruitUnit } from '../recruitmentRules';
 import { matchesIntent, visitSummary } from '../viewing';

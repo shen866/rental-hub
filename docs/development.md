@@ -15,7 +15,7 @@ pnpm install --frozen-lockfile
 test -f .env.local || cp .env.example .env.local
 ```
 
-从根目录安装一次即可覆盖所有工作区。编辑 `.env.local`，确认 `DATABASE_URL` 和 `DEV_APARTMENT_DATABASE_URL` 分别使用同一开发库的迁移账号和受限运行账号，且 `DB_SYNCHRONIZE=false`。默认端口为 PostgreSQL 5432、API 3006、Web 5178。改端口时同步调整[数据库连接和前端代理](#先确认当前环境)。
+从根目录安装一次即可覆盖所有工作区。编辑 `.env.local`，确认 `DATABASE_URL` 和 `DEV_APARTMENT_DATABASE_URL` 分别使用同一开发库的迁移账号和受限运行账号，且 `DB_SYNCHRONIZE=false`。默认端口为 PostgreSQL 5432、API 3006、Web 5178。开发时经营端代理 `/admin/` 到本机的管理端 Vite 服务（默认 5179，可用 `ADMIN_HTTP_PORT` 修改）。从 Web 端口访问两端以共享会话。改端口时同步调整[数据库连接和前端代理](#先确认当前环境)。
 
 ### 2. 启动数据库并执行迁移
 
@@ -42,10 +42,12 @@ pnpm dev:setup
 
 在两个终端中分别执行以下命令，两个进程都支持热更新。
 
-| 终端 | 命令              | 默认地址                                       |
-| ---- | ----------------- | ---------------------------------------------- |
-| 后端 | `pnpm dev:api`    | [API 文档](http://localhost:3006/api/api-docs) |
-| 前端 | `pnpm dev:client` | [Web 开发服务器](http://localhost:5178/)       |
+| 终端 | 命令              | 默认地址                                                                   |
+| ---- | ----------------- | -------------------------------------------------------------------------- |
+| 后端 | `pnpm dev:api`    | [API 文档](http://localhost:3006/api/api-docs)                             |
+| 前端 | `pnpm dev:client` | [经营端](http://localhost:5178/) 和 [管理端](http://localhost:5178/admin/) |
+
+开发组件时按需启动[设计系统与经营示例](../apps/guide/README.md)。日常启动命令不启动这两个站点。
 
 ### 4. 验证启动结果
 

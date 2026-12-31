@@ -1,4 +1,4 @@
-import { Card, Grid, TextInput } from '../ui';
+import { Card, Grid, TextInput } from '@rental-hub/ui';
 
 /** 公寓默认价可清空，签约价由调用方要求必填。 */
 export function UtilityRates({

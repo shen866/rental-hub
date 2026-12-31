@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import { RoomMarkers, type Unit } from '../../components/business';
-import { cardClasses, listCardClasses } from '../../components/ui/styles';
-import { Button, Icon } from '../../components/ui';
+import { cardClasses, listCardClasses } from '@rental-hub/ui/styles';
+import { Button, Icon } from '@rental-hub/ui';
 
 export type InventoryRow = Unit & {
   apt: string;

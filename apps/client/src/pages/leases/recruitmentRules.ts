@@ -1,5 +1,5 @@
 import type { Booking, Room, WorkspaceRoomDto } from '@rental-hub/api-client';
-import { shiftDay } from '../../components/ui';
+import { shiftDay } from '@rental-hub/ui';
 import { roomLayout } from '../rooms/roomFacts';
 import { roomCaption } from '../../components/business/Picker/roomSelection';
 import { visitSummary } from './viewing';

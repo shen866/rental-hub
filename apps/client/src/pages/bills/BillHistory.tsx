@@ -1,4 +1,4 @@
-import { Empty, LoadingState } from '../../components/ui';
+import { Empty, LoadingState } from '@rental-hub/ui';
 import { billsControllerHistory } from '@rental-hub/api-client';
 import { businessDay } from '../../lib/today';
 import { useRead } from '../../auth/useRead';

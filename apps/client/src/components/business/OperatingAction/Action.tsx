@@ -12,7 +12,7 @@ import {
   FormStack,
   useConfirmation,
   useDrawerBusy,
-} from '../../ui';
+} from '@rental-hub/ui';
 
 export type ActionProps = {
   inline?: boolean;

@@ -13,7 +13,7 @@ import {
   Pager,
   TextInput,
   LoadingState,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { RentalPicker } from './RentalPicker';
 /** 选择目标房间并填写预约交接信息。 */

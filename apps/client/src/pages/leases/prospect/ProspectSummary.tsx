@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { DetailSummary, SummaryActions } from '../../../components/business';
-import { Flex, Info } from '../../../components/ui';
+import { Flex, Info } from '@rental-hub/ui';
 
 /** 共用联系人摘要布局，字段和操作由各详情页提供。 */
 export function ProspectSummary({

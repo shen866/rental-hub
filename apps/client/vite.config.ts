@@ -11,13 +11,33 @@ export default defineConfig(({ mode }) => {
   return {
     envDir,
     base,
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      {
+        name: 'admin-entry',
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            const url = req.url ?? '';
+            const path = url.split('?')[0];
+            if (path !== prefix + '/admin') return next();
+            // 与生产入口一致，外层部署路径由浏览器按相对地址保留。
+            res.writeHead(308, { Location: 'admin/' + url.slice(path.length) });
+            res.end();
+          });
+        },
+      },
+    ],
     server: {
       host: env.DOCKERIZED === 'true',
       port: Number(env.WEB_HTTP_PORT || 5178),
       strictPort: true,
       preTransformRequests: false,
       proxy: {
+        [prefix + '/admin/']: {
+          target: 'http://127.0.0.1:' + (env.ADMIN_HTTP_PORT || 5179),
+          ws: true,
+        },
         [prefix + '/api']: {
           target:
             env.VITE_API_TARGET || 'http://localhost:' + (env.API_PORT || 3006),

@@ -7,9 +7,9 @@ import {
   Flex,
   FormStack,
   TextInput,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 import { MeterFields } from '../meter-readings/MeterFields';
 import {
   blank,

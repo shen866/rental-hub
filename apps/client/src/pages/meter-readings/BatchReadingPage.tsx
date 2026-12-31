@@ -2,7 +2,7 @@ import { clsx } from 'clsx';
 import type { MeterReadingTaskDto } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { toggle } from '../../components/business';
-import { Button } from '../../components/ui';
+import { Button } from '@rental-hub/ui';
 import { MeterTask } from './MeterTask';
 import { useMeterCandidates } from './useMeterCandidates';
 import styles from './MeterPicker.module.css';

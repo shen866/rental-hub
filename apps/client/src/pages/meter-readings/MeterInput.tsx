@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Flex, TextInput } from '../../components/ui';
+import { Flex, TextInput } from '@rental-hub/ui';
 import { MeterFields, type MeterValues } from './MeterFields';
 import { reading, usage } from './meterUsage';
 

@@ -1,4 +1,4 @@
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 import {
   type Landlord,
   landlordsControllerList,
@@ -24,7 +24,7 @@ import {
   SearchField,
   TextInput,
   useConfirmation,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 
 import { OwnerEditor } from '../master-leases/OwnerEditor';
 import { ConfirmTakeover } from '../master-leases/ConfirmTakeover';

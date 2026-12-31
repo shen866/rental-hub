@@ -1,7 +1,7 @@
 import * as api from '@rental-hub/api-client';
 import { useSearchParams } from 'react-router-dom';
 
-import { Button, Disclosure } from '../../components/ui';
+import { Button, Disclosure } from '@rental-hub/ui';
 import { OperatingAction } from '../../components/business';
 import { Editor } from './Editor';
 import { cell, getSheetRows, rowValues } from './rows';

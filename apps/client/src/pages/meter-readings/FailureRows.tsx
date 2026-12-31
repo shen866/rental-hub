@@ -4,7 +4,7 @@ import {
 } from '@rental-hub/api-client';
 import { useScope } from '../../auth/useScope';
 import { OperatingAction } from '../../components/business';
-import { Card, Empty } from '../../components/ui';
+import { Card, Empty } from '@rental-hub/ui';
 import { Failure } from './Failure';
 
 /** 失败目标仍按原租约重试。 */

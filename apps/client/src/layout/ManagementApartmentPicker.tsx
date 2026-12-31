@@ -2,7 +2,7 @@ import { operatingScopeControllerResolve } from '@rental-hub/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { Notice } from '../components/business';
 import { ApartmentChoices } from '../components/business/ApartmentChoices';
-import { Card, Drawer, LoadingState } from '../components/ui';
+import { Card, Drawer, LoadingState } from '@rental-hub/ui';
 
 /** 先按操作权限列出可管理的公寓，进入目标页面后再校验所选公寓。 */
 export default function ManagementApartmentPicker({

@@ -43,7 +43,7 @@ services:
         pnpm --filter @rental-hub/api apartment:prepare
         export DATABASE_URL="$${APARTMENT_RUNTIME_URL:?}"
         pnpm --filter @rental-hub/api-client codegen
-        exec pnpm --parallel --filter './apps/*' run dev
+        exec pnpm dev:apps
     depends_on:
       postgres:
         condition: service_healthy
@@ -51,6 +51,21 @@ services:
       watch:
         - { action: sync, path: apps/api/src, target: /app/apps/api/src }
         - { action: sync, path: apps/client/src, target: /app/apps/client/src }
+        - { action: sync, path: apps/admin/src, target: /app/apps/admin/src }
+        - { action: sync, path: packages/ui/src, target: /app/packages/ui/src }
+        - action: sync
+          path: packages/frontend/src
+          target: /app/packages/frontend/src
+        - {
+            action: sync,
+            path: packages/ui/styles,
+            target: /app/packages/ui/styles,
+          }
+        - { action: rebuild, path: packages/ui/package.json }
+        - { action: rebuild, path: packages/frontend/package.json }
+        - { action: rebuild, path: apps/admin/vite.config.ts }
+        - { action: rebuild, path: apps/client/vite.config.ts }
+        - { action: rebuild, path: package.json }
         - action: sync
           path: packages/api-client/src
           target: /app/packages/api-client/src

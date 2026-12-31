@@ -1,8 +1,8 @@
 import type { LeaseRowDto } from '@rental-hub/api-client';
 import { useScope } from '../../auth/useScope';
 import { Notice } from '../../components/business';
-import { LoadingState, Empty, ListRow, Note } from '../../components/ui';
-import { drawerBodyPadding } from '../../components/ui/styles';
+import { LoadingState, Empty, ListRow, Note } from '@rental-hub/ui';
+import { drawerBodyPadding } from '@rental-hub/ui/styles';
 import { money } from '../../lib/money';
 import { DepositFilters } from './DepositFilters';
 import { type LeaseSelection } from './LeaseDetails';

@@ -205,14 +205,7 @@ switch (mode) {
       console.log(
         `客户端 http://localhost:${process.env.WEB_HTTP_PORT || 5178}`,
       );
-      serveDevelopment(
-        runtime,
-        '--parallel',
-        '--filter',
-        './apps/*',
-        'run',
-        'dev',
-      );
+      serveDevelopment(runtime, 'dev:apps');
     }
     break;
   }

@@ -1,7 +1,7 @@
 import { billsControllerCreateDifference } from '@rental-hub/api-client';
 import { Amount, Reason, OperatingAction } from '../../components/business';
-import { FormItem, Choice } from '../../components/ui';
-import { read } from '../../lib/read';
+import { FormItem, Choice } from '@rental-hub/ui';
+import { read } from '@rental-hub/frontend/read';
 function differenceType(form: FormData) {
   const type = read(form, 'type');
   if (type === 'SUPPLEMENT' || type === 'REDUCTION' || type === 'REFUND')

@@ -1,9 +1,9 @@
 import { useQueries } from '@tanstack/react-query';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useScope } from '../../auth/useScope';
-import { Button, Choice, Drawer, Flex, Card, Pager } from '../ui';
+import { Button, Choice, Drawer, Flex, Card, Pager } from '@rental-hub/ui';
 import { ApartmentChoices } from './ApartmentChoices';
-import Notice from './Notice';
+import Notice from '@rental-hub/frontend/Notice';
 
 const pageSize = 20;
 

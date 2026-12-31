@@ -24,7 +24,7 @@ import {
   Note,
   useConfirmation,
   LoadingState,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { allPages } from '../../lib/allPages';
 import { useRead } from '../../auth/useRead';

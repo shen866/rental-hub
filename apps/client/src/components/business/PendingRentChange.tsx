@@ -7,9 +7,9 @@ import {
   type LeaseRentChangeRecord,
   type MasterLeaseRentChangeRecord,
 } from '@rental-hub/api-client';
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 import { money } from '../../lib/money';
-import { DateField, Info, TextInput, Note } from '../ui';
+import { DateField, Info, TextInput, Note } from '@rental-hub/ui';
 import { Amount } from './Amount';
 import { Reason } from './Reason';
 import { OperatingAction } from './OperatingAction/OperatingAction';

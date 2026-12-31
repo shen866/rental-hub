@@ -1,6 +1,6 @@
 import type { FlowEntryDto } from '@rental-hub/api-client';
 import { clsx } from 'clsx';
-import { Button } from '../../components/ui';
+import { Button } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 
 function flowLabels({ source, kind, title }: FlowEntryDto, apartment: string) {

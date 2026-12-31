@@ -14,7 +14,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOutletContext } from 'react-router-dom';
 import { useState } from 'react';
 import { GroupApartments } from './GroupApartments';
-import { symbolClasses } from '../../components/ui/styles';
+import { symbolClasses } from '@rental-hub/ui/styles';
 import { GroupCard } from './GroupCard';
 import { Notice } from '../../components/business';
 import {
@@ -29,7 +29,7 @@ import {
   TextInput,
   useConfirmation,
   Empty,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { all, type Selection } from '../../auth/ScopePicker';
 import { usePortfolio } from '../../auth/usePortfolio';
 

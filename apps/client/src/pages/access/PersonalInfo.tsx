@@ -2,9 +2,9 @@ import {
   authControllerUpdateProfile,
   type AuthUserDto,
 } from '@rental-hub/api-client';
-import { Drawer, TextInput } from '../../components/ui';
-import { read } from '../../lib/read';
-import { Submit } from './Submit';
+import { Drawer, TextInput } from '@rental-hub/ui';
+import { read } from '@rental-hub/frontend/read';
+import { Submit } from '@rental-hub/frontend/Submit';
 
 export function PersonalInfo({
   close,

@@ -10,8 +10,8 @@ import {
   OperatingAction,
   Reason,
 } from '../../components/business';
-import { Button, Drawer, Flex, TextInput } from '../../components/ui';
-import { read } from '../../lib/read';
+import { Button, Drawer, Flex, TextInput } from '@rental-hub/ui';
+import { read } from '@rental-hub/frontend/read';
 
 type Reading = MeterReadingResponseDto & {
   usage: number | null;

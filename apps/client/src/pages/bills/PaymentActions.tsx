@@ -8,7 +8,7 @@ import { businessDay } from '../../lib/today';
 import { createPortal } from 'react-dom';
 import { useScope } from '../../auth/useScope';
 import { methods, Notice } from '../../components/business';
-import { ActionGrid, type Action, Drawer, Flex } from '../../components/ui';
+import { ActionGrid, type Action, Drawer, Flex } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 

@@ -1,11 +1,11 @@
-import { searchInputClasses } from '../../components/ui/styles';
+import { searchInputClasses } from '@rental-hub/ui/styles';
 import {
   Button,
   Flex,
   SearchField,
   StickyToolbar,
   Toggle,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { type BillRange } from './BillFilter';
 
 /** 查询条件和账单操作分行展示。 */

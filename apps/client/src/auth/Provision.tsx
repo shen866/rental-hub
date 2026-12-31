@@ -20,7 +20,7 @@ import {
   TextInput,
   LoadingState,
   Note,
-} from '../components/ui';
+} from '@rental-hub/ui';
 import { adminDrawerClasses } from '../styles/drawerLayouts';
 
 export type EntryProps = {

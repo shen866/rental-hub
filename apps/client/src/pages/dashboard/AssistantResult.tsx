@@ -1,6 +1,6 @@
 import type { AssistantCardDto } from '@rental-hub/api-client';
 import { clsx } from 'clsx';
-import { Button, Icon } from '../../components/ui';
+import { Button, Icon } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 
 export function AssistantResult({

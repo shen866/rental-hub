@@ -3,7 +3,7 @@ import { clsx } from 'clsx';
 import type { Room } from '@rental-hub/api-client';
 import { money } from '../../lib/money';
 import { roomSpec } from '../rooms/roomFacts';
-import { Button, Card } from '../../components/ui';
+import { Button, Card } from '@rental-hub/ui';
 
 /** 从选房流程进入时允许更换房间，预订和房间详情绑定原房间。 */
 export function SelectedRoom({

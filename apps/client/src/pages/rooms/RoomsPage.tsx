@@ -7,7 +7,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { Notice, TaskDrawer } from '../../components/business';
 import { ApartmentChoices } from '../../components/business/ApartmentChoices';
-import { Card, LoadingState, useSuccess, Empty } from '../../components/ui';
+import { Card, LoadingState, useSuccess, Empty } from '@rental-hub/ui';
 import { adminDrawerClasses } from '../../styles/drawerLayouts';
 import AddRooms from './AddRooms';
 import { ApartmentDetail } from '../apartments/ApartmentDetail';

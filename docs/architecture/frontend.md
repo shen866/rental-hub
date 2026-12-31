@@ -10,6 +10,12 @@
 
 [ManagementShell](../../apps/client/src/layout/ManagementShell.tsx) 承载一级导航与范围选择。[OperatingView](../../apps/client/src/auth/OperatingView.tsx) 为经营视图提供上下文。路由决定当前页面，页面持有临时任务，表单持有草稿。返回和提交后的行为见[导航与状态管理](../../apps/client/PAGE-STRUCTURE.md#导航与状态管理)。
 
+## 平台管理端
+
+[Admin](../../apps/admin/README.md) 在同源 `/admin/` 下独立挂载路由与查询缓存。它只绑定账号凭据，按平台授权挂载[菜单和页面](../../apps/admin/src/access/Platform.tsx)，不创建经营视图。Client 保留登录、个人中心、公寓角色及经营设置。旧系统设置链接与登录回跳按[目的地白名单](../../packages/frontend/src/adminRoutes.ts)整页跳转。管理端的 API 基路径与 Client 一致，静态资源使用 Admin 自己的基路径。账号失效时回经营端登录，成功后返回原管理功能。
+
+管理端将账号授权查询和[操作区缓存](../../apps/admin/src/GrantScope.tsx)分开。管理请求被拒绝时重新读取授权。授权变化会重建操作区并关闭旧表单和确认弹窗。两端共用[会话清理](../../packages/frontend/src/session.ts)，换号、退出或登录失效时清除该标签页的经营选择、助手会话和目录返回位置，保留待核对的收付款记录。
+
 ## 经营范围与查询缓存
 
 [经营会话](../../packages/api-client/src/operating-session.ts)按视图创建。选择范围时保存选择快照，调用后端解析可访问公寓。账号、会话版本、组合版本、成员和权限等信息共同构成缓存分区。重新选择或关闭视图会使原绑定失效。
@@ -27,5 +33,6 @@
 ## 定位改动
 
 - 页面入口和专用任务从 [pages](../../apps/client/src/pages/) 查找。
-- 通用控件在 [ui](../../apps/client/src/components/ui/)，共享业务组件在 [business](../../apps/client/src/components/business/)。
-- 组件组合示例在[设计文档站](../../apps/client/guide/)，使用独立的演示数据。
+- [跨应用前端能力](../../packages/frontend/src/)包含平台路由映射、账号表单提交、请求反馈、字段读取和公寓重名展示。两个应用通过包入口复用，禁止互相导入应用源码。
+- 通用控件在 [ui](../../packages/ui/README.md)，共享业务组件在 [business](../../apps/client/src/components/business/)。
+- [Guide](../../apps/guide/README.md) 独立构建设计语言和通用组件文档，只依赖共享 UI 和前端基础库。[经营示例](../../apps/client/examples/)由 Client 独立构建，使用模拟数据。两个示例站均不参与生产 Web 发布。

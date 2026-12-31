@@ -23,7 +23,7 @@ import {
   useDrawerBusy,
   Empty,
   LoadingState,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { today } from '../../lib/today';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';

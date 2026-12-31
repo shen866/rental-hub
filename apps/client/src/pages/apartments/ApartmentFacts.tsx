@@ -3,7 +3,7 @@ import type {
   MasterLease,
   WorkspaceCardDto,
 } from '@rental-hub/api-client';
-import { Card, Grid, Info } from '../../components/ui';
+import { Card, Grid, Info } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 
 /** 未授权的指标和合同不占位，已授权的零值照常展示。 */

@@ -10,8 +10,8 @@ import {
   FormStack,
   TextInput,
   useDrawerBusy,
-} from '../../../components/ui';
-import { read } from '../../../lib/read';
+} from '@rental-hub/ui';
+import { read } from '@rental-hub/frontend/read';
 import { type Lead, updateVisit } from './prospectData';
 
 export function VisitFollowUp({

@@ -2,7 +2,7 @@ import { type LeasePanel } from './leasePanels';
 import { nextLeaseTrail } from './leaseTrail';
 import { useLeaseTask } from './useLeaseTask';
 import { useState } from 'react';
-import type { StepDefinition } from '../../components/ui';
+import type { StepDefinition } from '@rental-hub/ui';
 const checkoutSteps = [
   { id: 'readings', label: '水电抄表' },
   { id: 'settlement', label: '交接结算' },

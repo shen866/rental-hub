@@ -9,7 +9,7 @@ import {
   Grid,
   Icon,
   LoadingState,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { monthLabel } from '../../lib/today';
 import { money } from '../../lib/money';
 import { Manual } from '../expenses/Manual';

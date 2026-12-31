@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import { type ReactNode } from 'react';
-import { Button } from '../../components/ui';
+import { Button } from '@rental-hub/ui';
 
 const headingSummaryClasses =
   'tw:text-secondary tw:text-caption tw:max-wide:text-micro';

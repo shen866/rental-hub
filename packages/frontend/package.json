@@ -1,0 +1,36 @@
+{
+  "name": "@rental-hub/frontend",
+  "version": "0.0.1",
+  "description": "经营端和管理端共享的前端能力",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint \"src/**/*.{ts,tsx}\" --fix",
+    "lint:ci": "eslint \"src/**/*.{ts,tsx}\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "clsx": "2.1.1",
+    "@rental-hub/api-client": "workspace:*",
+    "@rental-hub/ui": "workspace:*",
+    "@tanstack/react-query": "^5.101.4",
+    "react": "^19.2.8"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.18",
+    "typescript": "^5.7.3",
+    "vite": "^8.2.1"
+  },
+  "exports": {
+    "./ListEmpty": "./src/ListEmpty.tsx",
+    "./Notice": "./src/Notice.tsx",
+    "./Submit": "./src/Submit.tsx",
+    "./clientErrors": "./src/clientErrors.ts",
+    "./session": "./src/session.ts",
+    "./adminRoutes": "./src/adminRoutes.ts",
+    "./apartmentNames": "./src/apartmentNames.ts",
+    "./read": "./src/read.ts",
+    "./errorPresentation": "./src/errorPresentation.ts"
+  }
+}

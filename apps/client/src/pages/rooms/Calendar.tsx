@@ -14,7 +14,7 @@ import {
   Drawer,
   LoadingState,
   shiftDay,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { labels, roomDisplay } from './status';
 import { Timeline } from './Timeline';
 

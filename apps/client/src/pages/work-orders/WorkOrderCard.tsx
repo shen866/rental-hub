@@ -4,7 +4,7 @@ import {
   type WorkOrderDto,
 } from '@rental-hub/api-client';
 import { businessDay, today } from '../../lib/today';
-import { Card, ListRow, Tag } from '../../components/ui';
+import { Card, ListRow, Tag } from '@rental-hub/ui';
 import { blocksRental, orderTone, roomNumbers } from './orderSummary';
 
 export function WorkOrderCard({

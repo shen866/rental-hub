@@ -54,6 +54,24 @@ it('仅系统管理员可创建无授权账号，重复创建冲突且日志不�
       owned: 0,
       joined: 0,
     });
+    await http
+      .get(platform + '/audits')
+      .set(member)
+      .expect(403);
+    const operations = platform + '/operations';
+    await http.get(operations).expect(401);
+    await http.get(operations).set(member).expect(403);
+    const status = await http
+      .get(operations)
+      .set(root)
+      .expect('Cache-Control', 'private, no-store')
+      .expect(200);
+    expect(status.body.data).toEqual({
+      collectedAt: expect.any(String),
+      release: { result: 'missing' },
+      backup: { result: 'missing' },
+      restore: { result: 'missing' },
+    });
     const logs = await http
       .get(platform + '/audits')
       .set(root)

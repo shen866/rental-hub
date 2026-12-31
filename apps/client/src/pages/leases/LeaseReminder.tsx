@@ -1,4 +1,4 @@
-import { Button, Icon } from '../../components/ui';
+import { Button, Icon } from '@rental-hub/ui';
 
 /** 在租列表统一展示当前公寓组合的到期和待退数量。 */
 export function LeaseReminder({

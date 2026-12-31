@@ -20,7 +20,7 @@ import {
   ListRow,
   Empty,
   LoadingState,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { ApartmentDetail } from './ApartmentDetail';
 
 /** 账号公寓列表包含全部有效成员关系，完整档案按目标公寓授权读取。 */

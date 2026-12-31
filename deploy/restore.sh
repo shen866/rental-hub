@@ -2,20 +2,29 @@
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
 DUMP=${1:?Usage: restore.sh backup.dump or --refresh}
-[[ "$DUMP" == --refresh || -r "$DUMP" ]]
-db_user=$(compose_at "$release" exec -T postgres printenv POSTGRES_USER)
-source_db=$(compose_at "$release" exec -T postgres printenv POSTGRES_DB)
-RESTORE_DB=rental_restore_$(date +%Y%m%d%H%M%S)_$$
 created=false
-cleanup_failed_restore() {
-  status=$?
+restore_difference=0
+report=
+finish_restore() {
+  local status=$?
+  record_operation restore "$status"
+  if [[ -n "$report" ]]; then
+    rm -f "$report/restored" "$report/source"; rmdir "$report"
+  fi
   if [ "$status" -ne 0 ] && [ "$created" = true ]; then
     echo "→ 恢复失败，清理隔离数据库 $RESTORE_DB" >&2
     compose_at "$release" exec -T postgres dropdb -U "$db_user" --if-exists "$RESTORE_DB" || true
   fi
   exit "$status"
 }
-trap cleanup_failed_restore EXIT
+trap finish_restore EXIT
+if [[ "$DUMP" != --refresh && ! -r "$DUMP" ]]; then
+  echo '恢复归档不可读' >&2
+  exit 1
+fi
+db_user=$(compose_at "$release" exec -T postgres printenv POSTGRES_USER)
+source_db=$(compose_at "$release" exec -T postgres printenv POSTGRES_DB)
+RESTORE_DB=rental_restore_$(date +%Y%m%d%H%M%S)_$$
 
 case "$DUMP" in
   *.age)
@@ -62,7 +71,6 @@ compose_at "$release" exec -T postgres psql \
   -c 'SELECT 1' >/dev/null
 
 created=false
-trap - EXIT
 echo "已恢复到隔离库 ${RESTORE_DB}，开始核对增量"
 
 # 两次查询均只读。差异可能包含备份后的正常交易，保留隔离库供人工核对。
@@ -73,13 +81,13 @@ balances() {
     -f - -c COMMIT
 }
 report=$(mktemp -d)
-trap 'rm -f "$report/restored" "$report/source"; rmdir "$report"' EXIT
 balances "$RESTORE_DB" >"$report/restored"
 balances "$source_db" >"$report/source"
 echo "按公寓、来源、月份比较单量、金额和记录摘要，减号为恢复库，加号为源库"
 if diff -u "$report/restored" "$report/source"; then
   echo "资金对账一致，未执行数据切换"
 else
+  if [[ $? == 1 ]]; then restore_difference=1; fi
   echo "存在数据差异或无法完成比较。保留隔离库待核。停写后可用 restore.sh --refresh 重建最终快照并复核" >&2
   exit 1
 fi

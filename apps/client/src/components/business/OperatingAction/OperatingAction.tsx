@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { useSuccess } from '../../ui';
+import { useSuccess } from '@rental-hub/ui';
 import { Action, type ActionProps } from './Action';
 import OperationError from './OperationError';
 import { useOperatingWrite, type OperatingWrite } from './useOperatingWrite';

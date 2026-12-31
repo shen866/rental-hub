@@ -1,4 +1,4 @@
-import { LoadingState } from '../../../components/ui';
+import { LoadingState } from '@rental-hub/ui';
 import { useScope } from '../../../auth/useScope';
 
 import { RoomProfile } from '../RoomProfile';

@@ -1,7 +1,7 @@
 import { leasesControllerList } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { Notice } from '../../components/business';
-import { ListRow, Pager, Empty, LoadingState } from '../../components/ui';
+import { ListRow, Pager, Empty, LoadingState } from '@rental-hub/ui';
 import { useRead } from '../../auth/useRead';
 import type { WorkspaceRoomDto } from '@rental-hub/api-client';
 

@@ -20,7 +20,11 @@ export const withBase = (url: string) =>
 
 let accountGeneration = 0;
 let pageToken: string | null | undefined;
-export function bindAccount(token: string | null) {
+let sessionExpired: (() => void) | undefined;
+
+/** 绑定当前页面的账号。管理端可在登录失效时保留已登记的回跳入口。 */
+export function bindAccount(token: string | null, onExpired?: () => void) {
+  sessionExpired = onExpired;
   accountGeneration++;
   pageToken = token;
 }
@@ -183,7 +187,7 @@ export const customInstance = async <T>(
   const apartment =
     url.startsWith('/api/v1/staff/') &&
     !url.startsWith('/api/v1/staff/auth/') &&
-    !url.startsWith('/api/v1/staff/imports/model');
+    !/^\/api\/v1\/staff\/imports\/model(?:[/?]|$)/.test(url);
   const { [binding]: bound, ...init } = options as BoundOptions;
   if (bound && apartment !== Boolean(bound.target))
     throw new ApiError(403, '请求与会话范围不一致', null);
@@ -241,12 +245,14 @@ export const customInstance = async <T>(
       (accountInvalid ||
         (!apartment &&
           (!url.includes('/api/v1/staff/auth/') ||
-            url.endsWith('/auth/profile'))))
+            url.endsWith('/auth/profile') ||
+            url === '/api/v1/staff/auth/access')))
     ) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       const loginPath = `${(env?.BASE_URL ?? '/').replace(/\/$/, '')}/login`;
-      if (window.location.pathname !== loginPath) {
+      if (sessionExpired) sessionExpired();
+      else if (window.location.pathname !== loginPath) {
         window.location.href = loginPath;
       }
     }

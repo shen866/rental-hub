@@ -1,4 +1,4 @@
-import { Choice, SearchField, StickyToolbar } from '../../components/ui';
+import { Choice, SearchField, StickyToolbar } from '@rental-hub/ui';
 
 /** 押金列表共享吸顶筛选，状态码由各数据源提供。 */
 export function DepositFilters({

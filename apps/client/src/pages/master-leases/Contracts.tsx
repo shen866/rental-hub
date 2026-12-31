@@ -14,7 +14,7 @@ import {
   Grid,
   Pager,
   LoadingState,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { allPages } from '../../lib/allPages';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';

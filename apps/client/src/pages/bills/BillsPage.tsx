@@ -11,13 +11,7 @@ import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { ListEmpty, Notice, TaskDrawer } from '../../components/business';
-import {
-  Button,
-  Drawer,
-  Grid,
-  ListRow,
-  LoadingState,
-} from '../../components/ui';
+import { Button, Drawer, Grid, ListRow, LoadingState } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { today as businessToday } from '../../lib/today';
 import CashRecovery from '../bills/CashRecovery';

@@ -11,7 +11,7 @@ import {
   LoadingState,
   TextInput,
   useConfirmation,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import type { useAssistantSessions } from './useAssistantSessions';
 
 export function AssistantHistory({

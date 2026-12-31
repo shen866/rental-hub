@@ -1,8 +1,10 @@
-import { bindAccount } from '@rental-hub/api-client';
+import { clearAccountState } from '@rental-hub/frontend/session';
+import { bindClientAccount } from './auth/session';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import Platform, { platformRoutes } from './pages/access/Platform';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Empty } from '@rental-hub/ui';
+import { adminTarget, openAdmin } from './auth/admin';
 import Profile from './pages/access/Profile';
 import Assistant from './pages/dashboard/Assistant';
 import Migration from './pages/imports/Migration';
@@ -27,16 +29,18 @@ export default function App() {
   const [token, setToken] = useState(() => localStorage.getItem('token'));
   function changeAccount(next: string | null) {
     client.clear();
-    if (!next)
-      Object.keys(sessionStorage)
-        .filter((k) => k.startsWith('assistant:'))
-        .forEach((k) => sessionStorage.removeItem(k));
+    clearAccountState();
     if (next) localStorage.setItem('token', next);
     else localStorage.removeItem('token');
     localStorage.removeItem('user');
-    bindAccount(next);
+    bindClientAccount(next);
     setToken(next);
   }
+  const target = adminTarget(location.pathname, location.search, !!token);
+  useEffect(() => {
+    if (target) openAdmin(target);
+  }, [target]);
+  if (target) return null;
   if (!token)
     return ['/login', '/register', '/setup'].includes(location.pathname) ? (
       <LoginPage
@@ -53,6 +57,12 @@ export default function App() {
   const state = location.state as { from?: string } | null;
   return (
     <Routes>
+      <Route
+        path="system/*"
+        element={
+          <Empty action={<Link to="/all">返回全部功能</Link>}>页面不存在</Empty>
+        }
+      />
       <Route element={<ManagementShell onLogout={() => changeAccount(null)} />}>
         {operations.map(([path]) => (
           <Route key={path} path={path} element={<OperationsPage />} />
@@ -62,24 +72,9 @@ export default function App() {
           element={<Profile logout={() => changeAccount(null)} />}
         />
         <Route
-          path="system/:section?"
-          element={<Platform logout={() => changeAccount(null)} />}
-        />
-        <Route
           path="profile/security"
           element={<Navigate replace to="/profile" />}
         />
-        <Route
-          path="profile/system"
-          element={<Navigate replace to="/system" />}
-        />
-        {platformRoutes.map((section) => (
-          <Route
-            key={section}
-            path={'profile/' + section}
-            element={<Navigate replace to={'/system/' + section} />}
-          />
-        ))}
         <Route path="assistant" element={<Assistant />} />
         <Route path="imports" element={<Migration />} />
         <Route index element={<DashboardPage />} />

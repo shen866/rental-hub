@@ -4,7 +4,7 @@ import {
   floorUnitsClasses,
 } from '../../components/business/styles';
 
-import { flatButtonClasses, surfaceClasses } from '../../components/ui/styles';
+import { flatButtonClasses, surfaceClasses } from '@rental-hub/ui/styles';
 
 import { floorName } from '../../components/business/Picker/roomSelection';
 import { type Candidate } from './viewing';

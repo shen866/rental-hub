@@ -1,4 +1,4 @@
-import { LoadingState } from '../../components/ui';
+import { LoadingState } from '@rental-hub/ui';
 import { billsControllerFailures } from '@rental-hub/api-client';
 import { Notice } from '../../components/business';
 import { useRead } from '../../auth/useRead';

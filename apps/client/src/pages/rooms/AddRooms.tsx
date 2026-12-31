@@ -16,7 +16,7 @@ import {
   Segments,
   TextInput,
   useDrawerBusy,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { FloorDraft } from './FloorDraft';
 import RoomFields from './RoomFields';
 import { roomData } from './roomData';

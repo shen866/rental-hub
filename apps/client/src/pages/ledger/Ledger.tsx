@@ -10,7 +10,7 @@ import {
   FormItem,
   Grid,
   Tag,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { monthLabel, today } from '../../lib/today';
 import CashRecovery from '../bills/CashRecovery';

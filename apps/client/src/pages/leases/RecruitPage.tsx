@@ -20,7 +20,7 @@ import {
   type StepDefinition,
   useSuccess,
   Empty,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import CashRecovery from '../bills/CashRecovery';
 import RoomDetails from '../rooms/RoomDetails';
 import type {

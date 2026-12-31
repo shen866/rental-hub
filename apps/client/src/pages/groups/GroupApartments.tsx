@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card, Flex, Icon } from '../../components/ui';
+import { Button, Card, Flex, Icon } from '@rental-hub/ui';
 
 type Apartment = { apartmentId: string; name: string; addressDetail?: string };
 

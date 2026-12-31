@@ -1,5 +1,5 @@
 import { visitsEnabled } from '../../features';
-import { Button, StickyToolbar } from '../../components/ui';
+import { Button, StickyToolbar } from '@rental-hub/ui';
 import { RecruitRooms } from './RecruitRooms';
 import type { RecruitUnit } from './recruitmentRules';
 

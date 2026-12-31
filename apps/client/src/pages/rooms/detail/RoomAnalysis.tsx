@@ -2,7 +2,7 @@ import { ledgerControllerRoomPeriod } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { useScope } from '../../../auth/useScope';
 import { Notice } from '../../../components/business';
-import { TextInput, Info, ListRow } from '../../../components/ui';
+import { TextInput, Info, ListRow } from '@rental-hub/ui';
 import { money } from '../../../lib/money';
 import { useRead } from '../../../auth/useRead';
 import type { WorkspaceRoomDto } from '@rental-hub/api-client';

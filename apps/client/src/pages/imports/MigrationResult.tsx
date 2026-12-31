@@ -1,6 +1,6 @@
 import type { BatchReviewDto } from '@rental-hub/api-client';
 import { Link } from 'react-router-dom';
-import { Card } from '../../components/ui';
+import { Card } from '@rental-hub/ui';
 import { getSheetRows } from './rows';
 
 /** 回读实际落地的合同和租约编号，不从预览推断写入结果。 */

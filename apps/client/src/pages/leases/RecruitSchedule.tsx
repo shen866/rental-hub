@@ -1,4 +1,4 @@
-import { Button, Empty, Grid, Tag, StickyGroup } from '../../components/ui';
+import { Button, Empty, Grid, Tag, StickyGroup } from '@rental-hub/ui';
 import { LeaseCard } from './LeaseCard';
 import type { Lead, ProspectRow } from './prospect/prospectData';
 import { ScheduleTools } from './ScheduleTools';

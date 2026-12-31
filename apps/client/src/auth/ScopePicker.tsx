@@ -9,14 +9,14 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 
 import { Notice } from '../components/business';
-import { Button, Drawer, Grid, Empty, LoadingState } from '../components/ui';
-import { apartmentNames } from './apartmentNames';
+import { Button, Drawer, Grid, Empty, LoadingState } from '@rental-hub/ui';
+import { apartmentNames } from '@rental-hub/frontend/apartmentNames';
 import { usePortfolio } from './usePortfolio';
 import { useNavigate } from 'react-router-dom';
 import Invitations from './Invitations';
 import { AllApartmentsOption } from './AllApartmentsOption';
 import { ApartmentOption } from './ApartmentOption';
-import { surfaceClasses } from '../components/ui/styles';
+import { surfaceClasses } from '@rental-hub/ui/styles';
 import { PortfolioOption } from './PortfolioOption';
 import Provision from './Provision';
 

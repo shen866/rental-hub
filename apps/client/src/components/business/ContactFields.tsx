@@ -1,4 +1,4 @@
-import { TextInput } from '../ui';
+import { TextInput } from '@rental-hub/ui';
 
 /** 不同联系人沿用各自的姓名长度与手机号约束。 */
 export function ContactFields({

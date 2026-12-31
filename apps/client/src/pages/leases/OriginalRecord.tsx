@@ -1,5 +1,5 @@
 import { methods } from '../../components/business';
-import { Card, Drawer, Flex, Info } from '../../components/ui';
+import { Card, Drawer, Flex, Info } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import type { Original } from './readDirectory';
 import { CheckoutRecord } from './detail/CheckoutRecord';

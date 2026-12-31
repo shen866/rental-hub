@@ -1,5 +1,5 @@
 import type { ApartmentPeriodResultDto } from '@rental-hub/api-client';
-import { Button, Disclosure, Icon, Info } from '../../components/ui';
+import { Button, Disclosure, Icon, Info } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { columns, metrics, sum } from './journalMetrics';
 

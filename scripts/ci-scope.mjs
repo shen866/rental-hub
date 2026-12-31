@@ -14,12 +14,13 @@ export function plan(event, files = []) {
     (!pr && !main && !nightly) ||
     (pr &&
       (!files.length ||
-        inputs.some((file) => !/^apps\/(api|client)\//.test(file)) ||
+        inputs.some((file) => !/^apps\/(api|client|guide)\//.test(file)) ||
         changed(
-          /Dockerfile|\/package\.json$|^apps\/api\/(src\/(database|common|shared|config|modules\/(auth|identity|setup|operating-scope|apartment-groups))\/|scripts\/|test\/.*setup|.*jest)|^apps\/client\/src\/auth\//,
+          /Dockerfile|\/package\.json$|^apps\/api\/(src\/(database|common|shared|config|modules\/(auth|identity|setup|operating-scope|apartment-groups))\/|scripts\/|test\/.*setup|.*jest)|^apps\/client\/(nginx\.conf$|src\/auth\/)/,
         )));
   const core = main || full;
-  const web = core || changed(/^apps\/client\//);
+  const client = changed(/^apps\/client\//);
+  const web = core || client || changed(/^apps\/guide\//);
   const api = core || changed(/^apps\/api\//);
   const special =
     full ||
@@ -34,7 +35,7 @@ export function plan(event, files = []) {
     );
   const postgres = [];
   if (api) postgres.push('integration', 'core');
-  if (web || api) postgres.push('browser');
+  if (client || api) postgres.push('browser');
   if (special) postgres.push('special');
   const images = [];
   if (core) images.push('ubuntu-24.04');

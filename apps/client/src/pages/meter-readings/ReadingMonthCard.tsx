@@ -1,4 +1,4 @@
-import { Card } from '../../components/ui';
+import { Card } from '@rental-hub/ui';
 import type { ReadingMonth } from './monthlyReadings';
 import { ReadingSummary } from './ReadingSummary';
 

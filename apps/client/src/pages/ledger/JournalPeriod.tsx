@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Drawer, Flex, FormItem, Grid } from '../../components/ui';
+import { Button, Drawer, Flex, FormItem, Grid } from '@rental-hub/ui';
 import { monthLabel, today } from '../../lib/today';
 
 /** 先切换年份，选中月份后才发起查询。 */

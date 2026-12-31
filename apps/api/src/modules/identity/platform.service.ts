@@ -1,3 +1,4 @@
+import { readOperations } from './operations';
 import { addressParts } from '../../shared/apartment-address';
 import { bindApartment } from '../../shared/database/apartment-context';
 import { createHash, randomUUID } from 'node:crypto';
@@ -146,6 +147,11 @@ export class PlatformService {
         { enabled: dto.enabled, requestId: id },
       );
     });
+  }
+
+  async operations(actor: User) {
+    await this.authorize(this.db.manager, actor, 'admin');
+    return readOperations(this.config.get<string>('RUNTIME_IMAGE') ?? '');
   }
 
   /** 概览只返回汇总，不授予用户或公寓明细读取权。 */

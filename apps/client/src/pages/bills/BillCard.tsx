@@ -4,8 +4,8 @@ import {
   surfaceClasses,
   listCardClasses,
   cardTriggerClasses,
-} from '../../components/ui/styles';
-import { Button, Tag } from '../../components/ui';
+} from '@rental-hub/ui/styles';
+import { Button, Tag } from '@rental-hub/ui';
 
 export function BillCard({
   apartment,

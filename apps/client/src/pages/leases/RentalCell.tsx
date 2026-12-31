@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import { floorButtonClasses } from '../../components/business/styles';
 
-import { Button } from '../../components/ui';
+import { Button } from '@rental-hub/ui';
 
 const regularPriceLength = '¥9,999'.length;
 

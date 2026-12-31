@@ -10,7 +10,7 @@ import {
   LoadingState,
   useSuccess,
   type Action,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { adminDrawerClasses } from '../../styles/drawerLayouts';
 import { ContractDetail } from '../master-leases/ContractDetail';
 import { UtilityMeter } from '../expenses/UtilityMeter';

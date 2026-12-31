@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Button } from '../../components/ui';
+import { Button } from '@rental-hub/ui';
 import { AssistantResult } from './AssistantResult';
 import { topics } from './assistantSessions';
 import type { AssistantTurnDto } from '@rental-hub/api-client';

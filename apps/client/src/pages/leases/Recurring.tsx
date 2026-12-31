@@ -15,7 +15,7 @@ import {
   type Action,
   Empty,
   LoadingState,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 import { AddRecurringFee } from './AddRecurringFee';

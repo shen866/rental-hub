@@ -1,5 +1,5 @@
 import { ApartmentAddress } from '../../components/business/ApartmentAddress';
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 import {
   type Apartment,
   apartmentsControllerUpdate,
@@ -21,7 +21,7 @@ import {
   TextInput,
   useDrawerBusy,
   useSuccess,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 
 /** 档案和楼栋配置共用校验与写入，单独调价时不覆盖名称和地址。 */
 export function ApartmentEditor({

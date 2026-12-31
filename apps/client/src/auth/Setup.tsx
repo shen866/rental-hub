@@ -1,13 +1,14 @@
 import {
-  bindAccount,
   useSetupControllerGetStatus,
   setupControllerInitialize,
 } from '@rental-hub/api-client';
+import { bindClientAccount } from './session';
+import { clearAccountState } from '@rental-hub/frontend/session';
 import { useEffect, type ReactNode } from 'react';
 import { Notice } from '../components/business';
-import { Card, SecretInput, TextInput, LoadingState } from '../components/ui';
-import { Submit } from '../pages/access/Submit';
-import { read } from '../lib/read';
+import { Card, SecretInput, TextInput, LoadingState } from '@rental-hub/ui';
+import { Submit } from '@rental-hub/frontend/Submit';
+import { read } from '@rental-hub/frontend/read';
 
 /** 首次部署先创建管理员，已初始化实例沿用登录流程。 */
 export default function Setup({ children }: { children: ReactNode }) {
@@ -20,7 +21,8 @@ export default function Setup({ children }: { children: ReactNode }) {
     if (!required || !localStorage.getItem('token')) return;
     localStorage.removeItem('token');
     localStorage.removeItem('user');
-    bindAccount(null);
+    clearAccountState();
+    bindClientAccount(null);
   }, [required]);
   if (status.error)
     return (

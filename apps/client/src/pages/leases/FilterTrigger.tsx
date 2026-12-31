@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { Button } from '../../components/ui';
+import { Button } from '@rental-hub/ui';
 /** 列表和选房抽屉的筛选入口共享选中状态。 */
 export function FilterTrigger({
   count = 0,

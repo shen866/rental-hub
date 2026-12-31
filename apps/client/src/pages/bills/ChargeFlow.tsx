@@ -3,7 +3,7 @@ import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { Notice, Picker, TaskDrawer } from '../../components/business';
-import { LoadingState } from '../../components/ui';
+import { LoadingState } from '@rental-hub/ui';
 import { allPages } from '../../lib/allPages';
 import { today } from '../../lib/today';
 import { ChargeDetails } from './ChargeDetails';

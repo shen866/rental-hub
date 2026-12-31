@@ -3,8 +3,8 @@ import {
   apartmentAdminControllerUpdateSettings,
 } from '@rental-hub/api-client';
 import { Notice, OperatingAction } from '../../components/business';
-import { Card, TextInput, LoadingState } from '../../components/ui';
-import { read } from '../../lib/read';
+import { Card, TextInput, LoadingState } from '@rental-hub/ui';
+import { read } from '@rental-hub/frontend/read';
 import { useRead } from '../../auth/useRead';
 
 /** 经营参数只应用于当前公寓，切换时重新读取。 */

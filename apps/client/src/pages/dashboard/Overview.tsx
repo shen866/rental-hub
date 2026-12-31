@@ -1,8 +1,8 @@
 import { clsx } from 'clsx';
 import { heroClasses } from '../../components/business/styles';
 
-import { betweenClasses } from '../../components/ui/styles';
-import { Button, Icon } from '../../components/ui';
+import { betweenClasses } from '@rental-hub/ui/styles';
+import { Button, Icon } from '@rental-hub/ui';
 
 type Metric = {
   label: string;

@@ -1,5 +1,5 @@
 import type { MeterTransitionDto } from '@rental-hub/api-client';
-import { Choice, FormItem, Grid, TextInput } from '../../components/ui';
+import { Choice, FormItem, Grid, TextInput } from '@rental-hub/ui';
 
 export type MeterValues = {
   value: string;

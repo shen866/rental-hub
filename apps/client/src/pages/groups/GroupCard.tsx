@@ -1,5 +1,5 @@
-import { Button, Card, Flex, Icon, Tag } from '../../components/ui';
-import { symbolClasses } from '../../components/ui/styles';
+import { Button, Card, Flex, Icon, Tag } from '@rental-hub/ui';
+import { symbolClasses } from '@rental-hub/ui/styles';
 
 type Actions =
   | { kind: 'edit'; edit: () => void }

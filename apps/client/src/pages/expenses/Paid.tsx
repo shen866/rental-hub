@@ -7,9 +7,9 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useScope } from '../../auth/useScope';
 import { methods, OperatingAction, Reason } from '../../components/business';
-import { type Action, ActionGrid, Drawer, ListRow } from '../../components/ui';
+import { type Action, ActionGrid, Drawer, ListRow } from '@rental-hub/ui';
 import { money } from '../../lib/money';
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 
 /** 原流水和反向流水都保留，禁止二次冲正。 */
 export function Paid({

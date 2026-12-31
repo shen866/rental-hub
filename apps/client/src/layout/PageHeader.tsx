@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import { type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button } from '../components/ui';
+import { Button } from '@rental-hub/ui';
 
 /** 工作区顶栏为标题和页面操作预留空间。 */
 export function PageHeader({

@@ -5,7 +5,7 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { useApartmentLabel } from '../../auth/useApartmentLabel';
 import { useScope } from '../../auth/useScope';
 import { Notice } from '../../components/business';
-import { Button, Card, Drawer, Flex } from '../../components/ui';
+import { Button, Card, Drawer, Flex } from '@rental-hub/ui';
 import CashRecovery from '../bills/CashRecovery';
 
 /** 单据页面只从已授权范围选取操作对象。切换时卸载全部旧表单。 */

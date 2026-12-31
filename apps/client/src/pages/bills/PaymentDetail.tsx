@@ -1,6 +1,6 @@
 import { paymentsControllerList } from '@rental-hub/api-client';
 import { methods, Notice } from '../../components/business';
-import { Button, LoadingState } from '../../components/ui';
+import { Button, LoadingState } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 import { PaymentActions } from './PaymentActions';

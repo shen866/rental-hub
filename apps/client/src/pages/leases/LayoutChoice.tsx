@@ -1,4 +1,4 @@
-import { Choice } from '../../components/ui';
+import { Choice } from '@rental-hub/ui';
 import type { Candidate } from './viewing';
 
 /** 快选与筛选面板共享户型条件，面板多选后回显组合，切换单项时替换组合。 */

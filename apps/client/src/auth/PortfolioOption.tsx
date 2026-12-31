@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
-import { surfaceClasses, symbolClasses } from '../components/ui/styles';
-import { Button, Icon } from '../components/ui';
+import { surfaceClasses, symbolClasses } from '@rental-hub/ui/styles';
+import { Button, Icon } from '@rental-hub/ui';
 
 export function PortfolioOption({
   title,

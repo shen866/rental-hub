@@ -1,5 +1,5 @@
 import { paymentMethod } from '../../components/business/payment';
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 import type { TransferHandoverDto } from '@rental-hub/api-client';
 import {
   leaseTransferControllerPreview,
@@ -8,7 +8,7 @@ import {
 } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
-import { useSuccess } from '../../components/ui';
+import { useSuccess } from '@rental-hub/ui';
 /** 试算快照和最终收付使用同一组交接数据。 */
 export function useTransferSettlement(
   lease: LeaseDetailResponseDto,

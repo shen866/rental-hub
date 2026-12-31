@@ -6,7 +6,7 @@ import {
   usePickerSearch,
 } from '../../components/business';
 import { pickerStyle, resultsStyle } from '../../components/business/styles';
-import { Button, Empty, StickyGroup } from '../../components/ui';
+import { Button, Empty, StickyGroup } from '@rental-hub/ui';
 import { LayoutChoice } from './LayoutChoice';
 import { FilterTrigger } from './FilterTrigger';
 import { RentalCell } from './RentalCell';

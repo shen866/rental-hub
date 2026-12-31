@@ -5,7 +5,7 @@ import {
   PaymentMethodField,
   SettlementBreakdown,
 } from '../../components/business';
-import { DrawerFooter, Button } from '../../components/ui';
+import { DrawerFooter, Button } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 /** 核对同一份试算的收付金额与交接读数。 */
 export function TransferConfirmation({

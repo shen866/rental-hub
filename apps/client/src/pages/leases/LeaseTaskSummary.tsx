@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { Card, Flex } from '../../components/ui';
+import { Card, Flex } from '@rental-hub/ui';
 
 /** 三类办理任务始终标识原合同，换入房间和结算金额另行展示。 */
 export function LeaseTaskSummary({

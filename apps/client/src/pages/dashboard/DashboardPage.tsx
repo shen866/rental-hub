@@ -23,7 +23,7 @@ import {
   ListRow,
   LoadingState,
   StickyGroup,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { status } from '../rooms/status';
 import { useRooms } from '../rooms/useRooms';

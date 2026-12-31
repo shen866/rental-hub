@@ -1,7 +1,7 @@
 import { billsControllerStatements } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { Notice } from '../../components/business';
-import { ListRow, Pager, LoadingState, Empty } from '../../components/ui';
+import { ListRow, Pager, LoadingState, Empty } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 import Collection from '../bills/Collection';

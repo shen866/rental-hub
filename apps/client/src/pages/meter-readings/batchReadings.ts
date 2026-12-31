@@ -2,7 +2,7 @@ import type {
   MeterReadingTaskDto,
   MeterTransitionDto,
 } from '@rental-hub/api-client';
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 
 /** 换表和回零必须同时保留前表终值与后表底数。 */
 function transition(form: FormData, prefix: string) {

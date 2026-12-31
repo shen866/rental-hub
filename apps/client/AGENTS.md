@@ -42,7 +42,7 @@
 ## 代码归属与复用
 
 - `src/pages/<域>/` 放页面、专用组件、业务 Hook 和规则，`detail/` 按功能或子路由组织。跨入口复用的经营操作仍归所属域。
-- `src/components/ui` 放不依赖业务接口、会话或路由的通用 UI。`src/components/business` 只放符合[共享业务组件条件](DESIGN-SYSTEM.md#共享业务组件)的稳定能力。
+- [共享 UI 包](../../packages/ui/README.md) 放不依赖业务接口、会话或路由的通用 UI。`src/components/business` 只放符合[共享业务组件条件](DESIGN-SYSTEM.md#共享业务组件)的稳定能力。
 - `src/lib/` 放无业务依赖的工具，`src/hooks/` 放技术 Hook。共享层禁止反向导入 `src/pages`。
 - 一文件一组件，使用与文件同名的 PascalCase 命名函数。新路由页默认导出，公共组件沿用现有入口。
 

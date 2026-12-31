@@ -7,7 +7,7 @@ import {
   ConfirmationDialog,
   useDrawerBusy,
   useSuccess,
-} from '../ui';
+} from '@rental-hub/ui';
 import OperationError from './OperatingAction/OperationError';
 
 /** 确认期间目标或影响范围变化时，必须重新核对。成功后先退出已删除的详情，再刷新经营数据。 */

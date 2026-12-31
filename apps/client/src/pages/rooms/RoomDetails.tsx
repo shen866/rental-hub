@@ -4,7 +4,7 @@ import type { WorkspaceRoomDto } from '@rental-hub/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
-import { useSuccess } from '../../components/ui';
+import { useSuccess } from '@rental-hub/ui';
 import { RoomLease } from './detail/RoomLease';
 import { TaskDrawer, Notice } from '../../components/business';
 import { RoomMeterRecordsDrawer } from './RoomMeterRecordsDrawer';

@@ -1,6 +1,6 @@
 import { monthLabel } from '../../lib/today';
 import { Notice } from '../../components/business';
-import { Button, Card, Drawer } from '../../components/ui';
+import { Button, Card, Drawer } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { cents } from './journalMetrics';
 import { useJournalHistory } from './useJournalHistory';

@@ -1,22 +1,9 @@
+import { ApiOkResponse } from '@nestjs/swagger';
+import { HealthStatus } from './health.dto';
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import { DataSource } from 'typeorm';
 import { Public } from '../common/decorators/public.decorator';
-
-/**
- * 健康检查结果。
- *
- * status 为 'ok' 之外的值时 HTTP 状态码非 2xx，供容器 healthcheck
- * 与部署健康检查判定。
- */
-export interface HealthStatus {
-  /** 检查结果：ok 正常 / error 异常 */
-  status: 'ok' | 'error';
-  /** 进程已运行秒数 */
-  uptime: number;
-  /** 响应生成时间（ISO 8601） */
-  timestamp: string;
-}
 
 /** 进程启动时刻，用于计算 uptime（模块加载即开始计时） */
 const STARTED_AT = Date.now();
@@ -55,6 +42,7 @@ export class HealthController {
    *
    * 不查库，避免数据库抖动导致容器被误重启。
    */
+  @ApiOkResponse({ type: HealthStatus })
   @Get()
   liveness(): HealthStatus {
     return buildHealth('ok');
@@ -66,6 +54,7 @@ export class HealthController {
    * 容器 healthcheck 调用此端点确认新版本可用，
    * 数据库不可用返回 503，容器保持 unhealthy。
    */
+  @ApiOkResponse({ type: HealthStatus })
   @Get('ready')
   async readiness(): Promise<HealthStatus> {
     if (!(await this.isDatabaseReachable())) {

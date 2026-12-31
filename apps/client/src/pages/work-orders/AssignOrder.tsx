@@ -3,8 +3,8 @@ import {
   usersControllerListOptions,
 } from '@rental-hub/api-client';
 import { OperatingAction, Notice } from '../../components/business';
-import { FormItem, Choice, Empty, LoadingState } from '../../components/ui';
-import { read } from '../../lib/read';
+import { FormItem, Choice, Empty, LoadingState } from '@rental-hub/ui';
+import { read } from '@rental-hub/frontend/read';
 import { useRead } from '../../auth/useRead';
 
 export function AssignOrder({

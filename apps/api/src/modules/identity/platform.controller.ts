@@ -1,4 +1,5 @@
 import {
+  Header,
   Post,
   Get,
   Put,
@@ -36,6 +37,7 @@ import {
   AccessStatusDto,
   PlatformLogDto,
 } from './dto/access.dto';
+import { OperationsDto } from './dto/operations.dto';
 import { PlatformService } from './platform.service';
 
 import { Authenticated } from '../../common/decorators/authenticated.decorator';
@@ -77,6 +79,14 @@ export class PlatformController {
     @Body() dto: ToggleDto,
   ) {
     return this.platform.reviewAppeal(user, id, dto);
+  }
+
+  @Get('operations')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: '系统管理员只读查看运维任务结果' })
+  @ApiOkResponse({ type: OperationsDto })
+  operations(@CurrentUser() user: User) {
+    return this.platform.operations(user);
   }
 
   @Get('overview')

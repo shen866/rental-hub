@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { Icon, type IconName } from '../ui/Icon';
+import { Icon, type IconName } from '@rental-hub/ui';
 import styles from './DetailSummary.module.css';
 
 /**

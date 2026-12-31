@@ -9,8 +9,8 @@ import { useApartmentLabel } from '../../auth/useApartmentLabel';
 import { useScope } from '../../auth/useScope';
 import { PortfolioRows } from '../../components/business/PortfolioRows';
 import { OperatingAction } from '../../components/business';
-import { Button, Card, Drawer, Flex, Tag } from '../../components/ui';
-import { read } from '../../lib/read';
+import { Button, Card, Drawer, Flex, Tag } from '@rental-hub/ui';
+import { read } from '@rental-hub/frontend/read';
 import { FeeDefaults } from './FeeDefaults';
 
 function fields(f: FormData) {

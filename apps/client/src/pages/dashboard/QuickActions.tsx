@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
-import { surfaceClasses, symbolClasses } from '../../components/ui/styles';
-import { Badge, Button, Icon, type Action } from '../../components/ui';
+import { surfaceClasses, symbolClasses } from '@rental-hub/ui/styles';
+import { Badge, Button, Icon, type Action } from '@rental-hub/ui';
 
 const columns = ['tw:grid-cols-1', 'tw:grid-cols-2', 'tw:grid-cols-3'];
 

@@ -19,7 +19,7 @@ import {
   LoadingState,
   Tag,
   SecretInput,
-} from '../components/ui';
+} from '@rental-hub/ui';
 import { permissionName } from '../pages/team/permissions';
 import { adminDrawerClasses } from '../styles/drawerLayouts';
 import type { EntryProps } from './Provision';

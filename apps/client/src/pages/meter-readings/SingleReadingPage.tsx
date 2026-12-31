@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button } from '../../components/ui';
+import { Button } from '@rental-hub/ui';
 import { RoomMeterRecordsDrawer } from '../rooms/RoomMeterRecordsDrawer';
 import { MeterTask } from './MeterTask';
 import { useMeterCandidates } from './useMeterCandidates';

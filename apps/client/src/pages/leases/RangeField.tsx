@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { FieldStack, TextInput } from '../../components/ui';
+import { FieldStack, TextInput } from '@rental-hub/ui';
 
 /**
  * 数值区间。按租金上下限筛选。

@@ -21,7 +21,7 @@ import {
   Card,
   Info,
   LoadingState,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 import { ConfirmTakeover } from './ConfirmTakeover';

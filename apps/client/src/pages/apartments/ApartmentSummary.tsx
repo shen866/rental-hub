@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Apartment } from '@rental-hub/api-client';
 import { DetailSummary } from '../../components/business';
-import { Tag } from '../../components/ui';
+import { Tag } from '@rental-hub/ui';
 
 const states = {
   OPERATING: { label: '运营中', tone: 'success' },

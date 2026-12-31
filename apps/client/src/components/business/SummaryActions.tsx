@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Drawer } from '../ui';
+import { Button, Drawer } from '@rental-hub/ui';
 
 const iconStyle = clsx(
   'tw:size-hit',

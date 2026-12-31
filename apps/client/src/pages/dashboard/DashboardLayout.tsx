@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import { type ReactNode } from 'react';
-import { flatButtonClasses } from '../../components/ui/styles';
+import { flatButtonClasses } from '@rental-hub/ui/styles';
 
 const dashClasses = clsx(
   flatButtonClasses,

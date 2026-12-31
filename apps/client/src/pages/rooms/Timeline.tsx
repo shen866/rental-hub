@@ -5,13 +5,8 @@ import {
   RoomMarkers,
   type Unit,
 } from '../../components/business';
-import { flatButtonClasses, rowClasses } from '../../components/ui/styles';
-import {
-  Button,
-  shiftDay,
-  StickyGroup,
-  StickyToolbar,
-} from '../../components/ui';
+import { flatButtonClasses, rowClasses } from '@rental-hub/ui/styles';
+import { Button, shiftDay, StickyGroup, StickyToolbar } from '@rental-hub/ui';
 
 type DayState = Pick<Unit, 'tone' | 'markers'>;
 type Track = { id: string; no: string; states: (DayState | undefined)[] };

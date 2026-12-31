@@ -42,11 +42,16 @@ export async function scenario(run, { offline = false } = {}) {
           });
         return route.abort();
       }
-      const file = u.pathname.startsWith('/assets/')
-        ? u.pathname
-        : '/index.html';
+      const admin = u.pathname.startsWith('/admin/');
+      const path = admin ? u.pathname.slice('/admin'.length) : u.pathname;
+      const file = path.startsWith('/assets/') ? path : '/index.html';
       return route.fulfill({
-        path: fileURLToPath(new URL('../dist' + file, import.meta.url)),
+        path: fileURLToPath(
+          new URL(
+            (admin ? '../../admin/dist' : '../dist') + file,
+            import.meta.url,
+          ),
+        ),
       });
     });
     const dialog = page.locator('dialog[open]').last();

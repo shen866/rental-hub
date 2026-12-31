@@ -1,11 +1,6 @@
 import { leaseContractsControllerUpload } from '@rental-hub/api-client';
 import { OperationError } from '../../../components/business';
-import {
-  DrawerFooter,
-  Button,
-  FormStack,
-  TextInput,
-} from '../../../components/ui';
+import { DrawerFooter, Button, FormStack, TextInput } from '@rental-hub/ui';
 import { MAX_FILES } from './contractFilesLimit';
 import { useLeaseWrite } from './useLeaseWrite';
 

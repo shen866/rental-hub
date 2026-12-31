@@ -12,7 +12,7 @@ import {
   FormStack,
   useDrawerBusy,
   useSuccess,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { ChargeFields } from './ChargeFields';
 

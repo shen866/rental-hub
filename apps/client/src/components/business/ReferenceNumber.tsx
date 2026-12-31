@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Disclosure, useSuccess } from '../ui';
+import { Button, Disclosure, useSuccess } from '@rental-hub/ui';
 
 /** 技术编号只在核对时展开，剪贴板不可用时仍可手选。 */
 export function ReferenceNumber({

@@ -53,7 +53,11 @@ pnpm dev
 ## 代码与协作
 
 - [apps/api](apps/api/)　NestJS 11、TypeORM、PostgreSQL 迁移及后台任务。
+- [apps/admin](apps/admin/README.md)　平台管理端，负责系统用户、权限、公寓配额、服务配置与审计。
 - [apps/client](apps/client/)　React 19、Vite、Tailwind CSS 响应式页面。
+- [apps/guide](apps/guide/README.md)　独立的设计系统与通用组件示例。
+- [packages/ui](packages/ui/README.md)　通用控件和主题。
+- [packages/frontend](packages/frontend/src/)　跨应用表单、反馈和管理端路由映射。
 - [packages/api-client](packages/api-client/)　OpenAPI 生成的请求、类型与 React Query hooks。
 - [scripts/dev.mjs](scripts/dev.mjs)　本地开发启动入口。
 - [deploy](deploy/)　安装后的发布、备份、恢复和检查脚本。

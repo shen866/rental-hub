@@ -1,7 +1,7 @@
 import * as api from '@rental-hub/api-client';
 import { useState } from 'react';
 import { Notice, OperatingAction } from '../../components/business';
-import { Choice, Disclosure } from '../../components/ui';
+import { Choice, Disclosure } from '@rental-hub/ui';
 
 /** 改用途时使用对应的识别建议，重建解析行需再次确认。 */
 export function Mapping({

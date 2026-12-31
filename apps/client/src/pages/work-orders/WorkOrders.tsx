@@ -2,7 +2,7 @@ import { Notice } from '../../components/business';
 import { useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
-import { Button, Choice, Flex, Segments } from '../../components/ui';
+import { Button, Choice, Flex, Segments } from '@rental-hub/ui';
 import { OrderPicker } from './OrderPicker';
 import { Orders } from './Orders';
 

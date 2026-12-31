@@ -24,7 +24,7 @@ import {
   Grid,
   TextInput,
   useSuccess,
-} from '../components/ui';
+} from '@rental-hub/ui';
 
 const titles = {
   register: '注册账号',

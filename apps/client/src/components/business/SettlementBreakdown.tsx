@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import { money } from '../../lib/money';
-import { Card } from '../ui/Card';
-import { lineClasses } from '../ui/layoutStyles';
+import { Card } from '@rental-hub/ui';
+import { lineClasses } from '@rental-hub/ui/styles';
 
 /**
  * 结算明细。退房时核对分项及最终差额。

@@ -1,6 +1,6 @@
 import type { CheckoutPaymentQuoteDto } from '@rental-hub/api-client';
 import { DetailSummary } from '../../components/business';
-import { Card, Flex } from '../../components/ui';
+import { Card, Flex } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 
 /** 服务端明细已包含原账款。按符号分组展示，最终收退始终使用服务端净额。 */

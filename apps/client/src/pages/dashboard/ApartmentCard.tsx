@@ -4,8 +4,8 @@ import {
   surfaceClasses,
   listCardClasses,
   cardTriggerClasses,
-} from '../../components/ui/styles';
-import { Button, Icon, Tag } from '../../components/ui';
+} from '@rental-hub/ui/styles';
+import { Button, Icon, Tag } from '@rental-hub/ui';
 
 type Apartment = {
   title: string;

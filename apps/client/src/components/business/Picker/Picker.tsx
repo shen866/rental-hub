@@ -2,10 +2,8 @@ import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
 import { compareFloors, floorName } from './roomSelection';
 import { useState } from 'react';
-import { Choice } from '../../ui/Choice/Choice';
-import { flatButtonClasses } from '../../ui/controlStyles';
-import { Empty } from '../../ui/Empty';
-import { StickyGroup } from '../../ui/StickyGroup';
+import { Choice, Empty, StickyGroup } from '@rental-hub/ui';
+import { flatButtonClasses } from '@rental-hub/ui/styles';
 import { PickerSearch } from './PickerSearch';
 import {
   byFloorAndNumber,

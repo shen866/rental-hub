@@ -1,6 +1,6 @@
 import { workOrdersControllerComplete } from '@rental-hub/api-client';
 import { Amount, OperatingAction } from '../../components/business';
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 export function CompleteOrder({
   id,
   close,

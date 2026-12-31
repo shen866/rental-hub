@@ -15,8 +15,8 @@ import {
   Grid,
   useDrawerBusy,
   useSuccess,
-} from '../../components/ui';
-import { read } from '../../lib/read';
+} from '@rental-hub/ui';
+import { read } from '@rental-hub/frontend/read';
 import { Reading } from './Reading';
 import { toBatchReading, linkReadings } from './batchReadings';
 

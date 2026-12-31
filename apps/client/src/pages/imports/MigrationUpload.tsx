@@ -11,7 +11,7 @@ import {
   TextInput,
   Empty,
   LoadingState,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { businessTime } from '../../lib/today';
 import { useRead } from '../../auth/useRead';
 import { MigrationDownload } from './MigrationDownload';

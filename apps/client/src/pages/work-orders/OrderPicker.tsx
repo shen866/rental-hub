@@ -4,7 +4,7 @@ import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { Notice, Picker, TaskDrawer, toggle } from '../../components/business';
-import { DrawerFooter, Button, Note } from '../../components/ui';
+import { DrawerFooter, Button, Note } from '@rental-hub/ui';
 import { allPages } from '../../lib/allPages';
 import { NewOrder } from './NewOrder';
 

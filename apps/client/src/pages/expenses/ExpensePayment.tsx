@@ -9,8 +9,8 @@ import {
   PaymentMethodField,
   OperatingAction,
 } from '../../components/business';
-import { TextInput } from '../../components/ui';
-import { read } from '../../lib/read';
+import { TextInput } from '@rental-hub/ui';
+import { read } from '@rental-hub/frontend/read';
 import { receipt } from '../../components/business/payment';
 /** 应付详情与总表共用同一笔实付的请求、余额和确认。 */
 export function ExpensePayment({

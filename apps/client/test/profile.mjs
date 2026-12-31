@@ -99,7 +99,7 @@ await scenario(
       await go('/all');
       assert.equal(await text('系统设置').count(), 0);
       await go('/system');
-      await text('没有该平台权限').waitFor();
+      await text('没有平台管理权限').waitFor();
       user.grants = ['audit'];
       user.roleNames = ['审计员'];
       await page.route('**/platform/audits', (route) =>
@@ -124,7 +124,7 @@ await scenario(
       await go('/all');
       await page.getByLabel('搜索功能').fill('系统');
       await click('系统设置');
-      await page.waitForURL('**/system');
+      await page.waitForURL('**/admin/');
       await text('系统审计').waitFor();
       assert.equal(await dialog.count(), 0);
       assert.equal(await text('系统用户').count(), 0);
@@ -133,12 +133,12 @@ await scenario(
       await dialog.getByText(/成员 不限/).waitFor();
       await check();
       await page.keyboard.press('Escape');
-      await page.waitForURL('**/system');
+      await page.waitForURL('**/admin/');
       await page.getByRole('button', { name: '返回', exact: true }).click();
       await page.waitForURL('**/all');
       assert.equal(await page.getByLabel('搜索功能').inputValue(), '系统');
       await go('/profile/system');
-      await page.waitForURL('**/system');
+      await page.waitForURL('**/admin/');
       await text('系统审计').waitFor();
       await go('/profile/users');
       await text('没有该平台权限').waitFor();

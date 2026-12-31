@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import { apartmentHeaderClasses } from '../components/business/styles';
-import { Button, Icon } from '../components/ui';
+import { Button, Icon } from '@rental-hub/ui';
 
 export function AllApartmentsOption({
   summary,

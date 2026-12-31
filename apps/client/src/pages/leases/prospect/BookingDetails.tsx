@@ -19,7 +19,7 @@ import {
   Tag,
   useDrawerBusy,
   type Action,
-} from '../../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../../lib/money';
 import { roomSpec } from '../../rooms/roomFacts';
 import {

@@ -9,7 +9,7 @@ import {
   Tag,
   useDrawerBusy,
   type Action,
-} from '../../../components/ui';
+} from '@rental-hub/ui';
 import {
   localTime,
   type Lead,

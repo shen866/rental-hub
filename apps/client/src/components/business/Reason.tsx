@@ -1,4 +1,4 @@
-import { TextInput } from '../ui/TextInput';
+import { TextInput } from '@rental-hub/ui';
 
 /**
  * 办理原因。变更或撤销操作需要填写原因。

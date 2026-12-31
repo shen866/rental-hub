@@ -8,7 +8,7 @@ import {
   FormStack,
   Note,
   TextInput,
-} from '../../../components/ui';
+} from '@rental-hub/ui';
 import { useLeaseWrite } from './useLeaseWrite';
 /** 办理入住页签使用当前租约的详情快照。 */
 export function MoveIn({

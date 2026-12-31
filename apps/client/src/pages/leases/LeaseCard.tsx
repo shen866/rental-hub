@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import { type ReactNode } from 'react';
-import { surfaceClasses, listCardClasses } from '../../components/ui/styles';
-import { Button, Icon } from '../../components/ui';
+import { surfaceClasses, listCardClasses } from '@rental-hub/ui/styles';
+import { Button, Icon } from '@rental-hub/ui';
 
 export function LeaseCard({
   title,

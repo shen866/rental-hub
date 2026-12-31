@@ -7,8 +7,8 @@ import {
 } from '@rental-hub/api-client';
 import { Action } from '../../../components/business/OperatingAction/Action';
 import { OperationError, Reason } from '../../../components/business';
-import { TextInput, FormItem, DateField, Note } from '../../../components/ui';
-import { read } from '../../../lib/read';
+import { TextInput, FormItem, DateField, Note } from '@rental-hub/ui';
+import { read } from '@rental-hub/frontend/read';
 import { money } from '../../../lib/money';
 import { useLeaseWrite } from './useLeaseWrite';
 

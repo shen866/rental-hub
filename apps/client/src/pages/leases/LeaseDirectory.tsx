@@ -24,7 +24,7 @@ import {
   SearchField,
   Card,
   shiftDay,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 
 import type { LeaseSelection } from './LeaseDetails';
 

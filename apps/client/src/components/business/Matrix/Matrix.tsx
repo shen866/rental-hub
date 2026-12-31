@@ -2,7 +2,7 @@ import { useRef, useEffect, useState } from 'react';
 import { roomColumns } from './placement';
 import { clsx } from 'clsx';
 import { RoomMarkers } from './RoomMarkers';
-import { surfaceClasses } from '../../ui/layoutStyles';
+import { surfaceClasses } from '@rental-hub/ui/styles';
 
 import {
   floorLabel,

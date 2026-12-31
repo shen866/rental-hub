@@ -1,5 +1,5 @@
 import { useAccountAccessControllerChoices } from '@rental-hub/api-client';
-import { ListRow } from '../ui';
+import { ListRow } from '@rental-hub/ui';
 
 type Apartment = { apartmentId: string; name: string };
 

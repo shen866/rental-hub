@@ -8,13 +8,7 @@ import {
   LeaseAmounts,
   Notice,
 } from '../../components/business';
-import {
-  ActionGrid,
-  Flex,
-  Info,
-  Note,
-  LoadingState,
-} from '../../components/ui';
+import { ActionGrid, Flex, Info, Note, LoadingState } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { roomAppearance } from './status';
 import type { WorkspaceRoomDto } from '@rental-hub/api-client';

@@ -11,7 +11,7 @@ import {
   Empty,
   ListRow,
   LoadingState,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { useRead } from '../../auth/useRead';
 import { Batch } from '../meter-readings/Batch';
 

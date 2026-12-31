@@ -12,6 +12,7 @@
 
 - [系统架构](architecture/overview.md)串联运行单元、接口契约和数据流。
 - [前端架构](architecture/frontend.md)说明路由、经营范围和缓存如何协作。界面规范见[设计系统](../apps/client/DESIGN-SYSTEM.md)和[页面组织与交互](../apps/client/PAGE-STRUCTURE.md)。
+- [平台管理端拆分方案（六批均已在本地实施）](architecture/admin-split.md)列出迁移范围、会话策略、发布与验收批次。
 - [后端架构](architecture/backend.md)说明请求如何经过守卫、业务模块、事务和审计。
 - [数据库设计](architecture/database.md)说明公寓隔离、跨域引用、迁移和历史数据转换。
 - [智能助手架构](architecture/assistant.md)说明模型、工具、会话与权限的边界。

@@ -1,5 +1,5 @@
 import type { FeeOptionDto } from '@rental-hub/api-client';
-import { Choice, FormItem, TextInput } from '../../components/ui';
+import { Choice, FormItem, TextInput } from '@rental-hub/ui';
 
 /** 周期为收费建议，临时收费只出一笔。 */
 export function FeeDefaults({ item }: { item?: FeeOptionDto }) {

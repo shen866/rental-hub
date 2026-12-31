@@ -3,14 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { useScope } from '../../auth/useScope';
-import {
-  Button,
-  LoadingState,
-  FormStack,
-  TextInput,
-} from '../../components/ui';
+import { Button, LoadingState, FormStack, TextInput } from '@rental-hub/ui';
 import { Notice } from '../../components/business';
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 import { AssistantMachine } from './AssistantMachine';
 import { AssistantHistory } from './AssistantHistory';
 import { AssistantMessage } from './AssistantMessage';

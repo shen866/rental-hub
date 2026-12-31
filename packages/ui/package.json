@@ -1,0 +1,37 @@
+{
+  "name": "@rental-hub/ui",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles": "./src/styles.ts",
+    "./styles.css": "./styles/base.css",
+    "./calendar": "./src/calendar.ts",
+    "./source-index": "./src/sourceIndex.ts",
+    "./source-code": "./src/SourceCode.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --experimental-strip-types --test test/*.test.mjs",
+    "lint": "eslint src --fix",
+    "lint:ci": "eslint src"
+  },
+  "dependencies": {
+    "antd-mobile-icons": "^0.3.0",
+    "clsx": "2.1.1",
+    "tailwindcss": "^4.3.5"
+  },
+  "peerDependencies": {
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "typescript": "^5.7.3",
+    "vite": "^8.2.1"
+  }
+}

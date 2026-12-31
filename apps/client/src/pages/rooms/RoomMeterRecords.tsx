@@ -2,7 +2,7 @@ import type { WorkspaceRoomDto } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { ListEmpty, Notice } from '../../components/business';
-import { Choice, Flex, Pager, LoadingState } from '../../components/ui';
+import { Choice, Flex, Pager, LoadingState } from '@rental-hub/ui';
 import { useRead } from '../../auth/useRead';
 import { ReadingMonthCard } from '../meter-readings/ReadingMonthCard';
 import { loadReadingMonths } from '../meter-readings/monthlyReadings';

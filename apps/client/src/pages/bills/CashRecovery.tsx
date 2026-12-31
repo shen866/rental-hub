@@ -5,7 +5,7 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
 import { methods, OperationError } from '../../components/business';
-import { Button, Card, useDrawerBusy, useSuccess } from '../../components/ui';
+import { Button, Card, useDrawerBusy, useSuccess } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 
 /**

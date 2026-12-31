@@ -5,7 +5,7 @@ import {
   roomChoicesClasses,
 } from '../../components/business/styles';
 
-import { Button } from '../../components/ui';
+import { Button } from '@rental-hub/ui';
 
 const listButtonClasses =
   'tw:px-sm tw:aria-pressed:bg-selected tw:aria-pressed:shadow-chosen';

@@ -49,6 +49,8 @@ test('select only relevant PR jobs', () => {
     full.postgres,
   );
   assert.deepEqual(pr('apps/client/src/App.tsx').postgres, ['browser']);
+  assert.ok(pr('apps/guide/src/main.tsx').web);
+  assert.deepEqual(pr('apps/guide/src/main.tsx').postgres, []);
   assert.ok(pr('apps/client/src/App.tsx').web);
   assert.ok(pr('apps/api/recognition/eval/example.ts').recognition);
   assert.deepEqual(pr('apps/api/src/modules/tenants/a.ts').postgres, [
@@ -66,6 +68,8 @@ test('high risk changes retain all checks even in mixed PRs', () => {
   for (const path of [
     'deploy/install.sh',
     'Dockerfile',
+    'apps/client/nginx.conf',
+    'apps/admin/src/main.tsx',
     '.github/workflows/ci.yml',
     'pnpm-lock.yaml',
     'apps/api/src/database/migrations/a.ts',

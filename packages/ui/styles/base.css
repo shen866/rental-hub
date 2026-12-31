@@ -1,0 +1,161 @@
+@import 'tailwindcss/theme.css' layer(theme) prefix(tw);
+@import 'tailwindcss/utilities.css' source(none) prefix(tw);
+@import './tokens.css';
+@source '../src';
+@custom-variant when-hidden (&[hidden]);
+@custom-variant short (@media (max-height: 540px));
+@custom-variant low (@media (max-height: 560px));
+
+/* 未引入 Preflight，分隔线只设置需要的那一边。 */
+@utility divider-t {
+  border-top: 1px solid var(--divider);
+}
+@utility divider-r {
+  border-right: 1px solid var(--divider);
+}
+@utility divider-b {
+  border-bottom: 1px solid var(--divider);
+}
+@utility divider-l {
+  border-left: 1px solid var(--divider);
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    font:
+      var(--body-size)/1.45 -apple-system,
+      BlinkMacSystemFont,
+      'PingFang SC',
+      'Microsoft YaHei',
+      sans-serif;
+    color: var(--text);
+    background: var(--page);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+  h1 {
+    font-size: var(--page-title);
+    letter-spacing: -0.7px;
+  }
+  h2 {
+    font-size: var(--section-title);
+    letter-spacing: -0.3px;
+  }
+  h3 {
+    font-size: var(--row-title);
+  }
+  p,
+  small {
+    color: var(--secondary);
+    font-size: var(--caption);
+  }
+  p {
+    @apply tw:mt-1.5;
+  }
+  b,
+  strong {
+    font-weight: 600;
+  }
+  a,
+  button {
+    font: inherit;
+    @apply tw:inline-flex tw:items-center tw:justify-center tw:gap-1.5 tw:min-h-hit tw:min-w-hit;
+    @apply tw:font-semibold tw:text-accent tw:bg-transparent tw:border-0 tw:rounded-control tw:no-underline tw:cursor-pointer;
+  }
+  svg {
+    flex: none;
+    @apply tw:text-total;
+  }
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+  @media (hover: hover) {
+    :is(button:enabled, a):hover {
+      opacity: var(--hover-opacity);
+    }
+  }
+  :is(a, button:enabled):active {
+    opacity: var(--press-opacity);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    a,
+    button {
+      transition:
+        background-color 0.16s,
+        transform 0.16s;
+    }
+    :is(a, button:enabled):active {
+      transform: scale(var(--press-scale));
+    }
+  }
+  fieldset {
+    margin: 0;
+    border: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  input,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+  :where(input, textarea)::placeholder {
+    color: var(--placeholder);
+    opacity: 1;
+  }
+  :where(input, select, textarea):disabled {
+    color: var(--disabled);
+  }
+  [role='alert'] {
+    color: var(--error-fg);
+  }
+  dialog:modal::backdrop {
+    background-color: var(--mask);
+  }
+  /* 仅在页面实际滚动的那一层保留滚动条占位，避免弹层开关时内容横移。 */
+  html:not(:has([data-page-scroll])),
+  [data-page-scroll] {
+    scrollbar-gutter: stable;
+  }
+  [data-page-scroll] {
+    overflow: auto;
+  }
+  html:has(dialog:modal),
+  body:has(dialog:modal) [data-page-scroll] {
+    overflow: hidden;
+  }
+}
+
+/* 覆盖抽屉自身的模糊样式，保留原生模态层的交互隔离。 */
+dialog:modal[data-covered]::backdrop {
+  background-color: transparent;
+  backdrop-filter: none;
+}
+
+@keyframes up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes feedbackIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px) scale(0.97);
+  }
+}

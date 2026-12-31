@@ -3,7 +3,7 @@ import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Notice } from '../../components/business';
-import { Grid, Pager, Empty, LoadingState } from '../../components/ui';
+import { Grid, Pager, Empty, LoadingState } from '@rental-hub/ui';
 import { useScope } from '../../auth/useScope';
 import { WorkOrderCard } from './WorkOrderCard';
 import { OrderDetail } from './OrderDetail';

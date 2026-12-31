@@ -7,9 +7,9 @@ import {
   FormStack,
   DrawerFooter,
   useConfirmation,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 import { useRecurringWrite } from './useRecurringWrite';
 export function AddRecurringFee({
   id,

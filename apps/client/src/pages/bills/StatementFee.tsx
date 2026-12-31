@@ -1,5 +1,5 @@
 import type { Bill } from '@rental-hub/api-client';
-import { Button, Icon, Tag } from '../../components/ui';
+import { Button, Icon, Tag } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { statuses } from './billStatuses';
 

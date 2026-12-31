@@ -1,5 +1,5 @@
 import type { RoomReselection } from './useRecruitSelection';
-import { read } from '../../lib/read';
+import { read } from '@rental-hub/frontend/read';
 import { clsx } from 'clsx';
 import {
   feeTypesControllerList,
@@ -39,7 +39,7 @@ import {
   Grid,
   Steps,
   TextInput,
-} from '../../components/ui';
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { MonthlyFees } from './MonthlyFees';
 import { SignBody } from './SignBody';

@@ -6,7 +6,7 @@ action=${1:-install}
 [[ -r "$env_file" ]] || { echo "请先运行 $release/deploy/init.sh" >&2; exit 1; }
 lock=$install_dir/.deploy.lock
 mkdir "$lock" || { echo "已有发布锁 $lock" >&2; exit 1; }
-trap 'rmdir "$lock"' EXIT
+trap 'record_operation release "$?"; rmdir "$lock"' EXIT
 state=$install_dir/releases.state
 current=
 previous=
@@ -67,7 +67,7 @@ activate() {
   [[ "$address" != 0.0.0.0 ]] || address=127.0.0.1
   local base_path=/
   if [[ -f "$directory/base-path" ]]; then base_path=$(cat "$directory/base-path"); fi
-  stage "验证客户端入口和 API" "$directory/deploy/smoke.sh" "http://$address:${binding##*:}" "$base_path"
+  stage "验证经营端、管理端和 API" "$directory/deploy/smoke.sh" "http://$address:${binding##*:}" "$base_path"
 }
 
 if [[ "$action" == rollback ]]; then

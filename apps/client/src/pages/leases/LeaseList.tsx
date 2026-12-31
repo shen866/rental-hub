@@ -1,6 +1,6 @@
 import type { LeaseRowDto } from '@rental-hub/api-client';
 import { ListEmpty, Notice } from '../../components/business';
-import { Button, Grid, LoadingState, Tag } from '../../components/ui';
+import { Button, Grid, LoadingState, Tag } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { LeaseCard } from './LeaseCard';
 import { useLeaseRows } from './useLeaseRows';
