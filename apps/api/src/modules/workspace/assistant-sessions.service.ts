@@ -4,7 +4,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { createHash } from 'node:crypto';
+import { ConfigService } from '@nestjs/config';
+import { historyQuestion, safeTitle } from './assistant-privacy';
+import { createHash, createHmac } from 'node:crypto';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { User } from '../identity/entities/user.entity';
 import {
@@ -32,6 +34,7 @@ const changed = () => new ConflictException('会话已更新，请刷新后重�
 export class AssistantSessionsService {
   constructor(
     private db: DataSource,
+    private config: ConfigService,
     private operating: OperatingScopeService,
     private assistant: AssistantService,
   ) {}
@@ -80,6 +83,10 @@ export class AssistantSessionsService {
 
   rename(user: User, input: RenameAssistantSessionDto) {
     return this.editSession(user, input, async (m) => {
+      if (!safeTitle(input.title))
+        throw new BadRequestException(
+          '请使用业务主题命名，例如“今日空房”或“待收跟进”，请勿填写个人信息',
+        );
       await m.query(
         'UPDATE assistant_sessions SET title=$3 WHERE account_id=$1 AND id=$2',
         [user.id, input.sessionId, input.title],
@@ -123,7 +130,7 @@ export class AssistantSessionsService {
     userId: string,
     key: string,
     session: AssistantSessionInputDto,
-    input: AssistantQuestionDto,
+    digest: string,
     lock = false,
   ) {
     const [row] = await m.query<{ revision: number }[]>(
@@ -140,15 +147,8 @@ export class AssistantSessionsService {
     const [prior] = await m.query<{ answer: AssistantAnswerDto }[]>(
       `
       SELECT answer FROM assistant_turns WHERE account_id=$1 AND session_id=$2 AND request_id=$3 AND ordinal=$4
-      AND question=$5 AND apartment_id IS NOT DISTINCT FROM $6::uuid`,
-      [
-        userId,
-        session.id,
-        session.requestId,
-        session.revision + 1,
-        input.question,
-        input.apartmentIds?.[0] ?? null,
-      ],
+      AND request_digest=$5`,
+      [userId, session.id, session.requestId, session.revision + 1, digest],
     );
     if (!prior) throw changed();
     return prior.answer;
@@ -162,12 +162,29 @@ export class AssistantSessionsService {
     if (input.apartmentIds && input.apartmentIds.length !== 1)
       throw new BadRequestException('会话只支持单栋或整个组合');
     const key = await this.partition(user, input);
+    // 绑定请求和业务参数，避免不同原文脱敏为同一主题后误用旧回答。
+    const digest = createHmac(
+      'sha256',
+      this.config.getOrThrow<string>('app.jwtSecret'),
+    )
+      .update(
+        JSON.stringify([
+          'assistant-turn-v1',
+          user.id,
+          session.id,
+          session.requestId,
+          input.question,
+          input.apartmentIds?.[0]?.toLowerCase(),
+          session.fallback,
+        ]),
+      )
+      .digest('hex');
     const saved = await this.check(
       this.db.manager,
       user.id,
       key,
       session,
-      input,
+      digest,
     );
     if (saved) return saved;
     // 模型调用不占用数据库事务。上下文只取本会话已完成的工具，不取问题原文和历史金额。
@@ -186,28 +203,30 @@ export class AssistantSessionsService {
       context: recent.reverse(),
     });
     if (key !== (await this.partition(user, input))) throw changed();
+    const question = historyQuestion(input.question, answer.sources);
     return this.db.transaction(async (m) => {
       if (!session.revision)
         await m.query(
           `
         INSERT INTO assistant_sessions(account_id,id,scope_key,title) VALUES($1,$2,$3,$4)
         ON CONFLICT DO NOTHING`,
-          [user.id, session.id, key, input.question],
+          [user.id, session.id, key, question],
         );
-      const replay = await this.check(m, user.id, key, session, input, true);
+      const replay = await this.check(m, user.id, key, session, digest, true);
       if (replay) return replay;
       const inserted = await m.query<{ ordinal: number }[]>(
         `
-        INSERT INTO assistant_turns(account_id,session_id,ordinal,request_id,question,apartment_id,answer)
-        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING ordinal`,
+        INSERT INTO assistant_turns(account_id,session_id,ordinal,request_id,question,apartment_id,answer,request_digest)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING ordinal`,
         [
           user.id,
           session.id,
           session.revision + 1,
           session.requestId,
-          input.question,
+          question,
           input.apartmentIds?.[0] ?? null,
           JSON.stringify(answer),
+          digest,
         ],
       );
       if (!inserted.length) throw changed();

@@ -119,9 +119,7 @@ await scenario(async (client) => {
   assert.equal(fresh.context, undefined);
   await result.first().waitFor();
   await page.getByRole('button', { name: '历史', exact: true }).click();
-  await dialog
-    .getByRole('button', { name: /帮我看看有多少间房还没租出去.*2 轮/ })
-    .click();
+  await dialog.getByRole('button', { name: /空房.*2 轮/ }).click();
   await result.nth(1).waitFor();
   const resumed = await sendQuestion('现在呢');
   assert.deepEqual(resumed.context, [
@@ -135,8 +133,10 @@ await scenario(async (client) => {
   assert.deepEqual(await result.allTextContents(), snapshot);
   assert.equal(await page.getByText('重新查询', { exact: true }).count(), 0);
   await page
-    .getByText('帮我看看有多少间房还没租出去', { exact: true })
+    .locator('div')
+    .filter({ hasText: /^空房$/ })
     .waitFor();
+  assert.equal(await page.getByText('帮我看看有多少间房还没租出去').count(), 0);
   const other = await client(390);
   await other.page.addInitScript(
     (token) => localStorage.setItem('token', token),
@@ -148,7 +148,7 @@ await scenario(async (client) => {
   assert.deepEqual(await restored.allTextContents(), snapshot);
   await other.text('现在呢').waitFor();
   await page.getByRole('button', { name: '历史', exact: true }).click();
-  await dialog.getByRole('button', { name: /重命名会话 帮我看看/ }).click();
+  await dialog.getByRole('button', { name: /重命名会话 空房/ }).click();
   await field('title').fill('   ');
   assert.equal(
     await dialog.getByRole('button', { name: '保存' }).isDisabled(),
@@ -204,6 +204,12 @@ await scenario(async (client) => {
   await page.getByRole('button', { name: '历史', exact: true }).click();
   await dialog.getByText('暂无历史').waitFor();
   await page.keyboard.press('Escape');
+  await sendQuestion('张三 301 收款 138-0000-0000');
+  await page.getByText(/本次提问未发送给外部模型/).waitFor();
+  await page.getByRole('button', { name: /查看账单/ }).waitFor();
+  await page.reload();
+  await page.getByText('查看账单', { exact: true }).waitFor();
+  assert.doesNotMatch(await page.locator('body').innerText(), /张三|138-0000/);
   await checkAssistantHeaders(page);
   await go('/imports');
   await press('合成公寓浏览器');

@@ -72,6 +72,12 @@ describe('小栖工作台只读查询', () => {
     expect(result.answer).toContain('2/2 栋 · 空置 0 间');
     expect(result.answer).toContain('今日到期或退房 1 份');
     expect(result.answer).not.toContain('全部已收齐');
+    for (const [, prompt] of decide.mock.calls) {
+      expect(prompt).not.toContain(businessDay);
+      expect(prompt).not.toMatch(
+        /12\.34|覆盖|空置 0|2 家|2 栋|metrics|covered|total/,
+      );
+    }
     expect(summary).toHaveBeenCalledTimes(1);
     expect(leases).toHaveBeenCalledTimes(1);
   });
