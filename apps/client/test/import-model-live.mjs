@@ -2,6 +2,27 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { scenario } from './session.mjs';
 
+async function checkAssistantHeaders(page) {
+  const assistant = page.getByRole('link', { name: '小栖AI' });
+  for (const path of ['/', '/bills', '/recruit', '/rooms', '/leases']) {
+    await page.goto(path);
+    await assistant.waitFor();
+    const source = page.url();
+    const fits = await assistant.evaluate((link) => {
+      const header = link.closest('header');
+      return header.scrollWidth <= header.clientWidth + 1;
+    });
+    assert.ok(fits, '页头横向溢出 ' + path);
+    await assistant.click();
+    await page.waitForURL('**/assistant');
+    await page.getByRole('button', { name: '新建会话' }).waitFor();
+    assert.equal(await assistant.count(), 0);
+    await page.getByRole('button', { name: '‹ 返回' }).click();
+    await page.waitForURL(source);
+    await assistant.waitFor();
+  }
+}
+
 await scenario(async (client) => {
   const { page, dialog, go, fill, press, field, idle, check } =
     await client(1366);
@@ -170,6 +191,8 @@ await scenario(async (client) => {
     .waitFor();
   assert.equal(await restored.getByRole('button').count(), 0);
   await other.check();
+  await other.page.unroute('**/workspace/summary');
+  await checkAssistantHeaders(other.page);
   await other.page.close();
   await dialog.getByRole('button', { name: '删除会话 空房跟进' }).click();
   await dialog.getByText(/「空房跟进」.*3 轮/).waitFor();
@@ -181,6 +204,7 @@ await scenario(async (client) => {
   await page.getByRole('button', { name: '历史', exact: true }).click();
   await dialog.getByText('暂无历史').waitFor();
   await page.keyboard.press('Escape');
+  await checkAssistantHeaders(page);
   await go('/imports');
   await press('合成公寓浏览器');
   await field('smart').check();

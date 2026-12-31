@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { useScope } from '../../auth/useScope';
 import {
@@ -23,6 +23,7 @@ const topButton = clsx(panel, 'tw:rounded-sheet tw:px-md');
 export function AssistantChat() {
   const { scope, selection, can } = useScope();
   const nav = useNavigate();
+  const location = useLocation();
   const [history, show] = useState(false);
   const { sessions, turns, active, edit, agent, ask, select, records, retry } =
     useAssistantSessions(scope);
@@ -65,7 +66,10 @@ export function AssistantChat() {
         <Button
           appearance="plain"
           className={topButton}
-          onClick={() => void nav('/')}
+          onClick={() => {
+            if (location.key === 'default') void nav('/', { replace: true });
+            else void nav(-1);
+          }}
         >
           ‹ 返回
         </Button>

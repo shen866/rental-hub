@@ -37,7 +37,7 @@ export function PageHeader({
       >
         {title}
       </h1>
-      {title === '工作台' && (
+      {!onBack && (
         <Link
           to="/assistant"
           className={clsx(
@@ -47,6 +47,7 @@ export function PageHeader({
             'tw:max-panel:px-sm',
           )}
           aria-label="小栖AI"
+          title="小栖 AI"
         >
           <i
             aria-hidden="true"
