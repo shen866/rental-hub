@@ -97,7 +97,7 @@ await scenario(async (client) => {
   await staff.login('13900000101', 'ApartmentPass123');
   await staff.go('/profile/system');
   await staff.page
-    .getByText('用户', { exact: true })
+    .getByText('用户总数', { exact: true })
     .locator('..')
     .getByText('2', { exact: true })
     .waitFor();

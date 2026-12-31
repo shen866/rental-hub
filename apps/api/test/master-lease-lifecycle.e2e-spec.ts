@@ -1609,7 +1609,9 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
         paidAmount: 20,
       }),
     );
-    const first = today.add(1, 'month').startOf('month');
+    // 递增从合同开始日计期。月初签约时当日就是第一期，次月已进入第二期。
+    const first =
+      today.date() === 1 ? today : today.add(1, 'month').startOf('month');
     const second = first.add(1, 'month');
     const successor = await request(app.getHttpServer())
       .post('/api/v1/staff/master-leases')

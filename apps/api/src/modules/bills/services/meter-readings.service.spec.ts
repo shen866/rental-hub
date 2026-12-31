@@ -185,7 +185,7 @@ describe('MeterReadingsService', () => {
       const result = await service.record({
         ...input,
         leaseId: undefined,
-        month: dayjs.utc().format('YYYY-MM'),
+        month: dayjs.utc(businessDateStart()).format('YYYY-MM'),
       });
       expect(meterReadingsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ leaseId: null }),
@@ -957,6 +957,7 @@ describe('MeterReadingsService', () => {
         {
           id: 'b1',
           leaseId: 'l1',
+          billingCycleStart: startOfThisMonth.toDate(),
           billingDate: startOfThisMonth.toDate(),
           lease,
           items: [],
@@ -980,6 +981,7 @@ describe('MeterReadingsService', () => {
         {
           id: 'b1',
           leaseId: 'l1',
+          billingCycleStart: startOfThisMonth.toDate(),
           billingDate: startOfThisMonth.toDate(),
           lease,
           category: 'UTILITY',
@@ -1011,6 +1013,7 @@ describe('MeterReadingsService', () => {
         {
           id: 'b1',
           leaseId: 'l1',
+          billingCycleStart: startOfThisMonth.toDate(),
           billingDate: startOfThisMonth.toDate(),
           lease,
           items: [{ category: 'UTILITY', confirmation: 'CONFIRMED' }],
