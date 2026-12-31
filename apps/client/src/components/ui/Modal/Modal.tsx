@@ -4,11 +4,24 @@ import {
   useEffectEvent,
   useLayoutEffect,
   useRef,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
 import { ModalLayers, registerBackdrop } from './modalLayers';
 import styles from './Modal.module.css';
+
+function isBackdrop(event: MouseEvent<HTMLDialogElement>) {
+  if (event.target !== event.currentTarget) return false;
+  const { left, right, top, bottom } =
+    event.currentTarget.getBoundingClientRect();
+  return (
+    event.clientX < left ||
+    event.clientX > right ||
+    event.clientY < top ||
+    event.clientY > bottom
+  );
+}
 
 const defaultSurface = clsx(
   'tw:w-[min(var(--confirm-width),90vw)] tw:max-h-[90dvh] tw:p-xl',
@@ -54,6 +67,7 @@ export function Modal({
 }) {
   const layers = useContext(ModalLayers);
   const ref = useRef<HTMLDialogElement>(null);
+  const pressedOnBackdrop = useRef(false);
   const initialize = useEffectEvent((dialog: HTMLDialogElement) => {
     const cleanup = onOpen?.(dialog);
     const target =
@@ -107,16 +121,17 @@ export function Modal({
         e.preventDefault();
         if (canDismiss) onClose();
       }}
+      onPointerDownCapture={(e) => {
+        // 从内容区拖到遮罩时，浏览器也可能把 click 派发给 dialog。
+        pressedOnBackdrop.current = canDismiss && isBackdrop(e);
+      }}
+      onPointerCancelCapture={() => {
+        pressedOnBackdrop.current = false;
+      }}
       onClick={(e) => {
-        if (!canDismiss || e.target !== e.currentTarget) return;
-        const b = e.currentTarget.getBoundingClientRect();
-        if (
-          e.clientX < b.left ||
-          e.clientX > b.right ||
-          e.clientY < b.top ||
-          e.clientY > b.bottom
-        )
-          onClose();
+        const startedOutside = pressedOnBackdrop.current;
+        pressedOnBackdrop.current = false;
+        if (canDismiss && startedOutside && isBackdrop(e)) onClose();
       }}
     >
       {children}

@@ -59,6 +59,21 @@ async function verify(browser, serve, width) {
   const click = (name) => button(name).click();
   const dialog = (name) => page.getByRole('dialog', { name, exact: true });
   const esc = () => page.keyboard.press('Escape');
+  async function checkBackdropDrag(layer) {
+    const { x, y, width } = await layer.boundingBox();
+    const inside = [x + width / 2, y + 10];
+    const outside = [1, 1];
+    for (const [start, end] of [
+      [inside, outside],
+      [outside, inside],
+    ]) {
+      await page.mouse.move(...start);
+      await page.mouse.down();
+      await page.mouse.move(...end, { steps: 5 });
+      await page.mouse.up();
+      assert(await layer.isVisible(), '跨越弹层边界拖动不应关闭弹层');
+    }
+  }
   await page.evaluate(() => {
     const frame = document.createElement('main');
     frame.dataset.pageScroll = '';
@@ -119,6 +134,7 @@ async function verify(browser, serve, width) {
     await click(size);
     const sheet = dialog('高度测试');
     const before = await dimensions(sheet);
+    await checkBackdropDrag(sheet);
     heights.push(before[0]);
     await click('切换内容');
     assert.deepEqual(await dimensions(sheet), before);
@@ -140,6 +156,7 @@ async function verify(browser, serve, width) {
   await click('基础弹窗');
   await checkBackdrop(outer, transparent);
   await checkBackdrop(dialog('示例'), mask);
+  await checkBackdropDrag(dialog('示例'));
   assert.equal(
     await dialog('示例').evaluate((el) => getComputedStyle(el).borderWidth),
     '0px',
