@@ -1,5 +1,6 @@
 import { clsx } from 'clsx';
 import {
+  useAccountAccessControllerSelf,
   useAuthControllerGetProfile,
   type AuthUserDto,
 } from '@rental-hub/api-client';
@@ -12,6 +13,7 @@ import {
   useMatch,
   useNavigate,
 } from 'react-router-dom';
+import { SystemSwitch } from '@rental-hub/frontend/SystemSwitch';
 import AccountAccess from '../auth/AccountAccess';
 import { Entry, type Panel } from '../auth/entry';
 import OperatingView from '../auth/OperatingView';
@@ -134,8 +136,11 @@ export default function ManagementShell({
   >({
     query: { select: ({ data }) => data || undefined },
   });
+  const access = useAccountAccessControllerSelf({
+    query: { enabled: primary && !!profile.data },
+    request: { cache: 'no-store' },
+  });
   const directory: DirectoryNavigation = {
-    accountId: profile.data?.id,
     position,
     leave(snapshot) {
       setOrigin(
@@ -354,6 +359,12 @@ export default function ManagementShell({
                     disabled={busy || !profile.data}
                     onClick={() => setPanel('scope')}
                   />
+                  {!access.error && !!access.data?.data.grants?.length && (
+                    <SystemSwitch
+                      current="client"
+                      root={import.meta.env.BASE_URL}
+                    />
+                  )}
                   <NavLink
                     className={headerIconClasses}
                     aria-label="全部"

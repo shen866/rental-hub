@@ -25,9 +25,14 @@ await scenario(
         const path = new URL(request.url()).pathname.split('/auth/')[1];
         if (path === 'profile' && request.method() !== 'GET')
           Object.assign(user, request.postDataJSON());
-        return route.fulfill({
-          json: { data: ['access', 'profile'].includes(path) ? user : [] },
-        });
+        const responses = {
+          access: user,
+          profile: user,
+          'operating-scope/resolve': { accountId: user.id, apartments: [] },
+          'workspace/summary': { scopeCount: 0, apartments: [] },
+          'workspace/rooms': { items: [] },
+        };
+        return route.fulfill({ json: { data: responses[path] ?? [] } });
       });
       await go('/login');
       await page.evaluate(() => localStorage.setItem('token', 'test'));
@@ -98,6 +103,10 @@ await scenario(
       );
       await go('/all');
       assert.equal(await text('系统设置').count(), 0);
+      const toAdmin = page.getByRole('link', { name: '切换到管理端' });
+      const toClient = page.getByRole('link', { name: '切换到经营端' });
+      await go('/');
+      assert.equal(await toAdmin.count(), 0);
       await go('/system');
       await text('没有平台管理权限').waitFor();
       user.grants = ['audit'];
@@ -122,8 +131,22 @@ await scenario(
       await text('个人中心').waitFor();
       assert.equal(await text('系统设置').count(), 0);
       await go('/all');
-      await page.getByLabel('搜索功能').fill('系统');
-      await click('系统设置');
+      await page.getByLabel('搜索功能').fill('签约');
+      await click('直接签约');
+      await page.waitForURL('**/recruit?view=sign');
+      await page.goBack();
+      assert.equal(await page.getByLabel('搜索功能').inputValue(), '签约');
+      await go('/');
+      await toAdmin.waitFor();
+      await check();
+      const title = page.getByRole('heading', { name: '工作台', exact: true });
+      assert(await title.evaluate((el) => el.clientWidth >= el.scrollWidth));
+      const scope = page.getByTitle('经营范围');
+      assert(await scope.evaluate((el) => el.clientWidth >= el.scrollWidth));
+      await page.getByTitle('全部功能').click();
+      assert.equal(await dialog.getByText('系统设置').count(), 0);
+      await page.keyboard.press('Escape');
+      await toAdmin.click();
       await page.waitForURL('**/admin/');
       await text('系统审计').waitFor();
       assert.equal(await dialog.count(), 0);
@@ -134,9 +157,14 @@ await scenario(
       await check();
       await page.keyboard.press('Escape');
       await page.waitForURL('**/admin/');
-      await page.getByRole('button', { name: '返回', exact: true }).click();
-      await page.waitForURL('**/all');
-      assert.equal(await page.getByLabel('搜索功能').inputValue(), '系统');
+      await text('平台管理').waitFor();
+      assert.equal(
+        await page.getByRole('button', { name: '返回', exact: true }).count(),
+        0,
+      );
+      await toClient.click();
+      await page.waitForURL((url) => url.pathname === '/');
+      await toAdmin.waitFor();
       await go('/profile/system');
       await page.waitForURL('**/admin/');
       await text('系统审计').waitFor();

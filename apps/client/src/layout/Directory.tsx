@@ -1,4 +1,3 @@
-import { useAccountAccessControllerSelf } from '@rental-hub/api-client';
 import { clsx } from 'clsx';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { MeterPicker } from '../pages/meter-readings/MeterPicker';
@@ -16,7 +15,6 @@ import { directorySections } from './directoryItems';
 
 export type DirectoryPosition = { keyword: string; scrollTop: number };
 export type DirectoryNavigation = {
-  accountId?: string;
   position?: DirectoryPosition;
   leave: (position?: DirectoryPosition) => void;
 };
@@ -34,21 +32,8 @@ export default function Directory({
   const location = useLocation();
   const navigate = useNavigate();
   const open = useEntry();
-  const returnKey = 'directory-admin:' + source?.accountId;
-  const [position] = useState<DirectoryPosition | undefined>(() => {
-    if (source?.position) return source.position;
-    const keyword = sessionStorage.getItem(returnKey);
-    if (keyword === null) return;
-    return {
-      keyword,
-      scrollTop: Number(sessionStorage.getItem(returnKey + ':top')) || 0,
-    };
-  });
+  const position = source?.position;
   const [keyword, setKeyword] = useState(position?.keyword ?? '');
-  useLayoutEffect(() => {
-    sessionStorage.removeItem(returnKey);
-    sessionStorage.removeItem(returnKey + ':top');
-  }, [returnKey]);
   const scroller = () =>
     root.current?.closest<HTMLElement>(
       '[data-drawer-body], [data-page-scroll]',
@@ -60,11 +45,7 @@ export default function Directory({
       return () => cancelAnimationFrame(frame);
     }
   }, [position?.scrollTop]);
-  const self = useAccountAccessControllerSelf();
-  const sections = directorySections(
-    keyword,
-    !self.error && !!self.data?.data.grants.length,
-  );
+  const sections = directorySections(keyword);
   const reading =
     location.pathname === '/all' &&
     new URLSearchParams(location.search).get('view') === 'read';
@@ -129,31 +110,6 @@ export default function Directory({
                   <span className="tw:text-text">{name}</span>
                 </>
               );
-              if (target === '/admin/')
-                return (
-                  <a
-                    key={name}
-                    className={directoryItemClasses}
-                    href={import.meta.env.BASE_URL + 'admin/'}
-                    onClick={(event) => {
-                      if (
-                        !source?.accountId ||
-                        event.metaKey ||
-                        event.ctrlKey ||
-                        event.shiftKey ||
-                        event.altKey
-                      )
-                        return;
-                      sessionStorage.setItem(returnKey, keyword);
-                      sessionStorage.setItem(
-                        returnKey + ':top',
-                        String(scroller()?.scrollTop ?? 0),
-                      );
-                    }}
-                  >
-                    {body}
-                  </a>
-                );
               const rememberPosition = target.includes('?');
               const handleSelect =
                 target === 'team' ? () => open(target) : undefined;

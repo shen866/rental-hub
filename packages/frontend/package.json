@@ -23,6 +23,7 @@
     "vite": "^8.2.1"
   },
   "exports": {
+    "./SystemSwitch": "./src/SystemSwitch.tsx",
     "./ListEmpty": "./src/ListEmpty.tsx",
     "./Notice": "./src/Notice.tsx",
     "./Submit": "./src/Submit.tsx",

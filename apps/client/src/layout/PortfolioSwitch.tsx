@@ -29,7 +29,11 @@ export function PortfolioSwitch({
       aria-haspopup="dialog"
       onClick={onClick}
     >
-      <Icon className="tw:flex-none" name="Layers" size={18} />
+      <Icon
+        className="tw:flex-none tw:max-phone-wide:hidden"
+        name="Layers"
+        size={18}
+      />
       <span className="tw:max-desktop:hidden">经营范围</span>
       <span
         className={clsx(

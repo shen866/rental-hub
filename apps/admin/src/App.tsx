@@ -2,7 +2,8 @@ import { useAccountAccessControllerSelf } from '@rental-hub/api-client';
 import { GrantScope } from './GrantScope';
 import { RequestFailure } from './RequestFailure';
 import { Button, LoadingState } from '@rental-hub/ui';
-import { useLocation } from 'react-router-dom';
+import { SystemSwitch } from '@rental-hub/frontend/SystemSwitch';
+import { Link, useLocation } from 'react-router-dom';
 import { destinationFor } from '@rental-hub/frontend/adminRoutes';
 import Platform from './access/Platform';
 
@@ -22,12 +23,14 @@ export default function App({
   return (
     <div className="tw:mx-auto tw:max-w-4xl tw:p-card-pad">
       <header className="tw:flex tw:flex-wrap tw:items-center tw:gap-md tw:divider-b tw:pb-md">
-        <strong className="tw:mr-auto tw:text-heading">
-          RentalHub · 平台管理
-        </strong>
-        <a href={root} className="tw:text-accent">
-          返回经营端
-        </a>
+        <Link
+          to="/"
+          aria-label="管理端首页"
+          className="tw:mr-auto tw:text-heading tw:font-semibold tw:text-text"
+        >
+          <span className="tw:max-panel:hidden">RentalHub · </span>管理端
+        </Link>
+        <SystemSwitch current="admin" root={root} />
         <Button appearance="plain" onClick={logout}>
           退出登录
         </Button>
@@ -43,12 +46,7 @@ export default function App({
           <LoadingState>正在读取系统权限…</LoadingState>
         ) : (
           <GrantScope key={JSON.stringify([user.id, user.grants.toSorted()])}>
-            <Platform
-              user={user}
-              section={section}
-              root={root}
-              logout={logout}
-            />
+            <Platform user={user} section={section} logout={logout} />
           </GrantScope>
         )}
       </main>

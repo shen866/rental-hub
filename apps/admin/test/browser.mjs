@@ -230,7 +230,16 @@ try {
   grants = [];
   await page.goto(origin + '/admin/');
   await visible('没有平台管理权限');
+  assert.equal(
+    await page.getByRole('link', { name: '切换到经营端' }).getAttribute('href'),
+    prefix + '/',
+  );
   grants = ['overview'];
+  await page.goto(origin + '/admin/audit');
+  await visible('没有系统审计权限');
+  await page.getByRole('link', { name: '管理端首页' }).click();
+  await page.waitForURL(origin + '/admin/');
+  await visible('平台管理');
   await page.goto(origin + '/admin/audit');
   await visible('没有系统审计权限');
   assert.equal(reads, before);
@@ -258,18 +267,21 @@ try {
   await page.getByText('退出登录').click();
   await other.waitForURL(/\/login\?admin=/, { timeout: 5000 });
   await page.waitForURL(origin + '/login');
+  await page.locator('[name=account]').waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('token')), null);
   await other.close();
   failure = 401;
   await page.evaluate(() => localStorage.setItem('token', 'first'));
   await page.goto(origin + '/admin/audit');
   await page.waitForURL(origin + '/login?admin=audit');
+  await page.locator('[name=account]').waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('token')), null);
   failure = 0;
   expireAccess = true;
   await page.evaluate(() => localStorage.setItem('token', 'first'));
   await page.goto(origin + '/admin/quotas');
   await page.waitForURL(origin + '/login?admin=quota');
+  await page.locator('[name=account]').waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('token')), null);
   expireAccess = false;
   grants = ['admin'];

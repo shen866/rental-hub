@@ -28,7 +28,7 @@ import { Operations } from '../operations/Operations';
 import { PlatformAudit } from '../audit/PlatformAudit';
 
 const sections: {
-  title: string | null;
+  title: string;
   entries: [Destination, string, string, IconName][];
 }[] = [
   {
@@ -55,7 +55,7 @@ const sections: {
     ],
   },
   {
-    title: null,
+    title: '运维与审计',
     entries: [
       ['ops', '系统运维', 'admin', 'Set'],
       ['audit', '系统审计', 'audit', 'History'],
@@ -67,12 +67,10 @@ export default function Platform({
   user,
   logout,
   section,
-  root,
 }: {
   user: PlatformUserDto;
   logout: () => void;
   section: Destination | undefined;
-  root: string;
 }) {
   const nav = useNavigate();
   const location = useLocation();
@@ -132,15 +130,7 @@ export default function Platform({
   return (
     <>
       <Grid columns={1} className="tw:mx-auto tw:w-full tw:max-w-3xl">
-        <div className="tw:flex tw:items-center tw:gap-md">
-          <Button
-            appearance="plain"
-            onClick={() => window.location.assign(root + 'all')}
-          >
-            返回
-          </Button>
-          <h1>系统设置</h1>
-        </div>
+        <h1>平台管理</h1>
         <PlatformOverview
           can={can}
           username={user.username}
@@ -148,11 +138,9 @@ export default function Platform({
         />
         {groups.map(({ title: name, rows }) => (
           <section key={rows[0][0]}>
-            {name && (
-              <h2 className="tw:mb-sm tw:mt-xs tw:text-label tw:text-secondary">
-                {name}
-              </h2>
-            )}
+            <h2 className="tw:mb-sm tw:mt-xs tw:text-label tw:text-secondary">
+              {name}
+            </h2>
             <Card flush>
               <div
                 className={clsx(
@@ -186,13 +174,6 @@ export default function Platform({
                     <span className="tw:min-w-0 tw:wrap-anywhere tw:[text-wrap:balance]">
                       {title}
                     </span>
-                    {!name && (
-                      <Icon
-                        name="Right"
-                        size={15}
-                        className="tw:ml-auto tw:text-secondary"
-                      />
-                    )}
                   </Button>
                 ))}
               </div>

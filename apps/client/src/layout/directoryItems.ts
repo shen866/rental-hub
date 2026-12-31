@@ -103,15 +103,9 @@ export const viewTitles = new Map<string, string>(
 );
 
 /** 搜索沿用按日常经营预期使用频率排好的分组和入口顺序。 */
-export function directorySections(keyword: string, showSystem = false) {
+export function directorySections(keyword: string) {
   const query = keyword.trim().toLowerCase();
-  const sections: typeof groups = showSystem
-    ? [
-        ...groups,
-        ['平台管理', 'accent', [['系统设置', 'Set', '/admin/', ['系统管理']]]],
-      ]
-    : groups;
-  return sections
+  return groups
     .map(([title, tone, items]) => ({
       title,
       tone,

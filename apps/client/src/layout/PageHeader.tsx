@@ -31,6 +31,7 @@ export function PageHeader({
         className={clsx(
           'tw:max-panel:text-heading tw:max-panel:whitespace-nowrap',
           'tw:min-w-0',
+          !onBack && 'tw:shrink-0',
           'tw:overflow-hidden',
           'tw:whitespace-nowrap tw:text-ellipsis',
         )}
