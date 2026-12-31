@@ -91,6 +91,7 @@ export default function ManagementShell({
   const teamApartmentId = useMatch('/apartments/:apartmentId/team')?.params
     .apartmentId;
   const system = !!useMatch('/system/*');
+  const modelConfig = pathname === '/system/model-config';
   const personal = pathname === '/profile' || pathname.startsWith('/profile/');
 
   const apartmentFilter =
@@ -153,7 +154,7 @@ export default function ManagementShell({
   const selection = useMemo(() => chosen ?? restore(key), [chosen, key]);
   useLayoutEffect(() => {
     content.current?.scrollTo(0, 0);
-  }, [system ? '/system' : pathname, primary]);
+  }, [system && !modelConfig ? '/system' : pathname, primary]);
   function selectScope(value: Selection) {
     if (value.type === 'ALL') sessionStorage.removeItem(key);
     else sessionStorage.setItem(key, JSON.stringify(value));
@@ -243,6 +244,7 @@ export default function ManagementShell({
     viewTitle ||
     homeTitle ||
     operation?.[1] ||
+    (modelConfig && '模型配置') ||
     (system && '系统设置') ||
     (personal
       ? '个人中心'
@@ -260,6 +262,10 @@ export default function ManagementShell({
     });
   }
   function back() {
+    if (modelConfig && location.key === 'default') {
+      void navigate('/system/model', { replace: true });
+      return;
+    }
     if (
       pathname === '/fees' &&
       detailApartmentId &&
@@ -410,6 +416,7 @@ export default function ManagementShell({
         )}
         {primary && panel === 'directory' && (
           <Drawer
+            size="large"
             grouped
             title="全部功能"
             onClose={close}

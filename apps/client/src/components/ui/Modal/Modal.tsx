@@ -32,6 +32,7 @@ export function Modal({
   onClose,
   busy = false,
   dismissible = true,
+  fixedLayout = false,
   onOpen,
 }: {
   label: string;
@@ -47,6 +48,8 @@ export function Modal({
   onClose: () => void;
   busy?: boolean;
   dismissible?: boolean;
+  /** 外层已有固定高度时，由布局自身响应视口缩放。 */
+  fixedLayout?: boolean;
   onOpen?: (dialog: HTMLDialogElement) => () => void;
 }) {
   const layers = useContext(ModalLayers);
@@ -75,13 +78,16 @@ export function Modal({
     const releaseBackdrop = registerBackdrop(dialog);
     const remove = layers?.mount(dialog);
     const cleanup = initialize(dialog);
+    // 锚定面板已按可用空间定位。只在打开时取一次高度，保留 max-height 对键盘和窗口的约束。
+    if (!fixedLayout) dialog.style.height = getComputedStyle(dialog).height;
     return () => {
       cleanup?.();
+      if (!fixedLayout) dialog.style.removeProperty('height');
       dialog.close();
       releaseBackdrop();
       remove?.();
     };
-  }, [layers]);
+  }, [layers, fixedLayout]);
   const canDismiss = dismissible && !busy;
   return (
     <dialog

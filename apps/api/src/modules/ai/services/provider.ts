@@ -224,6 +224,13 @@ const catalogs = new Map([
     'https://api.xiaomimimo.com/v1/models',
   ],
 ]);
+export function supportsCatalog(url: string, format: string) {
+  return (
+    catalogs.has(url) &&
+    (url === 'https://api.openai.com/v1/responses' ? 'responses' : 'chat') ===
+      format
+  );
+}
 const proxyEndpoints = new Set([...catalogs.keys(), ...catalogs.values()]);
 const proxyRange = ip.IPv4.parseCIDR('198.18.0.0/15');
 

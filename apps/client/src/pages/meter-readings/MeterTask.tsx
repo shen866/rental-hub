@@ -48,13 +48,7 @@ export function MeterTask({
       headerAction={headerAction}
       onBack={editing ? undefined : back}
       progress={single ? undefined : { steps, current: editing ? 1 : 0 }}
-      className={
-        single
-          ? editing
-            ? 'tw:open:max-h-dvh'
-            : pickerLayout + ' tw:h-[var(--progress-height-limit)]'
-          : undefined
-      }
+      className={single && !editing ? pickerLayout : undefined}
       bodyClassName={
         single
           ? editing

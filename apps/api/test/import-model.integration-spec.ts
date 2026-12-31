@@ -1,3 +1,5 @@
+import { AiServices1797638400038 } from '../src/database/migrations/1797638400038-AiServices';
+import { ImportModelService } from '../src/modules/ai';
 import { HistoryExcelParser } from '../src/modules/imports/parsers/history-excel.parser';
 import {
   createMember,
@@ -7,7 +9,7 @@ import {
   switchToNewApartment,
 } from './helpers';
 import { migrationDatabase } from './postgres.setup';
-import * as provider from '../src/modules/imports/smart/provider';
+import * as provider from '../src/modules/ai/services/provider';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -52,6 +54,13 @@ describe('模型配置与智能导入', () => {
         req.headers['anthropic-version']
       ) {
         res.end(JSON.stringify({ content: [{ type: 'text', text: reply }] }));
+        return;
+      }
+      if (raw.includes('公寓经营只读助手') && browserTest) {
+        const content = raw.includes('空置 ')
+          ? '{"answer":"已核对空房情况"}'
+          : '{"tool":"vacancy"}';
+        res.end(JSON.stringify({ choices: [{ message: { content } }] }));
         return;
       }
       if (raw.includes('候选布局') && browserTest)
@@ -113,7 +122,11 @@ describe('模型配置与智能导入', () => {
     calls.length = 0;
     browserTest = false;
     reply = '{"ok":true}';
-    await app.get(DataSource).query('DELETE FROM import_model_settings');
+    await app
+      .get(DataSource)
+      .query(
+        'DELETE FROM ai_assistant_policy; DELETE FROM ai_import_policy; DELETE FROM import_model_settings; DELETE FROM ai_services',
+      );
   });
 
   async function createProfile(): Promise<number> {
@@ -125,6 +138,209 @@ describe('模型配置与智能导入', () => {
     return saved.body.data.models[0].id;
   }
 
+  it('迁移旧配置保留密文和导入限制，相同地址不合并', async () => {
+    await (
+      await migrationDatabase()
+    ).transaction(async (m) => {
+      await m.query(`CREATE SCHEMA ai_fixture; SET LOCAL search_path=ai_fixture;
+ CREATE TABLE import_model_settings(id int PRIMARY KEY,options jsonb,sealed text,is_default boolean,enabled boolean);`);
+      await m.query(
+        'INSERT INTO import_model_settings VALUES (8,$1,$2,true,true),(9,$1,$3,false,false)',
+        [{ ...config, url }, 'sealed-1', 'sealed-2'],
+      );
+      await new AiServices1797638400038().up(m.queryRunner!);
+      expect(
+        await m.query('SELECT id,sealed FROM ai_services ORDER BY id'),
+      ).toEqual([
+        { id: 8, sealed: 'sealed-1' },
+        { id: 9, sealed: 'sealed-2' },
+      ]);
+      expect(
+        await m.query(
+          'SELECT enabled,timeout_seconds,max_calls FROM ai_import_policy',
+        ),
+      ).toEqual([{ enabled: true, timeout_seconds: 4, max_calls: 1 }]);
+      expect(
+        await m.query(
+          'SELECT service_id,sealed FROM import_model_settings ORDER BY id',
+        ),
+      ).toEqual([
+        { service_id: 8, sealed: null },
+        { service_id: 9, sealed: null },
+      ]);
+      await m.query('DROP SCHEMA ai_fixture CASCADE');
+    });
+  });
+  it('助手独立选择模型，按岗位执行工具和简报，拒绝越权及非法动作', async () => {
+    enterFixture(app, owner.headers);
+    const first = await createProfile();
+    const req = request(app.getHttpServer());
+    const put = (path: string, body: object) =>
+      req
+        .put(base + path)
+        .auth(owner.token, { type: 'bearer' })
+        .send(body);
+    const second = (
+      await put('', {
+        ...config,
+        url,
+        apiKey: 'secret-value',
+        model: 'second',
+      }).expect(200)
+    ).body.data.models.find((m: { id: number }) => m.id !== first).id;
+    const member = await createMember(app, owner.headers, ['room:view']);
+    const endpoint = '/api/v1/staff/auth/workspace/ask';
+    const query = (extra: object = {}) =>
+      req
+        .post(endpoint)
+        .auth(member.token, { type: 'bearer' })
+        .send({ type: 'ALL', question: '今天怎么样', ...extra });
+    expect((await query().expect(200)).body.data.answer).toBe('');
+    const policy = { enabled: true, maxCalls: 3, timeoutSeconds: 10 };
+    await req
+      .put(base + '/assistant')
+      .auth(member.token, { type: 'bearer' })
+      .send(policy)
+      .expect(403);
+    await put('/policy', { ...policy, modelId: first }).expect(200);
+    await put('/assistant', policy).expect(200);
+    await put('/' + second + '/default', {}).expect(200);
+    await query({
+      type: 'APARTMENT',
+      id: '00000000-0000-4000-8000-000000000001',
+    }).expect(404);
+    expect(calls).toHaveLength(0);
+    reply = '{"skill":"briefing"}';
+    const brief = await query().expect(200);
+    expect(brief.body.data.sources).toEqual(['待收账款', '空房', '今日待办']);
+    expect(brief.body.data.answer).toContain('空置');
+    expect(calls).toHaveLength(2);
+    expect(JSON.parse(calls[0]).model).toBe('second');
+    expect(calls[1]).toContain('当前范围无可查看数据');
+    expect(calls[1]).not.toMatch(/可收账单|apartmentId|secret-value/);
+    await put('/assistant', { ...policy, modelId: second }).expect(200);
+    await put('/' + first + '/default', {}).expect(200);
+    reply = '{"tool":"vacancy"}';
+    const result = await query().expect(200);
+    expect(result.body.data.sources).toEqual(['空房']);
+    expect(JSON.parse(calls[2]).model).toBe('second');
+    expect(await app.get(ImportModelService).active()).toMatchObject({
+      model: 'fixture',
+    });
+    reply = '{"tool":"delete"}';
+    expect((await query().expect(200)).body.data.sources).toEqual([]);
+    reply = '{"answer":"空置 999 间"}';
+    expect(
+      (await query({ question: '查空房 13800000000' }).expect(200)).body.data
+        .answer,
+    ).toBe('');
+    expect(calls.at(-1)).not.toContain('13800000000');
+    const removed = await req
+      .delete(base + '/' + second)
+      .auth(owner.token, { type: 'bearer' })
+      .expect(200);
+    expect(removed.body.data.assistant.enabled).toBe(false);
+    expect(removed.body.data.policy).toMatchObject({
+      enabled: true,
+      modelId: first,
+    });
+  });
+
+  it('服务可共享，指定导入模型独立于默认模型，删除引用目标会停用', async () => {
+    enterFixture(app, owner.headers);
+    const req = request(app.getHttpServer());
+    const other = await createMember(app, owner.headers, 'administrator');
+    const data = {
+      url,
+      format: 'chat',
+      name: '本地测试',
+      apiKey: 'secret-value',
+    };
+    await req
+      .put(base + '/services')
+      .set(other.headers)
+      .send(data)
+      .expect(403);
+    const put = (path: string, body: object) =>
+      req
+        .put(base + path)
+        .auth(owner.token, { type: 'bearer' })
+        .send(body);
+    const saved = await put('/services', data).expect(200);
+    expect(saved.text).not.toContain(data.apiKey);
+    const serviceId = saved.body.data.services[0].id;
+    const spec = {
+      serviceId,
+      model: 'one',
+      contextWindow: 4096,
+      maxOutputTokens: 512,
+    };
+    await req
+      .put(base + '/models')
+      .set(other.headers)
+      .send(spec)
+      .expect(403);
+    await req
+      .post(base + '/models/probe')
+      .set(other.headers)
+      .send(spec)
+      .expect(403);
+    await req
+      .post(base + '/models/probe')
+      .auth(owner.token, { type: 'bearer' })
+      .send(spec)
+      .expect(200);
+    const first = (await put('/models', spec).expect(200)).body.data.models[0]
+      .id;
+    const second = (await put('/models', { ...spec, model: 'two' }).expect(200))
+      .body.data.models[1].id;
+    await req
+      .delete(base + '/services/' + serviceId)
+      .auth(owner.token, { type: 'bearer' })
+      .expect(400);
+    await put('/services', {
+      id: serviceId,
+      name: '改名',
+      url: 'https://example.org/model',
+      format: 'chat',
+    }).expect(400);
+    const policy = {
+      enabled: true,
+      modelId: first,
+      timeoutSeconds: 12,
+      maxCalls: 2,
+    };
+    await req
+      .put(base + '/policy')
+      .set(other.headers)
+      .send(policy)
+      .expect(403);
+    await put('/policy', policy).expect(200);
+    await put('/' + second + '/default', {}).expect(200);
+    expect(await app.get(ImportModelService).active()).toMatchObject({
+      model: 'one',
+      maxCalls: 2,
+      timeoutSeconds: 12,
+    });
+    const removed = await req
+      .delete(base + '/' + first)
+      .auth(owner.token, { type: 'bearer' })
+      .expect(200);
+    expect(removed.body.data.policy).toEqual({
+      enabled: false,
+      timeoutSeconds: 12,
+      maxCalls: 2,
+    });
+    expect(await app.get(ImportModelService).active()).toBeUndefined();
+    await req
+      .delete(base + '/' + second)
+      .auth(owner.token, { type: 'bearer' })
+      .expect(200);
+    await req
+      .delete(base + '/services/' + serviceId)
+      .auth(owner.token, { type: 'bearer' })
+      .expect(200);
+  });
   it('校验超级管理员、地址和密钥边界，真实 HTTP 探测不保存输入', async () => {
     enterFixture(app, owner.headers);
     const req = request(app.getHttpServer());
@@ -154,7 +370,13 @@ describe('模型配置与智能导入', () => {
     expect(
       (await req.get(base).auth(owner.token, { type: 'bearer' }).expect(200))
         .body.data,
-    ).toEqual({ enabled: false, models: [] });
+    ).toEqual({
+      enabled: false,
+      models: [],
+      assistant: { enabled: false, maxCalls: 3, timeoutSeconds: 30 },
+      services: [],
+      policy: { enabled: false, timeoutSeconds: 30, maxCalls: 1 },
+    });
     const saved = await req
       .put(base)
       .auth(owner.token, { type: 'bearer' })
@@ -646,7 +868,17 @@ describe('模型配置与智能导入', () => {
       .delete(base + '/' + profileId)
       .auth(owner.token, { type: 'bearer' })
       .expect(200);
-    expect(empty.body.data).toEqual({ enabled: false, models: [] });
+    expect(empty.body.data).toEqual({
+      enabled: false,
+      models: [],
+      assistant: { enabled: false, maxCalls: 3, timeoutSeconds: 30 },
+      services: [expect.objectContaining({ hasKey: false })],
+      policy: {
+        enabled: false,
+        timeoutSeconds: config.timeoutSeconds,
+        maxCalls: config.maxCalls,
+      },
+    });
     await req
       .put(base + '/enabled')
       .auth(owner.token, { type: 'bearer' })

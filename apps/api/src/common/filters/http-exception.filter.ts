@@ -85,7 +85,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       if (code === 'P4101')
         return {
           status: 409,
-          message: '房间数量超出上限，请减少新增房间或联系系统管理员',
+          message: '所有者房间总数超出上限，请减少新增房间或联系系统管理员',
         };
       if (code === '23505') {
         const message =

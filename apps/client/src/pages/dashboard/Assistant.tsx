@@ -3,7 +3,7 @@ import { read } from '../../lib/read';
 import { clsx } from 'clsx';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { useAuthControllerGetProfile } from '@rental-hub/api-client';
 import { useScope } from '../../auth/useScope';
 import { money } from '../../lib/money';
@@ -162,9 +162,24 @@ export default function Assistant() {
   });
   const data = query.data?.summary;
   const available = [
-    { question: prompts[0], topic: '待收账款', count: data?.billScopeCount },
-    { question: prompts[1], topic: '空房', count: data?.roomScopeCount },
-    { question: prompts[2], topic: '今日待办', count: data?.leaseScopeCount },
+    {
+      question: prompts[0],
+      topic: '待收账款',
+      path: '/bills?view=COLLECTIBLE',
+      count: data?.billScopeCount,
+    },
+    {
+      question: prompts[1],
+      topic: '空房',
+      path: '/rooms?view=list&tone=vacant',
+      count: data?.roomScopeCount,
+    },
+    {
+      question: prompts[2],
+      topic: '今日待办',
+      path: '/leases?view=URGENT',
+      count: data?.leaseScopeCount,
+    },
   ].filter((item) => item.count);
   const topics = available.map((item) => item.topic).join('、');
   const allowed = (permission: string) => {
@@ -177,7 +192,28 @@ export default function Assistant() {
       available.some((item) => item.question === q) ||
       destinations.some((d) => d.label === q && allowed(d.permission)),
   );
+  const agent = useMutation({
+    gcTime: 0,
+    retry: false,
+    mutationFn: async (input: string) =>
+      (await scope.workspace.ask({ question: input })).data,
+    onSuccess(result, input) {
+      if (!result.answer) {
+        localQuery(input);
+        return;
+      }
+      const target = assistantGuide(input, allowed);
+      recommend(target);
+      const entry = available.find((item) => item.question === input);
+      remember(entry?.question ?? target.label);
+    },
+  });
   function ask(input: string) {
+    if (!input || agent.isPending) return;
+    show(false);
+    agent.mutate(input);
+  }
+  function localQuery(input: string) {
     show(false);
     const q = /^(查看)?待收(账款|金额)?$/.test(input)
       ? prompts[0]
@@ -191,6 +227,9 @@ export default function Assistant() {
     set(q);
     bump((n) => n + 1);
     const entry = prompts.includes(q) ? q : target.label;
+    remember(entry);
+  }
+  function remember(entry: string) {
     if (entry !== '全部功能')
       sessionStorage.setItem(
         key,
@@ -250,7 +289,43 @@ export default function Assistant() {
         )}
         aria-live="polite"
       >
-        {question === 'unsupported' ? (
+        {agent.isPending ? (
+          '正在分析…'
+        ) : agent.error ? (
+          <Notice error={agent.error} />
+        ) : agent.data?.answer ? (
+          <>
+            <span className="tw:block tw:whitespace-pre-wrap tw:wrap-anywhere">
+              {agent.data.answer}
+            </span>
+            <small className="tw:block tw:mt-xs">
+              AI 生成 · {selection.name}
+              {agent.data.sources.length > 0 &&
+                ' · ' + agent.data.sources.join('、')}
+            </small>
+            {agent.data.sources.length === 0 && (
+              <Button
+                appearance="link"
+                className="tw:block tw:mx-auto"
+                onClick={() => void nav(guide.path)}
+              >
+                查看{guide.label} ›
+              </Button>
+            )}
+            {available
+              .filter((item) => agent.data?.sources.includes(item.topic))
+              .map((item) => (
+                <Button
+                  key={item.topic}
+                  appearance="link"
+                  className="tw:mx-xs"
+                  onClick={() => void nav(item.path)}
+                >
+                  查看{item.topic} ›
+                </Button>
+              ))}
+          </>
+        ) : question === 'unsupported' ? (
           <>
             <span>暂不支持这个问题，可前往业务页面查看。</span>
             <Button
@@ -331,6 +406,7 @@ export default function Assistant() {
                 'tw:assistant-short:text-micro tw:assistant-short:px-sm',
                 'tw:max-compact-wide:text-micro tw:max-compact-wide:px-sm',
               )}
+              disabled={agent.isPending}
               key={q}
               onClick={() => ask(q)}
             >
@@ -338,6 +414,9 @@ export default function Assistant() {
             </Button>
           ))}
         </div>
+        <small className="tw:block tw:text-center tw:mt-xs">
+          AI 开启时会发送问题和经营汇总，请勿输入隐私信息
+        </small>
         <FormStack
           className={clsx(
             panel,
@@ -367,6 +446,7 @@ export default function Assistant() {
             appearance="plain"
             className="tw:rounded-full tw:w-hit tw:flex-none tw:bg-brand tw:text-inverse"
             type="submit"
+            disabled={agent.isPending}
             aria-label="发送"
           >
             ↑

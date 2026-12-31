@@ -24,7 +24,7 @@ import {
 export type ApartmentActor = User & {
   claims: JwtPayload & { membershipId: string; apartmentId: string };
 };
-type Selection = ApartmentChoiceDto & {
+type Selection = Omit<ApartmentChoiceDto, 'rooms'> & {
   accessVersion: number;
   memberVersion: number;
   permissions: string[];
@@ -51,7 +51,7 @@ export class ApartmentSessionService {
   ) {
     return manager.query<Selection[]>(
       `
- SELECT m.pinned,p.id AS "roleId",x.members,x.rooms,p.code AS "roleCode",p.system AS "systemRole",a.id AS "apartmentId", a.name,a.address,a."addressDetail",m.id AS "membershipId", m."sessionVersion" AS "memberVersion", x."accessVersion",
+ SELECT m.pinned,p.id AS "roleId",x.members,p.code AS "roleCode",p.system AS "systemRole",a.id AS "apartmentId", a.name,a.address,a."addressDetail",m.id AS "membershipId", m."sessionVersion" AS "memberVersion", x."accessVersion",
  x."ownerMembershipId"=m.id AS "isOwner", x."createdBy"=m."userId" AS "isCreator",
  CASE WHEN x."ownerMembershipId"=m.id THEN '所有者' ELSE p.name END AS role,
  CASE WHEN x."ownerMembershipId"=m.id THEN ARRAY['*'] ELSE ARRAY(
@@ -71,13 +71,46 @@ export class ApartmentSessionService {
     );
   }
 
+  /** 仅在选择和签发会话时补充容量，避免每次权限复核扫描所有者房间。 */
+  private async withCapacity(
+    manager: EntityManager,
+    userId: string,
+    apartmentId?: string,
+  ) {
+    const rows = await this.selections(manager, userId, apartmentId);
+    const usage = await manager.query<
+      { apartmentId: string; rooms: number; roomCount: number }[]
+    >(
+      'SELECT "apartmentId",rooms,"roomCount" FROM apartment_usage WHERE "apartmentId"=ANY($1::uuid[])',
+      [rows.map((row) => row.apartmentId)],
+    );
+    const byId = new Map(usage.map((row) => [row.apartmentId, row]));
+    return rows.map((row) => {
+      const capacity = byId.get(row.apartmentId);
+      if (!capacity) throw invalidApartment();
+      const manage = hasPermission(row.permissions, PERMISSIONS.ROOM_MANAGE);
+      return {
+        ...row,
+        rooms: manage ? capacity.rooms : 0,
+        actualRooms: capacity.roomCount,
+        remainingRooms: manage
+          ? capacity.rooms < 0
+            ? -1
+            : capacity.rooms - capacity.roomCount
+          : undefined,
+      };
+    });
+  }
+
   /** 组合摘要只返回本人可进入的公寓，未授权房源的栋数不计入房间统计。 */
   async groupChoices(manager: EntityManager, userId: string) {
-    const rows = await this.selections(manager, userId);
-    return rows.map(({ apartmentId, name, rooms, permissions }) => ({
+    const rows = await this.withCapacity(manager, userId);
+    return rows.map(({ apartmentId, name, actualRooms, permissions }) => ({
       apartmentId,
       name,
-      rooms: hasPermission(permissions, PERMISSIONS.ROOM_VIEW) ? rooms : null,
+      rooms: hasPermission(permissions, PERMISSIONS.ROOM_VIEW)
+        ? actualRooms
+        : null,
     }));
   }
 
@@ -93,9 +126,14 @@ export class ApartmentSessionService {
   }
 
   async choices(id: string) {
-    return (await this.selections(this.db.manager, id)).map(
-      ({ accessVersion: _, memberVersion: _v, permissions: _p, ...choice }) =>
-        choice,
+    return (await this.withCapacity(this.db.manager, id)).map(
+      ({
+        accessVersion: _,
+        memberVersion: _v,
+        permissions: _p,
+        actualRooms: _n,
+        ...choice
+      }) => choice,
     );
   }
 
@@ -171,10 +209,15 @@ export class ApartmentSessionService {
   /** 每次切换重新校验成员，令牌只存身份与版本，不缓存权限。 */
   async issue(user: User, apartmentId: string) {
     const selection = (
-      await this.selections(this.db.manager, user.id, apartmentId)
+      await this.withCapacity(this.db.manager, user.id, apartmentId)
     )[0];
     if (!selection) throw new NotFoundException('公寓不可用');
-    const { accessVersion, memberVersion, ...choice } = selection;
+    const {
+      accessVersion,
+      memberVersion,
+      actualRooms: _actualRooms,
+      ...choice
+    } = selection;
     const apartmentToken = await this.jwt.signAsync({
       scope: 'apartment',
       sub: user.id,

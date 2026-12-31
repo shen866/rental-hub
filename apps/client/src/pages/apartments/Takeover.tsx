@@ -136,7 +136,7 @@ export default function Takeover({
       />
     );
   return (
-    <Drawer grouped busy={busy} title="拿房接管" onClose={onClose}>
+    <Drawer size="large" grouped busy={busy} title="拿房接管" onClose={onClose}>
       <OperationError error={contract.error} />
       <FormStack onSubmit={(e) => void submit(e)}>
         <FieldStack disabled={busy}>

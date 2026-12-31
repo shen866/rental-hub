@@ -181,6 +181,7 @@ export function UtilityMeter({
     });
   return createPortal(
     <Drawer
+      size="large"
       title={task ? titles[task] : '公寓总表'}
       grouped
       onBack={back}

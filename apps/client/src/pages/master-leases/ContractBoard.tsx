@@ -144,6 +144,7 @@ export function ContractBoard() {
       </Card>
       {target && (
         <Drawer
+          size="large"
           title={
             label(target.id) + (target.item ? ' · 拿房合同' : ' · 合同档案')
           }

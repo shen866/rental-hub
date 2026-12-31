@@ -270,6 +270,7 @@ export function ApartmentDetail({
     if (task === 'contract' && contractId && seeContract)
       return (
         <Drawer
+          size="large"
           title={name + ' · 拿房合同'}
           grouped
           className={adminDrawerClasses}
@@ -281,7 +282,13 @@ export function ApartmentDetail({
       );
     if (task === 'settings' && settings)
       return (
-        <Drawer title="经营设置" grouped onBack={back} onClose={close ?? back}>
+        <Drawer
+          size="large"
+          title="经营设置"
+          grouped
+          onBack={back}
+          onClose={close ?? back}
+        >
           <h3 className="tw:mb-md">{name}</h3>
           <Preferences id={id} onSaved={back} />
         </Drawer>
@@ -306,6 +313,7 @@ export function ApartmentDetail({
     if (task === 'create' && createRooms)
       return (
         <Drawer
+          size="large"
           title="新增房间"
           grouped
           className={adminDrawerClasses}
@@ -328,7 +336,7 @@ export function ApartmentDetail({
   if (close)
     return (
       active ?? (
-        <Drawer title="公寓详情" grouped onClose={close}>
+        <Drawer size="large" title="公寓详情" grouped onClose={close}>
           {content}
         </Drawer>
       )

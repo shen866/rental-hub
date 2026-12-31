@@ -42,7 +42,7 @@ import {
 const digest = (value: string) =>
   createHash('sha256').update(value).digest('hex');
 const userProjection = `SELECT u.id,u.username,u.account,u."smsRegistered",u."disabledAt" IS NOT NULL AS disabled,u."activatedAt" IS NOT NULL AS activated,
- q.apartments,q.members,q.rooms,q.owned,
+ q.apartments,q.members,q.rooms,q.owned,q."ownedRooms",
  json_build_object('apartments',coalesce(o.apartments,-2),'members',coalesce(o.members,-2),'rooms',coalesce(o.rooms,-2)) overrides,
  (SELECT count(*)::int FROM apartment_members m JOIN apartment_access x USING ("apartmentId") WHERE m."userId"=u.id AND m."endedAt" IS NULL AND m.id<>x."ownerMembershipId") joined,
  ARRAY(SELECT "roleId" FROM platform_user_roles WHERE "userId"=u.id ORDER BY "roleId") AS "roleIds",
@@ -153,12 +153,12 @@ export class PlatformService {
     await this.authorize(this.db.manager, actor, 'overview');
     const [result] = await this.db.query<SystemOverviewDto[]>(`SELECT
  (SELECT count(*)::int FROM users) users,
- (SELECT count(*)::int FROM effective_quotas WHERE apartments>=0 AND owned>apartments) "exceededUsers",
+ (SELECT count(*)::int FROM effective_quotas WHERE (apartments>=0 AND owned>apartments) OR (rooms>=0 AND "ownedRooms">rooms)) "exceededUsers",
  (SELECT count(*)::int FROM effective_quotas WHERE apartments>=0 AND owned>=apartments) "fullUsers",
  count(*)::int apartments,coalesce(sum("roomCount"),0)::int rooms,
  count(*) FILTER(WHERE members>=0 AND "memberCount">=members)::int "fullMembers",
- count(*) FILTER(WHERE rooms>=0 AND "roomCount">=rooms)::int "fullRooms",
- count(*) FILTER(WHERE members>=0 AND "memberCount">members OR rooms>=0 AND "roomCount">rooms)::int exceeded
+ (SELECT count(*)::int FROM effective_quotas WHERE rooms>=0 AND "ownedRooms">=rooms) "fullRooms",
+ count(*) FILTER(WHERE members>=0 AND "memberCount">members)::int exceeded
  FROM apartment_usage JOIN apartment_directory ON id="apartmentId"`);
     return result;
   }
@@ -230,7 +230,7 @@ export class PlatformService {
   }
 
   /** 已分配角色必须先解除用户关联。 */
-  retireRole(actor: User, id: string, reason: string) {
+  retireRole(actor: User, id: string, reason?: string) {
     return this.db.transaction(async (manager) => {
       const grants = await this.authorize(manager, actor, 'roleDelete');
       const [old] = await manager.query<SystemRoleDto[]>(
@@ -341,7 +341,7 @@ export class PlatformService {
     return row;
   }
 
-  /** 允许降低额度，保留存量业务。用户默认值只应用到随后创建的公寓。 */
+  /** 允许降低额度，保留存量业务。仅成员上限在建寓时复制。 */
   quotas(actor: User, dto: SaveQuotaDto) {
     return this.db.transaction(async (manager) => {
       const { scope, id, apartments, members, rooms, reason } = dto;
@@ -378,8 +378,8 @@ export class PlatformService {
         );
         if (!row) throw new NotFoundException('公寓不存在');
         await manager.query(
-          'UPDATE apartment_access SET members=$2,rooms=$3 WHERE "apartmentId"=$1',
-          [id, members, rooms],
+          'UPDATE apartment_access SET members=$2 WHERE "apartmentId"=$1',
+          [id, members],
         );
       }
       return this.record(
@@ -388,18 +388,18 @@ export class PlatformService {
         'quota.' + scope,
         scope === 'defaults' ? actor.id : id!,
         reason,
-        { apartments, members, rooms },
+        scope === 'apartment' ? { members } : { apartments, members, rooms },
       );
     });
   }
 
-  /** 与角色、额度或交接变更同事务写入操作原因。 */
+  /** 同事务记录操作及变更，兼容旧客户端提供的原因。 */
   private async record(
     manager: EntityManager,
     actor: User,
     action: string,
     targetId: string,
-    reason: string,
+    reason: string | undefined,
     changes: Record<string, unknown> = {},
   ) {
     await this.audit.record(
@@ -440,7 +440,7 @@ export class PlatformService {
     await this.authorize(this.db.manager, actor, 'access');
     return this.db.query<
       PlatformApartmentDto[]
-    >(`SELECT usage.*,owner.username AS owner,a.name,a.address,a."addressDetail",x.suspended,x."accessVersion",
+    >(`SELECT usage.*,owner.id AS "ownerId",owner.username AS owner,a.name,a.address,a."addressDetail",x.suspended,x."accessVersion",
  COALESCE((SELECT json_agg(json_build_object('accessVersion',b."accessVersion",'confirmed',b."confirmedAt" IS NOT NULL,'suspendedAt',b."suspendedAt",'restoredAt',b."restoredAt") ORDER BY b."accessVersion" DESC)
  FROM apartment_service_breaks b WHERE b."apartmentId"=x."apartmentId"),'[]') AS breaks
  FROM apartment_access x JOIN apartment_usage usage USING ("apartmentId") JOIN apartment_members m ON m.id=x."ownerMembershipId" JOIN users owner ON owner.id=m."userId" JOIN apartment_directory a ON a.id=x."apartmentId" ORDER BY a.name,a.id`);
@@ -451,7 +451,7 @@ export class PlatformService {
     return this.db.query<
       PlatformLogDto[]
     >(`SELECT action,"actorId","targetId","createdAt",COALESCE(details->>'reason','') AS reason,
- concat_ws(' · ',CASE WHEN outcome='FAILURE' THEN '失败' END,details->>'name',details->>'after',CASE WHEN action LIKE 'quota.%' THEN concat('公寓 ',details->>'apartments',' 成员 ',details->>'members',' 房间 ',details->>'rooms') END,CASE WHEN details?'enabled' THEN CASE WHEN (details->>'enabled')::boolean THEN '启用' ELSE '停用' END END) AS summary
+ concat_ws(' · ',CASE WHEN outcome='FAILURE' THEN '失败' END,details->>'name',details->>'after',CASE WHEN action='quota.apartment' AND NOT details?'rooms' THEN concat('成员 ',details->>'members') WHEN action LIKE 'quota.%' THEN concat('公寓 ',details->>'apartments',' 成员 ',details->>'members',' 房间 ',details->>'rooms') END,CASE WHEN details?'enabled' THEN CASE WHEN (details->>'enabled')::boolean THEN '启用' ELSE '停用' END END) AS summary
  FROM operation_audits WHERE scope='platform' AND (action NOT LIKE '% /%' OR outcome='FAILURE') ORDER BY "createdAt" DESC,id LIMIT 100`);
   }
 
@@ -525,7 +525,7 @@ export class PlatformService {
   }
 
   /** 确认指定停用区间，仅允许调度器补齐未完成业务日。 */
-  confirmBreak(actor: User, id: string, version: number, reason: string) {
+  confirmBreak(actor: User, id: string, version: number, reason?: string) {
     return this.db.transaction(async (manager) => {
       await this.authorize(manager, actor, 'restore');
       const [active] = await manager.query<unknown[]>(
@@ -618,8 +618,8 @@ export class PlatformService {
         key,
       );
       await manager.query(
-        'UPDATE apartment_access SET members=$2,rooms=$3 WHERE "apartmentId"=$1',
-        [apartmentId, quota.members, quota.rooms],
+        'UPDATE apartment_access SET members=$2 WHERE "apartmentId"=$1',
+        [apartmentId, quota.members],
       );
       await this.audit.record(
         {

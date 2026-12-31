@@ -20,7 +20,7 @@ export function LedgerHistory({
 }) {
   const { months, history } = useJournalHistory(period, apt, apartments);
   return (
-    <Drawer title="历史月报" grouped onClose={close}>
+    <Drawer size="large" title="历史月报" grouped onClose={close}>
       {history.map((q, i) => {
         const month = months[i];
         if (q.error)

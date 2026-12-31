@@ -68,6 +68,7 @@ export function Statement({
   if (!b)
     return (
       <Drawer
+        size="large"
         busy={copy.isPending}
         title={sharing ? '分享账单' : '账单详情'}
         grouped
@@ -119,6 +120,7 @@ export function Statement({
   if (operation === 'copy')
     return (
       <Drawer
+        size="large"
         title={sharing ? '分享账单' : operationTitles[operation]}
         busy={copy.isPending}
         onBack={sharing ? undefined : () => set(undefined)}
@@ -188,6 +190,7 @@ export function Statement({
   if (operation === 'recover')
     return (
       <Drawer
+        size="large"
         title={operationTitles.recover}
         onBack={() => set(undefined)}
         onClose={close}
@@ -211,6 +214,7 @@ export function Statement({
   if (operation || fee)
     return (
       <Drawer
+        size="large"
         busy={copy.isPending}
         title={operation ? operationTitles[operation] : '单项费用'}
         onClose={close}
@@ -242,7 +246,13 @@ export function Statement({
       </Drawer>
     );
   return (
-    <Drawer busy={copy.isPending} title="账单详情" grouped onClose={close}>
+    <Drawer
+      size="large"
+      busy={copy.isPending}
+      title="账单详情"
+      grouped
+      onClose={close}
+    >
       <InvoiceSummary
         actions={
           <SummaryActions

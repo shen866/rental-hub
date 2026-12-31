@@ -95,19 +95,21 @@ export function DatePopover({
           ))}
         </div>
       )}
-      {mode === 'time' ? (
-        <TimeField
-          time={time}
-          min={lower}
-          max={upper}
-          onChange={setTime}
-          presets={presets}
-        />
-      ) : (
-        <CalendarGrid
-          {...{ cursor, move, current, low, high, today, selected, choose }}
-        />
-      )}
+      <div className="tw:grow">
+        {mode === 'time' ? (
+          <TimeField
+            time={time}
+            min={lower}
+            max={upper}
+            onChange={setTime}
+            presets={presets}
+          />
+        ) : (
+          <CalendarGrid
+            {...{ cursor, move, current, low, high, today, selected, choose }}
+          />
+        )}
+      </div>
       <div
         className={clsx(
           'tw:divider-t',

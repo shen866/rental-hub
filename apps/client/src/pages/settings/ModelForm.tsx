@@ -1,167 +1,188 @@
 import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import * as api from '@rental-hub/api-client';
 import {
+  Button,
+  Drawer,
   Choice,
-  Disclosure,
-  SecretInput,
-  TextInput,
   FormItem,
-  FieldStack,
+  TextInput,
+  useConfirmation,
+  useDrawerBusy,
+  useSuccess,
 } from '../../components/ui';
-import { read } from '../../lib/read';
+import { Notice } from '../../components/business';
 import { Submit } from '../access/Submit';
+import { read } from '../../lib/read';
 
-/** 配置表单和连接测试共享协议字段，测试不会保存更改。 */
-function options(f: FormData, id?: number): api.SaveImportModelDto {
-  return {
-    id,
-    name: read(f, 'name'),
-    format: read(f, 'format') as api.SaveImportModelDto['format'],
-    url: read(f, 'url'),
-    model: read(f, 'model'),
-    apiKey: read(f, 'apiKey') || undefined,
-    clearKey: f.has('clearKey'),
-    manual: f.has('manual'),
-    requestTemplate: read(f, 'requestTemplate') || undefined,
-    responsePath: read(f, 'responsePath') || undefined,
-    keyHeader: read(f, 'keyHeader') || undefined,
-    contextWindow: Number(read(f, 'contextWindow')),
-    maxOutputTokens: Number(read(f, 'maxOutputTokens')),
-    timeoutSeconds: Number(read(f, 'timeoutSeconds')),
-    maxCalls: Number(read(f, 'maxCalls')),
-  };
-}
-/** 只有显式选择测试时才请求外部服务。 */
+export const modelSpec = (m: api.ImportModelViewDto): api.SaveAiModelDto => ({
+  id: m.id,
+  serviceId: m.serviceId,
+  name: m.name,
+  model: m.model,
+  contextWindow: m.contextWindow,
+  maxOutputTokens: m.maxOutputTokens,
+});
 export function ModelForm({
-  d,
+  model,
+  service,
   probe,
-  saved,
+  close,
 }: {
-  d?: api.ImportModelViewDto;
+  model?: api.ImportModelViewDto;
+  service: api.AiServiceViewDto;
   probe: boolean;
-  saved?: () => void;
+  close: () => void;
 }) {
-  const [testing, setTesting] = useState(false);
+  const [code, setCode] = useState(model?.model ?? '');
+  const [context, setContext] = useState(String(model?.contextWindow ?? 32768));
+  const [output, setOutput] = useState(String(model?.maxOutputTokens ?? 4096));
+  const ask = useConfirmation(),
+    success = useSuccess();
+  const catalog = useMutation({
+    mutationFn: (s: api.AiServiceViewDto) =>
+      api.importModelControllerCatalog({ url: s.url, serviceId: s.id }),
+    retry: false,
+  });
+  const test = useMutation({
+    mutationFn: async (input: api.SaveAiModelDto) => {
+      if (!(await api.importModelControllerProbeModel(input)).data.success)
+        throw Error('模型连接失败');
+    },
+    onSuccess: () => success('测试连接成功'),
+    retry: false,
+  });
+  const busy = catalog.isPending || test.isPending;
+  useDrawerBusy(busy);
+  const models = catalog.data?.data.models;
+  const draft = {
+    id: model?.id,
+    serviceId: service.id,
+    model: code.trim(),
+    contextWindow: Number(context),
+    maxOutputTokens: Number(output),
+  };
   return (
-    <Submit
-      preserveDraft={testing}
-      done={testing ? undefined : saved}
-      confirm={
-        testing ? '仅测试连接，将向该地址发起真实请求。确认？' : undefined
-      }
-      label={testing ? '测试连接' : '保存模型'}
-      save={async (f) => {
-        const v = options(f, d?.id);
-        if (f.has('probe')) {
-          if (!(await api.importModelControllerProbe(v)).data.success)
-            throw Error('模型连接失败');
-          return;
-        }
-        return api.importModelControllerSave(v);
-      }}
+    <Drawer
+      size="large"
+      title={model ? '编辑模型' : '添加模型'}
+      onClose={close}
     >
-      <TextInput label="名称" name="name" defaultValue={d?.name} />
-      <FormItem label="协议">
-        <Choice
-          label="协议"
-          name="format"
-          defaultValue={d?.format ?? 'chat'}
-          options={[
-            ...['chat', 'responses', 'anthropic', 'gemini', 'custom'].map(
-              (m) => ({ value: m, label: m }),
-            ),
-          ]}
-        />
-      </FormItem>
-      <TextInput label="HTTPS 接口" name="url" defaultValue={d?.url} required />
-      <TextInput
-        label="模型 ID"
-        name="model"
-        defaultValue={d?.model}
-        required
-      />
-      <SecretInput
-        label={d?.hasKey ? '密钥 · 同协议、同接口留空保留' : '密钥'}
-        name="apiKey"
-      />
-      {d?.hasKey && (
-        <TextInput name="clearKey" label="清除已有密钥" type="checkbox" />
-      )}
-      <Disclosure summary="高级参数">
-        <FieldStack>
-          <TextInput
-            type="number"
-            min={2048}
-            max={4000000}
-            label="上下文长度"
-            name="contextWindow"
-            defaultValue={d?.contextWindow ?? 32768}
-            required
-          />
-          <TextInput
-            type="number"
-            label="输出上限"
-            min={128}
-            max={3998976}
-            name="maxOutputTokens"
-            defaultValue={d?.maxOutputTokens ?? 4096}
-            required
-          />
-          <TextInput
-            type="number"
-            label="超时秒数"
-            min={2}
-            max={60}
-            name="timeoutSeconds"
-            defaultValue={d?.timeoutSeconds ?? 30}
-            required
-          />
-          <TextInput
-            type="number"
-            label="调用次数上限"
-            min={1}
-            max={3}
-            name="maxCalls"
-            defaultValue={d?.maxCalls ?? 1}
-            required
-          />
-        </FieldStack>
-      </Disclosure>
-      <Disclosure summary="自定义请求">
-        <FieldStack>
-          <TextInput
-            type="checkbox"
-            label="手动配置"
-            name="manual"
-            defaultChecked={d?.manual}
-          />
-          <TextInput
-            label="请求模板"
-            multiline
-            name="requestTemplate"
-            defaultValue={d?.requestTemplate}
-          />
-          <TextInput
-            label="响应路径"
-            name="responsePath"
-            defaultValue={d?.responsePath}
-          />
-          <TextInput
-            label="密钥请求头"
-            name="keyHeader"
-            defaultValue={d?.keyHeader}
-          />
-        </FieldStack>
-      </Disclosure>
-      {probe && (
+      <Submit
+        footer
+        disabled={busy}
+        label="保存模型"
+        done={close}
+        save={(f) =>
+          api.importModelControllerSaveModel({
+            ...draft,
+            name: read(f, 'name'),
+          })
+        }
+      >
+        <div className="tw:flex tw:items-center tw:justify-between tw:gap-sm">
+          <div className="tw:min-w-0 tw:flex-1 tw:wrap-anywhere">
+            <small>服务商</small>
+            <h3>{service.name}</h3>
+          </div>
+          {probe && service.supportsCatalog && (
+            <Button
+              disabled={busy}
+              appearance="soft"
+              icon="Loop"
+              onClick={() =>
+                void ask('向「' + service.name + '」请求可用模型列表？').then(
+                  (ok) => {
+                    if (ok) catalog.mutate(service);
+                  },
+                )
+              }
+            >
+              {catalog.isPending ? '正在获取…' : '获取模型列表'}
+            </Button>
+          )}
+        </div>
+        {catalog.error && <Notice error={catalog.error} />}
+        {models &&
+          (models.length ? (
+            <FormItem label="可用模型">
+              <Choice
+                label="可用模型"
+                value={models.some((m) => m.id === code) ? code : ''}
+                options={[
+                  { label: '手动填写', value: '' },
+                  ...models.map((m) => ({ label: m.id, value: m.id })),
+                ]}
+                onChange={(v) => {
+                  const selected = models.find((m) => m.id === v);
+                  setCode(v);
+                  setContext(String(selected?.contextWindow ?? 32768));
+                  setOutput(
+                    String(
+                      Math.min(
+                        selected?.maxOutputTokens ?? 4096,
+                        (selected?.contextWindow ?? 32768) - 1024,
+                      ),
+                    ),
+                  );
+                }}
+              />
+            </FormItem>
+          ) : (
+            <small>未获取到可用模型，请手动填写模型 ID。</small>
+          ))}
         <TextInput
-          type="checkbox"
-          name="probe"
-          checked={testing}
-          onChange={(e) => setTesting(e.target.checked)}
-          label="仅测试连接，不保存"
+          name="model"
+          label="模型 ID"
+          required
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
         />
-      )}
-    </Submit>
+        <TextInput
+          name="name"
+          label="显示名称"
+          maxLength={60}
+          defaultValue={model?.name}
+          placeholder="留空显示模型 ID"
+        />
+        <h3 className="tw:divider-t tw:pt-md">模型容量</h3>
+        <TextInput
+          name="contextWindow"
+          label="上下文长度（tokens）"
+          type="number"
+          required
+          min={2048}
+          max={4000000}
+          value={context}
+          onChange={(e) => setContext(e.target.value)}
+        />
+        <TextInput
+          name="maxOutputTokens"
+          label="输出上限（tokens）"
+          type="number"
+          min={128}
+          max={Number(context) - 1024}
+          required
+          value={output}
+          onChange={(e) => setOutput(e.target.value)}
+        />
+        {probe && (
+          <Button
+            appearance="soft"
+            disabled={busy || !code.trim()}
+            onClick={() =>
+              void ask(
+                '使用当前参数发送固定测试文本，不保存配置。确认测试？',
+              ).then((ok) => {
+                if (ok) test.mutate(draft);
+              })
+            }
+          >
+            {test.isPending ? '正在测试…' : '测试连接'}
+          </Button>
+        )}
+        {test.error && <Notice error={test.error} />}
+      </Submit>
+    </Drawer>
   );
 }

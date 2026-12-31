@@ -10,37 +10,97 @@ await scenario(async (client) => {
   await fill({
     name: '查看概览岗',
     description: '仅查看概览',
-    reason: '测试授权',
   });
+  assert.equal(await dialog.locator('input[name=reason]').count(), 0);
   await field('permissions').check();
   await press('保存角色');
   await dialog.getByText(/查看概览岗 · 0 人/).waitFor();
   await go('/profile/users');
   await dialog.getByText(/经营者 ·/).click();
   await press('个人配额');
-  for (const name of ['公寓数', '每寓成员', '每寓房间']) {
-    await dialog
-      .getByRole('group', { name, exact: true })
-      .getByRole('button', { name: '指定上限' })
-      .click();
-  }
+  assert.equal(await field('apartments').inputValue(), '');
+  assert.equal(await field('rooms').inputValue(), '');
+  assert.equal(await dialog.getByText('指定上限', { exact: true }).count(), 0);
   await fill({
     apartments: '2',
-    members: '5',
     rooms: '10',
-    reason: '分配经营额度',
   });
   await press('保存配额');
+  await root.page.getByRole('button', { name: '确认执行' }).click();
   await idle();
   await press('个人配额');
   await press('分配角色');
   await dialog.getByText('查看概览岗', { exact: true }).click();
-  await fill({ reason: '分配角色' });
+  assert.equal(await dialog.locator('input[name=reason]').count(), 0);
   await press('保存授权');
   await idle();
+  await go('/system/quota');
+  await dialog.getByText(/经营者 ·/).waitFor();
+  await press('调整默认配额');
+  assert.equal(await dialog.getByRole('spinbutton').count(), 2);
+  assert.equal(
+    await dialog.getByRole('group', { name: '房间总数' }).count(),
+    0,
+  );
+  assert.equal(await dialog.locator('input[name=reason]').count(), 0);
+  assert.equal(await field('apartments').inputValue(), '0');
+  assert.equal(await field('rooms').inputValue(), '50');
+  for (const invalid of ['', '-1', '1.5']) {
+    await field('rooms').fill(invalid);
+    assert.equal(
+      await field('rooms').evaluate((input) => input.validity.valid),
+      false,
+    );
+  }
+  await fill({ apartments: '3', rooms: '60' });
+  await press('保存配额');
+  await root.page.getByRole('button', { name: '确认执行' }).click();
+  await press('调整默认配额');
+  assert.equal(await field('rooms').inputValue(), '60');
+  assert.equal(await field('apartments').inputValue(), '3');
+  await root.page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: '单独设置' }).click();
+  const usage = dialog.getByRole('button', { name: /经营者 ·/ });
+  await usage.getByText('0 / 2', { exact: true }).waitFor();
+  await usage.getByText('0 / 10', { exact: true }).waitFor();
+  await usage.click();
+  await dialog.getByText('配额详情', { exact: true }).waitFor();
+  assert.equal(await dialog.getByText('调整配额', { exact: true }).count(), 0);
+  assert.equal(await dialog.getByRole('spinbutton').count(), 2);
+  assert.equal(await field('rooms').inputValue(), '10');
+  await field('rooms').fill('');
+  await press('保存配额');
+  await root.page.getByRole('button', { name: '确认执行' }).click();
+  await dialog.getByText('自有公寓', { exact: true }).waitFor();
+  await dialog.getByText('0 / 60', { exact: true }).waitFor();
+  await dialog.getByText('0 / 2', { exact: true }).waitFor();
+  assert.equal(await field('rooms').inputValue(), '');
+  assert.equal(
+    await field('rooms').getAttribute('placeholder'),
+    '系统默认 60 间',
+  );
+  await dialog.locator('input[name="rooms"][value=""]:enabled').waitFor();
+  await field('rooms').fill('60');
+  await press('保存配额');
+  await root.page.getByRole('button', { name: '确认执行' }).click();
+  await dialog.getByText('自有公寓', { exact: true }).waitFor();
+  await dialog.locator('input[name="rooms"][value="60"]:enabled').waitFor();
+  assert.equal(await field('rooms').inputValue(), '60');
+  await field('rooms').fill('10');
+  await press('保存配额');
+  await root.page.getByRole('button', { name: '确认执行' }).click();
+  await dialog.getByText('自有公寓', { exact: true }).waitFor();
+  await dialog.getByText('0 / 10', { exact: true }).waitFor();
+  await dialog.locator('input[name="rooms"][value="10"]:enabled').waitFor();
+  await root.page.keyboard.press('Escape');
+  await usage.waitFor();
   await staff.login('13900000101', 'ApartmentPass123');
   await staff.go('/profile/system');
-  await staff.page.getByText(/2 用户/).waitFor();
+  await staff.page
+    .getByText('用户', { exact: true })
+    .locator('..')
+    .getByText('2', { exact: true })
+    .waitFor();
   assert.equal(await staff.text('系统用户').count(), 0);
   await staff.go('/profile/users');
   await staff.text('没有该平台权限').waitFor();
@@ -115,7 +175,13 @@ await scenario(async (client) => {
   await staff.page.reload();
   await selected.waitFor();
   await go('/profile/platformApts');
-  await dialog.getByText(/跨端测试公寓 · 使用中/).waitFor();
+  const apartment = dialog
+    .locator('summary')
+    .filter({ hasText: '跨端测试公寓' });
+  await apartment.getByText('使用中', { exact: true }).waitFor();
+  await apartment.getByText('验收路 1 号', { exact: true }).waitFor();
+  await apartment.click();
+  await dialog.getByText('经营访问权限', { exact: true }).waitFor();
   await root.check();
   await staff.check();
 });

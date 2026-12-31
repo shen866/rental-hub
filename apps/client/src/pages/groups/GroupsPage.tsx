@@ -211,6 +211,7 @@ export default function GroupsPage() {
       {!draft && error}
       {draft && (
         <Drawer
+          size="large"
           grouped
           busy={busy}
           title={

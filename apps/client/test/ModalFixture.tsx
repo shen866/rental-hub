@@ -40,6 +40,7 @@ function textValue(value: FormDataEntryValue | null) {
 function ModalFixture() {
   const ask = useConfirmation();
   const notify = useFeedback();
+  const [expanded, expand] = useState(false);
   const [review, setReview] = useState('');
   const [locked, setLocked] = useState(false);
   const [busy, lock] = useState(false);
@@ -64,6 +65,25 @@ function ModalFixture() {
   return (
     <>
       <button onClick={() => lock(!busy)}>切换锁定</button>
+      {(['compact', 'short', 'standard', 'large'] as const).map((size) => (
+        <button key={size} onClick={() => show(size)}>
+          {size}
+        </button>
+      ))}
+      {(open === 'compact' ||
+        open === 'short' ||
+        open === 'standard' ||
+        open === 'large') && (
+        <Drawer
+          size={open}
+          title="高度测试"
+          onClose={close}
+          footer={<Button onClick={close}>保存并关闭</Button>}
+        >
+          <button onClick={() => expand(!expanded)}>切换内容</button>
+          {expanded && <div style={{ height: 1600 }}>长内容</div>}
+        </Drawer>
+      )}
       <button onClick={queue}>连续确认</button>
       <button onClick={() => show('basic')}>基础弹窗</button>
       <button onClick={() => show('busy')}>提交中</button>

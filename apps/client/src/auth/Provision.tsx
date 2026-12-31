@@ -135,10 +135,18 @@ export default function Provision({ onClose, enter }: EntryProps) {
           ) : (
             <>
               <small>
-                已创建 {quota.owned} 栋 ·{' '}
+                已拥有 {quota.owned} 栋 ·{' '}
                 {quota.apartments < 0
                   ? '不限数量'
-                  : '上限 ' + quota.apartments + ' 栋'}
+                  : '还可创建 ' +
+                    Math.max(0, quota.apartments - quota.owned) +
+                    ' 栋'}{' '}
+                · 共享房间
+                {quota.rooms < 0
+                  ? '不限'
+                  : '剩余 ' +
+                    Math.max(0, quota.rooms - quota.ownedRooms) +
+                    ' 间'}
               </small>
               {limit ? (
                 <Note>已达公寓创建上限，可联系管理员调整额度。</Note>

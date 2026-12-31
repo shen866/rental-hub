@@ -5,7 +5,7 @@ import {
   DrawerFooter,
   Button,
   FormStack,
-  TextInput,
+  FieldStack,
   useConfirmation,
   useDrawerBusy,
   useSuccess,
@@ -13,25 +13,29 @@ import {
 
 /** 表单凭证仅在提交期间读取，完成后刷新服务端状态。 */
 export function Submit({
+  disabled,
   footer,
   validateOnInput,
   preserveDraft,
   label,
+  danger,
+  secondary,
   children,
   save,
-  reason,
   confirm,
   done,
   endsSession,
 }: {
+  disabled?: boolean;
   footer?: boolean;
   validateOnInput?: boolean;
   preserveDraft?: boolean;
   label: string;
+  danger?: boolean;
+  secondary?: boolean;
   children?: ReactNode;
   save: (form: FormData) => Promise<unknown>;
-  reason?: boolean;
-  confirm?: string;
+  confirm?: string | ((form: FormData) => string);
   endsSession?: boolean;
   done?: () => void;
 }) {
@@ -57,7 +61,7 @@ export function Submit({
       step={validateOnInput}
       onSubmit={(e) => {
         e.preventDefault();
-        if (action.isPending) return;
+        if (disabled || action.isPending) return;
         const form = e.currentTarget;
         const data = new FormData(form);
         const submit = () =>
@@ -69,25 +73,27 @@ export function Submit({
             },
           });
         if (confirm)
-          void ask(confirm).then((ok) => {
+          void ask(
+            typeof confirm === 'function' ? confirm(data) : confirm,
+          ).then((ok) => {
             if (ok) submit();
           });
         else submit();
       }}
     >
-      {children}
-      {reason && (
-        <TextInput
-          name="reason"
-          label="操作原因"
-          required
-          maxLength={300}
-          pattern=".*\S.*"
-        />
+      {children && validateOnInput ? (
+        <FieldStack disabled={action.isPending}>{children}</FieldStack>
+      ) : (
+        children
       )}
       {action.error && <Notice error={action.error} />}
       <Actions>
-        <Button type="submit" disabled={action.isPending}>
+        <Button
+          tone={danger ? 'danger' : 'default'}
+          appearance={danger || secondary ? 'soft' : 'primary'}
+          type="submit"
+          disabled={disabled || action.isPending}
+        >
           {action.isPending ? '提交中…' : label}
         </Button>
       </Actions>

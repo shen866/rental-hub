@@ -1,7 +1,7 @@
 import { leaseStatesByRef } from '../../leases';
 import { selectedApartment, apartmentNameCandidates } from '../../apartments';
 import { businessContext } from '../../../shared/database/business-context';
-import { ImportModelService } from './import-model.service';
+import { ImportModelService } from '../../ai';
 import { assist, remember } from '../smart/assistant';
 import { SmartActionDto } from '../dto/smart-review.dto';
 import { decideReview } from '../smart/decision';

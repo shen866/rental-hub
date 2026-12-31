@@ -255,6 +255,7 @@ export default function Checkout({
       {collecting &&
         createPortal(
           <Drawer
+            size="large"
             title="登记收款"
             onClose={() => setCollecting(false)}
             onBack={() => setCollecting(false)}

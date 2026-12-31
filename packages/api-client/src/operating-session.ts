@@ -1,4 +1,5 @@
 import {
+  workspaceControllerAsk,
   workspaceControllerSummary,
   workspaceControllerRooms,
   workspaceControllerLeases,
@@ -83,6 +84,7 @@ export function createOperatingSession() {
       apartments: structuredClone(data.apartments),
       enter,
       workspace: {
+        ask: scopedQuery(workspaceControllerAsk, input, request),
         summary: scopedQuery(workspaceControllerSummary, input, request),
         rooms: scopedQuery(workspaceControllerRooms, input, request),
         leases: scopedQuery(workspaceControllerLeases, input, request),

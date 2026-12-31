@@ -50,19 +50,20 @@ export function TaskDrawer({
   const [review, setReview] = useState<number | 'last'>();
   if (!progress)
     return (
-      <Drawer {...props} className={className} bodyClassName={bodyClassName}>
+      <Drawer
+        size="large"
+        {...props}
+        className={className}
+        bodyClassName={bodyClassName}
+      >
         {children}
       </Drawer>
     );
   return (
     <Drawer
+      size="large"
       {...props}
-      className={clsx(
-        className,
-        pickerLayout,
-        styles.task,
-        'tw:h-[var(--progress-height-limit)]',
-      )}
+      className={clsx(className, pickerLayout, styles.task)}
       bodyClassName={clsx(
         bodyClassName ?? drawerBodyPadding,
         styles.body,

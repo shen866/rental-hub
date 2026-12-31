@@ -143,6 +143,7 @@ export function Contracts({ id }: { id: string }) {
           )
         : item && (
             <Drawer
+              size="large"
               title={apartmentName + ' · 拿房合同'}
               onClose={() => choose('')}
             >

@@ -313,6 +313,7 @@ export default function Expenses() {
       )}
       {detail && (
         <Drawer
+          size="large"
           grouped
           title={detail.item === 'new' ? '登记支出' : '应付详情'}
           onClose={close}

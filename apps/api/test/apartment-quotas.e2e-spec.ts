@@ -42,7 +42,7 @@ describe('公寓最后一个名额的并发竞争', () => {
     ]);
   });
 
-  it('两个不同房号竞争一个名额，另一套公寓仍能新增同号房', async () => {
+  it('同栋和跨栋共享所有者房间上限，扩容后可在另一栋新增同号房', async () => {
     const user = await createUser(app, 'creator');
     await db.query('UPDATE user_quotas SET rooms=1 WHERE "userId"=$1', [
       user.userId,
@@ -57,11 +57,50 @@ describe('公寓最后一个名额的并发竞争', () => {
     const results = await Promise.all([add(a, '101'), add(a, '102')]);
     expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
     const roomNo = results.find((r) => r.status === 201)!.body.data.roomNo;
+    await add(b, roomNo).expect(409);
+    await db.query('UPDATE user_quotas SET rooms=2 WHERE "userId"=$1', [
+      user.userId,
+    ]);
     await add(b, roomNo).expect(201);
     for (const apt of [a, b])
       expect(
         await apt.run(() => db.query('SELECT "roomNo" FROM rooms')),
       ).toEqual([{ roomNo }]);
+  });
+
+  it('跨栋竞争最后一个房间名额，降额后保留存量', async () => {
+    const user = await createUser(app, 'creator');
+    const a = await createApartment(app, user.headers);
+    const b = await createApartment(app, user.headers);
+    const limit = (n: number) =>
+      db.query('UPDATE user_quotas SET rooms=$1 WHERE "userId"=$2', [
+        n,
+        user.userId,
+      ]);
+    const add = (apt: typeof a, roomNo: string) =>
+      client()
+        .post('/api/v1/staff/apartments/' + apt.id + '/rooms')
+        .set(apt.headers)
+        .send({ roomNo });
+    await limit(1);
+    const results = await Promise.all([add(a, '101'), add(b, '201')]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    await limit(0);
+    await add(a, '102').expect(409);
+    expect(
+      await db.query(
+        'SELECT owned,"ownedRooms" FROM effective_quotas WHERE id=$1',
+        [user.userId],
+      ),
+    ).toEqual([{ owned: 2, ownedRooms: 1 }]);
+    const choices = await client()
+      .get(auth + '/apartments')
+      .set(user.headers)
+      .expect(200);
+    expect(choices.body.data).toEqual([
+      expect.objectContaining({ remainingRooms: 0 }),
+      expect.objectContaining({ remainingRooms: 0 }),
+    ]);
   });
 
   it('发出邀请不占用名额，两名受邀人同时加入仅一人获权', async () => {

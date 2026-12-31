@@ -44,6 +44,7 @@ export class ApartmentPinDto {
 export class ApartmentChoiceDto {
   isCreator: boolean;
   pinned: boolean;
+  remainingRooms?: number;
   members: number;
   rooms: number;
   apartmentId: string;
@@ -76,6 +77,7 @@ export class QuotaDto {
 export class PlatformUserDto extends QuotaDto {
   smsRegistered: boolean;
   owned: number;
+  ownedRooms: number;
   joined: number;
   roleIds: string[];
   roleNames: string[];
@@ -94,6 +96,7 @@ export class ServiceBreakDto {
   restoredAt: Date;
 }
 export class PlatformApartmentDto {
+  ownerId: string;
   owner: string;
   members: number;
   rooms: number;
@@ -112,7 +115,11 @@ export class CredentialDto {
   expiresAt: Date;
 }
 export class ReasonDto {
-  @IsString() @Matches(/\S/) @MaxLength(300) reason: string;
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(300)
+  reason?: string;
 }
 export class CreatePlatformUserDto extends ReasonDto {
   @IsString() @Matches(/^[a-zA-Z][a-zA-Z0-9_.-]{2,49}$/) account: string;
@@ -137,7 +144,7 @@ export const permissionGroups = {
   配额管理: {
     quota: '查看默认配额',
     userQuota: '调整用户额度',
-    apartmentQuota: '调整公寓额度',
+    apartmentQuota: '调整公寓成员上限',
     defaults: '修改默认配额',
   },
   系统配置: {

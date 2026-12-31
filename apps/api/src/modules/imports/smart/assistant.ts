@@ -17,7 +17,7 @@ import {
 import { decideReview } from './decision';
 import { bounds, intersects, rebuild } from './regions';
 import { planTarget, roomExtras } from './plan';
-import { ask, type Provider } from './provider';
+import { ask, type Provider } from '../../ai';
 
 const proposal = z.strictObject({
   target: z.enum(['rooms', 'leases', 'apartments', 'openingBills']),

@@ -76,6 +76,7 @@ export function OrderDetail({
   if (task && !historyOnly)
     return (
       <Drawer
+        size="large"
         key={view}
         title={task.label}
         onBack={() => draft.leave(back)}
@@ -117,6 +118,7 @@ export function OrderDetail({
   const history = historyOnly || view === 'history';
   return (
     <Drawer
+      size="large"
       grouped
       key={history ? 'history' : 'detail'}
       title={history ? '处理记录' : '工单详情'}

@@ -1,159 +1,161 @@
 import { useState } from 'react';
 import {
   smsSettingsControllerSave,
-  type SmsSettingsDto,
+  type SmsChannelDto,
 } from '@rental-hub/api-client';
-import {
-  Choice,
-  Disclosure,
-  FieldStack,
-  FormItem,
-  SecretInput,
-  TextInput,
-} from '../../components/ui';
+import { Drawer, Card, Button, TextInput } from '../../components/ui';
 import { read } from '../../lib/read';
 import { Submit } from '../access/Submit';
+import { SmsHttpFields } from './SmsHttpFields';
+
+import { SmsParameters } from './SmsParameters';
+import { SmsPresetDialog } from './SmsPresetDialog';
+import { parseParameters, parameterPayload } from './smsParameterMapping';
+
+import { smsPresets, type SmsFields, type SmsPreset } from './smsPresets';
+
+const blank: SmsFields = {
+  url: '',
+  header: '',
+  method: 'JSON',
+  params: JSON.stringify({ phone: '{phone}', code: '{code}' }, null, 2),
+  successPath: 'code',
+  successValue: '200',
+};
+
+function draftFrom({
+  url,
+  header,
+  method,
+  params,
+  successPath,
+  successValue,
+}: SmsFields) {
+  return {
+    url,
+    header,
+    method,
+    successPath,
+    successValue,
+    rows: parseParameters(params),
+    credential: '',
+  };
+}
 
 export function SmsForm({
-  settings: d,
-  saved,
+  channel,
+  revision,
+  currentId,
+  close,
 }: {
-  settings: SmsSettingsDto;
-  saved: () => void;
+  channel?: SmsChannelDto;
+  revision: number;
+  currentId: string;
+  close: () => void;
 }) {
-  const [enabled, setEnabled] = useState(d.enabled);
-  const [expanded, expand] = useState(d.enabled);
-  const [provider, select] = useState(d.provider);
-  const [method, setMethod] = useState(d.method);
-  const custom = provider === 'custom';
+  const [choosing, choose] = useState(false);
+  const [draft, setDraft] = useState(() => draftFrom(channel ?? blank));
+  const [previous, setPrevious] = useState<typeof draft>();
+  const [formVersion, resetForm] = useState(0);
+  const { rows, credential, ...fields } = draft;
+  const { params, error } = parameterPayload(rows);
+  const hint = smsPresets.find(
+    (item) =>
+      item.fields.url === fields.url && item.fields.header === fields.header,
+  );
+  function apply(preset?: SmsPreset) {
+    if (preset) {
+      if (!previous) setPrevious(draft);
+      setDraft(draftFrom(preset.fields));
+    } else if (previous) {
+      setDraft(previous);
+      setPrevious(undefined);
+    }
+    resetForm((v) => v + 1);
+    choose(false);
+  }
+  function update(changes: Partial<typeof draft>) {
+    setDraft((current) => ({ ...current, ...changes }));
+  }
   return (
-    <Submit
-      footer
-      label="保存短信设置"
-      done={saved}
-      confirm={
-        (enabled ? '保存短信设置' : '关闭短信服务并保存设置') +
-        '后，已发送的验证码将失效。确认继续？'
-      }
-      save={(f) =>
-        smsSettingsControllerSave({
-          enabled,
-          provider,
-          secret: read(f, 'secret') || undefined,
-          url: custom ? read(f, 'url') : d.url,
-          method: custom ? method : d.method,
-          header: custom ? read(f, 'header') : d.header,
-          params: custom ? read(f, 'params') : d.params,
-          successPath: custom ? read(f, 'successPath') : d.successPath,
-          successValue: custom ? read(f, 'successValue') : d.successValue,
-        })
-      }
+    <Drawer
+      size="large"
+      grouped
+      title={channel ? '编辑通道' : '新建通道'}
+      onClose={close}
     >
-      <TextInput
-        type="checkbox"
-        label="启用短信"
-        checked={enabled}
-        onChange={(e) => {
-          setEnabled(e.target.checked);
-          if (e.target.checked) expand(true);
-        }}
-      />
-      <Disclosure
-        card
-        summary="服务商与接口配置"
-        open={expanded}
-        onToggle={(e) => expand(e.currentTarget.open)}
+      <Submit
+        disabled={!!error}
+        footer
+        label="保存通道"
+        done={close}
+        confirm={
+          channel?.id === currentId
+            ? '保存当前通道后，已发送的验证码将失效。确认继续？'
+            : undefined
+        }
+        save={(f) =>
+          smsSettingsControllerSave({
+            ...fields,
+            params,
+            channelId: channel?.id,
+            revision,
+            name: read(f, 'name'),
+            secret: credential || undefined,
+          })
+        }
       >
-        <FieldStack>
-          <FormItem label="服务商">
-            <Choice
-              label="服务商"
-              value={provider}
-              onChange={(v) => {
-                if (v === 'custom' || v === 'spug') select(v);
-              }}
-              options={[
-                { value: 'spug', label: 'Spug' },
-                { value: 'custom', label: '自定义' },
-              ]}
-            />
-          </FormItem>
-          {custom ? (
-            <TextInput
-              label="HTTPS 接口地址"
-              name="url"
-              required
-              maxLength={512}
-              defaultValue={d.provider === 'custom' ? d.url : ''}
-            />
-          ) : (
-            <small>使用 Spug 固定接口与参数映射，只需填写模板编码。</small>
-          )}
-          <SecretInput
-            key={provider}
-            label={custom ? '接口密钥' : '模板编码'}
-            name="secret"
-            maxLength={512}
-            required={!custom && !(d.provider === provider && d.hasSecret)}
+        <Card stack>
+          <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-xs">
+            <h3>通用 HTTP 接口</h3>
+            <Button appearance="link" onClick={() => choose(true)}>
+              选择预设
+            </Button>
+          </div>
+          <TextInput
+            label="通道名称"
+            required
+            name="name"
+            maxLength={40}
+            defaultValue={channel?.name}
+            placeholder="例如，登录验证码"
           />
-          {d.hasSecret && d.provider === provider && (
-            <small>服务商、地址和密钥请求头均未改变时，留空保留原凭证。</small>
+          {!channel && (
+            <small>
+              {currentId
+                ? '新通道将保存为备用通道。'
+                : '首条通道将自动选中，短信默认停用。'}
+            </small>
           )}
-          {custom && (
-            <Disclosure summary="高级参数">
-              <FieldStack>
-                <FormItem label="请求方式">
-                  <Choice
-                    label="请求方式"
-                    name="method"
-                    value={method}
-                    onChange={(v) => {
-                      if (v === 'GET' || v === 'FORM' || v === 'JSON')
-                        setMethod(v);
-                    }}
-                    options={['GET', 'FORM', 'JSON'].map((value) => ({
-                      value,
-                      label: value,
-                    }))}
-                  />
-                </FormItem>
-                <TextInput
-                  label="密钥请求头"
-                  name="header"
-                  defaultValue={d.header}
-                  maxLength={64}
-                />
-                <TextInput
-                  label="参数映射 JSON"
-                  multiline
-                  rows={4}
-                  name="params"
-                  required
-                  defaultValue={d.params}
-                  maxLength={4096}
-                />
-                <small>
-                  {
-                    '映射需包含 {phone} 和 {code}，可使用 {minutes} 与 {secret}。'
-                  }
-                </small>
-                <TextInput
-                  label="成功字段"
-                  name="successPath"
-                  defaultValue={d.successPath}
-                  required
-                />
-                <TextInput
-                  label="成功值"
-                  name="successValue"
-                  defaultValue={d.successValue}
-                  required
-                />
-              </FieldStack>
-            </Disclosure>
-          )}
-        </FieldStack>
-      </Disclosure>
-    </Submit>
+        </Card>
+        <SmsHttpFields
+          key={formVersion}
+          revision={revision}
+          credentialLabel={hint?.credentialLabel}
+          needsCredential={
+            !!fields.header ||
+            fields.url.includes('{secret}') ||
+            params.includes('{secret}')
+          }
+          draft={draft}
+          update={update}
+          channel={channel}
+        >
+          <SmsParameters
+            hint={hint}
+            rows={rows}
+            error={error}
+            change={(rows) => update({ rows })}
+          />
+        </SmsHttpFields>
+      </Submit>
+      {choosing && (
+        <SmsPresetDialog
+          editing={!!channel}
+          select={apply}
+          close={() => choose(false)}
+        />
+      )}
+    </Drawer>
   );
 }

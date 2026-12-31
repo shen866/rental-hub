@@ -95,7 +95,23 @@ export function MigrationReview({
               租客押金 {money(d.tenantDeposits)} · 房东押金{' '}
               {money(d.landlordDeposit)}
             </p>
-            {over && <Note>超出房间配额，请先调整额度</Note>}
+            {editable && d.roomLimit != null && (
+              <p>
+                预计新增 {d.newRooms ?? 0} 间 · 所有者共享额度
+                {d.roomLimit < 0
+                  ? '不限'
+                  : '剩余 ' +
+                    Math.max(0, d.roomLimit - (d.currentRooms ?? 0)) +
+                    ' 间'}
+              </p>
+            )}
+            {over && (
+              <Note>
+                房间额度还差{' '}
+                {(d.currentRooms ?? 0) + (d.newRooms ?? 0) - (d.roomLimit ?? 0)}{' '}
+                间，请先调整额度
+              </Note>
+            )}
           </>
         )}
       </Card>

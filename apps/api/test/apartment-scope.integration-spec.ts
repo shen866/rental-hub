@@ -29,6 +29,9 @@ describe('转换后公寓运行账号', () => {
       'system_state',
       'operation_audits',
       'import_model_settings',
+      'ai_services',
+      'ai_import_policy',
+      'ai_assistant_policy',
       ...views.map((view) => view.name),
     ]);
     expect(

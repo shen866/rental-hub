@@ -1,21 +1,45 @@
 import * as api from '@rental-hub/api-client';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Notice } from '../../components/business';
 import { useState } from 'react';
 import {
+  Button,
   Card,
-  Disclosure,
+  DrawerFooter,
   FieldStack,
-  TextInput,
+  Grid,
+  Icon,
   LoadingState,
+  Tag,
+  Toggle,
+  useConfirmation,
+  useDrawerBusy,
+  useSuccess,
 } from '../../components/ui';
-import { read } from '../../lib/read';
+import { SmsTestDialog } from './SmsTestDialog';
 import { SmsForm } from './SmsForm';
-import { Submit } from '../access/Submit';
 
-/** 凭证只写，测试使用已保存配置且需显式确认。 */
+type Task = { revision: number } & (
+  | { kind: 'edit'; channel?: api.SmsChannelDto }
+  | { kind: 'test'; channel: api.SmsChannelDto }
+);
+
 export function SmsSettings() {
   const q = api.useSmsSettingsControllerSettings();
-  const [version, reset] = useState(0);
+  const [task, open] = useState<Task>();
+  const ask = useConfirmation();
+  const success = useSuccess();
+  const client = useQueryClient();
+  const action = useMutation({
+    mutationFn: (dto: api.SelectSmsChannelDto) =>
+      api.smsSettingsControllerSelect(dto),
+    retry: false,
+    onSuccess: async () => {
+      await client.invalidateQueries();
+      success('短信设置已更新');
+    },
+  });
+  useDrawerBusy(action.isPending);
   const d = q.data?.data;
   if (!d)
     return q.error ? (
@@ -27,42 +51,109 @@ export function SmsSettings() {
     ) : (
       <LoadingState>正在读取短信设置…</LoadingState>
     );
-  return (
-    <FieldStack>
-      <Card stack>
-        <strong>短信服务 · {d.enabled ? '已启用' : '未启用'}</strong>
-        <small>
-          {d.provider === 'spug' ? 'Spug' : '自定义接口'} ·{' '}
-          {d.hasSecret ? '已配置凭证' : '未配置凭证'}
-          {d.fromEnvironment ? ' · 环境配置' : ''}
-        </small>
-        <small>
-          {d.enabled
-            ? '登录、注册及账号验证使用已保存的配置。'
-            : '短信验证暂不可用，仍可使用密码登录。'}
-        </small>
-      </Card>
-      <SmsForm key={version} settings={d} saved={() => reset((v) => v + 1)} />
-      {(d.hasSecret || d.fromEnvironment || d.enabled) && (
-        <Disclosure card summary="测试已保存的配置">
-          <Submit
-            label="发送测试短信"
-            confirm="使用已保存配置发送真实短信？"
-            save={(f) =>
-              api.smsSettingsControllerTest({ phone: read(f, 'phone') })
-            }
+  const current = d.channels.find((c) => c.id === d.currentId);
+  const others = d.channels.filter((c) => c.id !== d.currentId);
+  const { revision, enabled } = d;
+  function select(channel: api.SmsChannelDto, next: boolean) {
+    const message =
+      channel.id === current?.id
+        ? next
+          ? '启用短信服务'
+          : '停用短信服务'
+        : '切换到「' + channel.name + '」' + (next ? '' : '，短信仍保持停用');
+    void ask(message + '？已发送的验证码将失效。').then((ok) => {
+      if (ok) action.mutate({ revision, enabled: next, channelId: channel.id });
+    });
+  }
+  function card(c: api.SmsChannelDto) {
+    const selected = c.id === current?.id;
+    return (
+      <Card stack key={c.id}>
+        <div className="tw:flex tw:items-center tw:gap-sm">
+          <span className="tw:grid tw:size-10 tw:shrink-0 tw:place-items-center tw:rounded-control tw:bg-selected tw:text-accent">
+            <Icon name="Mail" />
+          </span>
+          <div className="tw:min-w-0 tw:flex-1 tw:wrap-anywhere">
+            <h3>{c.name}</h3>
+            <small>
+              {c.method + ' · ' + new URL(c.url).hostname}
+              {c.fromEnvironment ? ' · 环境配置' : ''}
+            </small>
+          </div>
+          {selected ? (
+            <Tag tone="success">当前通道</Tag>
+          ) : (
+            <Button appearance="link" onClick={() => select(c, enabled)}>
+              切换
+            </Button>
+          )}
+        </div>
+        <Grid columns={2} gap="sm">
+          <Button
+            appearance="soft"
+            onClick={() => open({ kind: 'edit', channel: c, revision })}
           >
-            <TextInput
-              label="接收手机号"
-              name="phone"
-              type="tel"
-              pattern="1[3-9][0-9]{9}"
-              maxLength={11}
-              required
-            />
-          </Submit>
-        </Disclosure>
+            编辑配置
+          </Button>
+          <Button
+            appearance="soft"
+            icon="Send"
+            onClick={() => open({ kind: 'test', channel: c, revision })}
+          >
+            测试短信
+          </Button>
+        </Grid>
+      </Card>
+    );
+  }
+  return (
+    <>
+      <FieldStack disabled={action.isPending}>
+        <Card>
+          <Toggle
+            label="启用短信"
+            checked={enabled}
+            disabled={!current}
+            onChange={(v) => current && select(current, v)}
+            className="tw:w-full tw:flex-row-reverse tw:justify-between tw:px-0 tw:font-semibold"
+          />
+          <p className="tw:text-caption tw:text-secondary">
+            {!current
+              ? '请先新建短信通道，再启用短信。'
+              : enabled
+                ? '登录、注册和账号验证使用当前通道。'
+                : '短信已停用，仍可测试已保存的通道。'}
+          </p>
+        </Card>
+        {action.error && <Notice error={action.error} />}
+        {current && card(current)}
+        {others.length > 0 && (
+          <>
+            <h3>备用通道</h3>
+            {others.map(card)}
+          </>
+        )}
+        <DrawerFooter>
+          <Button icon="Add" onClick={() => open({ kind: 'edit', revision })}>
+            新建通道
+          </Button>
+        </DrawerFooter>
+      </FieldStack>
+      {task?.kind === 'edit' && (
+        <SmsForm
+          channel={task.channel}
+          revision={task.revision}
+          currentId={d.currentId}
+          close={() => open(undefined)}
+        />
       )}
-    </FieldStack>
+      {task?.kind === 'test' && (
+        <SmsTestDialog
+          channel={task.channel}
+          revision={task.revision}
+          close={() => open(undefined)}
+        />
+      )}
+    </>
   );
 }

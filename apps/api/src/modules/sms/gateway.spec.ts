@@ -8,7 +8,6 @@ jest.mock('node:https', () => ({
 import { deliver, smsRequest, spug } from './gateway';
 const base = {
   ...spug,
-  provider: 'custom',
   enabled: true,
   url: 'https://sms.example.com/send',
   header: 'Bearer',

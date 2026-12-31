@@ -14,7 +14,7 @@ export function PersonalInfo({
   user: Pick<AuthUserDto, 'username'>;
 }) {
   return (
-    <Drawer title="编辑个人信息" onClose={close}>
+    <Drawer size="compact" title="编辑个人信息" onClose={close}>
       <Submit
         footer
         label="保存"

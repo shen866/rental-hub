@@ -1,3 +1,4 @@
+import * as smsHttp from '../src/modules/sms/sms-http';
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import request from 'supertest';
@@ -12,12 +13,16 @@ const newPassword = 'next-pass-234';
 describe('短信注册和修改密码', () => {
   let app: INestApplication;
   const sent: URL[] = [];
-  const send = jest.spyOn(globalThis, 'fetch').mockImplementation((input) => {
-    sent.push(new URL(input instanceof Request ? input.url : input));
-    return Promise.resolve(
-      Response.json({ code: 200, msg: '请求成功', request_id: 'mock' }),
-    );
-  });
+  const send = jest
+    .spyOn(smsHttp, 'sendRequest')
+    .mockImplementation((input) => {
+      sent.push(input.url);
+      return Promise.resolve({
+        code: 200,
+        msg: '请求成功',
+        request_id: 'mock',
+      });
+    });
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -144,7 +149,7 @@ describe('短信注册和修改密码', () => {
 
   it('供应商拒绝时不启用验证码，不回显供应商信息', async () => {
     send.mockImplementationOnce(() =>
-      Promise.resolve(Response.json({ code: 500, msg: 'private error' })),
+      Promise.resolve({ code: 500, msg: 'private error' }),
     );
     const result = await request(app.getHttpServer())
       .post(path + '/register/code')

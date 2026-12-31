@@ -3,17 +3,28 @@ import type { EntityManager } from 'typeorm';
 import type { QuotaDto } from './dto/access.dto';
 
 /** 新建和接收所有权共用用户锁。锁后按当前所有者统计，停用仍占用。 */
-export async function reserveOwnership(manager: EntityManager, id: string) {
+export async function reserveOwnership(
+  manager: EntityManager,
+  id: string,
+  incomingApartment?: string,
+) {
   await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1,2))', [
     id,
   ]);
-  const [quota] = await manager.query<(QuotaDto & { owned: number })[]>(
-    'SELECT * FROM effective_quotas WHERE id=$1',
-    [id],
-  );
+  const [quota] = await manager.query<
+    (QuotaDto & { owned: number; ownedRooms: number })[]
+  >('SELECT * FROM effective_quotas WHERE id=$1', [id]);
   if (!quota) throw new ForbiddenException('账号不可用');
   if (quota.apartments >= 0 && quota.owned >= quota.apartments)
     throw new ConflictException('已达到公寓数量上限，请联系系统管理员');
+  if (incomingApartment && quota.rooms >= 0) {
+    const [usage] = await manager.query<{ roomCount: number }[]>(
+      'SELECT "roomCount" FROM apartment_usage WHERE "apartmentId"=$1',
+      [incomingApartment],
+    );
+    if (usage.roomCount > Math.max(0, quota.rooms - quota.ownedRooms))
+      throw new ConflictException('接收方的剩余房间额度不足，无法接收整栋公寓');
+  }
   return quota;
 }
 

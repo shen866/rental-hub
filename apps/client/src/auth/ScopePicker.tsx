@@ -66,6 +66,7 @@ export default function ScopePicker({
   }
   return (
     <Drawer
+      size="large"
       grouped
       title="切换公寓与组合"
       onClose={onClose}

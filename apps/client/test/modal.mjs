@@ -108,6 +108,35 @@ async function verify(browser, serve, width) {
   assert.equal(await dialog('测试').getAttribute('aria-busy'), 'true');
   assert(await button('关闭').isDisabled());
   await click('切换锁定');
+  const dimensions = (layer) =>
+    layer.evaluate((el) => [
+      el.offsetHeight,
+      el.getBoundingClientRect().top,
+      el.querySelector(':scope > footer')?.getBoundingClientRect().top,
+    ]);
+  const heights = [];
+  for (const size of ['compact', 'short', 'standard', 'large']) {
+    await click(size);
+    const sheet = dialog('高度测试');
+    const before = await dimensions(sheet);
+    heights.push(before[0]);
+    await click('切换内容');
+    assert.deepEqual(await dimensions(sheet), before);
+    const body = sheet.locator('[data-drawer-body]');
+    assert(await body.evaluate((el) => el.scrollHeight > el.clientHeight));
+    await body.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    assert.deepEqual(await dimensions(sheet), before);
+    await click('切换内容');
+    assert.deepEqual(await dimensions(sheet), before);
+    await click('保存并关闭');
+    await sheet.waitFor({ state: 'hidden' });
+  }
+  assert(
+    heights[0] < heights[1] &&
+      heights[1] < heights[2] &&
+      heights[2] < heights[3] &&
+      heights[3] > 844 * 0.85,
+  );
   await click('基础弹窗');
   await checkBackdrop(outer, transparent);
   await checkBackdrop(dialog('示例'), mask);
@@ -209,7 +238,9 @@ async function verify(browser, serve, width) {
   await checkLayers(3);
   await checkBackdrop(outer, transparent);
   await checkBackdrop(page.locator('dialog:modal').nth(1), transparent);
+  const yearHeight = await dimensions(dialog('年份'));
   await dialog('年份').getByRole('searchbox').fill('2027');
+  assert.equal((await dimensions(dialog('年份')))[0], yearHeight[0]);
   await page.keyboard.press('ArrowDown');
   assert.match(await page.locator(':focus').innerText(), /2027/);
   await esc();
@@ -268,7 +299,22 @@ async function verify(browser, serve, width) {
     ),
   );
   await click('入住日期');
-  await dialog('入住').waitFor();
+  const datePanel = dialog('入住');
+  await datePanel.waitFor();
+  const dateLayout = () =>
+    datePanel.evaluate((el) => [
+      el.offsetHeight,
+      el.lastElementChild.getBoundingClientRect().top,
+    ]);
+  const calendarLayout = await dateLayout();
+  await datePanel.locator('button[aria-pressed="false"]').first().click();
+  await datePanel.getByRole('listbox', { name: '小时' }).waitFor();
+  assert.deepEqual(await dateLayout(), calendarLayout);
+  await datePanel.locator('button[aria-pressed="false"]').first().click();
+  assert.deepEqual(await dateLayout(), calendarLayout);
+  await esc();
+  await click('入住日期');
+  await datePanel.waitFor();
   await page.keyboard.press('ArrowUp');
   assert.equal(
     await page.locator(':focus').getAttribute('aria-label'),
@@ -325,6 +371,35 @@ async function verify(browser, serve, width) {
     // 切换模态宿主后，旧错误仍应按时让位给下一条提示。
     await click('连续提示');
     await click('关闭提示');
+    const dimensions = (layer) =>
+      layer.evaluate((el) => [
+        el.offsetHeight,
+        el.getBoundingClientRect().top,
+        el.querySelector(':scope > footer')?.getBoundingClientRect().top,
+      ]);
+    const heights = [];
+    for (const size of ['compact', 'short', 'standard', 'large']) {
+      await click(size);
+      const sheet = dialog('高度测试');
+      const before = await dimensions(sheet);
+      heights.push(before[0]);
+      await click('切换内容');
+      assert.deepEqual(await dimensions(sheet), before);
+      const body = sheet.locator('[data-drawer-body]');
+      assert(await body.evaluate((el) => el.scrollHeight > el.clientHeight));
+      await body.evaluate((el) => (el.scrollTop = el.scrollHeight));
+      assert.deepEqual(await dimensions(sheet), before);
+      await click('切换内容');
+      assert.deepEqual(await dimensions(sheet), before);
+      await click('保存并关闭');
+      await sheet.waitFor({ state: 'hidden' });
+    }
+    assert(
+      heights[0] < heights[1] &&
+        heights[1] < heights[2] &&
+        heights[2] < heights[3] &&
+        heights[3] > 844 * 0.85,
+    );
     await click('基础弹窗');
     await dialog('示例').getByText('错误提示').waitFor();
     await esc();
@@ -365,8 +440,10 @@ async function verify(browser, serve, width) {
   await button('房型，房型 11').waitFor();
   await click('房型，房型 11');
   await kindDialog.waitFor();
+  const choiceHeight = await dimensions(kindDialog);
   await kindDialog.getByRole('searchbox', { name: '搜索房型' }).fill('不存在');
   await kindDialog.getByText('没有匹配的选项').waitFor();
+  assert.deepEqual(await dimensions(kindDialog), choiceHeight);
   await esc();
   const closedByFirstEscape = await kindDialog
     .waitFor({ state: 'hidden', timeout: 500 })

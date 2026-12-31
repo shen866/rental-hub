@@ -1,6 +1,5 @@
-import { ImportModelController } from './controllers/import-model.controller';
-import { ImportModelService } from './services/import-model.service';
-import { ImportModel, ImportTemplate } from './entities/import-model.entity';
+import { AiModule } from '../ai/ai.module';
+import { ImportTemplate } from './entities/import-model.entity';
 import { LeaseContinuationModule } from '../accounting/lease-continuation.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -33,7 +32,8 @@ import { ImportsService } from './services/imports.service';
 @Module({
   imports: [
     AuditModule,
-    TypeOrmModule.forFeature([ImportBatch, ImportModel, ImportTemplate]),
+    AiModule,
+    TypeOrmModule.forFeature([ImportBatch, ImportTemplate]),
     RentalPropertiesModule,
     MasterLeaseDepositModule,
     MasterLeaseLifecycleModule,
@@ -45,9 +45,8 @@ import { ImportsService } from './services/imports.service';
     BillsModule,
     ExpensesModule,
   ],
-  controllers: [MigrationImportsController, ImportModelController],
+  controllers: [MigrationImportsController],
   providers: [
-    ImportModelService,
     ImportsService,
     HistoryExcelParser,
     HistoryRowValidator,

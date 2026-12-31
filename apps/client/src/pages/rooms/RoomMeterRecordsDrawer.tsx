@@ -12,13 +12,7 @@ export function RoomMeterRecordsDrawer({
   onBack: () => void;
 }) {
   return (
-    <TaskDrawer
-      title="抄表记录"
-      grouped
-      className="tw:h-[80dvh]"
-      onClose={onClose}
-      onBack={onBack}
-    >
+    <TaskDrawer title="抄表记录" grouped onClose={onClose} onBack={onBack}>
       <RoomMeterRecords {...records} />
     </TaskDrawer>
   );

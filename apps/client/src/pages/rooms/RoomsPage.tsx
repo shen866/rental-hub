@@ -285,8 +285,7 @@ export default function RoomsPage() {
 
 const matrixDrawerClasses = clsx(
   'tw:[--drawer-width:min(var(--room-manager-width),100%)]',
-  'tw:max-w-full tw:h-[var(--room-manager-height)]',
+  'tw:max-w-full',
   'tw:overflow-hidden',
-  'tw:max-drawer:h-dvh',
   'tw:max-sheet:[--drawer-radius:0] tw:max-sheet:[--drawer-head-top:var(--bar-top)]',
 );

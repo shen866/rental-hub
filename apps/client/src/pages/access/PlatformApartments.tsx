@@ -1,18 +1,15 @@
+import { SettingsRow } from './SettingsRow';
+import { SettingsHeading } from './SettingsHeading';
 import { businessTime } from '../../lib/today';
 import { quotaLabel } from './platformLabels';
 import * as api from '@rental-hub/api-client';
 import { useState } from 'react';
 import { apartmentNames } from '../../auth/apartmentNames';
 import { ListEmpty, Notice } from '../../components/business';
-import {
-  Disclosure,
-  FieldStack,
-  SearchField,
-  LoadingState,
-} from '../../components/ui';
+import { Tag, Grid, FieldStack, LoadingState } from '../../components/ui';
 import { Submit } from './Submit';
 import { PlatformQuota } from './PlatformQuota';
-import { reason, type Can } from './platformShared';
+import type { Can } from './platformShared';
 
 /** 停复用携带版本，恢复后的中断记录单独核对。 */
 export function PlatformApartments({ can }: { can: Can }) {
@@ -33,7 +30,13 @@ export function PlatformApartments({ can }: { can: Can }) {
   );
   return (
     <FieldStack>
-      <SearchField label="搜索公寓、地址或所有者" value={term} onChange={set} />
+      <SettingsHeading
+        title="公寓目录"
+        count={rows.length}
+        search="搜索公寓、地址或所有者"
+        term={term}
+        setTerm={set}
+      />
       {!rows.length && (
         <ListEmpty
           message="没有匹配的公寓"
@@ -41,35 +44,51 @@ export function PlatformApartments({ can }: { can: Can }) {
         />
       )}
       {rows.map((a) => (
-        <Disclosure
-          card
+        <SettingsRow
+          icon="Building"
           key={a.apartmentId}
-          className="tw:wrap-anywhere"
-          summary={
+          title={a.name}
+          description={
             <>
-              <span>{a.name + (a.suspended ? ' · 已停用' : ' · 使用中')}</span>
-              <small className="tw:block">{a.addressDetail}</small>
+              {a.addressDetail && (
+                <span className="tw:block">{a.addressDetail}</span>
+              )}
+              所有者 · {a.owner}
             </>
           }
+          status={
+            <Tag compact tone={a.suspended ? 'error' : 'success'}>
+              {a.suspended ? '已停用' : '使用中'}
+            </Tag>
+          }
         >
-          <p>所有者 · {a.owner}</p>
-          <p>
-            成员 {a.memberCount}/{quotaLabel(a.members)} · 房间 {a.roomCount}/
-            {quotaLabel(a.rooms)}
-          </p>
+          <Grid
+            columns={2}
+            className="tw:rounded-control tw:bg-page tw:p-md tw:tabular-nums"
+          >
+            <span>
+              成员{' '}
+              <strong>
+                {a.memberCount}/{quotaLabel(a.members)}
+              </strong>
+            </span>
+            <span>
+              房间 <strong>{a.roomCount} 间</strong>
+            </span>
+          </Grid>
           {can('apartmentQuota') && (
-            <Disclosure summary="公寓配额">
+            <SettingsRow inline icon="Team" title="成员上限">
               <PlatformQuota
                 scope="apartment"
                 id={a.apartmentId}
                 values={{ apartments: 0, members: a.members, rooms: a.rooms }}
               />
-            </Disclosure>
+            </SettingsRow>
           )}
           {can(a.suspended ? 'restore' : 'suspend') && (
-            <Disclosure summary="经营访问权限">
+            <SettingsRow inline icon="Lock" title="经营访问权限">
               <Submit
-                reason
+                danger={!a.suspended}
                 label={a.suspended ? '恢复公寓' : '停用公寓'}
                 confirm={
                   '确认' +
@@ -78,15 +97,14 @@ export function PlatformApartments({ can }: { can: Can }) {
                   display(a) +
                   '」的经营访问权限？'
                 }
-                save={(f) =>
+                save={() =>
                   api.platformControllerAccess(a.apartmentId, {
                     enabled: a.suspended,
                     expectedVersion: a.accessVersion,
-                    reason: reason(f),
                   })
                 }
               />
-            </Disclosure>
+            </SettingsRow>
           )}
           {a.breaks.map((b) => (
             <div key={b.accessVersion}>
@@ -96,21 +114,20 @@ export function PlatformApartments({ can }: { can: Can }) {
                 ? ' · 已核对'
                 : can('restore') && (
                     <Submit
-                      reason
                       label="确认补跑核对"
                       confirm="已核对中断期间的业务数据？"
-                      save={(f) =>
+                      save={() =>
                         api.platformControllerConfirmBreak(
                           a.apartmentId,
                           b.accessVersion,
-                          { reason: reason(f) },
+                          {},
                         )
                       }
                     />
                   )}
             </div>
           ))}
-        </Disclosure>
+        </SettingsRow>
       ))}
     </FieldStack>
   );

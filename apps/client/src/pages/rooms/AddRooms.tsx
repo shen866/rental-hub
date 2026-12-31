@@ -78,7 +78,13 @@ export default function AddRooms({
       ),
   });
   useDrawerBusy(create.isPending);
-  const quota = choices.data?.data.find((a) => a.apartmentId === id)?.rooms;
+  const targetChoice = choices.data?.data.find((a) => a.apartmentId === id);
+  const quota =
+    targetChoice?.remainingRooms ??
+    (targetChoice &&
+      (targetChoice.rooms < 0
+        ? -1
+        : Math.max(0, targetChoice.rooms - rooms.length)));
   const generatedCount = batch
     ? (Number(end) - Number(floor) + 1) * Number(count)
     : 1;
@@ -127,8 +133,10 @@ export default function AddRooms({
       ? '已存在房号：' + single.trim()
       : !total
         ? '请至少选择一个未建房号'
-        : quota !== undefined && quota >= 0 && rooms.length + total > quota
-          ? '超过房间额度，请减少数量或联系管理员'
+        : quota !== undefined && quota >= 0 && total > quota
+          ? '所有者共享额度还差 ' +
+            (total - quota) +
+            ' 间，请减少数量或联系管理员'
           : null;
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -263,8 +271,12 @@ export default function AddRooms({
           />
         )}
         <small>
-          已有 {rooms.length} 间 · 额度{' '}
-          {quota === undefined ? '查询中' : quota < 0 ? '不限' : quota + ' 间'}
+          本栋 {rooms.length} 间 · 所有者共享额度{' '}
+          {quota === undefined
+            ? '查询中'
+            : quota < 0
+              ? '不限'
+              : '剩余 ' + quota + ' 间'}
         </small>
         {batch && valid && (
           <Card as="div">

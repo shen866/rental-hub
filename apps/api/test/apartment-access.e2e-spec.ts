@@ -656,6 +656,23 @@ describe('平台、账号与公寓授权', () => {
         .post(admin + '/members/' + id + '/ownership')
         .set(first)
         .send({ password });
+    const setReceiverLimit = (rooms: number) =>
+      client()
+        .put(platform + '/quotas')
+        .set(root)
+        .send({
+          scope: 'user',
+          id: receiver.id,
+          apartments: 2,
+          members: 5,
+          rooms,
+          reason: '测试接收方总额度',
+        })
+        .expect(200);
+    await setReceiverLimit(0);
+    await transfer().expect(409);
+    expect(await authorization(first)).toMatchObject({ isOwner: true });
+    await setReceiverLimit(50);
     expect(
       (await Promise.all([transfer(), transfer()])).map((r) => r.status).sort(),
     ).toEqual([201, 403]);

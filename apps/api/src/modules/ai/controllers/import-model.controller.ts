@@ -17,6 +17,9 @@ import type { User } from '../../identity/entities/user.entity';
 import { ImportModelService } from '../services/import-model.service';
 import {
   SaveImportModelDto,
+  SaveAiServiceDto,
+  SaveAiModelDto,
+  AiImportPolicyDto,
   ImportModelListDto,
   ImportModelSwitchDto,
   ModelProbeDto,
@@ -36,6 +39,41 @@ export class ImportModelController {
   @ApiOkResponse({ type: ImportModelListDto })
   get() {
     return this.service.read();
+  }
+  @Put('services')
+  @ApiOkResponse({ type: ImportModelListDto })
+  saveService(@Body() input: SaveAiServiceDto, @CurrentUser() user: User) {
+    return this.service.saveService(input, user.id);
+  }
+  @Delete('services/:id')
+  @ApiOkResponse({ type: ImportModelListDto })
+  removeService(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: User,
+  ) {
+    return this.service.removeService(id, user.id);
+  }
+  @Put('models')
+  @ApiOkResponse({ type: ImportModelListDto })
+  saveModel(@Body() input: SaveAiModelDto, @CurrentUser() user: User) {
+    return this.service.saveModel(input, user.id);
+  }
+  @Put('assistant')
+  @ApiOkResponse({ type: ImportModelListDto })
+  assistant(@Body() input: AiImportPolicyDto, @CurrentUser() user: User) {
+    return this.service.policy(input, user.id, 'assistant');
+  }
+  @Put('policy')
+  @ApiOkResponse({ type: ImportModelListDto })
+  policy(@Body() input: AiImportPolicyDto, @CurrentUser() user: User) {
+    return this.service.policy(input, user.id);
+  }
+  @Post('models/probe')
+  @RequirePermissions('platform:modelProbe')
+  @HttpCode(200)
+  @ApiOkResponse({ type: ModelProbeDto })
+  probeModel(@Body() input: SaveAiModelDto) {
+    return this.service.probeModel(input);
   }
   @Put()
   @ApiOperation({ summary: '保存智能导入模型配置' })

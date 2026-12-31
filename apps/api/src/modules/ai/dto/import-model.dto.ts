@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, PickType } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsIn,
@@ -48,7 +48,44 @@ export class SaveImportModelDto extends ModelOptionsDto {
   @IsOptional() @Matches(/^[!-~]{1,2048}$/) apiKey?: string;
   @IsOptional() @IsBoolean() clearKey?: boolean;
 }
+export class ServiceFieldsDto extends PickType(ModelOptionsDto, [
+  'format',
+  'url',
+  'keyHeader',
+  'requestTemplate',
+  'responsePath',
+] as const) {
+  @IsString() @Matches(/\S/) @MaxLength(180) name!: string;
+}
+export class SaveAiServiceDto extends ServiceFieldsDto {
+  @IsOptional() @IsInt() @Min(1) id?: number;
+  @IsOptional() @Matches(/^[!-~]{1,2048}$/) apiKey?: string;
+  @IsOptional() @IsBoolean() clearKey?: boolean;
+}
+export class AiServiceViewDto extends ServiceFieldsDto {
+  id!: number;
+  hasKey!: boolean;
+  supportsCatalog!: boolean;
+}
+export class SaveAiModelDto extends PickType(ModelOptionsDto, [
+  'model',
+  'name',
+  'contextWindow',
+  'maxOutputTokens',
+] as const) {
+  @IsInt() @Min(1) serviceId!: number;
+  @IsOptional() @IsInt() @Min(1) id?: number;
+}
+export class AiImportPolicyDto extends PickType(ModelOptionsDto, [
+  'timeoutSeconds',
+  'maxCalls',
+] as const) {
+  @IsBoolean() enabled!: boolean;
+  /** 不指定时跟随系统默认模型。 */
+  @IsOptional() @IsInt() @Min(1) modelId?: number;
+}
 export class ImportModelViewDto extends ModelOptionsDto {
+  serviceId!: number;
   id!: number;
   isDefault!: boolean;
   hasKey!: boolean;
@@ -57,6 +94,9 @@ export class ImportModelSwitchDto {
   @IsBoolean() enabled!: boolean;
 }
 export class ImportModelListDto extends ImportModelSwitchDto {
+  policy!: AiImportPolicyDto;
+  assistant!: AiImportPolicyDto;
+  @ApiProperty({ type: [AiServiceViewDto] }) services!: AiServiceViewDto[];
   @ApiProperty({ type: [ImportModelViewDto] }) models!: ImportModelViewDto[];
 }
 export class ModelProbeDto {
@@ -64,6 +104,7 @@ export class ModelProbeDto {
 }
 
 export class ModelCatalogRequestDto {
+  @IsOptional() @IsInt() @Min(1) serviceId?: number;
   /** 必须完全匹配内置的推理接口，由服务端决定目录地址。 */
   @IsString() @MaxLength(1024) url!: string;
   @IsOptional() @IsInt() @Min(1) id?: number;

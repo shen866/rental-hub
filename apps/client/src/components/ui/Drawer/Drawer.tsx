@@ -10,6 +10,7 @@ import { Modal } from '../Modal/Modal';
 /**
  * 任务抽屉。保留列表位置的同时查看详情或办理任务。
  * title 标明任务，onClose 退出，嵌套步骤通过 onBack 返回。
+ * size 按完整任务确定，短表单用 compact，复杂任务用 large，切换步骤时保持不变。
  * 操作按钮优先放 footer，内层表单可通过 DrawerFooter 放入同一操作区。
  * className、bodyClassName、footerClassName 承载页面专属布局；不传时使用默认抽屉布局。
  * 正文独立滚动，子元素布局由调用方控制。cancelLabel 用文字取消并隐藏关闭按钮。
@@ -26,6 +27,7 @@ export default function Drawer({
   footer,
   onClose,
   onBack,
+  size = 'standard',
   grouped = false,
   headerExtra,
   headerAction,
@@ -40,6 +42,7 @@ export default function Drawer({
   footer?: ReactNode;
   onClose: () => void;
 
+  size?: keyof typeof heights;
   grouped?: boolean;
   headerExtra?: ReactNode;
   headerAction?: ReactNode;
@@ -71,9 +74,11 @@ export default function Drawer({
   return (
     <DrawerActivity.Provider value={report}>
       <Modal
+        fixedLayout
         labelledBy={heading}
         surfaceClassName={clsx(
           sheetClasses,
+          heights[size],
           grouped ? 'tw:bg-page' : 'tw:bg-surface',
           className,
         )}
@@ -133,7 +138,7 @@ export default function Drawer({
         <div
           data-drawer-body=""
           className={clsx(
-            'tw:min-h-0 tw:min-w-0',
+            'tw:min-h-0 tw:min-w-0 tw:flex-1',
             'tw:overflow-auto tw:overscroll-contain',
             'tw:[&_[data-note]]:mt-1.5 tw:[&_[data-note]]:mb-md',
             bodyClassName ?? drawerBodyPadding,
@@ -154,12 +159,18 @@ export default function Drawer({
     </DrawerActivity.Provider>
   );
 }
+const heights = {
+  compact: 'tw:h-[clamp(280px,38dvh,340px)]',
+  short: 'tw:h-[clamp(380px,48dvh,440px)]',
+  standard: 'tw:h-[min(74dvh,680px)]',
+  large: 'tw:h-[min(90dvh,900px)]',
+};
 const sheetClasses = clsx(
   'tw:open:flex tw:flex-col tw:overflow-hidden',
   'tw:border-0 tw:rounded-[var(--drawer-radius,var(--sheet-radius))]',
   'tw:overscroll-contain',
   'tw:p-0 tw:w-[var(--drawer-width,min(var(--sheet-width),96%))]',
-  'tw:max-h-[80dvh]',
+  'tw:max-h-[90dvh]',
   'tw:text-text',
   'tw:backdrop:[backdrop-filter:blur(var(--drawer-blur))]',
   'tw:max-desktop:m-[auto_0_0] tw:max-desktop:w-[var(--drawer-width,100%)]',

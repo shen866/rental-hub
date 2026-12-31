@@ -365,6 +365,7 @@ export default function Team({
       )}
       {editor && (
         <Drawer
+          size="large"
           busy={change.isPending}
           title={
             editor.kind === 'role'

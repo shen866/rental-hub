@@ -216,6 +216,7 @@ export default function SignLease({
   }, [step]);
   return (
     <Drawer
+      size="large"
       busy={quote.isPending || create.isPending}
       bodyClassName="tw:flex tw:flex-col tw:flex-1"
       title="创建租约"
@@ -500,9 +501,9 @@ export default function SignLease({
 export const signDrawerClasses = clsx(
   pickerLayout,
   'tw:[--drawer-width:min(var(--signing-width),100%)]',
-  'tw:max-w-full tw:h-[min(var(--signing-height),94dvh)]',
+  'tw:max-w-full',
   'tw:overflow-hidden',
-  'tw:max-drawer:[--drawer-radius:0] tw:max-drawer:h-dvh',
+  'tw:max-drawer:[--drawer-radius:0]',
   'tw:max-drawer:[--drawer-head-top:var(--bar-top)]',
 );
 export const signFooterClasses = clsx(

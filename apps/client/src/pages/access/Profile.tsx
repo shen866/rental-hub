@@ -23,7 +23,7 @@ export default function Profile({ logout }: { logout: () => void }) {
     logout();
   };
   return (
-    <div className="tw:mx-auto tw:w-full tw:max-w-3xl">
+    <div className="tw:mx-auto tw:w-full tw:max-w-[32rem] tw:pt-lg tw:md:pt-12">
       <AccountCard
         user={user}
         onEdit={() => void nav('/profile/account')}

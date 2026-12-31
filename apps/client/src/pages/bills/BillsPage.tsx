@@ -429,6 +429,7 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
       )}
       {selected && (
         <Drawer
+          size="large"
           title="登记收款"
           onClose={finish}
           onBack={detail || quick ? () => setSelected(undefined) : undefined}

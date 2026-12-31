@@ -2,13 +2,11 @@ import {
   BadRequestException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { lookup } from 'node:dns/promises';
-import { request } from 'node:https';
+import { publicAddress, sendRequest } from './sms-http';
 import * as ip from 'ipaddr.js';
 import type { SmsOptionsDto } from './dto/sms-settings.dto';
 
 export const spug = {
-  provider: 'spug',
   url: 'https://push.spug.cc/sms/{secret}',
   method: 'GET',
   params: '{"to":"{phone}","code":"{code}","number":"{minutes}"}',
@@ -20,9 +18,6 @@ export const validMinutes = 10;
 const invalid = (message: string): never => {
   throw new BadRequestException(message);
 };
-const publicAddress = (address: string) =>
-  ip.process(address).range() === 'unicast';
-
 /** 地址只能包含静态域名和路径，变量仅可作为路径段传入。 */
 function endpoint(url: string, secret: string) {
   if (
@@ -98,10 +93,7 @@ export function smsRequest(
   });
   const needsSecret =
     !!header || o.url.includes('{secret}') || o.params.includes('{secret}');
-  if (needsSecret && !secret)
-    return invalid(o.provider === 'spug' ? '请填写模板编码' : '请填写接口凭证');
-  if (o.provider === 'spug' && !/^[\w-]+$/.test(secret))
-    return invalid('请检查模板编码');
+  if (needsSecret && !secret) return invalid('请填写接口凭证');
   const headers: Record<string, string> = {};
   if (header === 'bearer') headers.authorization = 'Bearer ' + secret;
   else if (header) headers[header] = secret;
@@ -119,57 +111,6 @@ export function smsRequest(
   return { url, headers, body, needsSecret };
 }
 
-/** 自定义接口固定到校验后的公网地址，禁用连接复用和重定向，限制读取量。 */
-function customRequest(
-  { url, body, headers }: ReturnType<typeof smsRequest>,
-  signal: AbortSignal,
-) {
-  return new Promise<unknown>((resolve, reject) => {
-    const req = request(
-      url,
-      {
-        method: body === undefined ? 'GET' : 'POST',
-        headers,
-        signal,
-        agent: false,
-        ...{ autoSelectFamily: false },
-        lookup: (host, _options, cb) => {
-          void lookup(host)
-            .then(({ address, family }) => {
-              if (!publicAddress(address)) throw Error();
-              cb(null, address, family);
-            })
-            .catch(() => cb(new Error('DNS'), '', 4));
-        },
-      },
-      (res) => {
-        const chunks: Buffer[] = [];
-        let size = 0;
-        res.on('error', reject);
-        if (!res.statusCode || res.statusCode < 200 || res.statusCode >= 300) {
-          res.destroy();
-          reject(new Error());
-          return;
-        }
-        res.on('data', (chunk: Buffer) => {
-          size += chunk.length;
-          if (size > 65536) res.destroy(new Error());
-          else chunks.push(chunk);
-        });
-        res.on('end', () => {
-          try {
-            resolve(JSON.parse(Buffer.concat(chunks).toString()));
-          } catch {
-            reject(new Error());
-          }
-        });
-      },
-    );
-    req.on('error', reject);
-    req.end(body);
-  });
-}
-
 /** 仅在 HTTP 状态与业务字段均成功时接受，供应商响应不写入日志。 */
 export async function deliver(
   o: SmsOptionsDto,
@@ -180,16 +121,7 @@ export async function deliver(
   const input = smsRequest(o, secret, phone, code);
   const signal = AbortSignal.timeout(5000);
   try {
-    let result: unknown;
-    if (o.provider === 'spug') {
-      const response = await fetch(input.url, {
-        method: 'GET',
-        redirect: 'error',
-        signal,
-      });
-      if (!response.ok) throw Error();
-      result = await response.json();
-    } else result = await customRequest(input, signal);
+    let result = await sendRequest(input, signal);
     for (const key of o.successPath.split('.')) {
       if (!result || typeof result !== 'object' || !Object.hasOwn(result, key))
         throw Error();

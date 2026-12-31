@@ -42,6 +42,7 @@ export function BillFilter({
   const invalid = draft.from > draft.to;
   return (
     <Drawer
+      size="large"
       title={flow ? '流水筛选' : '账单筛选'}
       onClose={close}
       footer={

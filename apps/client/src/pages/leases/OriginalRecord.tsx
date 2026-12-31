@@ -33,6 +33,7 @@ export function OriginalRecord({
   const refundId = original.kind === 'refund' ? original.row.id : null;
   return (
     <Drawer
+      size="large"
       grouped
       title={original.kind === 'checkout' ? title : title + '记录'}
       onClose={back}

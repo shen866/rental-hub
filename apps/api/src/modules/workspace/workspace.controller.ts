@@ -1,3 +1,6 @@
+import { Throttle } from '@nestjs/throttler';
+import { AssistantService } from './assistant.service';
+import { AssistantQuestionDto, AssistantAnswerDto } from './assistant.dto';
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -27,7 +30,19 @@ import {
 @Authenticated()
 @Controller('staff/auth/workspace')
 export class WorkspaceController {
-  constructor(private readonly workspace: WorkspaceService) {}
+  constructor(
+    private readonly workspace: WorkspaceService,
+    private readonly assistant: AssistantService,
+  ) {}
+
+  @Post('ask')
+  @Throttle({ default: { ttl: 60000, limit: 12 } })
+  @HttpCode(200)
+  @ApiOperation({ summary: '智能助手按授权范围调用只读工具' })
+  @ApiOkResponse({ type: AssistantAnswerDto })
+  ask(@CurrentUser() user: User, @Body() input: AssistantQuestionDto) {
+    return this.assistant.run(user, input);
+  }
 
   @Post('summary')
   @HttpCode(200)

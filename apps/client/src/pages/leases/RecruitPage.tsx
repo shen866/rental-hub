@@ -5,7 +5,6 @@ import { VisitForm } from './prospect/VisitForm';
 import { VisitDetails } from './prospect/VisitDetails';
 import { VisitFollowUp } from './prospect/VisitFollowUp';
 import { VisitMatches } from './prospect/VisitMatches';
-import { clsx } from 'clsx';
 import { useDirectoryReturn } from '../../hooks/useDirectoryReturn';
 import { useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
@@ -122,6 +121,7 @@ export default function RecruitPage({
     if (!task) return status;
     return (
       <Drawer
+        size="large"
         title={
           task.view === 'sign'
             ? '创建租约'
@@ -281,6 +281,7 @@ export default function RecruitPage({
       {task ? (
         !current && (
           <Drawer
+            size="large"
             title={visit ? '带看安排' : '意向签约'}
             footer={
               visit &&
@@ -419,10 +420,7 @@ export default function RecruitPage({
             />
           ) : (
             <TaskDrawer
-              className={clsx(
-                signing && signDrawerClasses,
-                choosing && 'tw:short:max-h-dvh',
-              )}
+              className={signing ? signDrawerClasses : undefined}
               title={taskTitles[current.tab]}
               grouped={
                 signing ||

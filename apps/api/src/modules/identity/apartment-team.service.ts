@@ -442,7 +442,7 @@ export class ApartmentTeamService {
       );
       if (!rows.length || id.toLowerCase() === membershipId)
         throw new BadRequestException('请选择本公寓其他在职管理员');
-      await reserveOwnership(manager, rows[0].id);
+      await reserveOwnership(manager, rows[0].id, apartmentId);
       await manager.query(
         'UPDATE apartment_members SET "canManageMembers"=false WHERE id=ANY($1::uuid[])',
         [[id, membershipId]],

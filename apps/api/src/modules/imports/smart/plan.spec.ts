@@ -8,7 +8,7 @@ import {
   endpoint,
   payload,
   type Provider,
-} from './provider';
+} from '../../ai';
 import { applyReview } from './regions';
 import { decideReview } from './decision';
 import { recognize } from './reader';

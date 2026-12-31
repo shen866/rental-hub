@@ -1,3 +1,4 @@
+import * as smsHttp from '../src/modules/sms/sms-http';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { ConfigService } from '@nestjs/config';
@@ -14,12 +15,13 @@ it('手机号注册、配额、并发建房、成员邀请和管理员交接', a
   const db = app.get(DataSource);
   const http = request(app.getHttpServer());
   const sent = new Map<string, string>();
-  const send = jest.spyOn(globalThis, 'fetch').mockImplementation((input) => {
-    const params = new URL(input instanceof Request ? input.url : input)
-      .searchParams;
-    sent.set(params.get('to')!, params.get('code')!);
-    return Promise.resolve(Response.json({ code: 200 }));
-  });
+  const send = jest
+    .spyOn(smsHttp, 'sendRequest')
+    .mockImplementation((input) => {
+      const params = input.url.searchParams;
+      sent.set(params.get('to')!, params.get('code')!);
+      return Promise.resolve({ code: 200 });
+    });
   try {
     app.get(ConfigService).set('app.smsTemplateCode', 'test_template');
     const rootPhone = nextPhone();
@@ -183,9 +185,19 @@ it('手机号注册、配额、并发建房、成员邀请和管理员交接', a
       http
         .put(platform + '/appeals/' + appeal.id)
         .set(root)
-        .send({ enabled: true, reason: '核验通过' });
+        .send({ enabled: true });
     await review().expect(200);
     await review().expect(409);
+    const audit = await http
+      .get(platform + '/audits')
+      .set(root)
+      .expect(200);
+    expect(audit.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ action: 'phone.review', reason: '' }),
+        expect.objectContaining({ action: 'quota.user', reason: '试运行' }),
+      ]),
+    );
     await http
       .get(auth + '/profile')
       .set(guest)
@@ -200,7 +212,7 @@ it('手机号注册、配额、并发建房、成员邀请和管理员交接', a
       http
         .put(platform + '/users/' + user.id + '/handover')
         .set(root)
-        .send({ password: pass, reason: '交接' });
+        .send({ password: pass });
     await give('wrong').expect(403);
     await give(password).expect(200);
     await http
@@ -227,13 +239,11 @@ it('绑定、验证码登录、找回密码与换号保持同一用户', async (
   const http = request(app.getHttpServer());
   const db = app.get(DataSource);
   const send = jest
-    .spyOn(globalThis, 'fetch')
-    .mockImplementation(() => Promise.resolve(Response.json({ code: 200 })));
+    .spyOn(smsHttp, 'sendRequest')
+    .mockImplementation(() => Promise.resolve({ code: 200 }));
   const code = () => {
     const input = send.mock.calls.at(-1)![0];
-    return new URL(
-      input instanceof Request ? input.url : input,
-    ).searchParams.get('code');
+    return input.url.searchParams.get('code');
   };
   const cool = () =>
     db.query(

@@ -9,24 +9,75 @@ await scenario(async (client) => {
     (token) => localStorage.setItem('token', token),
     process.env.TEST_TOKEN,
   );
-  await go('/profile/model');
-  await dialog
-    .locator('summary')
-    .filter({ hasText: 'fixture' })
-    .first()
-    .click();
+  await go('/system/model');
+  await dialog.getByText('智能助手').waitFor();
+  await dialog.getByRole('heading', { name: 'AI 功能配置' }).waitFor();
+  await dialog.getByRole('heading', { name: '模型配置' }).waitFor();
+  await press('服务商与模型');
+  await page.waitForURL('**/system/model-config');
+  await page.getByRole('button', { name: '编辑服务商' }).click();
   await fill({ apiKey: 'secret-value' });
-  await field('probe').check();
+  await press('保存服务商');
+  await press('取消');
+  assert.equal(await field('apiKey').inputValue(), 'secret-value');
+  await press('保存服务商');
+  await press('确认执行');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.getByText('保存服务商成功').waitFor();
+  await page.getByRole('button', { name: '关闭提示' }).click();
+  assert.equal(await page.getByRole('button', { name: '模型管理' }).count(), 0);
+  const provider = page.getByRole('article').filter({ hasText: 'fixture' });
+  await provider.getByText('添加模型', { exact: true }).waitFor();
+  await provider.getByText('编辑模型', { exact: true }).click();
+  await dialog.getByText('fixture', { exact: true }).waitFor();
+  await fill({ name: '测试模型草稿' });
   await press('测试连接');
   await press('确认执行');
   await page.getByText('测试连接成功').waitFor();
-  assert.equal(await field('apiKey').inputValue(), 'secret-value');
-  await field('probe').uncheck();
-  await fill({ apiKey: 'secret-value' });
+  await page.getByRole('button', { name: '关闭提示' }).click();
+  assert.equal(await field('name').inputValue(), '测试模型草稿');
   await press('保存模型');
+  await page.getByText('保存模型成功').waitFor();
+  await page.getByRole('button', { name: '关闭提示' }).click();
   await idle();
-  await press('开启智能导入');
-  await page.getByText('智能导入 · 已开启').waitFor();
+  await page.getByRole('button', { name: '返回', exact: true }).click();
+  await page.waitForURL('**/system/model');
+  await press('智能助手');
+  await dialog.getByText('助手模型').waitFor();
+  await page.getByRole('switch', { name: '启用 AI 辅助' }).click();
+  await press('保存助手设置');
+  await press('确认执行');
+  await page.getByText('保存助手设置成功').waitFor();
+  await page.getByRole('button', { name: '关闭提示' }).click();
+  await page.keyboard.press('Escape');
+  await press('智能导入');
+  await page.getByRole('switch', { name: '启用 AI 辅助' }).click();
+  await press('保存导入设置');
+  await press('确认执行');
+  await page.getByText('保存导入设置成功').waitFor({ timeout: 15000 });
+  await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: /智能导入.*已启用/ }).waitFor();
+  await press('智能导入');
+  assert.equal(
+    await page
+      .getByRole('switch', { name: '启用 AI 辅助' })
+      .getAttribute('aria-checked'),
+    'true',
+  );
+  await page.reload();
+  await press('智能导入');
+  assert.equal(
+    await page
+      .getByRole('switch', { name: '启用 AI 辅助' })
+      .getAttribute('aria-checked'),
+    'true',
+  );
+  await go('/assistant');
+  await page.getByText('查空房', { exact: true }).waitFor();
+  await field('q').fill('帮我看看有多少间房还没租出去');
+  await page.getByRole('button', { name: '发送', exact: true }).click();
+  await page.getByText(/已核对空房情况.*空置.*间/s).waitFor();
+  await page.getByText(/AI 生成.*空房/).waitFor();
   await go('/imports');
   await press('合成公寓浏览器');
   await field('smart').check();
