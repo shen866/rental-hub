@@ -136,4 +136,4 @@ POST `/api/v1/staff/auth/workspace/assistant-history` 返回当前范围的目�
 - [运行器单测](../../apps/api/src/modules/workspace/assistant-agent.spec.ts)使用测试工具和技能检查注册、权限过滤、非法动作、重复调用和超时。
 - [服务单测](../../apps/api/src/modules/workspace/assistant.service.spec.ts)检查摘要复用、简报顺序、真实零值、分页失败、业务日变化和模型异常。
 - [PostgreSQL 集成测试](../../apps/api/test/import-model.integration-spec.ts)通过 HTTP 核对模型配置、授权范围、只读工具和敏感输入处理。
-- [手工用例](../acceptance/manual.md#db-工作台)覆盖关闭 AI 时的导航与开启后的查询行为。
+- [手工用例](../testing/manual.md#db-工作台)覆盖关闭 AI 时的导航与开启后的查询行为。

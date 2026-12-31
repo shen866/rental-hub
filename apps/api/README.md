@@ -2,6 +2,8 @@
 
 NestJS 11、TypeORM、PostgreSQL 16。先按[本地开发指南](../../docs/development.md)准备数据库和受限账号。以下命令在仓库根目录执行。开发与评审遵循[后端工程规则](AGENTS.md)。
 
+请求处理和跨模块协作见[后端架构](../../docs/architecture/backend.md)，数据隔离与迁移见[数据库设计](../../docs/architecture/database.md)。
+
 ## 代码导航
 
 - [src/modules](src/modules)　各业务模块的控制器、服务、DTO 和实体。简单服务就近放置，多服务模块沿用 `services/`，按需划分 Data、写入和生命周期模块。

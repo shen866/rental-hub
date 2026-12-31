@@ -2,7 +2,9 @@ import process from 'node:process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deepStrictEqual, ok } from 'node:assert/strict';
 
-const directory = new URL('../docs/acceptance/', import.meta.url);
+const directory = new URL('../docs/', import.meta.url);
+const manualFile = 'testing/manual.md';
+const coverageFile = 'acceptance/coverage.md';
 /**
  * @param {string} name
  */
@@ -65,8 +67,8 @@ function sync(name, records, quoteAll = false) {
   else writeFileSync(new URL(name, directory), csv);
 }
 
-const cases = rows('cases.md', 7);
-const coverage = rows('coverage.md', 5);
+const cases = rows('acceptance/cases.md', 7);
+const coverage = rows(coverageFile, 5);
 deepStrictEqual([...cases.keys()].sort(), [...coverage.keys()].sort());
 const runs = [
   '用例编号,故事,优先级,数据组,阶段,前置与操作,预期结果,候选版本,环境,角色,设备或变体,轮次,执行人,执行时间,状态,实际结果,证据位置,缺陷号,复核人,例外依据'.split(
@@ -133,9 +135,9 @@ function checkCounts(label, rows, column, categories, expected) {
   );
 }
 
-const manual = rows('manual.md', 8);
+const manual = rows(manualFile, 8);
 const indexed = new Set();
-for (const [link, , ...counts] of table('manual.md')) {
+for (const [link, , ...counts] of table(manualFile)) {
   const group = link.match(/^\[([A-Z]+) /)?.[1];
   if (!group) continue;
   const items = [...manual.values()].filter(([id]) =>
@@ -159,7 +161,7 @@ deepStrictEqual(
 
 const groups = new Set([...coverage.keys()].map((id) => id.split('-')[0]));
 const summary = new Map(
-  table('coverage.md')
+  table(coverageFile)
     .filter((row) => row.length === 6)
     .map(([label, ...counts]) => [label, counts]),
 );
@@ -178,5 +180,5 @@ for (const label of ['P0', 'P1', '总计', ...groups]) {
   );
 }
 
-sync('runs.csv', runs);
-sync('coverage.csv', details, true);
+sync('acceptance/templates/runs.csv', runs);
+sync('acceptance/templates/coverage.csv', details, true);

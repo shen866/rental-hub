@@ -2,7 +2,7 @@
 
 公寓租赁管理系统，用于管理公寓、房间、租约和账务。项目通过 pnpm 工作区管理 NestJS API、React 客户端和共享 API 客户端。默认在本机运行前后端，用 Docker 运行 PostgreSQL 16。
 
-[快速启动](#快速启动) · [常用命令](#常用命令) · [手工功能测试](#手工功能测试) · [上线验收](#上线验收)
+[文档导航](docs/README.md) · [系统架构](docs/architecture/overview.md) · [快速启动](#快速启动) · [常用命令](#常用命令) · [手工功能测试](#手工功能测试) · [上线验收](#上线验收)
 
 ## 快速启动
 
@@ -44,7 +44,7 @@ pnpm dev
 
 ## 手工功能测试
 
-按[功能索引](docs/acceptance/manual.md#功能索引)选择日常回归场景，执行与记录方法见[测试准备](docs/acceptance/manual.md#测试准备)。
+按[功能索引](docs/testing/manual.md#功能索引)选择日常回归场景，执行与记录方法见[测试准备](docs/testing/manual.md#测试准备)。
 
 ## 上线验收
 
@@ -62,4 +62,4 @@ pnpm dev
 
 界面设计见[前端设计系统](apps/client/DESIGN-SYSTEM.md)和[页面组织与交互](apps/client/PAGE-STRUCTURE.md)。使用智能体协作时，可查阅[仓库规则](AGENTS.md)、[后端规则](apps/api/AGENTS.md)和[前端规则](apps/client/AGENTS.md)。
 
-术语和领域边界见[领域模型总览](docs/domain/model.md)，按[业务规则索引](docs/domain/model.md#业务规则索引)查阅各领域的规则和状态转换。经营目标见[用户故事](docs/domain/user-journeys.md)，办理路径见[业务流程图](docs/business/flows.md)。小栖的工具和执行机制见[助手架构](docs/architecture/assistant.md)。需求和开发进度见 [Notion 项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)。
+术语和领域边界见[领域模型总览](docs/domain/model.md)，按[业务规则索引](docs/domain/model.md#业务规则索引)查阅各领域的规则和状态转换。经营目标见[用户故事](docs/business/user-journeys.md)，办理路径见[业务流程图](docs/business/flows.md)。小栖的工具和执行机制见[助手架构](docs/architecture/assistant.md)。需求和开发进度见 [Notion 项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)。

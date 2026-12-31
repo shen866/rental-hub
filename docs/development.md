@@ -1,6 +1,6 @@
 # 本地开发指南
 
-[项目首页](../README.md) · [生产部署](../deploy/README.md)
+[文档导航](README.md) · [系统架构](architecture/overview.md) · [项目首页](../README.md) · [生产部署](../deploy/README.md)
 
 本文维护本地环境、数据库准备、调试和测试配置。默认环境可直接[快速启动](../README.md#快速启动)。以下命令在仓库根目录的 Bash 中执行。
 

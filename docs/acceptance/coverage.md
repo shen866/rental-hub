@@ -2,7 +2,7 @@
 
 按[业务用例矩阵](cases.md)核对 API 单测、PostgreSQL 集成及 HTTP 测试、客户端浏览器与规则测试、CI 配置和部署演练脚本中的断言。覆盖等级仅表示静态核查结果。
 
-[下载可筛选明细](coverage.csv) · [验收方案](README.md) · [上线报告](report.md)
+[下载可筛选明细](templates/coverage.csv) · [验收方案](README.md) · [上线报告](templates/report.md)
 
 ## 结论
 

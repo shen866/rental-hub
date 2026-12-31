@@ -1,6 +1,6 @@
 # 领域模型总览
 
-按业务对象查阅规则。经营目标见[用户故事](user-journeys.md)，办理顺序与跨领域协作见[业务流程图](../business/flows.md)，数据表关系与历史数据转换见[领域数据存储与迁移](../architecture/domain-storage.md)。
+按业务对象查阅规则。经营目标见[用户故事](../business/user-journeys.md)，办理顺序与跨领域协作见[业务流程图](../business/flows.md)，数据表关系与历史数据转换见[数据库设计](../architecture/database.md)。
 
 ## 业务规则索引
 
