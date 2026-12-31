@@ -1,70 +1,58 @@
-# compiled output
-dist/
+# pnpm 依赖、构建产物和开发缓存
 node_modules/
 .pnpm-store/
+dist/
 build/
+*.tsbuildinfo
+.eslintcache
+.temp/
+.tmp/
 
-# Logs
-logs
-*.log
-npm-debug.log*
-pnpm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-lerna-debug.log*
+# OpenAPI 生成目录，保留契约和包入口
+/packages/api-client/src/generated/
 
-# OS
-.DS_Store
+# Python 运维脚本
+__pycache__/
+*.pyc
+.venv/
+.ruff_cache/
+.pytest_cache/
 
-# Tests
-coverage/
-.nyc_output/
-# 手工测试工作簿、截图与复测报告
-/outputs/
-
-# 部署产物：数据库备份与发布状态（含环境相关信息，不入库）
-backups/
-deploy/.state/
-
-# OpenAPI generated client
-packages/api-client/src/generated
-
-# IDEs and editors
-.idea/
-.project
-.classpath
-.c9/
-*.launch
-.settings/
-*.sublime-workspace
-.workbuddy/
-.zcode/
-
-# IDE - VSCode
-.vscode/
-
-# dotenv environment variable files
+# 本地环境配置，保留可提交的配置示例
 .env
-.env.local
-.env.dev
-.env.staging
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
+!.env.*.example
 
-# temp directory
-.temp
-.tmp
-.superpowers/
+# 数据库备份与本地部署状态
+backups/
+*.dump
+*.dump.age
+age.key
+**/releases/local.*/
+releases.state
+releases.state.tmp
+.deploy.lock/
 
-# Runtime data
-pids
-*.pid
-*.seed
-*.pid.lock
+# 自动化测试、手工验收和巡检产物
+coverage/
+/outputs/
+/artifacts/
 
-# Diagnostic reports (https://nodejs.org/api/report.html)
+# 日志和 Node.js 诊断报告
+logs/
+*.log
+pnpm-debug.log*
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
-# 页面巡检截图与改版对照报告
-/artifacts
+# 操作系统、编辑器和本地工具
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.workbuddy/
+.zcode/
+.superpowers/
+
+# 本地页面原型
+/apps/client/design/prototype/
