@@ -17,7 +17,7 @@
 | `VITE_API_TARGET` | `http://localhost:3006` | 开发代理目标。未指定时按 `API_PORT` 选择本地端口                 |
 | `VITE_BASE_PATH`  | `/`                     | 应用部署路径前缀。部署到子路径时在构建前配置                     |
 
-[前端功能开关](src/features.ts)在应用启动时读取。专项验证[预约带看](../../docs/domain/model.md#预约带看)时，在入口 HTML 的 `<html>` 上设置 `data-visits="enabled"`，默认关闭。前端开关不改变后端授权或已保存的数据。
+[前端功能开关](src/features.ts)在应用启动时读取。专项验证[预约带看](../../docs/domain/leasing.md#预约带看)时，在入口 HTML 的 `<html>` 上设置 `data-visits="enabled"`，默认关闭。前端开关不改变后端授权或已保存的数据。
 
 ## 公共工具
 

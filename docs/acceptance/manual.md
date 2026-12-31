@@ -1,6 +1,6 @@
 # Rental Hub 手工功能测试用例
 
-按功能入口组织，配合[验收方案](README.md)、[领域状态机](../domain/model.md)与[经营故事](../domain/user-journeys.md)使用。手工编号与[上线验收矩阵](cases.md)独立。
+按功能入口组织，配合[验收方案](README.md)、[业务规则索引](../domain/model.md#业务规则索引)与[经营故事](../domain/user-journeys.md)使用。手工编号与[上线验收矩阵](cases.md)独立。
 
 ## 测试准备
 

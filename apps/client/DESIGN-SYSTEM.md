@@ -1,6 +1,6 @@
 # RentalHub 客户端设计系统
 
-本文维护基础设计语言、组件规范与公共样式。页面类型、导航和返回行为见[页面组织与交互](PAGE-STRUCTURE.md)。具体变量值以 [tokens.css](src/styles/tokens.css) 为准，[设计文档站](guide/language/LanguagePage.tsx)演示实际组件和用法。示例与规范不一致时按本文修正示例。业务规则与操作资格统一见[领域模型](../../docs/domain/model.md)，代码组织见[前端工程规则](AGENTS.md)。
+本文维护基础设计语言、组件规范与公共样式。页面类型、导航和返回行为见[页面组织与交互](PAGE-STRUCTURE.md)。具体变量值以 [tokens.css](src/styles/tokens.css) 为准，[设计文档站](guide/language/LanguagePage.tsx)演示实际组件和用法。示例与规范不一致时按本文修正示例。业务规则与操作资格统一见[业务规则索引](../../docs/domain/model.md#业务规则索引)，代码组织见[前端工程规则](AGENTS.md)。
 
 ## 基础设计语言
 

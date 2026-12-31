@@ -17,13 +17,11 @@ docker compose version
 
 Corepack 按 [package.json](package.json) 选择 pnpm 10。首次启动前，先确定要连接哪个开发库。
 
-| 当前环境                                 | 启动方式                                                                   |
-| ---------------------------------------- | -------------------------------------------------------------------------- |
-| 刚拿到代码，使用默认空库                 | 直接执行下方命令，自动准备公寓库及受限账号                                 |
-| 已有配置，确认指向空库或已迁移的多租户库 | 直接执行下方命令，复用已有的 `.env.local` 和数据                           |
-| 已有 PostgreSQL 备份，想在本地接着开发   | 先[从备份恢复到独立开发库](docs/development.md#从备份恢复本地开发数据)     |
-| 需要指定独立开发库                       | 先[新建独立开发库并授权](docs/development.md#新建多租户开发库)             |
-| 要将已有单组织数据转为多租户             | 先[备份原库并在副本上转换](docs/development.md#把现有单组织数据迁入独立库) |
+- **刚拿到代码，使用默认空库**　直接执行下方命令，自动准备公寓库及受限账号。
+- **已有配置，确认指向空库或已迁移的多租户库**　直接执行下方命令，复用已有的 `.env.local` 和数据。
+- **已有 PostgreSQL 备份，想在本地接着开发**　先[从备份恢复到独立开发库](docs/development.md#从备份恢复本地开发数据)。
+- **需要指定独立开发库**　先[新建独立开发库并授权](docs/development.md#新建多租户开发库)。
+- **要将已有单组织数据转为多租户**　先[备份原库并在副本上转换](docs/development.md#把现有单组织数据迁入独立库)。
 
 ```sh
 pnpm dev
@@ -54,16 +52,14 @@ pnpm dev
 
 ## 代码与协作
 
-| 路径                                        | 内容                                          |
-| ------------------------------------------- | --------------------------------------------- |
-| [apps/api](apps/api/)                       | NestJS 11、TypeORM、PostgreSQL 迁移及后台任务 |
-| [apps/client](apps/client/)                 | React 19、Vite、Tailwind CSS 响应式页面       |
-| [packages/api-client](packages/api-client/) | OpenAPI 生成的请求、类型与 React Query hooks  |
-| [scripts/dev.mjs](scripts/dev.mjs)          | 本地开发启动入口                              |
-| [deploy](deploy/)                           | 安装后的发布、备份、恢复和检查脚本            |
+- [apps/api](apps/api/)　NestJS 11、TypeORM、PostgreSQL 迁移及后台任务。
+- [apps/client](apps/client/)　React 19、Vite、Tailwind CSS 响应式页面。
+- [packages/api-client](packages/api-client/)　OpenAPI 生成的请求、类型与 React Query hooks。
+- [scripts/dev.mjs](scripts/dev.mjs)　本地开发启动入口。
+- [deploy](deploy/)　安装后的发布、备份、恢复和检查脚本。
 
 本地调试和定向验证见[后端说明](apps/api/README.md#定向验证)、[客户端开发指南](apps/client/README.md#定向验证)和[测试环境](docs/development.md#测试环境)。持续集成检查见 [CI 工作流](.github/workflows/ci.yml)。
 
 界面设计见[前端设计系统](apps/client/DESIGN-SYSTEM.md)和[页面组织与交互](apps/client/PAGE-STRUCTURE.md)。使用智能体协作时，可查阅[仓库规则](AGENTS.md)、[后端规则](apps/api/AGENTS.md)和[前端规则](apps/client/AGENTS.md)。
 
-业务规则、术语、领域边界与状态转换见[领域模型](docs/domain/model.md)。经营任务见[用户故事](docs/domain/user-journeys.md)，小栖的工具和执行机制见[助手架构](docs/architecture/assistant.md)。需求和开发进度见 [Notion 项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)。
+术语和领域边界见[领域模型总览](docs/domain/model.md)，按[业务规则索引](docs/domain/model.md#业务规则索引)查阅各领域的规则和状态转换。经营目标见[用户故事](docs/domain/user-journeys.md)，办理路径见[业务流程图](docs/business/flows.md)。小栖的工具和执行机制见[助手架构](docs/architecture/assistant.md)。需求和开发进度见 [Notion 项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)。

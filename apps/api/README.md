@@ -4,15 +4,13 @@ NestJS 11、TypeORM、PostgreSQL 16。先按[本地开发指南](../../docs/deve
 
 ## 代码导航
 
-| 目录                                                               | 内容                                                                                                                  |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| [src/modules](src/modules)                                         | 各业务模块的控制器、服务、DTO 和实体。简单服务就近放置，多服务模块沿用 `services/`，按需划分 Data、写入和生命周期模块 |
-| [src/common](src/common)                                           | 装饰器、基础 DTO、过滤器、守卫、拦截器和通用工具                                                                      |
-| [src/shared](src/shared)                                           | 数据库模块、数值转换器、计费周期、分段费率和出账重试                                                                  |
-| [src/config](src/config)                                           | 应用配置、数据库配置与启动校验                                                                                        |
-| [src/database](src/database)                                       | TypeORM 数据源、迁移、公寓授权和离线转换                                                                              |
-| [src/health](src/health) 与 [src/daily-billing](src/daily-billing) | 健康检查与每日出账任务                                                                                                |
-| [test](test) 与 [scripts](scripts)                                 | PostgreSQL 集成和 HTTP 测试、容器启动脚本                                                                             |
+- [src/modules](src/modules)　各业务模块的控制器、服务、DTO 和实体。简单服务就近放置，多服务模块沿用 `services/`，按需划分 Data、写入和生命周期模块。
+- [src/common](src/common)　装饰器、基础 DTO、过滤器、守卫、拦截器和通用工具。
+- [src/shared](src/shared)　数据库模块、数值转换器、计费周期、分段费率和出账重试。
+- [src/config](src/config)　应用配置、数据库配置与启动校验。
+- [src/database](src/database)　TypeORM 数据源、迁移、公寓授权和离线转换。
+- [src/health](src/health) 与 [src/daily-billing](src/daily-billing)　健康检查与每日出账任务。
+- [test](test) 与 [scripts](scripts)　PostgreSQL 集成和 HTTP 测试、容器启动脚本。
 
 跨域读取通过[查询服务](src/modules/identity/member-query.service.ts)的公开接口完成。需要一致快照时，向各领域查询传入同一事务的 `EntityManager`，再按稳定标识关联结果，参见[导出实现](src/modules/imports/exporters/system-data-export.ts)。
 
@@ -21,15 +19,15 @@ NestJS 11、TypeORM、PostgreSQL 16。先按[本地开发指南](../../docs/deve
 [应用配置](src/app.setup.ts) 为业务路由添加 `/api/v1`。运营端控制器声明 `staff/<资源>`，最终路径为 `/api/v1/staff/<资源>`。健康探针 `/api/health` 和 `/api/health/ready` 不带版本号。
 
 1. Controller 声明 `@ApiTags` 和 `@Controller`。方法标明 HTTP 动词、路径、访问策略、OpenAPI 操作与响应。静态子路径排在可能匹配它的动态路径前。
-2. [应用模块](src/app.module.ts) 注册初始化守卫和限流守卫，默认限流为 60 秒内 120 次。[鉴权模块](src/modules/auth/auth.module.ts) 注册下表中的身份和权限守卫。
+2. [应用模块](src/app.module.ts) 注册初始化守卫和限流守卫，默认限流为 60 秒内 120 次。[鉴权模块](src/modules/auth/auth.module.ts) 注册身份和权限守卫。
 3. 参数用 `Param`、`Query`、`Body` 绑定。UUID 路径参数用 `ParseUUIDPipe`，列表参数用查询 DTO。全局 `ValidationPipe` 启用 `whitelist` 和 `transform`，通过 `@CurrentUser()` 获取当前用户。
 4. 成功结果由 [TransformInterceptor](src/common/interceptors/transform.interceptor.ts) 包装为 `{ data }`。[HttpExceptionFilter](src/common/filters/http-exception.filter.ts) 返回 `{ statusCode, message, ...extra }`，具体异常可携带额外字段。
 
-| 非公开请求的守卫                                              | 检查内容                                                                                           |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| [JwtAuthGuard](src/common/guards/jwt-auth.guard.ts)           | 验证身份凭据                                                                                       |
-| [SessionScopeGuard](src/common/guards/session-scope.guard.ts) | 校验[会话范围](src/common/decorators/session-scope.decorator.ts)和会话有效性，按范围建立授权上下文 |
-| [PermissionsGuard](src/common/guards/permissions.guard.ts)    | 使用当前范围的权限检查访问策略。`RequirePermissions` 要求全部满足，`RequireAny` 要求至少满足一项   |
+非公开请求依次通过以下守卫。
+
+- [JwtAuthGuard](src/common/guards/jwt-auth.guard.ts)　验证身份凭据。
+- [SessionScopeGuard](src/common/guards/session-scope.guard.ts)　校验[会话范围](src/common/decorators/session-scope.decorator.ts)和会话有效性，按范围建立授权上下文。
+- [PermissionsGuard](src/common/guards/permissions.guard.ts)　使用当前范围的权限检查访问策略。`RequirePermissions` 要求全部满足，`RequireAny` 要求至少满足一项。
 
 ## 数据库时间
 
@@ -61,11 +59,11 @@ API 和迁移工具共用[连接时区设置](src/shared/database/postgres-time.
 
 ## 预订重放
 
-[预订重放规则](../../docs/domain/model.md#预订)通过迁移 `0029` 新增的内部字段 `sourceVisitId` 校验。冲突返回 HTTP 409。该字段不出现在接口响应中。
+[预订重放规则](../../docs/domain/leasing.md#预订)通过迁移 `0029` 新增的内部字段 `sourceVisitId` 校验。冲突返回 HTTP 409。该字段不出现在接口响应中。
 
 ## 台账月度汇总与核对
 
-各业务域通过模块入口提供报表查询和固定 SQL 片段。[台账查询](src/modules/ledger/ledger-queries.ts)组合各来源，查询参数由调用方统一绑定。[经营流水](../../docs/domain/model.md#经营指标)的分页与导出共用同一查询。
+各业务域通过模块入口提供报表查询和固定 SQL 片段。[台账查询](src/modules/ledger/ledger-queries.ts)组合各来源，查询参数由调用方统一绑定。[经营流水](../../docs/domain/reporting.md#经营流水)的分页与导出共用同一查询。
 
 迁移 `0028` 在事务内锁定费用、费用明细、付款三张表并回填汇总。迁移和重建都会阻塞这三张表的写入。发布前应在独立恢复副本测量锁定时间、确认备份可恢复，并安排维护窗口。迁移后按原流程执行公寓授权。常驻角色对两张派生表只有当前公寓的读取权限，不能自行重建。
 
