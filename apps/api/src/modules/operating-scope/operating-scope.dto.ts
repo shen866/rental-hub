@@ -53,6 +53,8 @@ export class ResolveOperatingScopeDto extends ScopeSelectionDto {
 export class OperatingApartmentDto {
   apartmentId: string;
   name: string;
+  address: string;
+  addressDetail: string;
   membershipId: string;
   memberVersion: number;
   accessVersion: number;

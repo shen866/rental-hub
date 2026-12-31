@@ -287,8 +287,18 @@ export default function DashboardPage() {
                   return (
                     <ApartmentCard
                       key={a.apartmentId}
-                      title={label(a.apartmentId, a.apartmentName)}
-                      address={a.address}
+                      title={
+                        a.address
+                          ? a.apartmentName
+                          : label(a.apartmentId, a.apartmentName)
+                      }
+                      address={
+                        a.address
+                          ? scope.apartments.find(
+                              (m) => m.apartmentId === a.apartmentId,
+                            )?.addressDetail
+                          : undefined
+                      }
                       occupied={a.occupiedRooms}
                       total={a.rooms}
                       vacant={a.vacant}

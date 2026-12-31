@@ -55,6 +55,18 @@ export class Apartment {
   @Column()
   address: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  provinceCode?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  cityCode?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  countyCode?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  addressDetail?: string | null;
+
   /** 新签租约默认水费（元/吨），未设置时由经办人填写。 */
   @ApiPropertyOptional({ type: Number, nullable: true })
   @Column('decimal', {

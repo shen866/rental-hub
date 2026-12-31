@@ -28,7 +28,13 @@ export function useCashFlows(range: BillRange, kind: string, query: string) {
                 to: range.to,
                 page: pageParam.page,
                 pageSize: flowPageSize,
-                keyword: name.includes(query.trim()) ? '' : query.trim(),
+                keyword:
+                  name.includes(query.trim()) ||
+                  apartments
+                    .find((a) => a.apartmentId === id)
+                    ?.address.includes(query.trim())
+                    ? ''
+                    : query.trim(),
                 direction:
                   kind === '收入' || kind === '支出' ? kind : undefined,
                 kind: range.transaction || undefined,

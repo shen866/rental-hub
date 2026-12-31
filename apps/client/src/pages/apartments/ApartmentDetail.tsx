@@ -191,8 +191,15 @@ export function ApartmentDetail({
     >
       <div className="tw:grid tw:grid-cols-1 tw:gap-card-gap tw:content-start">
         <ApartmentSummary
-          name={name}
-          address={a?.address ?? card?.address}
+          name={a?.name ?? card?.apartmentName ?? name}
+          address={
+            a?.addressDetail ??
+            a?.address ??
+            (card?.address
+              ? scope.apartments.find((m) => m.apartmentId === id)
+                  ?.addressDetail
+              : undefined)
+          }
           status={status}
           floors={a?.floors ?? undefined}
           total={card?.rooms}

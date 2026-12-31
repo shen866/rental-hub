@@ -1,3 +1,4 @@
+import { ApartmentAddress } from '../../components/business/ApartmentAddress';
 import { read } from '../../lib/read';
 import {
   type Apartment,
@@ -66,7 +67,10 @@ export function ApartmentEditor({
     update.mutate({
       ...(!utilitiesOnly && {
         name: read(fields, 'name'),
-        address: read(fields, 'address'),
+        ...(fields.has('address') && {
+          address: read(fields, 'address'),
+          countyCode: read(fields, 'county'),
+        }),
       }),
       defaultWaterUnitPrice: Number(fields.get('water')) || null,
       defaultPowerUnitPrice: Number(fields.get('power')) || null,
@@ -86,14 +90,7 @@ export function ApartmentEditor({
               maxLength={100}
               pattern=".*\S.*"
             />
-            <TextInput
-              label="详细地址"
-              name="address"
-              defaultValue={a.address}
-              required
-              maxLength={200}
-              pattern=".*\S.*"
-            />
+            <ApartmentAddress apartment={a} />
           </Card>
         )}
         <UtilityRates

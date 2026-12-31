@@ -426,14 +426,19 @@ test('房态矩阵按楼层降序、房号自然顺序，未分层同尾号不�
   assert.notEqual(columns.get(rooms[3]), columns.get(rooms[4]));
 });
 
-test('单栋任务沿用账号内同名楼栋的编号，唯一名称不追加编号', () => {
+test('同名公寓补充各自地址，唯一名称或缺少地址时不追加编号', () => {
   const a = { apartmentId: 'id-123456', name: '青松' };
   const b = { apartmentId: 'id-654321', name: '青松' };
   const c = { apartmentId: 'id-789012', name: '云杉' };
-  const show = apartmentNames([a, b, c]);
-  assert.equal(show(a), '青松 · 123456');
-  assert.equal(show(b), '青松 · 654321');
+  const show = apartmentNames([
+    { ...a, address: '市区甲路', addressDetail: '甲路' },
+    { ...b, addressDetail: '乙路' },
+    { ...c, addressDetail: '丙路' },
+  ]);
+  assert.equal(show(a), '青松 · 甲路');
+  assert.equal(show(b), '青松 · 乙路');
   assert.equal(show(c), '云杉');
+  assert.equal(apartmentNames([a, b])(a), '青松');
 });
 
 test('岗位权限按业务分组，兼任去重且未收录权限不丢失', () => {

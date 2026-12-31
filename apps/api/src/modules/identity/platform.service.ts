@@ -1,3 +1,4 @@
+import { addressParts } from '../../shared/apartment-address';
 import { bindApartment } from '../../shared/database/apartment-context';
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -439,7 +440,7 @@ export class PlatformService {
     await this.authorize(this.db.manager, actor, 'access');
     return this.db.query<
       PlatformApartmentDto[]
-    >(`SELECT usage.*,owner.username AS owner,a.name,a.address,x.suspended,x."accessVersion",
+    >(`SELECT usage.*,owner.username AS owner,a.name,a.address,a."addressDetail",x.suspended,x."accessVersion",
  COALESCE((SELECT json_agg(json_build_object('accessVersion',b."accessVersion",'confirmed',b."confirmedAt" IS NOT NULL,'suspendedAt',b."suspendedAt",'restoredAt',b."restoredAt") ORDER BY b."accessVersion" DESC)
  FROM apartment_service_breaks b WHERE b."apartmentId"=x."apartmentId"),'[]') AS breaks
  FROM apartment_access x JOIN apartment_usage usage USING ("apartmentId") JOIN apartment_members m ON m.id=x."ownerMembershipId" JOIN users owner ON owner.id=m."userId" JOIN apartment_directory a ON a.id=x."apartmentId" ORDER BY a.name,a.id`);
@@ -571,11 +572,14 @@ export class PlatformService {
         address = dto.address.trim();
       const { defaultWaterUnitPrice: water, defaultPowerUnitPrice: power } =
         dto;
+      const parts = addressParts(address, dto.countyCode);
       const key = digest(
         JSON.stringify(
-          water == null && power == null
-            ? [name, address]
-            : [name, address, water, power],
+          dto.countyCode
+            ? [name, address, water, power, dto.countyCode]
+            : water == null && power == null
+              ? [name, address]
+              : [name, address, water, power],
         ),
       );
       const [prior] = await manager.query<
@@ -593,8 +597,18 @@ export class PlatformService {
       const apartmentId = randomUUID();
       await bindApartment(manager, apartmentId);
       await manager.query(
-        'INSERT INTO apartments(id,name,address,"defaultWaterUnitPrice","defaultPowerUnitPrice") VALUES ($1,$2,$3,$4,$5)',
-        [apartmentId, name, address, water, power],
+        'INSERT INTO apartments(id,name,address,"defaultWaterUnitPrice","defaultPowerUnitPrice","provinceCode","cityCode","countyCode","addressDetail") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+        [
+          apartmentId,
+          name,
+          address,
+          water,
+          power,
+          parts.provinceCode,
+          parts.cityCode,
+          parts.countyCode,
+          parts.addressDetail,
+        ],
       );
       const membershipId = await initializeApartmentAccess(
         manager,

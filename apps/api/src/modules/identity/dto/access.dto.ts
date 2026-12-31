@@ -23,6 +23,10 @@ export class ProvisionApartmentDto {
   @IsUUID() requestId: string;
   @IsString() @Matches(/\S/) @MaxLength(100) name: string;
   @IsString() @Matches(/\S/) @MaxLength(200) address: string;
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsString()
+  @Matches(/^\d{6}$/)
+  countyCode?: string;
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive()
@@ -49,6 +53,7 @@ export class ApartmentChoiceDto {
   systemRole: boolean;
   name: string;
   address: string;
+  addressDetail: string;
   role: string;
   isOwner: boolean;
 }
@@ -98,6 +103,7 @@ export class PlatformApartmentDto {
   apartmentId: string;
   name: string;
   address: string;
+  addressDetail: string;
   suspended: boolean;
   accessVersion: number;
 }
@@ -258,6 +264,7 @@ export class InvitationDto {
   id: string;
   name: string;
   address: string;
+  addressDetail: string;
   roles: string[];
   expiresAt: Date;
   inviter: string;

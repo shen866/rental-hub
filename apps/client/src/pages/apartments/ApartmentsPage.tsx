@@ -79,10 +79,10 @@ export default function ApartmentsPage() {
               >
                 <ListRow
                   icon="Building"
-                  title={label(item.apartmentId, item.name)}
+                  title={item.name}
                   description={
                     <>
-                      {item.address}
+                      {item.addressDetail}
                       <span className="tw:block tw:mt-xs tw:wrap-anywhere">
                         {item.isOwner ? '所有者' : '岗位 · ' + item.role}
                       </span>
@@ -118,7 +118,7 @@ export default function ApartmentsPage() {
     return (
       <Card stack>
         <h2>{selected.name}</h2>
-        <p>{selected.address}</p>
+        <p>{selected.addressDetail}</p>
         <small>当前岗位「{selected.role}」无权查看完整公寓档案。</small>
       </Card>
     );
