@@ -95,7 +95,7 @@ function Guide() {
             </section>
           ))}
           <section>
-            <h2>业务场景</h2>
+            <h2>组件组合</h2>
             {patterns.map((item) => (
               <a
                 key={item.id}
@@ -123,7 +123,7 @@ function Guide() {
       {language ? (
         <LanguagePage tokens={tokens} />
       ) : pattern ? (
-        <Suspense fallback={<p>正在加载业务场景…</p>}>
+        <Suspense fallback={<p>正在加载组件组合…</p>}>
           <PatternsPage pattern={pattern} />
         </Suspense>
       ) : (

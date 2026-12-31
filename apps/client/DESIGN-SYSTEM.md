@@ -1,6 +1,6 @@
 # RentalHub 客户端设计系统
 
-本文维护基础设计语言、组件规范与公共样式。页面类型、导航和返回行为见[页面组织与交互](PAGE-STRUCTURE.md)。具体变量值以 [tokens.css](src/styles/tokens.css) 为准，[设计文档站](guide/language/LanguagePage.tsx)演示实际组件和用法。示例与规范不一致时按本文修正示例。业务状态与操作资格见[领域模型](../../docs/domain/model.md)，代码组织见[前端工程规则](AGENTS.md)。
+本文维护基础设计语言、组件规范与公共样式。页面类型、导航和返回行为见[页面组织与交互](PAGE-STRUCTURE.md)。具体变量值以 [tokens.css](src/styles/tokens.css) 为准，[设计文档站](guide/language/LanguagePage.tsx)演示实际组件和用法。示例与规范不一致时按本文修正示例。业务规则与操作资格统一见[领域模型](../../docs/domain/model.md)，代码组织见[前端工程规则](AGENTS.md)。
 
 ## 基础设计语言
 
@@ -34,7 +34,7 @@
 
 ### 查阅组件
 
-开发前先查阅[交互示例](guide/components/ComponentsPage.tsx)、已有的 [UI 组件](src/components/ui) 和[业务场景](guide/patterns/catalog.ts)。
+开发前先查阅[交互示例](guide/components/ComponentsPage.tsx)、已有的 [UI 组件](src/components/ui) 和[组件组合](guide/patterns/catalog.ts)。
 
 在仓库根目录执行以下命令。
 
@@ -44,7 +44,7 @@
 | 独立构建文档 | `pnpm --filter @rental-hub/client docs:build`   |
 | 预览构建结果 | `pnpm --filter @rental-hub/client docs:preview` |
 
-- 查阅[设计语言](guide/language/catalog.ts)、[组件目录](guide/components/catalog.ts)和[场景示例](guide/patterns/catalog.ts)。
+- 查阅[设计语言](guide/language/catalog.ts)和[组件目录](guide/components/catalog.ts)。
 
 ### 文档站与组件示例
 
@@ -57,14 +57,14 @@
 - 每个示例提供标题、实际渲染结果和默认可见的用法代码。用法代码展示如何调用组件，避免直接粘贴组件实现。
 - 为示例提供观察交互所需的上下文，例如吸顶工具栏配可滚动列表，筛选器配筛选结果，分页器配当前页内容。
 
-### 业务场景
+### 共享业务组件
 
 - 「组件总览」只收录有独立公共契约的通用 UI 组件和共享业务组件。
-- 仅用于特定任务、依赖父组件或只固定字段和文案的片段，在所属场景中说明用途、约束和实现位置，不单独列组件页。
+- 仅用于特定任务、依赖父组件或只固定字段和文案的片段，在组合示例中说明组件用途、接口和实现位置，不单独列组件页。
 - 只有被多个业务域直接使用、调用方需要独立配置，并且接口与约束稳定的业务组件，才归入「共享业务组件」。
 - 仅供其他组件内部使用的实现不从公共入口导出，也不单独列入组件目录。
-- 场景示例可以使用页面共享组件和业务片段，但不因此把它们变为公共组件 API。
-- 场景示例允许读者切换关键状态，观察组件如何处理锁定、校验、提交失败后的输入保留或选择保持。
+- 组合示例可以使用页面共享组件和业务片段，但不因此把它们变为公共组件 API。
+- 组合示例允许读者切换关键状态，观察组件如何处理锁定、校验、提交失败后的输入保留或选择保持。
 
 ### 提示与反馈
 

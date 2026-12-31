@@ -38,8 +38,8 @@ export default function AccountingPatternDemo() {
             <U.Button type="submit">检查提交字段</U.Button>
           </U.FormStack>
           <small>
-            直接点提交会看到必填校验；把电表读数填 0
-            仍能通过。原因是字段预设固定了 name、必填和范围。
+            先留空提交，观察字段提示。填写后再次提交，对照字段名与 FormData
+            中的值。
           </small>
           {submitted && (
             <div className="pattern-form-result" role="status">
@@ -66,17 +66,14 @@ export default function AccountingPatternDemo() {
           </U.Button>
           <small>
             明细保持不变，只切换 net：当前显示「{net < 0 ? '应退' : '应补收'}
-            」。 页面不自行把明细相加来覆盖服务端结果。
+            」。
           </small>
         </section>
       </div>
       <section className="pattern-accounting-recovery">
         <h3>结果不明确时，回到原交易核对</h3>
         <CashRecovery member={{ ...apartment, membershipId: 'guide-cash' }} />
-        <small>
-          CashRecovery
-          只显示原交易和原请求号；核对、原请求号重试或重新准备结算，都不会新建一笔收付。
-        </small>
+        <small>CashRecovery 使用模拟数据演示核对入口和操作反馈。</small>
       </section>
     </div>
   );

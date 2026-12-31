@@ -14,7 +14,7 @@ NestJS 11、TypeORM、PostgreSQL 16。先按[本地开发指南](../../docs/deve
 | [src/health](src/health) 与 [src/daily-billing](src/daily-billing) | 健康检查与每日出账任务                                                                                                |
 | [test](test) 与 [scripts](scripts)                                 | PostgreSQL 集成和 HTTP 测试、容器启动脚本                                                                             |
 
-跨域读取示例见[工单](src/modules/work-orders/work-orders.service.ts)使用的[成员查询](src/modules/identity/member-query.service.ts)和[物业查询](src/modules/apartments/property-query.service.ts)。[工作台租约查询](src/modules/workspace/workspace-leases.service.ts)按每栋公寓的授权组合租约和押金数据。[台账导出](src/modules/imports/exporters/system-data-export.ts)将同一事务的 `EntityManager` 传给各领域查询，按租约 ID 关联本次导出的费用和押金。
+跨域读取通过[查询服务](src/modules/identity/member-query.service.ts)的公开接口完成。需要一致快照时，向各领域查询传入同一事务的 `EntityManager`，再按稳定标识关联结果，参见[导出实现](src/modules/imports/exporters/system-data-export.ts)。
 
 ## 从路由到响应
 
@@ -65,7 +65,7 @@ API 和迁移工具共用[连接时区设置](src/shared/database/postgres-time.
 
 ## 台账月度汇总与核对
 
-各业务域通过模块入口提供报表查询和固定 SQL 片段。[台账查询](src/modules/ledger/ledger-queries.ts)组合各来源，查询参数由调用方统一绑定。经营流水按发生时间、方向、金额、来源和流水编号排序，分页与导出共用同一查询。
+各业务域通过模块入口提供报表查询和固定 SQL 片段。[台账查询](src/modules/ledger/ledger-queries.ts)组合各来源，查询参数由调用方统一绑定。[经营流水](../../docs/domain/model.md#经营指标)的分页与导出共用同一查询。
 
 迁移 `0028` 在事务内锁定费用、费用明细、付款三张表并回填汇总。迁移和重建都会阻塞这三张表的写入。发布前应在独立恢复副本测量锁定时间、确认备份可恢复，并安排维护窗口。迁移后按原流程执行公寓授权。常驻角色对两张派生表只有当前公寓的读取权限，不能自行重建。
 

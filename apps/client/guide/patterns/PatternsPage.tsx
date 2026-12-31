@@ -17,14 +17,14 @@ const patternDemos: Record<string, ComponentType> = {
   'pattern-accounting': AccountingPatternDemo,
 };
 
-/** 业务场景按跨页任务解释业务组件的组合、约束和源码归属。 */
+/** 展示组件分工、交互示例和实现位置。 */
 export default function PatternsPage({ pattern }: { pattern: Pattern }) {
   const Demo = patternDemos[pattern.id];
   return (
     <div id="patterns">
       <main id="pattern-content">
         <header className="pattern-header">
-          <p className="pattern-kicker">业务场景</p>
+          <p className="pattern-kicker">组件组合</p>
           <h1>{pattern.title}</h1>
           <p>{pattern.summary}</p>
         </header>
@@ -64,8 +64,7 @@ export default function PatternsPage({ pattern }: { pattern: Pattern }) {
         <section className="pattern-section">
           <h2>实现索引</h2>
           <p>
-            这些实现不都是公共组件
-            API。只读它们在自己的任务中承担什么，不要脱离所属任务单独复用。
+            索引包含公共组件和示例依赖的内部片段。复用时请从公共入口导入组件。
           </p>
           <ul className="pattern-parts">
             {pattern.parts.map((item) => {

@@ -30,13 +30,13 @@
 
 ## 路由与状态
 
-- 手机、桌面共用路由、页面和组件。一级页共用 `ManagementShell`。在 [App.tsx](src/App.tsx) 注册直达或可刷新的任务，并配置旧链接重定向。旧链接 `/profile/roles` 和 `/profile/apartments` 由 [ManagementShell](src/layout/ManagementShell.tsx) 打开经营范围选择器。
+- 手机、桌面共用路由、页面和组件。一级页共用 `ManagementShell`。在 [App.tsx](src/App.tsx) 注册直达或可刷新的任务，并配置旧链接重定向。
 - 临时任务由父页控制。使用稳定标识和各自的参数类型，文案仅用于展示。互斥任务避免多组布尔开关或全部可选的参数集合。
 - 搜索、筛选、排序从 query 初始化，页内只改组件状态。跨页时用已生效条件构造目标 query。可直达的任务视图（如 `view`）保留在 query 中，切换用 replace 同步，不新增历史。
 
 ## 查询与写入
 
-- 使用 `@rental-hub/api-client` 生成的类型和 Hook，或用 React Query 包装生成函数。公寓请求上下文与缓存键绑定当前授权范围，切换账号时清空缓存。
+- 使用 `@rental-hub/api-client` 生成的类型和 Hook，或用 React Query 包装生成函数。请求上下文与缓存键绑定当前授权范围，切换账号时清空缓存。
 - 遵守后端状态限制，权限变化后重验，禁止模拟写入。查询方处理加载、失败和空态。
 - 表单使用 `FormItem`、`TextInput`、`Choice` 等组件。条件必填提示与提交校验共用判断，空值、备注规范化和 DTO 转换交给所属域纯函数。
 - 写入优先用 `Action` 和已有业务 Hook。用 `isPending` 防重，失败保留输入并反馈。成功后由 Hook 统一更新或失效受影响查询，任务回传必要结果，调用方处理导航和来源视图联动。
@@ -44,7 +44,7 @@
 ## 代码归属与复用
 
 - `src/pages/<域>/` 放页面、专用组件、业务 Hook 和规则，`detail/` 按功能或子路由组织。跨入口复用的经营操作仍归所属域。
-- `src/components/ui` 放不依赖业务接口、会话或路由的通用 UI。`src/components/business` 只放符合[共享业务组件条件](DESIGN-SYSTEM.md#业务场景)的稳定能力。
+- `src/components/ui` 放不依赖业务接口、会话或路由的通用 UI。`src/components/business` 只放符合[共享业务组件条件](DESIGN-SYSTEM.md#共享业务组件)的稳定能力。
 - `src/lib/` 放无业务依赖的工具，`src/hooks/` 放技术 Hook。共享层禁止反向导入 `src/pages`。
 - 一文件一组件，使用与文件同名的 PascalCase 命名函数。新路由页默认导出，公共组件沿用现有入口。
 

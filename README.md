@@ -66,4 +66,4 @@ pnpm dev
 
 界面设计见[前端设计系统](apps/client/DESIGN-SYSTEM.md)和[页面组织与交互](apps/client/PAGE-STRUCTURE.md)。使用智能体协作时，可查阅[仓库规则](AGENTS.md)、[后端规则](apps/api/AGENTS.md)和[前端规则](apps/client/AGENTS.md)。
 
-业务术语、领域边界与状态转换见[领域模型](docs/domain/model.md)。经营任务见[用户故事](docs/domain/user-journeys.md)，小栖的工具和执行机制见[助手架构](docs/architecture/assistant.md)。需求和开发进度见 [Notion 项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)。
+业务规则、术语、领域边界与状态转换见[领域模型](docs/domain/model.md)。经营任务见[用户故事](docs/domain/user-journeys.md)，小栖的工具和执行机制见[助手架构](docs/architecture/assistant.md)。需求和开发进度见 [Notion 项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)。

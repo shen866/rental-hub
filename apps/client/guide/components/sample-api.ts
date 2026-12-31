@@ -3,6 +3,8 @@ export * from '../../../../packages/api-client/src/index';
 export const apartment = {
   apartmentId: 'demo',
   name: '青禾公寓',
+  address: '示例路 1 号',
+  addressDetail: '示例路 1 号',
   membershipId: 'guide',
   permissions: ['*'],
   accessVersion: 1,

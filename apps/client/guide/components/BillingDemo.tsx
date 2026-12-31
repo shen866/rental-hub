@@ -2,7 +2,7 @@ import { useState, type ReactElement } from 'react';
 import { ApiError } from '@rental-hub/api-client';
 import * as B from '../../src/components/business';
 import * as U from '../../src/components/ui';
-/** 展示基础写入入口和结果确认。完整的能力对照见业务场景。 */
+/** 展示基础写入入口和结果确认。完整的能力对照见组件组合。 */
 export function BillingDemo({ name }: { name: string }) {
   const [errorKind, setErrorKind] = useState<'rejected' | 'unknown'>('unknown');
   const examples: Record<string, ReactElement> = {

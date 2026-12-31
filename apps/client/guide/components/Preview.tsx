@@ -18,7 +18,7 @@ const demos = {
   选择与日期: InputDemo,
   布局与摘要: LayoutDemo,
   弹层与反馈: FeedbackDemo,
-  租约与收付: BillingDemo,
+  提交与反馈: BillingDemo,
 };
 export type DemoGroup = keyof typeof demos;
 

@@ -24,7 +24,7 @@ export function ComponentExample({ entry }: { entry: Entry }) {
       <p id="intro">{when}</p>
       {related.length > 0 && (
         <p className="related-pattern">
-          相关业务场景
+          相关组件组合
           {related.map((pattern) => (
             <a key={pattern.id} href={'#' + pattern.id}>
               {pattern.title}
@@ -58,8 +58,8 @@ export function ComponentExample({ entry }: { entry: Entry }) {
         <>
           <h2>使用说明</h2>
           <p>
-            「编辑房间」将保存按钮放在抽屉底部，通过表单 ID
-            提交房间号。「筛选房源」在应用后保留选择，重新打开可继续调整。
+            编辑示例通过表单 ID
+            关联底部保存按钮与正文表单。筛选示例演示如何在重新打开抽屉时保留已应用的选择。
           </p>
         </>
       )}
