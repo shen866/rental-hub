@@ -58,19 +58,19 @@ curl -fsS http://127.0.0.1:5178/api/v1/setup/status
 
 **从源码升级**时，先取到待发布版本并核对提交，再次运行同一路径的安装命令。安装脚本会创建新发布目录。保留正在使用的版本、上一版本、对应镜像、配置文件和数据库卷。
 
-**通过项目流水线发布**时，使用[现有 Gitee Go 配置](../.workflow/release.yml)。腾讯云主机组的 Agent 需能在 `/opt/rental-hub` 使用 Git 和 Docker，目录内的 Git 仓库须有可读的 `origin` 指向项目的 Gitee 镜像。新主机可在安装前准备该仓库，已有安装目录要保留原配置和发布记录。
+**腾讯云自动发布**使用 [systemd 定时器](tencent/rental-hub-auto.timer)。GitHub 的 `main` 更新后，Gitee 镜像同步提交。每次检查结束约 3 分钟后，[发布任务](tencent/auto-release.sh)再次检查镜像。仅当两个远端的 `main` 指向同一提交，且该提交的 [GitHub push CI](../.github/workflows/ci.yml) 成功时才构建。构建后再次核对，再执行备份、迁移、应用切换与健康检查。发布失败会在下轮重试。
 
-仅在安装目录尚无 Git 仓库时，用部署账号执行下面的命令。已有仓库使用 `git -C /opt/rental-hub remote get-url origin` 核对地址。
+现有腾讯云主机已配置 `rentaldeploy` 账号、Gitee 只读密钥、源码仓库、`rentalbuild.slice` 和主机脚本 `/usr/local/bin/rental-hub-ci`、`/usr/local/bin/rental-hub-release`。在具备这些条件的主机上，从仓库根目录安装或更新定时任务。
 
 ```sh
-git init /opt/rental-hub
-git -C /opt/rental-hub remote add origin git@gitee.com:shen0000/rental-hub.git
-git -C /opt/rental-hub ls-remote origin refs/heads/main
+sudo install -m 755 deploy/tencent/auto-release.sh /usr/local/bin/rental-hub-auto
+sudo install -m 644 deploy/tencent/rental-hub-auto.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now rental-hub-auto.timer
+sudo journalctl -u rental-hub-auto.service -n 60
 ```
 
-1. 推送到 GitHub 的 `main` 后确认 [CI](../.github/workflows/ci.yml) 通过，等待 Gitee 镜像同步。
-2. 在 Gitee Go 的「rental-hub 腾讯云部署」中核对目标提交，手动执行「部署 production」。Agent 会核对该提交属于 `main` 历史，并在独立工作树构建。
-3. 检查流水线日志中的备份、版本检查、迁移、应用切换和健康检查。发布完成后通过实际域名验证登录、工作台和至少一笔历史业务。
+回滚或维护前运行 `sudo systemctl stop rental-hub-auto.timer` 并等待正在执行的发布结束，完成后用 `sudo systemctl start rental-hub-auto.timer` 恢复。成功发布的提交保存在发布账号的 `~/.rental-hub-auto-revision`，手工回滚后不会自动重发该提交。手工发布也应使用发布账号，确保定时备份能读取版本目录和 `releases.state`。发布完成后通过实际域名验证登录、工作台和至少一笔历史业务。
 
 ### 排查发布失败
 

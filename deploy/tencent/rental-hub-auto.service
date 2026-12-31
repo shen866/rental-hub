@@ -1,0 +1,12 @@
+[Unit]
+Description=Deploy RentalHub main after successful GitHub CI
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=rentaldeploy
+Group=rentaldeploy
+ExecStart=/usr/local/bin/rental-hub-auto
+TimeoutStartSec=60min
