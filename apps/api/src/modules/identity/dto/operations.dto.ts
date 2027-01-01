@@ -8,6 +8,15 @@ export class TaskResultDto {
   completedAt?: string;
 }
 
+export class BillingFailureDto {
+  id: string;
+  apartmentName: string;
+  side: string;
+  throughDate: string;
+  createdAt: Date;
+  diagnosis: string;
+}
+
 export class OperationsDto {
   collectedAt: string;
   version?: string;

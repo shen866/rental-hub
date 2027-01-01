@@ -5,7 +5,13 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
 import { methods, OperationError } from '../../components/business';
-import { Button, Card, useDrawerBusy, useSuccess } from '@rental-hub/ui';
+import {
+  Button,
+  Card,
+  Disclosure,
+  useDrawerBusy,
+  useSuccess,
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
 
 /**
@@ -84,11 +90,17 @@ export default function CashRecovery({
         {money(receipt.amount)}{' '}
         {'method' in receipt && receipt.method && methods[receipt.method]}
       </span>
-      <small>
-        {'requestId' in receipt
-          ? '请求号 ' + receipt.requestId
-          : '租约 ' + receipt.leaseId}
-      </small>
+      <Disclosure
+        key={'requestId' in receipt ? receipt.requestId : receipt.leaseId}
+        summary="查看核对编号"
+        summaryVariant="compact"
+      >
+        <small className="tw:wrap-anywhere tw:select-all">
+          {'requestId' in receipt
+            ? '请求号 ' + receipt.requestId
+            : '租约 ' + receipt.leaseId}
+        </small>
+      </Disclosure>
       <Button
         appearance="link"
         disabled={check.isPending || retry.isPending || reopen.isPending}
@@ -100,14 +112,10 @@ export default function CashRecovery({
         <>
           <small>尚未查到对应记录，请确认原交易状态，不要重复收付。</small>
           {receipt.kind === 'posting' && (
-            <small>
-              请在原单 {receipt.targetId} 按原金额和方式重试，沿用原交易标识。
-            </small>
+            <small>请回到原单，按原金额和方式重试。</small>
           )}
           {receipt.kind === 'booking' && (
-            <small>
-              在招租页选择原房间，按原资料和金额重新预订，将复用原请求号。
-            </small>
+            <small>在招租页选择原房间，按原资料和金额重新预订。</small>
           )}
           {'attempt' in receipt && can(apartmentId, 'lease:manage') && (
             <Button
@@ -125,7 +133,7 @@ export default function CashRecovery({
                 disabled={retry.isPending || check.isPending}
                 onClick={() => retry.mutate()}
               >
-                使用原请求号重试
+                重试原收款
               </Button>
             )}
         </>

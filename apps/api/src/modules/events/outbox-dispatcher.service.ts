@@ -12,7 +12,8 @@ import {
   OnApplicationBootstrap,
   OnApplicationShutdown,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, MoreThanOrEqual, type EntityManager } from 'typeorm';
+import type { FailedEventDto } from './failed-event.dto';
 import { DomainEventBus } from './domain-event-bus.service';
 import { OutboxEvent, OutboxStatus } from './outbox-event.entity';
 
@@ -156,12 +157,34 @@ export class OutboxDispatcher
     return delivered;
   }
 
+  /** 平台只读视图不包含事件负载和业务对象编号。 */
+  failedEvents() {
+    return this.dataSource.query<FailedEventDto[]>(
+      `
+      SELECT e.id,e."apartmentId",e."eventType",e.attempts,e."lastError",e."createdAt",
+        a.name AS "apartmentName", x.suspended
+      FROM platform_failed_events e JOIN apartment_access x USING ("apartmentId")
+      JOIN apartment_directory a ON a.id=e."apartmentId"
+      WHERE e.attempts >= $1 ORDER BY e."createdAt" DESC,e.id
+    `,
+      [OutboxDispatcher.MAX_ATTEMPTS],
+    );
+  }
+
   /** 人工重放耗尽事件：重置本轮预算并保留 lastError 供追溯。 */
-  async replayFailed(eventId: string): Promise<OutboxEvent> {
+  async replayFailed(
+    eventId: string,
+    authorizeAndBind: (manager: EntityManager) => Promise<void>,
+  ): Promise<OutboxEvent> {
     const replayed = await this.dataSource.transaction(async (manager) => {
+      await authorizeAndBind(manager);
       const repository = manager.getRepository(OutboxEvent);
       const claimed = await repository.update(
-        { id: eventId, status: OutboxStatus.FAILED },
+        {
+          id: eventId,
+          status: OutboxStatus.FAILED,
+          attempts: MoreThanOrEqual(OutboxDispatcher.MAX_ATTEMPTS),
+        },
         {
           status: OutboxStatus.PENDING,
           attempts: 0,

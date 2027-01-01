@@ -89,7 +89,7 @@ export const groups: readonly [string, string, readonly Item[]][] = [
         '/preferences',
         ['出账设置', '抄表提醒', '工单设置'],
       ],
-      ['数据迁移', 'Upload', '/imports', ['导入', 'Excel']],
+      ['数据导入导出', 'Upload', '/imports', ['数据迁移', '迁出', 'Excel']],
     ],
   ],
 ];

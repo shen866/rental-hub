@@ -6,12 +6,13 @@ describe('公寓自定义岗位', () => {
       roles.normalizePermissions(['lease:manage', 'lease:manage']),
     ).toEqual(expect.arrayContaining(['lease:manage', 'lease:view']));
   });
-  it.each(['*', 'user:manage', 'role:manage', 'ownership:transfer'])(
-    '禁止分配 %s',
-    (permission) => {
-      expect(() => roles.normalizePermissions([permission])).toThrow(
-        '无效权限',
-      );
-    },
-  );
+  it.each([
+    '*',
+    'user:manage',
+    'role:manage',
+    'apartment:delete',
+    'ownership:transfer',
+  ])('禁止分配 %s', (permission) => {
+    expect(() => roles.normalizePermissions([permission])).toThrow('无效权限');
+  });
 });

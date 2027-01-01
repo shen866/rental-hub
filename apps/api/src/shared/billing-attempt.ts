@@ -10,12 +10,16 @@ import { dateKeyOf } from '../common/utils/date.util';
 
 const unfinished = '任务未完成，可安全重试';
 const invalidData = '出账数据校验失败，请核对合同和费用设置后重试';
-const unavailable = '数据库连接超时，请稍后重试';
+const unavailable = '出账服务暂时不可用，请稍后重试';
 const retry = '系统处理出账时发生异常，请重试，若仍失败请联系管理员';
 
 /** 旧失败记录可能包含诊断堆栈，只向操作员返回已知提示。 */
 export function billingFailureHint(error: string | null) {
-  if (error === 'DB_CONNECTION_TIMEOUT') return unavailable;
+  if (
+    error === 'DB_CONNECTION_TIMEOUT' ||
+    error === '数据库连接超时，请稍后重试'
+  )
+    return unavailable;
   return error && [unfinished, invalidData, unavailable].includes(error)
     ? error
     : retry;
@@ -64,7 +68,7 @@ export async function runBillingTarget(
     );
     await repo.update(attempt.id, {
       error: isConnectionTimeout(error)
-        ? unavailable
+        ? 'DB_CONNECTION_TIMEOUT'
         : error instanceof BadRequestException
           ? invalidData
           : retry,

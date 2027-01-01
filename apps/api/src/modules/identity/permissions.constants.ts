@@ -13,6 +13,7 @@ export const PERMISSIONS = {
   OWNERSHIP_TRANSFER: 'ownership:transfer',
   CONTRACT_PHOTO_DELETE: 'contract_photo:delete',
   APARTMENT_VIEW: 'apartment:view',
+  APARTMENT_DELETE: 'apartment:delete',
   APARTMENT_MANAGE: 'apartment:manage',
   ROOM_VIEW: 'room:view',
   ROOM_MANAGE: 'room:manage',
@@ -40,7 +41,6 @@ export const PERMISSIONS = {
   IMPORT_MANAGE: 'import:manage',
   DATA_PURGE: 'data:purge',
   DATA_EXPORT: 'data:export',
-  OUTBOX_REPLAY: 'outbox:replay',
 } as const;
 
 export const permissionRequirements: Record<string, string[]> = {
@@ -73,9 +73,9 @@ const reservedPermissions = new Set<string>([
   PERMISSIONS.USER_MANAGE,
   PERMISSIONS.SETTINGS_MANAGE,
   PERMISSIONS.ROLE_MANAGE,
+  PERMISSIONS.APARTMENT_DELETE,
   PERMISSIONS.DATA_PURGE,
   PERMISSIONS.DATA_EXPORT,
-  PERMISSIONS.OUTBOX_REPLAY,
   PERMISSIONS.OWNERSHIP_TRANSFER,
 ]);
 export const employeePermissionCatalog = Object.values(PERMISSIONS).filter(

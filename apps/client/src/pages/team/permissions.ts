@@ -4,7 +4,6 @@ const names: Record<string, string> = {
   'ownership:transfer': '交接所有权',
   'data:purge': '清除经营数据',
   'data:export': '导出数据',
-  'outbox:replay': '重放任务',
   '*': '全部权限',
   'settings:manage': '经营设置',
   'import:manage': '数据导入',
@@ -52,10 +51,7 @@ const domains = [
   ['账单与收款', ['bill', 'payment', 'deposit', 'meter']],
   ['应付与经营', ['expense', 'disbursement', 'ledger']],
   ['维修工单', ['work_order']],
-  [
-    '管理与设置',
-    ['settings', 'import', 'user', 'role', 'ownership', 'data', 'outbox'],
-  ],
+  ['管理与设置', ['settings', 'import', 'user', 'role', 'ownership', 'data']],
 ] as const;
 
 /** 未收录的权限仍展示原始标识。 */

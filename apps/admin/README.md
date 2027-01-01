@@ -15,7 +15,9 @@
 | 账号与权限 | accounts/users、accounts/roles、accounts/handover、accounts/appeals |
 | 公寓与配额 | apartments、quotas                                                  |
 | 服务设置   | services/sms、services/ai、services/ai/models                       |
-| 运维与审计 | ops、audit                                                          |
+| 运维与审计 | ops、ops/events、audit                                              |
+
+[异常事件管理](../../docs/domain/platform.md#异常事件管理)位于「运维与审计」，可按公寓、事件类型或编号搜索并提交重放。
 
 仅系统管理员可查看[只读运维页](../../deploy/README.md#只读运维)。本地开发未挂载任务记录时仍可查看健康探针。
 

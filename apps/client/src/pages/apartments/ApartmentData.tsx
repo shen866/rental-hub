@@ -98,7 +98,7 @@ export function ApartmentData({
   };
   return (
     <Drawer
-      title={token ? '删除误录公寓' : '公寓数据管理'}
+      title={token ? '删除误录公寓' : '公寓高级设置'}
       grouped
       onBack={token ? back : close}
       onClose={close}
@@ -130,7 +130,9 @@ export function ApartmentData({
               {a.contracts} 份
             </p>
           </section>
-          <p>仅用于清除误录公寓。正常结束经营请在拿房合同中办理退出。</p>
+          <p>
+            仅公寓所有者可永久删除误录公寓。正常结束经营请在拿房合同中办理退出。
+          </p>
           <ActionGrid
             items={[
               {

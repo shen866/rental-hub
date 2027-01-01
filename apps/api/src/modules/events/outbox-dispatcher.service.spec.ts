@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, MoreThanOrEqual } from 'typeorm';
 import { DomainEventBus } from './domain-event-bus.service';
 import { OutboxDispatcher } from './outbox-dispatcher.service';
 import { OutboxEvent, OutboxStatus } from './outbox-event.entity';
@@ -226,10 +226,16 @@ describe('OutboxDispatcher', () => {
       )
       .mockImplementation(() => {});
 
-    await expect(dispatcher.replayFailed('evt1')).resolves.toBe(replayed);
+    await expect(dispatcher.replayFailed('evt1', jest.fn())).resolves.toBe(
+      replayed,
+    );
 
     expect(repo.update).toHaveBeenCalledWith(
-      { id: 'evt1', status: OutboxStatus.FAILED },
+      {
+        id: 'evt1',
+        status: OutboxStatus.FAILED,
+        attempts: MoreThanOrEqual(OutboxDispatcher.MAX_ATTEMPTS),
+      },
       { status: OutboxStatus.PENDING, attempts: 0, dispatchedAt: null },
     );
     expect(schedule).toHaveBeenCalled();
@@ -241,7 +247,7 @@ describe('OutboxDispatcher', () => {
       buildEvent({ status: OutboxStatus.DISPATCHED }),
     );
 
-    await expect(dispatcher.replayFailed('evt1')).rejects.toThrow(
+    await expect(dispatcher.replayFailed('evt1', jest.fn())).rejects.toThrow(
       '仅投递失败的事件可以重放',
     );
   });

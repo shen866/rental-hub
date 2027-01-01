@@ -1,3 +1,5 @@
+import { OutboxDispatcher } from '../events';
+import type { BillingFailureDto } from './dto/operations.dto';
 import { readOperations } from './operations';
 import { addressParts } from '../../shared/apartment-address';
 import { bindApartment } from '../../shared/database/apartment-context';
@@ -57,6 +59,7 @@ export class PlatformService {
     private readonly db: DataSource,
     private readonly accounts: UsersService,
     private readonly audit: AuditService,
+    private readonly dispatcher: OutboxDispatcher,
   ) {}
 
   async self(id: string) {
@@ -105,6 +108,29 @@ export class PlatformService {
     return grants;
   }
 
+  async failedEvents(actor: User) {
+    await this.authorize(this.db.manager, actor, 'admin');
+    return this.dispatcher.failedEvents();
+  }
+
+  async replayEvent(actor: User, apartmentId: string, id: string) {
+    await this.dispatcher.replayFailed(id, async (manager) => {
+      await this.authorize(manager, actor, 'admin');
+      const [access] = await manager.query<{ suspended: boolean }[]>(
+        'SELECT suspended FROM apartment_access WHERE "apartmentId"=$1 FOR SHARE',
+        [apartmentId],
+      );
+      if (!access) throw new NotFoundException('公寓不存在');
+      if (access.suspended)
+        throw new ConflictException('公寓已停用，恢复服务后才能重放');
+      await bindApartment(manager, apartmentId);
+      await this.record(manager, actor, 'outbox.replay', id, undefined, {
+        apartmentId,
+      });
+    });
+    return { success: true };
+  }
+
   async users(actor: User) {
     await this.authorize(this.db.manager, actor, 'accounts');
     return this.db.query<PlatformUserDto[]>(
@@ -147,6 +173,14 @@ export class PlatformService {
         { enabled: dto.enabled, requestId: id },
       );
     });
+  }
+
+  async billingFailures(actor: User) {
+    await this.authorize(this.db.manager, actor, 'admin');
+    return this.db.query<BillingFailureDto[]>(`
+      SELECT f.id,a.name AS "apartmentName",f.side,f."throughDate",f."createdAt",f.diagnosis
+      FROM platform_billing_failures f JOIN apartment_directory a ON a.id=f."apartmentId"
+      ORDER BY f."createdAt" DESC,f.id LIMIT 100`);
   }
 
   async operations(actor: User) {

@@ -75,6 +75,22 @@ it('误录删除只清理隔离库内目标公寓，保留人员、审计及同�
       .set(viewer.headers)
       .expect(403);
     await remove(input, viewer.headers).expect(403);
+    for (const role of [
+      'administrator',
+      ['apartment:view', 'apartment:manage'],
+    ] as const) {
+      const manager = await createMember(
+        app,
+        headers,
+        typeof role === 'string' ? role : [...role],
+      );
+      await req.get(path).set(manager.headers).expect(200);
+      await req
+        .get(path + '/removal')
+        .set(manager.headers)
+        .expect(403);
+      await remove(input, manager.headers).expect(403);
+    }
     await remove(input, other.headers).expect(404);
     await remove({ ...input, name: '不匹配' }).expect(400);
     await remove({ ...input, acknowledged: false }).expect(400);

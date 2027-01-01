@@ -17,6 +17,8 @@ import {
   ApiBearerAuth,
   ApiOperation,
 } from '@nestjs/swagger';
+import { FailedEventDto } from '../events';
+import { TransactionalSuccessAudit } from '../audit';
 import { SessionScope } from '../../common/decorators/session-scope.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
@@ -37,7 +39,7 @@ import {
   AccessStatusDto,
   PlatformLogDto,
 } from './dto/access.dto';
-import { OperationsDto } from './dto/operations.dto';
+import { BillingFailureDto, OperationsDto } from './dto/operations.dto';
 import { PlatformService } from './platform.service';
 
 import { Authenticated } from '../../common/decorators/authenticated.decorator';
@@ -50,6 +52,26 @@ import { User } from './entities/user.entity';
 @Controller('platform')
 export class PlatformController {
   constructor(private readonly platform: PlatformService) {}
+
+  @Get('failed-events')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: '查看自动重试耗尽的异常事件' })
+  @ApiOkResponse({ type: FailedEventDto, isArray: true })
+  failedEvents(@CurrentUser() actor: User) {
+    return this.platform.failedEvents(actor);
+  }
+
+  @Post('apartments/:apartmentId/events/:id/replay')
+  @TransactionalSuccessAudit(true)
+  @ApiOperation({ summary: '将异常事件重新加入投递队列' })
+  @ApiCreatedResponse({ type: SuccessResponseDto })
+  replayEvent(
+    @CurrentUser() actor: User,
+    @Param('apartmentId', ParseUUIDPipe) apartmentId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.platform.replayEvent(actor, apartmentId, id);
+  }
 
   @Post('users')
   @ApiOperation({ summary: '创建无授权的系统账号' })
@@ -79,6 +101,14 @@ export class PlatformController {
     @Body() dto: ToggleDto,
   ) {
     return this.platform.reviewAppeal(user, id, dto);
+  }
+
+  @Get('operations/billing-failures')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: '系统管理员查看最近 100 条未解决的出账诊断' })
+  @ApiOkResponse({ type: [BillingFailureDto] })
+  billingFailures(@CurrentUser() user: User) {
+    return this.platform.billingFailures(user);
   }
 
   @Get('operations')

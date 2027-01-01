@@ -26,24 +26,19 @@ export default function Migration() {
     can(a.apartmentId, 'import:manage'),
   );
   const apt = available.find((a) => a.apartmentId === params.get('apt'));
-  const fromDetail = params.get('from') === 'apartment';
   const batch = params.get('batch');
   const id = apt?.apartmentId;
   const apartmentName = useApartmentLabel(id ?? '');
   const [mapping, show] = useState(false);
   const back = () => {
     if (mapping) show(false);
-    else if (id && batch && fromDetail) {
-      params.delete('batch');
-      set(params, { replace: true });
-    } else if (id && fromDetail) void nav(-1);
     else if (id) set(batch ? { apt: id } : {});
     else void nav('/');
   };
   return (
     <TaskDrawer
       grouped
-      title="数据迁移"
+      title="数据导入导出"
       onClose={() => void nav('/')}
       onBack={id ? back : undefined}
       progress={{
@@ -61,7 +56,7 @@ export default function Migration() {
           <Card>
             <h3>选择公寓</h3>
             {!available.length && (
-              <Notice message="当前公寓组合没有可管理迁移的公寓" />
+              <Notice message="当前公寓组合没有可导入数据的公寓" />
             )}
             <ApartmentChoices
               items={available}
@@ -97,7 +92,7 @@ export default function Migration() {
               open={(b) => {
                 show(false);
                 params.set('batch', b);
-                set(params, { replace: fromDetail });
+                set(params);
               }}
             />
           )}

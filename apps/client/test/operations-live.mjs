@@ -328,12 +328,22 @@ async function verifyUtilities(d, m) {
     .first()
     .click();
   await m.text('公寓详情').waitFor();
-  await m.click('数据管理');
-  await m.text('公寓数据管理', m.dialog).waitFor();
+  for (const label of ['数据管理', '数据迁移', '数据导入导出', '公寓高级设置'])
+    assert.equal(await m.text(label).count(), 0);
+  await m.click('经营设置');
+  await m.click('公寓高级设置');
+  await m.text('公寓高级设置', m.dialog).waitFor();
   await m.press('误录删除');
   const button = m.dialog.getByRole('button', { name: '永久删除公寓' });
   assert(await button.isDisabled());
-  await m.dialog.getByRole('textbox').fill('青松验收公寓');
+  await m.dialog.getByLabel('输入完整公寓名称确认').fill('青松验收公寓');
+  assert(await button.isDisabled());
+  const code = await m.dialog
+    .getByText('公寓编号', { exact: true })
+    .locator('..')
+    .locator(':scope > :last-child')
+    .innerText();
+  await m.dialog.getByLabel('输入公寓编号确认').fill(code);
   assert(await button.isDisabled());
   await m.dialog.getByRole('checkbox').check();
   assert(await button.isEnabled());

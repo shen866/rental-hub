@@ -1,20 +1,11 @@
-import {
-  outboxControllerReplay,
-  type WorkspaceCardDto,
-} from '@rental-hub/api-client';
+import { type WorkspaceCardDto } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
-import { read } from '@rental-hub/frontend/read';
-import {
-  OperatingAction,
-  Notice,
-  SummaryActions,
-} from '../../components/business';
+import { Notice, SummaryActions } from '../../components/business';
 import {
   ActionGrid,
-  TextInput,
   Drawer,
   LoadingState,
   useSuccess,
@@ -28,20 +19,11 @@ import Preferences from '../settings/Preferences';
 import { ApartmentSummary } from './ApartmentSummary';
 import { ApartmentFacts } from './ApartmentFacts';
 import { ApartmentEditor } from './ApartmentEditor';
-import { ApartmentData } from './ApartmentData';
 import Takeover from './Takeover';
 import { useApartmentDetail } from './useApartmentDetail';
 
 type Task =
-  | 'takeover'
-  | 'edit'
-  | 'rates'
-  | 'contract'
-  | 'meter'
-  | 'data'
-  | 'replay'
-  | 'create'
-  | 'settings';
+  'takeover' | 'edit' | 'rates' | 'contract' | 'meter' | 'create' | 'settings';
 
 /** 公寓管理使用整页，工作台与房源使用抽屉。办理任务只绑定打开详情时的公寓。 */
 export function ApartmentDetail({
@@ -176,28 +158,6 @@ export function ApartmentDetail({
           state: { fromApartmentDetail: true },
         }),
     });
-  if (can(id, 'import:manage'))
-    administration.push({
-      id: 'import',
-      label: '数据迁移',
-      icon: 'Upload',
-      onClick: go('/imports'),
-    });
-  if (can(id, 'outbox:replay'))
-    administration.push({
-      id: 'replay',
-      label: '重放失败事件',
-      icon: 'Reset',
-      onClick: () => open('replay'),
-    });
-  if (admin)
-    administration.push({
-      id: 'data',
-      label: '数据管理',
-      icon: 'Manage',
-      onClick: () => open('data'),
-    });
-
   const content = (
     <div
       className={
@@ -281,34 +241,6 @@ export function ApartmentDetail({
           onClose={back}
         />
       );
-    if (task === 'replay' && can(id, 'outbox:replay'))
-      return (
-        <Drawer
-          title={name + ' · 重放失败事件'}
-          onBack={back}
-          onClose={close ?? back}
-        >
-          <OperatingAction
-            id={id}
-            title="提交重放申请"
-            confirm={'确认将' + name + '的这条事件重新加入投递队列？'}
-            done={back}
-            run={(f, r) => outboxControllerReplay(read(f, 'event').trim(), r)}
-          >
-            <p>
-              仅用于已耗尽自动重试次数的事件。请向运维人员核对事件编号。提交成功后系统会重新尝试投递。
-            </p>
-            <TextInput
-              label="事件编号"
-              name="event"
-              autoComplete="off"
-              required
-              pattern="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
-            />
-          </OperatingAction>
-        </Drawer>
-      );
-    if (task === 'data' && admin) return <ApartmentData id={id} close={back} />;
     if (task === 'meter' && canMeter)
       return <UtilityMeter id={id} contract={contractId} close={back} />;
     if (task === 'contract' && contractId && seeContract)

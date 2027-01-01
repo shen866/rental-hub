@@ -51,6 +51,9 @@ await scenario(async (client) => {
   await lost;
   assert.equal(writes.length, 1);
   await go('/bills');
+  await text('查看核对编号').waitFor();
+  assert.equal(await text('请求号 ' + writes[0]).isVisible(), false);
+  await click('查看核对编号');
   await text('请求号 ' + writes[0]).waitFor();
   await click('核对原交易');
   await text('已核对原交易').waitFor();

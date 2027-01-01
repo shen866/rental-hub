@@ -1,9 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ApiError,
   healthControllerLiveness,
   healthControllerReadiness,
   platformControllerOperations,
+  getPlatformControllerBillingFailuresQueryKey,
   type HealthStatus,
   type OperationsDto,
   type TaskResultDto,
@@ -73,6 +74,7 @@ function validResult(task: TaskResultDto, restore = false) {
   }
 }
 export function useOperations(includeRecords = true) {
+  const client = useQueryClient();
   const records = useQuery<OperationsDto>({
     ...polling,
     enabled: includeRecords,
@@ -107,6 +109,10 @@ export function useOperations(includeRecords = true) {
     denied,
     busy: queries.some((q) => q.isFetching),
     refresh: () => {
+      if (includeRecords && !denied)
+        void client.invalidateQueries({
+          queryKey: getPlatformControllerBillingFailuresQueryKey(),
+        });
       for (const query of queries) void query.refetch();
     },
   };

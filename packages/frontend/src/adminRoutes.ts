@@ -12,6 +12,7 @@ export const adminRoutes = {
   'model-config': '/services/ai/models',
   audit: '/audit',
   ops: '/ops',
+  failedEvents: '/ops/events',
 } as const;
 export type Destination = keyof typeof adminRoutes;
 

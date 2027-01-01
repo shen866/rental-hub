@@ -19,6 +19,7 @@ import {
   type Destination,
 } from '@rental-hub/frontend/adminRoutes';
 import { Operations } from '../operations/Operations';
+import FailedEvents from '../operations/FailedEvents';
 import { PlatformAudit } from '../audit/PlatformAudit';
 
 const sections: {
@@ -52,6 +53,7 @@ const sections: {
     title: '运维与审计',
     entries: [
       ['ops', '系统运维', 'admin', 'Set'],
+      ['failedEvents', '异常事件管理', 'admin', 'Reset'],
       ['audit', '系统审计', 'audit', 'History'],
     ],
   },
@@ -127,6 +129,7 @@ export default function Platform({
     else void nav(adminRoutes.home, { replace: true });
   }
   if (section === 'ops') return <Operations back={close} />;
+  if (section === 'failedEvents') return <FailedEvents back={close} />;
   return (
     <>
       <div

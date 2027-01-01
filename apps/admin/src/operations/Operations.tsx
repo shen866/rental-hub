@@ -1,4 +1,5 @@
 import { Button, Card, Grid, LoadingState } from '@rental-hub/ui';
+import { BillingFailures } from './BillingFailures';
 import { ProbeCard } from './ProbeCard';
 import { TaskRecords } from './TaskRecords';
 import { refreshSeconds, useOperations } from './useOperations';
@@ -46,6 +47,10 @@ export function Operations({ back }: { back: () => void }) {
             ) : (
               <TaskRecords data={records.data} />
             )}
+          </section>
+          <section className="tw:grid tw:gap-md">
+            <h2>出账诊断</h2>
+            <BillingFailures />
           </section>
         </>
       )}

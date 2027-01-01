@@ -23,7 +23,6 @@ export * from './generated/master-leases/master-leases';
 export * from './generated/meter-readings/meter-readings';
 export * from './generated/migration-imports/migration-imports';
 export * from './generated/operating-scope/operating-scope';
-export * from './generated/outbox/outbox';
 export * from './generated/payments/payments';
 export * from './generated/platform/platform';
 export * from './generated/reminders/reminders';

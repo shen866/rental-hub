@@ -22,6 +22,8 @@ try {
   let failure = 0;
   let health = 'ok';
   let opsReads = 0;
+  let replayCount = 0;
+  let eventReads = 0;
   let overviewFailure = false;
   let empty = false;
   const snapshot = {
@@ -119,6 +121,51 @@ try {
         });
       }
       if (grants.includes('admin')) {
+        if (path === '/api/v1/platform/operations/billing-failures')
+          return ok([
+            {
+              id: '6bd79559-2341-4557-b460-22eceeedb431',
+              apartmentName: '测试公寓',
+              side: 'PAYABLE',
+              throughDate: '2026-12-31',
+              createdAt: '2026-12-31T07:00:00Z',
+              diagnosis: 'DB_CONNECTION_TIMEOUT',
+            },
+          ]);
+        if (path === '/api/v1/platform/failed-events') {
+          eventReads++;
+          const event = {
+            id: 'event-1',
+            apartmentName: '春江公寓',
+            apartmentId: 'apt-1',
+            eventType: 'payment.recorded',
+            attempts: 5,
+            lastError: 'DB_CONNECTION_TIMEOUT',
+            createdAt: '2026-12-01T00:00:00Z',
+            suspended: false,
+          };
+          return ok(
+            replayCount
+              ? []
+              : [
+                  event,
+                  {
+                    ...event,
+                    id: 'event-2',
+                    apartmentName: '停服样本',
+                    suspended: true,
+                    apartmentId: 'apt-2',
+                  },
+                ],
+          );
+        }
+        if (
+          path === '/api/v1/platform/apartments/apt-1/events/event-1/replay'
+        ) {
+          assert.equal(request.method(), 'POST');
+          replayCount++;
+          return ok({ success: true });
+        }
         if (path === '/api/v1/platform/appeals')
           return ok(
             reviewed
@@ -395,11 +442,39 @@ try {
   await visible('成员 不限');
   await page.keyboard.press('Escape');
   await page.waitForURL(origin + '/admin/');
+  await button('异常事件管理').click();
+  await page.waitForURL(origin + '/admin/ops/events');
+  await visible('春江公寓 · 收款入账');
+  await visible('已尝试 5 次');
+  await visible('DB_CONNECTION_TIMEOUT');
+  await visible('公寓已停用');
+  assert.equal(await button('提交重放').count(), 1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.getByLabel('搜索异常事件').fill('event-1');
+  assert.equal(await page.getByText('公寓已停用', { exact: false }).count(), 0);
+  await button('提交重放').click();
+  await visible('重新加入投递队列');
+  assert.equal(replayCount, 0);
+  await button('确认执行').click();
+  await visible('没有匹配的异常事件');
+  await page.getByLabel('搜索异常事件').fill('');
+  await visible('暂无异常事件');
+  assert.equal(replayCount, 1);
+  await button('返回').click();
+  await page.setViewportSize({ width: 1440, height: 920 });
   await button('系统运维').click();
+
   await page.waitForURL(origin + '/admin/ops');
   await visible('已运行 1 天 1 小时');
   await visible('已就绪');
   await visible('记录已过期');
+  await visible('测试公寓 · 应付出账');
+  await visible('数据库连接超时 · DB_CONNECTION_TIMEOUT');
   await visible('暂无记录');
   await visible('local.Abc12345');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -445,6 +520,11 @@ try {
   await button('刷新状态').click();
   await visible('已就绪');
   assert.equal(await button('系统运维').count(), 0);
+  assert.equal(await button('异常事件管理').count(), 0);
+  const beforeEvents = eventReads;
+  await page.goto(origin + '/admin/ops/events');
+  await visible('没有该平台权限');
+  assert.equal(eventReads, beforeEvents);
   grants = ['model'];
   await page.goto(origin + '/admin/');
   await visible('AI 功能');

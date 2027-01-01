@@ -76,7 +76,7 @@ export default function ManagementShell({
   // 从全量公寓档案办理单栋业务，沿用目标公寓的授权，保留原组合供返回后使用。
   const detailApartmentId =
     params.get('from') === 'apartment' &&
-    ['/rooms', '/imports', '/contracts', '/fees'].includes(pathname)
+    ['/rooms', '/contracts', '/fees'].includes(pathname)
       ? params.get('apt')
       : null;
   const primary =
@@ -254,7 +254,7 @@ export default function ManagementShell({
           '/apartments': params.get('apt') ? '公寓详情' : '公寓管理',
           '/apartment-groups': '公寓组合',
           '/all': '全部功能',
-          '/imports': '数据迁移',
+          '/imports': '数据导入导出',
           '/assistant': '小栖 AI',
         }[pathname] ?? '全部功能'));
   function selectTeam(id: string) {

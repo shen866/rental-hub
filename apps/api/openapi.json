@@ -1,35 +1,6 @@
 {
   "openapi": "3.0.0",
   "paths": {
-    "/api/v1/staff/outbox/{id}/replay": {
-      "post": {
-        "operationId": "OutboxController_replay",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OutboxEvent"
-                }
-              }
-            }
-          }
-        },
-        "summary": "重放投递耗尽的领域事件",
-        "tags": ["Outbox"]
-      }
-    },
     "/api/health": {
       "get": {
         "operationId": "HealthController_liveness",
@@ -326,6 +297,76 @@
         "tags": ["AccountAccess"]
       }
     },
+    "/api/v1/platform/failed-events": {
+      "get": {
+        "operationId": "PlatformController_failedEvents",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FailedEventDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "查看自动重试耗尽的异常事件",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/apartments/{apartmentId}/events/{id}/replay": {
+      "post": {
+        "operationId": "PlatformController_replayEvent",
+        "parameters": [
+          {
+            "name": "apartmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "将异常事件重新加入投递队列",
+        "tags": ["Platform"]
+      }
+    },
     "/api/v1/platform/users": {
       "post": {
         "operationId": "PlatformController_createUser",
@@ -456,6 +497,34 @@
           }
         ],
         "summary": "系统管理员核验并处理换号申请",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/operations/billing-failures": {
+      "get": {
+        "operationId": "PlatformController_billingFailures",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BillingFailureDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "系统管理员查看最近 100 条未解决的出账诊断",
         "tags": ["Platform"]
       }
     },
@@ -11531,65 +11600,6 @@
       }
     },
     "schemas": {
-      "OutboxEvent": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "eventType": {
-            "type": "string",
-            "description": "事件类型（见 domain-event.ts 的 DomainEventType）"
-          },
-          "aggregateType": {
-            "type": "string",
-            "description": "聚合类型，取值见 events/domain-event.ts 的 AggregateType"
-          },
-          "aggregateId": {
-            "type": "string",
-            "description": "聚合根 ID"
-          },
-          "payload": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "事件负载（jsonb）"
-          },
-          "status": {
-            "type": "string",
-            "enum": ["PENDING", "DISPATCHED", "FAILED"]
-          },
-          "attempts": {
-            "type": "number",
-            "description": "已尝试投递次数"
-          },
-          "dispatchedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "lastError": {
-            "type": "string",
-            "nullable": true,
-            "description": "最近一次投递错误信息"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "eventType",
-          "aggregateType",
-          "aggregateId",
-          "payload",
-          "status",
-          "attempts",
-          "dispatchedAt",
-          "lastError",
-          "createdAt"
-        ]
-      },
       "HealthStatus": {
         "type": "object",
         "properties": {
@@ -11972,6 +11982,57 @@
         },
         "required": ["invitationId", "token"]
       },
+      "FailedEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "apartmentName": {
+            "type": "string"
+          },
+          "suspended": {
+            "type": "boolean"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "number"
+          },
+          "lastError": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "apartmentId",
+          "apartmentName",
+          "suspended",
+          "eventType",
+          "attempts",
+          "lastError",
+          "createdAt"
+        ]
+      },
+      "SuccessResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "操作是否成功"
+          }
+        },
+        "required": ["success"]
+      },
       "CreatePlatformUserDto": {
         "type": "object",
         "properties": {
@@ -11994,16 +12055,6 @@
           }
         },
         "required": ["account", "username", "password"]
-      },
-      "SuccessResponseDto": {
-        "type": "object",
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "description": "操作是否成功"
-          }
-        },
-        "required": ["success"]
       },
       "PhoneAppealDto": {
         "type": "object",
@@ -12037,6 +12088,38 @@
           }
         },
         "required": ["enabled"]
+      },
+      "BillingFailureDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "apartmentName": {
+            "type": "string"
+          },
+          "side": {
+            "type": "string"
+          },
+          "throughDate": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "diagnosis": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "apartmentName",
+          "side",
+          "throughDate",
+          "createdAt",
+          "diagnosis"
+        ]
       },
       "TaskResultDto": {
         "type": "object",
@@ -18871,6 +18954,7 @@
               "ownership:transfer",
               "contract_photo:delete",
               "apartment:view",
+              "apartment:delete",
               "apartment:manage",
               "room:view",
               "room:manage",
@@ -18897,8 +18981,7 @@
               "role:manage",
               "import:manage",
               "data:purge",
-              "data:export",
-              "outbox:replay"
+              "data:export"
             ],
             "type": "string",
             "description": "预览指定操作的可用公寓，业务接口独立校验所需权限"

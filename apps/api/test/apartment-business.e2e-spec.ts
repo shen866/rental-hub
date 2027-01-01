@@ -401,9 +401,19 @@ describe('受限账号逐寓经营', () => {
         [eventId, eventType, a.lease.id],
       ),
     );
-    const replay = 'outbox/' + eventId + '/replay';
-    await b.post(replay, {}).expect(404);
-    await a.post(replay, {}).expect(201);
+    const replay = (id: string) =>
+      client()
+        .post(
+          '/api/v1/platform/apartments/' +
+            id +
+            '/events/' +
+            eventId +
+            '/replay',
+        )
+        .auth(account, { type: 'bearer' });
+    await b.post('outbox/' + eventId + '/replay', {}).expect(404);
+    await replay(b.apartmentId).expect(404);
+    await replay(a.apartmentId).expect(201);
     const dispatcher = app.get(OutboxDispatcher);
     for (let i = 0; i < 50 && !seen.length; i++) {
       await dispatcher.dispatchPending();
@@ -413,13 +423,20 @@ describe('受限账号逐寓经营', () => {
     expect(seen).toEqual([a.apartmentId]);
     expect(
       await db.query(
-        `SELECT "apartmentId",outcome FROM operation_audits WHERE scope='apartment' AND "membershipId" IS NOT NULL AND "targetId"=$1 ORDER BY outcome`,
+        `SELECT action,outcome,details->>'apartmentId' AS "apartmentId" FROM operation_audits WHERE scope='platform' AND "membershipId" IS NULL AND "targetId"=$1 ORDER BY outcome`,
         [eventId],
       ),
     ).toEqual(
       expect.arrayContaining([
-        { apartmentId: a.apartmentId, outcome: 'SUCCESS' },
-        { apartmentId: b.apartmentId, outcome: 'FAILURE' },
+        {
+          action: 'outbox.replay',
+          apartmentId: a.apartmentId,
+          outcome: 'SUCCESS',
+        },
+        expect.objectContaining({
+          outcome: 'FAILURE',
+          action: expect.stringContaining('/replay'),
+        }),
       ]),
     );
     const endpoint = '/api/v1/platform/apartments/' + a.apartmentId;
@@ -436,6 +453,7 @@ describe('受限账号逐寓经营', () => {
         [id, later.toISOString().slice(0, 10)],
       );
     await access(false, 0);
+    await replay(a.apartmentId).expect(409);
     await job.run(later);
     expect(await completed(a.apartmentId)).toHaveLength(0);
     expect(await completed(b.apartmentId)).toHaveLength(4);

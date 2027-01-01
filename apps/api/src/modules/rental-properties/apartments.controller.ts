@@ -55,7 +55,7 @@ export class ApartmentsController {
   ) {}
 
   @Get(':id/removal')
-  @RequirePermissions(PERMISSIONS.APARTMENT_MANAGE)
+  @RequirePermissions(PERMISSIONS.APARTMENT_DELETE)
   @ApiOkResponse({ type: ApartmentImpactDto })
   removal(@Param('id', ParseUUIDPipe) id: string) {
     return this.deletion.previewApartment(id);
@@ -63,7 +63,7 @@ export class ApartmentsController {
 
   @TransactionalSuccessAudit(true)
   @Post(':id/remove-mistake')
-  @RequirePermissions(PERMISSIONS.APARTMENT_MANAGE)
+  @RequirePermissions(PERMISSIONS.APARTMENT_DELETE)
   @ApiCreatedResponse({ type: SuccessResponseDto })
   async removeMistake(
     @Param('id', ParseUUIDPipe) id: string,

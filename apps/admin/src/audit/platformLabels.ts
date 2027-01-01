@@ -1,6 +1,7 @@
 import { quotaLabel } from '../access/platformLabels.ts';
 const actions: Record<string, string> = {
   'system.initialize': '初始化系统',
+  'outbox.replay': '重放异常事件',
   'system.role.save': '保存系统角色',
   'system.role.delete': '删除系统角色',
   'system.role.assign': '分配系统角色',

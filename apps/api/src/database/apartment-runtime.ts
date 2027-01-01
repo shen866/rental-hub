@@ -64,6 +64,8 @@ export async function prepareApartmentRuntime(
  GRANT SELECT ON platform_permissions,owned_apartments,effective_quotas,apartment_usage TO ${user};
  GRANT SELECT,UPDATE ON platform_defaults TO ${user};
  GRANT SELECT,INSERT,UPDATE ON system_admin TO ${user};
+ GRANT SELECT ON platform_failed_events TO ${user};
+ GRANT SELECT ON platform_billing_failures TO ${user};
  GRANT SELECT ON apartment_directory,apartment_overview,apartment_management TO ${user};
  GRANT SELECT,INSERT,UPDATE,DELETE ON ${businessTables.filter((t) => t !== 'apartments').join(',')} TO ${user};
  GRANT SELECT ON ledger_expense_months,ledger_expense_exclusions TO ${user};

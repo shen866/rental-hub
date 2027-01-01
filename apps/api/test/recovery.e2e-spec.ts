@@ -98,6 +98,7 @@ it('收款事件消费失败五次后并发重放，审计可追踪且不重复�
     const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation();
     const db = app.get(DataSource).manager;
     const lease = await createPaidLease(app, owner.headers);
+    const apartmentId = enterFixture(app, owner.headers);
     const payments = await db.findBy(Payment, { leaseId: lease.id });
     expect(payments).toHaveLength(1);
     const event = await db.findOneByOrFail(OutboxEvent, {
@@ -131,10 +132,42 @@ it('收款事件消费失败五次后并发重放，审计可追踪且不重复�
       (await db.findOneByOrFail(OutboxEvent, { id: event.id })).lastError,
     ).not.toContain('secret-789');
     const viewer = await createMember(app, owner.headers, ['bill:view']);
+    const path =
+      '/api/v1/platform/apartments/' +
+      apartmentId +
+      '/events/' +
+      event.id +
+      '/replay';
+    const list = (token: string) =>
+      request(app.getHttpServer())
+        .get('/api/v1/platform/failed-events')
+        .auth(token, { type: 'bearer' });
     await request(app.getHttpServer())
-      .post('/api/v1/staff/outbox/' + event.id + '/replay')
+      .post(path)
       .set(viewer.headers)
       .expect(403);
+    await request(app.getHttpServer())
+      .post(path)
+      .auth(owner.token, { type: 'bearer' })
+      .expect(403);
+    await list(owner.token).expect(403);
+    const admin = await createUser(app);
+    await db.query('INSERT INTO system_admin ("userId") VALUES ($1)', [
+      admin.userId,
+    ]);
+    const failed = await list(admin.token).expect(200);
+    const row = failed.body.data.find((r: { id: string }) => r.id === event.id);
+    expect(row).toMatchObject({
+      id: event.id,
+      apartmentId,
+      eventType: event.eventType,
+      attempts: 5,
+      lastError: expect.stringContaining('Error'),
+      suspended: false,
+    });
+    expect(row).not.toHaveProperty('payload');
+    expect(row).not.toHaveProperty('aggregateId');
+    expect(failed.text).not.toContain('secret-789');
     enterFixture(app, owner.headers);
     expect(
       await db.findOneByOrFail(OutboxEvent, { id: event.id }),
@@ -142,8 +175,8 @@ it('收款事件消费失败五次后并发重放，审计可追踪且不重复�
     consume.mockResolvedValue(undefined);
     const replay = () =>
       request(app.getHttpServer())
-        .post('/api/v1/staff/outbox/' + event.id + '/replay?token=secret-789')
-        .set(owner.headers)
+        .post(path + '?token=secret-789')
+        .auth(admin.token, { type: 'bearer' })
         .set('X-Request-Id', 'secret-789');
     const results = await Promise.all([replay(), replay()]);
     expect(results.map((r) => r.status).sort()).toEqual([201, 400]);
@@ -156,6 +189,7 @@ it('收款事件消费失败五次后并发重放，审计可追踪且不重复�
       lastError: null,
     });
     await replay().expect(400);
+    expect((await list(admin.token).expect(200)).text).not.toContain(event.id);
     expect(consume).toHaveBeenCalledTimes(6);
     expect(await db.findBy(Payment, { leaseId: lease.id })).toEqual(payments);
     const ids = results.map((r) => String(r.headers['x-request-id']));
@@ -163,7 +197,7 @@ it('收款事件消费失败五次后并发重放，审计可追踪且不重复�
     for (const id of ids)
       expect(logs).toHaveBeenCalledWith(
         expect.stringMatching(
-          new RegExp(id + '.*' + owner.userId + '.*' + event.id),
+          new RegExp(id + '.*' + admin.userId + '.*' + event.id),
         ),
       );
     expect(JSON.stringify([logs.mock.calls, errors.mock.calls])).not.toMatch(
