@@ -1,5 +1,5 @@
 import process from 'node:process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deepStrictEqual, ok } from 'node:assert/strict';
 
 const directory = new URL('../docs/', import.meta.url);
@@ -135,29 +135,55 @@ function checkCounts(label, rows, column, categories, expected) {
   );
 }
 
-const manual = rows(manualFile, 8);
+const manualText = read(manualFile);
+const modules = readdirSync(new URL('testing/manual/', directory)).filter(
+  (name) => name.endsWith('.md'),
+);
 const indexed = new Set();
-for (const [link, , ...counts] of table(manualFile)) {
-  const group = link.match(/^\[([A-Z]+) /)?.[1];
-  if (!group) continue;
-  const items = [...manual.values()].filter(([id]) =>
-    id.startsWith(group + '-'),
+for (const line of manualText.split('\n')) {
+  if (!line.startsWith('- [')) continue;
+  const match = line.match(
+    /^- \[([A-Z]+) .+（共 (\d+) 条，P0 (\d+) 条，P1 (\d+) 条，新增 (\d+) 条，修订 (\d+) 条，沿用 (\d+) 条）$/,
   );
-  ok(items.length && !indexed.has(group), group);
-  indexed.add(group);
+  ok(match, '功能索引格式异常 ' + line);
+  const [, group, total, p0, p1, added, revised, retained] = match;
+  const filename = group.toLowerCase() + '.md';
+  ok(
+    line.includes('](manual/' + filename + ')') && !indexed.has(filename),
+    group,
+  );
+  indexed.add(filename);
+  const manual = new Map();
+  for (const paragraph of read('testing/manual/' + filename).split(/\n\n+/)) {
+    if (!paragraph.startsWith('**')) continue;
+    const [title, precondition, steps, expected] = paragraph.split('\n');
+    const match = title.match(
+      /^\*\*([A-Z]+-\d+) .+\*\*　(P[01]) · (?:常规|协同) · (新增|修订|沿用)\\$/,
+    );
+    ok(
+      match &&
+        precondition?.startsWith('**前置条件**　') &&
+        steps?.startsWith('**操作步骤**　') &&
+        expected?.startsWith('**预期结果**　'),
+      '手工用例格式异常 ' + title,
+    );
+    const [, id, priority, change] = match;
+    ok(id.startsWith(group + '-'), '手工用例模块不符 ' + id);
+    ok(!manual.has(id), '手工用例编号重复 ' + id);
+    manual.set(id, [id, priority, change]);
+  }
+  const items = [...manual.values()];
+  ok(items.length, group);
   checkCounts(
     group,
     items,
-    7,
+    2,
     ['新增', '修订', '沿用'],
-    [...counts.slice(0, 3), counts[5]],
+    [added, revised, retained, total],
   );
-  checkCounts(group, items, 1, ['P0', 'P1'], counts.slice(3));
+  checkCounts(group, items, 1, ['P0', 'P1'], [p0, p1, total]);
 }
-deepStrictEqual(
-  indexed,
-  new Set([...manual.keys()].map((id) => id.split('-')[0])),
-);
+deepStrictEqual(indexed, new Set(modules));
 
 const groups = new Set([...coverage.keys()].map((id) => id.split('-')[0]));
 const summary = new Map(
