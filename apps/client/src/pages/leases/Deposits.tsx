@@ -1,3 +1,4 @@
+import { depositEntry } from './depositEntry';
 import { paymentMethod } from '../../components/business/payment';
 import { type LeasePanel } from './leasePanels';
 import {
@@ -416,16 +417,18 @@ export default function Deposits({
                   已收 {money(d.paidAmount)} · 抵扣 {money(d.deductedAmount)} ·
                   已退 {money(d.refundedAmount)}
                 </small>
-                {d.transactions?.map((t) => (
-                  <p key={t.id}>
-                    {new Date(t.createdAt).toLocaleDateString('zh-CN', {
-                      timeZone: 'Asia/Shanghai',
-                    })}{' '}
-                    ·{' '}
-                    {{ CHARGE: '收取', REFUND: '退还', DEDUCT: '抵扣' }[t.type]}{' '}
-                    {money(t.amount)} {t.method && methods[t.method]} {t.note}
-                  </p>
-                ))}
+                {d.transactions?.map((t) => {
+                  const entry = depositEntry(t);
+                  return (
+                    <p key={t.id}>
+                      {new Date(t.createdAt).toLocaleDateString('zh-CN', {
+                        timeZone: 'Asia/Shanghai',
+                      })}{' '}
+                      · {entry.action} {money(entry.amount)}{' '}
+                      {t.method && methods[t.method]} {t.note}
+                    </p>
+                  );
+                })}
               </Flex>
             ))}
           </Card>

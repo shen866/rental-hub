@@ -4,6 +4,7 @@ import {
   DepositService,
   KeyDepositsService,
 } from '../../deposit-accounts';
+import { withdrawCheckoutReadings } from '../../apartments';
 import { LeaseLifecycleService } from '../../leases';
 import { SettlementBillService, type DepositBillSnapshot } from '../../bills';
 import {
@@ -125,6 +126,7 @@ export class CheckoutVoidService {
     for (const billId of checkout.settlementBillIds ?? []) {
       await this.settlementBills.voidSettlementBill(billId, manager);
     }
+    await withdrawCheckoutReadings(manager, checkout.leaseId!, checkout.id);
     // 结算时并入尾期水电的待抄表周期账单对称恢复
     await this.settlementBills.restoreSupersededUtilityBills(
       checkout.leaseId!,

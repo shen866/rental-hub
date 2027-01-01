@@ -123,6 +123,7 @@ export function MigrationReview({
       )}
       {editable && (
         <OperatingAction
+          key={batch + b.updatedAt}
           id={id}
           title="确认迁入"
           disabled={
@@ -135,7 +136,9 @@ export function MigrationReview({
             !!w?.issues.length
           }
           confirm={
-            '确认将 ' +
+            '确认将「' +
+            b.fileName +
+            '」的 ' +
             b.totalRows +
             ' 行迁入当前公寓？历史收付将写入经营记录。'
           }

@@ -78,6 +78,7 @@ export function TransferTerms({
       </Card>
       {balance.keyHolding !== 0 || balance.keyDepositBalance > 0 ? (
         <KeyHandover
+          key={balance.keyHolding + '/' + balance.keyDepositBalance}
           holding={balance.keyHolding}
           balance={balance.keyDepositBalance}
           note={lease.planNote}

@@ -1,3 +1,4 @@
+import { depositEntry } from './depositEntry';
 import { visitSummary } from './viewing';
 import { bookingSubject, canStartCheckout } from './directoryRules';
 import type {
@@ -272,16 +273,16 @@ async function readDeposits({ request, apartment, id, can, view }: Source) {
           tail: money(d.paidAmount - d.refundedAmount - d.deductedAmount),
         });
       else
-        for (const t of d.transactions ?? [])
+        for (const t of d.transactions ?? []) {
+          const entry = depositEntry(t);
           entries.push({
             detail,
             original: { kind: 'deposit', row: t },
-            title:
-              (d.type === 'ROOM' ? '房租押金' : '钥匙押金') +
-              { CHARGE: '收取', REFUND: '退还', DEDUCT: '抵扣' }[t.type],
+            title: (d.type === 'ROOM' ? '房租押金' : '钥匙押金') + entry.action,
             date: t.createdAt,
-            tail: money(t.amount),
+            tail: money(entry.amount),
           });
+        }
     }
   }
   if (can(id, 'master_lease:view')) {

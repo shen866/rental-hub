@@ -5,6 +5,7 @@ import {
   leaseTransferControllerSchedule,
   roomsControllerListOptions,
   type LeaseDetailResponseDto,
+  type TransferHandoverDto,
 } from '@rental-hub/api-client';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
@@ -55,6 +56,7 @@ export default function Transfer({
   );
   const end = lease.endDate?.slice(0, 10);
   const [offset, setOffset] = useState(false);
+  const [balance, setBalance] = useState<TransferHandoverDto>();
   const prepare = useMutation({
     mutationFn: async () =>
       (
@@ -63,9 +65,12 @@ export default function Transfer({
           (await scope.enter(apartmentId)).request,
         )
       ).data,
-    onSuccess: () => setOffset(false),
+    onSuccess: (next) => {
+      setBalance(next);
+      setOffset(false);
+    },
+    onError: () => setBalance(undefined),
   });
-  const balance = prepare.data;
   const [selected, select] = useState('');
   const [page, setPage] = useState(1);
   const ask = useConfirmation();
@@ -126,6 +131,7 @@ export default function Transfer({
     onSuccess: (_, form) => {
       if (!form) setDay(earliest);
       prepare.reset();
+      setBalance(undefined);
       setOffset(false);
       select('');
       setPage(1);
@@ -147,6 +153,7 @@ export default function Transfer({
   useDrawerBusy(pending);
   function previous() {
     if (review) {
+      if (confirm.isError) prepare.mutate();
       confirm.reset();
       quote.reset();
     } else choose(true);
@@ -254,7 +261,10 @@ export default function Transfer({
                 <TransferHandover
                   pending={pending}
                   prepare={() =>
-                    task.discard(() => prepare.mutate(), '重新核对原房？')
+                    task.discard(() => {
+                      setBalance(undefined);
+                      prepare.mutate();
+                    }, '重新核对原房？')
                   }
                   balance={balance}
                   offset={offset}

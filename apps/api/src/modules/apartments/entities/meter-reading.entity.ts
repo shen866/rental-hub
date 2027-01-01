@@ -1,3 +1,4 @@
+import { ApiHideProperty } from '@nestjs/swagger';
 import {
   Column,
   VirtualColumn,
@@ -37,6 +38,11 @@ export { MeterType };
 export class MeterReading {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  /** 仅标记由退房新建的终读，已有月读数不接管。 */
+  @ApiHideProperty()
+  @Column({ type: 'uuid', nullable: true, select: false })
+  finalCheckoutId?: string | null;
 
   /** 读数所属表计（分表或总表） */
   @Column()

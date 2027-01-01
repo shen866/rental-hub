@@ -15,6 +15,7 @@ type ReadingInput = {
   month: Date;
   value: number;
   leaseId?: string | null;
+  finalCheckoutId?: string;
   masterLeaseId?: string | null;
   note?: string | null;
 };
@@ -116,6 +117,20 @@ export async function saveMeterReading(
     );
   reading.transition = transition ?? null;
   return reading;
+}
+
+/** 作废仅撤回本次新建的终读，保留此前正常抄表和后续人工更正。 */
+export async function withdrawCheckoutReadings(
+  manager: EntityManager,
+  leaseId: string,
+  checkoutId: string,
+) {
+  await manager.softDelete(MeterReading, {
+    leaseId,
+    finalCheckoutId: checkoutId,
+    correctedAt: IsNull(),
+    deletedAt: IsNull(),
+  });
 }
 
 /** 更新迁入校验已允许调整的期初读数。 */

@@ -92,6 +92,7 @@ export function BillDetail({
             secondary
             id={id}
             row={p}
+            refundableAmount={p.refundableAmount}
             readOnly={openTask === 'history'}
           />
         </Disclosure>

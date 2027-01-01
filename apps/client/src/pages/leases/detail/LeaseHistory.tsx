@@ -1,3 +1,4 @@
+import { depositEntry } from '../depositEntry';
 import { leasesControllerCheckoutCancellations } from '@rental-hub/api-client';
 import { useRead } from '../../../auth/useRead';
 import { Notice } from '../../../components/business';
@@ -75,15 +76,17 @@ export function LeaseHistory({
     })),
     ...(can(apartmentId, 'deposit:view')
       ? lease.deposits.flatMap((d) =>
-          (d.transactions ?? []).map((t) => ({
-            date: t.createdAt,
-            icon: <Icon name="Bankcard" size={18} />,
-            heading:
-              (d.type === 'ROOM' ? '房租押金' : '钥匙押金') +
-              { CHARGE: '收取', REFUND: '退还', DEDUCT: '抵扣' }[t.type],
-            amount: money(t.amount),
-            body: t.note,
-          })),
+          (d.transactions ?? []).map((t) => {
+            const entry = depositEntry(t);
+            return {
+              date: t.createdAt,
+              icon: <Icon name="Bankcard" size={18} />,
+              heading:
+                (d.type === 'ROOM' ? '房租押金' : '钥匙押金') + entry.action,
+              amount: money(entry.amount),
+              body: t.note,
+            };
+          }),
         )
       : []),
     ...(lease.rentChanges ?? []).map((change) => ({

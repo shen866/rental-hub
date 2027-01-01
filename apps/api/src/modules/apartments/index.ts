@@ -21,6 +21,7 @@ export {
 } from './dto/meter-transition.dto';
 export {
   saveMeterReading,
+  withdrawCheckoutReadings,
   updateImportedBaselineReading,
 } from './utils/save-meter-reading';
 export { billingValue, meterUsage, nextUsageOffset } from './utils/meter-usage';

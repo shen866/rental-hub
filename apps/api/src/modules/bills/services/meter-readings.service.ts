@@ -420,6 +420,7 @@ export class MeterReadingsService {
    * 同月已有读数时以已有读数为止、终读为当前值轧差，不重复写入（重复读数校验由 saveMeterReading 兜底）。
    */
   async recordFinalReading(input: {
+    checkoutId?: string;
     lease: Lease;
     type: MeterType;
     tailStart: Date;
@@ -472,6 +473,7 @@ export class MeterReadingsService {
         meterId: meter.id,
         leaseId: lease.id,
         month: finalMonth,
+        finalCheckoutId: input.checkoutId,
         value: finalValue,
         note: input.note,
       },

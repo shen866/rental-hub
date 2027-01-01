@@ -2381,6 +2381,38 @@ describe('合同外收费 (e2e)', () => {
       });
   });
 
+  it.each([0, 1])(
+    '作废退租仅撤回本次新增的终读，保留原有读数（%i 个月前起租）',
+    async (months) => {
+      enterFixture(app, headers);
+      const f = await createPaidLease(app, headers, {
+        startDate: now.subtract(months, 'month').format('YYYY-MM-DD'),
+        roomDepositAmount: 0,
+        billingHorizon: now.toDate(),
+        initialWaterReading: 100,
+        initialPowerReading: 50,
+      });
+      const readings = db.getRepository(MeterReading);
+      const ids = async () =>
+        (await readings.findBy({ leaseId: f.id })).map((r) => r.id).sort();
+      const before = await ids();
+      expect(before).toHaveLength(2);
+      const path = await startCheckout(f);
+      const result = await f.req
+        .post(path)
+        .set(headers)
+        .send({ finalWaterReading: 100, finalPowerReading: 50 })
+        .expect(201);
+      expect(await ids()).toHaveLength(months ? 4 : 2);
+      await f.req
+        .post(`/api/v1/staff/checkouts/${result.body.data.checkoutId}/void`)
+        .set(headers)
+        .send({ reason: '继续履约' })
+        .expect(201);
+      expect(await ids()).toEqual(before);
+    },
+  );
+
   it.each([0, 50])('作废退租恢复原押金应收（实收 %i 元）', async (paid) => {
     enterFixture(app, headers);
     const f = await fixture(date, 1000 + paid);

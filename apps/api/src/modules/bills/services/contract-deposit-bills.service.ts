@@ -50,7 +50,7 @@ export class ContractDepositBillsService {
     const delta = original
       ? this.differences.chargeDifference(original, related, target)
       : null;
-    const refund = delta?.refund ?? Math.max(0, -target);
+    const nominalRefund = delta?.refund ?? Math.max(0, -target);
     const reserved = addMoney(
       ...related
         .filter((row) => row.status === BillStatus.REFUND_PENDING)
@@ -58,16 +58,25 @@ export class ContractDepositBillsService {
     );
     if (
       deposit &&
-      refund > 0 &&
-      addMoney(refund, reserved) > depositAvailable(deposit)
+      nominalRefund > 0 &&
+      addMoney(nominalRefund, reserved) > depositAvailable(deposit)
     )
       throw new ConflictException('押金已部分退还或抵扣，可退余额不足');
+    // 原单的实收没有扣除独立退押和抵扣。先保留未收冲减，再限制本次新增待退。
+    const excess = deposit
+      ? Math.max(
+          0,
+          subMoney(depositAvailable(deposit), addMoney(amount, reserved)),
+        )
+      : 0;
+    const refund = Math.min(nominalRefund, excess);
+    const alreadyReleased = subMoney(nominalRefund, refund);
     return {
       amount,
-      target,
+      target: addMoney(target, alreadyReleased),
       original,
       deposit,
-      delta: delta?.amount ?? target,
+      delta: addMoney(delta?.amount ?? target, alreadyReleased),
       refund,
     };
   }

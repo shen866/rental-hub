@@ -190,6 +190,7 @@ export class RentSettlementService {
     const utilityItems: Array<Partial<ReceivableDraft>> = [];
     if (dto.finalWaterReading != null) {
       const amount = await this.meterReadings.recordFinalReading({
+        checkoutId,
         lease,
         type: MeterType.WATER,
         tailStart: periodStart,
@@ -210,6 +211,7 @@ export class RentSettlementService {
     }
     if (dto.finalPowerReading != null) {
       const amount = await this.meterReadings.recordFinalReading({
+        checkoutId,
         lease,
         type: MeterType.POWER,
         tailStart: periodStart,

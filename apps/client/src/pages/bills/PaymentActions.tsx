@@ -25,6 +25,7 @@ type Task = Pick<Action, 'icon' | 'label'> & {
 export function PaymentActions({
   id,
   row,
+  refundableAmount,
   readOnly = false,
   secondary = false,
 }: {
@@ -32,6 +33,8 @@ export function PaymentActions({
   secondary?: boolean;
   id: string;
   row: Payment;
+  /** 账单详情的 row.amount 仅为本单分摊，整笔余额由服务端提供。 */
+  refundableAmount?: number;
 }) {
   const { can, label } = useScope();
   const [openTask, setOpenTask] = useState<TaskId>();
@@ -42,6 +45,7 @@ export function PaymentActions({
     row.amount > 0,
   );
   const available =
+    refundableAmount ??
     Math.round(
       (row.amount - (refunds.data ?? []).reduce((n, f) => n + f.amount, 0)) *
         100,
@@ -78,7 +82,7 @@ export function PaymentActions({
             id={id}
             close={close}
             paymentId={row.id}
-            amount={row.amount}
+            amount={available}
           />
         ),
       });
@@ -104,8 +108,8 @@ export function PaymentActions({
   const close = () => setOpenTask(undefined);
   const subject = (
     <>
-      {label(id)} · 收款 {money(row.amount)} · {methods[row.method]} · 流水{' '}
-      {row.id}
+      {label(id)} · {refundableAmount == null ? '收款' : '本单分摊'}{' '}
+      {money(row.amount)} · {methods[row.method]} · 流水 {row.id}
     </>
   );
   return (

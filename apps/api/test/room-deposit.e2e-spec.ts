@@ -173,7 +173,12 @@ it('押金台账按公寓与权限过滤，直接退付和合同调减共享可�
       items: [{ id, roomBalance: 600, monthlyRent: 1000 }],
     });
     expect((await adjust(200)).status).toBe(409);
-    expect((await adjust(800)).status).toBe(200);
+    const aboveBalance = await adjust(800);
+    expect(aboveBalance.status).toBe(200);
+    expect(aboveBalance.body.data.remaining).toBe(0);
+    const belowBalance = await adjust(500);
+    expect(belowBalance.status).toBe(200);
+    expect(belowBalance.body.data.remaining).toBe(-100);
     await api
       .post(url)
       .set(a.headers)
@@ -270,6 +275,68 @@ it('押金 1500 抵 200 退 300，退款重试和超额请求后余额仍为 100
     expect(summary.body.data).toMatchObject({ balance: 1000, unpaidAmount: 0 });
     expect((await cash()).map((p) => p.amount).sort((x, y) => x - y)).toEqual([
       -300, 2500,
+    ]);
+  } finally {
+    await app.close();
+  }
+});
+
+it('直接退押300后从1500调至1000，只再退200且同号不重复', async () => {
+  const { app, a, db } = await createApartmentPair();
+  try {
+    const { req, id, path } = await a.run(() =>
+      createPaidLease(app, a.headers, {
+        currentApartment: true,
+        roomDepositAmount: 1500,
+      }),
+    );
+    await req
+      .post(path + '/deposit')
+      .set(a.headers)
+      .send({
+        type: 'REFUND',
+        amount: 300,
+        requestId: randomUUID(),
+        method: 'CASH',
+        expectedBalance: 1500,
+        expectedDueAmount: 0,
+      })
+      .expect(201);
+    const leasePath = '/api/v1/staff/leases/' + id;
+    const lease = (await req.get(leasePath).set(a.headers).expect(200)).body
+      .data;
+    const change = await req
+      .post(leasePath + '/deposit')
+      .set(a.headers)
+      .send({
+        revision: lease.updatedAt,
+        depositAmount: 1000,
+        reason: '调整约定',
+      })
+      .expect(200);
+    expect(change.body.data.remaining).toBe(-200);
+    const credit = await a.run(() =>
+      db
+        .getRepository(Bill)
+        .findOneByOrFail({ leaseId: id, totalAmount: -200 }),
+    );
+    const input = { requestId: randomUUID(), amount: 200, method: 'CASH' };
+    for (let attempt = 0; attempt < 2; attempt++)
+      await req
+        .post('/api/v1/staff/bills/' + credit.id + '/refunds')
+        .set(a.headers)
+        .send(input)
+        .expect(201);
+    const summary = await req
+      .get(path + '/deposit')
+      .set(a.headers)
+      .expect(200);
+    expect(summary.body.data.balance).toBe(1000);
+    const cash = await a.run(() =>
+      db.getRepository(Payment).findBy({ leaseId: id }),
+    );
+    expect(cash.map((p) => p.amount).sort((x, y) => x - y)).toEqual([
+      -300, -200, 2500,
     ]);
   } finally {
     await app.close();
