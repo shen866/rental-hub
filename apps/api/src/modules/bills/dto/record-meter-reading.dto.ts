@@ -1,3 +1,4 @@
+import { OmitType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   Matches,
@@ -44,4 +45,20 @@ export class RecordMeterReadingDto {
   @IsOptional()
   @IsString()
   note?: string;
+}
+
+/** 单间允许只填水表或电表，批量录入仍要求两项齐全。 */
+export class RoomMeterReadingDto extends OmitType(RecordMeterReadingDto, [
+  'waterValue',
+  'powerValue',
+] as const) {
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  waterValue?: number;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  powerValue?: number;
 }

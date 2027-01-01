@@ -1,3 +1,4 @@
+import { ArchivedBills } from './detail/ArchivedBills';
 import { canStartCheckout } from './directoryRules';
 import { type LeasePanel } from './leasePanels';
 import {
@@ -235,7 +236,14 @@ export default function LeaseDetails({
           retry={() => void amounts.refetch()}
         />
       )}
-      {tab === 'collect' && <LeaseCollection {...info} done={finish} />}
+      {tab === 'archivedBills' &&
+        lease.managementHandoverId &&
+        can(apartmentId, 'bill:view') && (
+          <ArchivedBills apartmentId={apartmentId} leaseId={id} />
+        )}
+      {tab === 'collect' && !lease.managementHandoverId && (
+        <LeaseCollection {...info} done={finish} />
+      )}
       {tab === 'incidental' && (
         <Incidental
           apartmentId={apartmentId}

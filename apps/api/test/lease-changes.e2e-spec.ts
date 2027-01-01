@@ -193,6 +193,9 @@ describe('未履约编辑和合同变更', () => {
     const current = await get();
     await adjust(current.updatedAt, 800).expect(200);
     await adjust(current.updatedAt, 600).expect(409);
+    const latest = await get();
+    await adjust(latest.updatedAt, 600).expect(409);
+    expect((await get()).updatedAt).toBe(latest.updatedAt);
     const refunds = await db.manager.findBy(Bill, {
       leaseId: f.id,
       status: BillStatus.REFUND_PENDING,

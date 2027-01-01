@@ -78,8 +78,8 @@ export type RecordMeterReadingInput = {
   leaseId?: string;
   /** 读数归属月份（YYYY-MM，可提前录入下月） */
   month: string;
-  waterValue: number;
-  powerValue: number;
+  waterValue?: number;
+  powerValue?: number;
   note?: string;
   waterTransition?: MeterTransitionDto;
   powerTransition?: MeterTransitionDto;
@@ -161,6 +161,8 @@ function buildMeterReadingTask(input: {
     month,
     billingDate: input.billingDate,
     startDate: lease.startDate,
+    currentWaterValue: input.byType?.get(MeterType.WATER)?.get(month) ?? null,
+    currentPowerValue: input.byType?.get(MeterType.POWER)?.get(month) ?? null,
     previousWaterMonth: previousKey,
     previousWaterValue: previous(MeterType.WATER),
     previousPowerMonth: previousKey,
@@ -203,8 +205,15 @@ export class MeterReadingsService {
     };
   }
 
-  /** 录入读数（水电两条），并自动重试完成该房间的待抄表账单 */
+  /** 录入水表、电表或两表读数，并自动重试完成该房间的待抄表账单 */
   async record(input: RecordMeterReadingInput) {
+    if (input.waterValue == null && input.powerValue == null)
+      throw new BadRequestException('请至少填写一项读数');
+    if (
+      (input.waterValue == null && input.waterTransition) ||
+      (input.powerValue == null && input.powerTransition)
+    )
+      throw new BadRequestException('换表或回零须填写对应读数');
     if (
       (input.waterTransition || input.powerTransition) &&
       !hasPermission(
@@ -219,14 +228,20 @@ export class MeterReadingsService {
     const month = parseMonthKey(input.month);
     const lease = await this.resolveRecordLease(input, room.id, month);
 
-    const waterMeter = await this.metersService.findOrCreateRoomMeter(
-      room.id,
-      MeterType.WATER,
-    );
-    const powerMeter = await this.metersService.findOrCreateRoomMeter(
-      room.id,
-      MeterType.POWER,
-    );
+    const waterMeter =
+      input.waterValue == null
+        ? undefined
+        : await this.metersService.findOrCreateRoomMeter(
+            room.id,
+            MeterType.WATER,
+          );
+    const powerMeter =
+      input.powerValue == null
+        ? undefined
+        : await this.metersService.findOrCreateRoomMeter(
+            room.id,
+            MeterType.POWER,
+          );
 
     const baseReading = {
       leaseId: lease?.id ?? null,
@@ -235,16 +250,30 @@ export class MeterReadingsService {
     };
     const { waterReading, powerReading, pendingBillCount, completedBillIds } =
       await this.dataSource.transaction(async (manager) => {
-        const waterReading = await saveMeterReading(
-          manager,
-          { ...baseReading, meterId: waterMeter.id, value: input.waterValue },
-          input.waterTransition,
-        );
-        const powerReading = await saveMeterReading(
-          manager,
-          { ...baseReading, meterId: powerMeter.id, value: input.powerValue },
-          input.powerTransition,
-        );
+        const waterReading =
+          !waterMeter || input.waterValue == null
+            ? undefined
+            : await saveMeterReading(
+                manager,
+                {
+                  ...baseReading,
+                  meterId: waterMeter.id,
+                  value: input.waterValue,
+                },
+                input.waterTransition,
+              );
+        const powerReading =
+          !powerMeter || input.powerValue == null
+            ? undefined
+            : await saveMeterReading(
+                manager,
+                {
+                  ...baseReading,
+                  meterId: powerMeter.id,
+                  value: input.powerValue,
+                },
+                input.powerTransition,
+              );
         const pending = await manager.getRepository(Bill).find({
           where: {
             lease: { roomId: room.id },

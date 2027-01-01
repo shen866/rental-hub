@@ -662,6 +662,14 @@ export class HistoryExcelParser {
       if (value === undefined || value === null) continue;
       if (col.numeric) {
         const number = this.toNumber(value);
+        // 必填租金由行校验拦截，允许保存草稿并在原行纠错。
+        if (
+          number !== undefined &&
+          !Number.isFinite(number) &&
+          col.field === 'rentAmount' &&
+          col.required
+        )
+          continue;
         if (number !== undefined && !Number.isFinite(number))
           throw new BadRequestException(
             `第 ${rowNumber} 行「${col.header}」须为有效数字`,

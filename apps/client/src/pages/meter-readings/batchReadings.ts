@@ -18,6 +18,11 @@ function transition(form: FormData, prefix: string) {
 }
 
 type Task = MeterReadingTaskDto;
+function value(form: FormData, name: string) {
+  const text = read(form, name);
+  return text ? Number(text) : undefined;
+}
+
 /** 从提交时的表单快照读取对应月份水电数据。 */
 export function toBatchReading(
   form: FormData,
@@ -27,8 +32,8 @@ export function toBatchReading(
     roomId,
     leaseId,
     month,
-    waterValue: Number(read(form, taskId + 'w')),
-    powerValue: Number(read(form, taskId + 'p')),
+    waterValue: value(form, taskId + 'w'),
+    powerValue: value(form, taskId + 'p'),
     waterTransition: transition(form, taskId + 'w'),
     powerTransition: transition(form, taskId + 'p'),
   };

@@ -5,14 +5,14 @@ import { reading, usage } from './meterUsage';
 
 /** 普通读数受前后两期限制，换表和回零分别校验新表、旧表的区间。 */
 export function MeterInput({
-  compact,
+  single,
   prefix,
   meter,
   previous,
   next,
   allow,
 }: {
-  compact?: boolean;
+  single: boolean;
   prefix: string;
   meter: 'water' | 'power';
   previous: number | null;
@@ -47,12 +47,13 @@ export function MeterInput({
     <Flex
       direction="column"
       gap="sm"
-      className={compact ? 'tw:divider-t tw:pt-sm' : 'tw:divider-t tw:pt-md'}
+      className={single ? 'tw:divider-t tw:pt-sm' : 'tw:divider-t tw:pt-md'}
     >
       <strong>
         {title}（{unit}）
       </strong>
       <MeterFields
+        mode={single ? 'single' : 'batch'}
         title={title}
         prefix={prefix}
         reading={fields}

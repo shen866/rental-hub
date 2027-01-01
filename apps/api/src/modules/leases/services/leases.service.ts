@@ -368,7 +368,9 @@ export class LeasesService {
       (endDate &&
         startOfDay(endDate).isAfter(startOfDay(masterLease.endDate), 'day'))
     )
-      throw new BadRequestException('分租租期不得超过拿房合同期限');
+      throw new BadRequestException(
+        '分租租期不得超过拿房合同期限，请先延长承包期限或缩短租期',
+      );
     return masterLease;
   }
 

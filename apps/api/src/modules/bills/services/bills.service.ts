@@ -1,3 +1,5 @@
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+import { HandoverBillDto } from '../dto/bill-response.dto';
 import { reportingApartments } from '../../apartments';
 import {
   visibleFees,
@@ -103,6 +105,35 @@ export class BillsService {
     private readonly depositService: DepositService,
     private readonly billingCursor: LeaseBillingCursorService,
   ) {}
+
+  /** 交割记录仅按原租约查阅，独立于经营应收、逾期及收款查询。 */
+  async listHandover(
+    leaseId: string,
+    query: PaginationQueryDto,
+  ): Promise<PaginatedResult<HandoverBillDto>> {
+    const { skip, take } = resolvePagination(query.page, query.pageSize);
+    const [items, total] = await this.bills()
+      .createQueryBuilder('bill')
+      .innerJoin('bill.lease', 'lease')
+      .select([
+        'bill.id',
+        'bill.ref',
+        'bill.name',
+        'bill.billingDate',
+        'bill.totalAmount',
+        'bill.paidAmount',
+        'bill.status',
+        'bill.settlementOffsetAmount',
+      ])
+      .where('lease.id = :leaseId', { leaseId })
+      .andWhere('lease."managementHandoverId" IS NOT NULL')
+      .orderBy('bill.billingDate', 'DESC')
+      .addOrderBy('bill.id', 'ASC')
+      .offset(skip)
+      .limit(take)
+      .getManyAndCount();
+    return { items, total };
+  }
 
   /**
    * 账单列表（服务端分页 + 筛选；含租约房间/公寓/租客、收款，附派生 isOverdue）。

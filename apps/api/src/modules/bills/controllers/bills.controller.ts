@@ -1,3 +1,4 @@
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import {
   Body,
@@ -56,6 +57,7 @@ import { VoidBillDto } from '../dto/void-bill.dto';
 import { WriteOffBillDto } from '../dto/write-off-bill.dto';
 import { Bill } from '../entities/bill.entity';
 import {
+  HandoverBillDto,
   BillDetailResponseDto,
   BillResponseDto,
   VoidBillResponseDto,
@@ -83,6 +85,17 @@ export class BillsController {
   @ApiOkResponse({ type: PaginatedResponse(Bill) })
   list(@Query() query: ListBillsQueryDto) {
     return this.billsService.list(query);
+  }
+
+  @Get('handover/:leaseId')
+  @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOperation({ summary: '按租约查阅已交割的历史账单' })
+  @ApiOkResponse({ type: PaginatedResponse(HandoverBillDto) })
+  listHandover(
+    @Param('leaseId', ParseUUIDPipe) leaseId: string,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.billsService.listHandover(leaseId, query);
   }
 
   @Get('status-counts')

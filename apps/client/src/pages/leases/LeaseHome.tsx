@@ -58,6 +58,7 @@ export default function LeaseHome({
   const { can } = useScope();
   const allow = (key: string) => can(apartmentId, key);
   const check = allow('bill:view');
+  const archived = !!lease.managementHandoverId;
   const unverified = useRead(
     apartmentId,
     ['unverified', lease.id],
@@ -66,7 +67,7 @@ export default function LeaseHome({
         { leaseId: lease.id, status: 'UNVERIFIED', page: 1, pageSize: 100 },
         r,
       ),
-    check,
+    check && !archived,
   );
   const manage = lease.canSettle && allow('lease:manage');
   const deposit = allow('deposit:view');
@@ -122,7 +123,7 @@ export default function LeaseHome({
       onClick: () => go(panel),
     });
   }
-  if (summary?.totalDueAmount && allow('payment:collect'))
+  if (!archived && summary?.totalDueAmount && allow('payment:collect'))
     add('collect', 'Charge');
   if (lease.canSettle && allow('bill:manage')) add('incidental', 'Extra');
   if (deposit) add('deposit', 'Bankcard');
@@ -133,7 +134,14 @@ export default function LeaseHome({
   if (manage && !move) add(checkout ? 'cancelPlan' : 'schedule', 'PlanExit');
   if (settlementNet != null) add('settlement', 'Receipt');
   if (canVoidCheckout) add('voidSettlement', 'Cancel');
-  if (allow('bill:view'))
+  if (check && archived)
+    related.push({
+      id: 'archivedBills',
+      label: panelTitles.archivedBills,
+      icon: 'Bill',
+      onClick: () => go('archivedBills'),
+    });
+  else if (check)
     related.push({
       id: 'bills',
       label: '账单明细',
@@ -245,11 +253,13 @@ export default function LeaseHome({
           monthlyRent={format(monthlyRent)}
           deposit={deposit ? format(summary?.balance) : undefined}
           outstanding={
-            unverified.data?.total
-              ? '待核对'
-              : check && !unverified.data
-                ? '—'
-                : format(summary?.totalDueAmount)
+            archived
+              ? '已交割'
+              : unverified.data?.total
+                ? '待核对'
+                : check && !unverified.data
+                  ? '—'
+                  : format(summary?.totalDueAmount)
           }
         />
       </DetailSummary>

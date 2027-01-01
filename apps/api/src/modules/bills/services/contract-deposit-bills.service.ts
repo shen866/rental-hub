@@ -23,6 +23,17 @@ export class ContractDepositBillsService {
       (item) => item.type === DepositType.ROOM,
     );
     const old = deposit?.amount ?? 0;
+    if (
+      deposit &&
+      amount < old &&
+      (await manager.existsBy(Bill, {
+        leaseId: lease.id,
+        category: BillCategory.DEPOSIT,
+        depositType: DepositType.ROOM,
+        status: BillStatus.REFUND_PENDING,
+      }))
+    )
+      throw new ConflictException('已有待退房租押金，请先处理原退款单');
     const original = deposit?.billId
       ? await manager.getRepository(Bill).findOne({
           where: { id: deposit.billId, status: Not(BillStatus.VOID) },

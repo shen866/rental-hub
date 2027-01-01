@@ -1,6 +1,7 @@
 import type { LeaseRowDto } from '@rental-hub/api-client';
 import { ListEmpty, Notice } from '../../components/business';
 import { Button, Grid, LoadingState, Tag } from '@rental-hub/ui';
+import { useScope } from '../../auth/useScope';
 import { money } from '../../lib/money';
 import { LeaseCard } from './LeaseCard';
 import { useLeaseRows } from './useLeaseRows';
@@ -17,6 +18,7 @@ export function LeaseList({
   reset?: () => void;
   select: (row: LeaseRowDto) => void;
 }) {
+  const { label } = useScope();
   const rows = query.data?.pages.flatMap((p) => p.items) ?? [];
   const page = query.data?.pages[0];
   const partial = query.data?.pages.some((p) => p.partial);
@@ -52,7 +54,9 @@ export function LeaseList({
         {rows.map((r) => (
           <LeaseCard
             key={r.apartmentId + r.id}
-            title={(r.roomNo ?? '—') + ' · ' + r.apartmentName}
+            title={
+              (r.roomNo ?? '—') + ' · ' + label(r.apartmentId, r.apartmentName)
+            }
             person={r.tenantName ?? '—'}
             term={
               r.startDate +

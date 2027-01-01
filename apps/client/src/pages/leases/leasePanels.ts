@@ -1,6 +1,7 @@
 import { labels } from './depositPanels';
 export const panelTitles = {
   ...labels,
+  archivedBills: '历史账单',
   home: '租约详情',
   collect: '登记收款',
   incidental: '临时收费',

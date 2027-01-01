@@ -119,7 +119,7 @@ export default function LeasesPage() {
             <SearchField
               aria-label="查找租约"
               value={keyword}
-              placeholder="搜索租客或房号"
+              placeholder="租客、完整手机号或房号"
               onChange={search}
               className={searchInputClasses}
             />

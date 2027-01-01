@@ -35,6 +35,27 @@ describe('跨公寓经营查询', () => {
     await pair?.app.close();
   });
 
+  it('完整手机号仅命中获授权的租约，不向列表返回手机号', async () => {
+    const { a, b, app, db } = pair;
+    const [{ phone }] = await a.run(() =>
+      db.query<{ phone: string }[]>(
+        'SELECT t.phone FROM leases l JOIN tenants t ON t.id=l."tenantId" WHERE t.phone IS NOT NULL LIMIT 1',
+      ),
+    );
+    expect(phone).toBeTruthy();
+    const filter = { keyword: phone, view: 'ALL' };
+    const result = (await post('leases', filter).expect(200)).body.data;
+    expect(result.items).toMatchObject([{ apartmentId: a.id }]);
+    expect(result.items[0]).not.toHaveProperty('phone');
+    const viewer = await createMember(app, b.headers, ['lease:view']);
+    const denied = (
+      await post('leases', filter, {
+        Authorization: 'Bearer ' + viewer.token,
+      }).expect(200)
+    ).body.data;
+    expect(denied.items).toEqual([]);
+  });
+
   it('押金台账区分持有与实际待收，普通租约列表和无押金权限的岗位不返回押金数据', async () => {
     const { app, b } = pair;
     const filter = { apartmentIds: [b.id] };

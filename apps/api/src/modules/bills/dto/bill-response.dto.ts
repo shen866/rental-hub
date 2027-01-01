@@ -1,5 +1,5 @@
 import { MeterType } from '../../apartments/entities/meter.entity';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, PickType } from '@nestjs/swagger';
 import { AmountConfirmation, BillCategory } from '../entities/receivable.types';
 import {
   BillAdjustmentType,
@@ -99,3 +99,15 @@ export class VoidBillResponseDto extends BillResponseDto {
   collectibleAmount: number;
   refundAvailable: number;
 }
+
+/** 交割前的原账快照，不附带收款人和租客信息。 */
+export class HandoverBillDto extends PickType(BillResponseDto, [
+  'id',
+  'ref',
+  'name',
+  'billingDate',
+  'totalAmount',
+  'paidAmount',
+  'status',
+  'settlementOffsetAmount',
+] as const) {}

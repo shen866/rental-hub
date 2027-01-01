@@ -1,4 +1,5 @@
 import {
+  meterReadingsControllerRecord,
   meterReadingsControllerRecordBatch,
   type MeterReadingTaskDto,
 } from '@rental-hub/api-client';
@@ -56,6 +57,15 @@ export function Batch({
   const pending = tasks.filter((t) => !outcome[t.taskId]?.done);
   const batch = useMutation({
     mutationFn: async (form: FormData) => {
+      if (single) {
+        const task = pending[0];
+        const reading = toBatchReading(form, task);
+        await meterReadingsControllerRecord(
+          reading,
+          (await scope.enter(task.apartmentId)).request,
+        );
+        return true;
+      }
       let allSucceeded = Object.values(outcome).every(
         (row) => !row.done || row.success,
       );
@@ -65,7 +75,16 @@ export function Batch({
       )) {
         for (let i = 0; i < group.length; i += 100) {
           const chunk = group.slice(i, i + 100);
-          const readings = chunk.map((t) => toBatchReading(form, t));
+          const readings = chunk.map((t) => {
+            const reading = toBatchReading(form, t);
+            if (reading.waterValue == null || reading.powerValue == null)
+              throw new Error('批量抄表需填写水电两项读数');
+            return {
+              ...reading,
+              waterValue: reading.waterValue,
+              powerValue: reading.powerValue,
+            };
+          });
           const next: typeof outcome = {};
           try {
             const { data } = await meterReadingsControllerRecordBatch(
@@ -201,7 +220,7 @@ export function Batch({
                 )}
                 <FieldStack variant="plain" disabled={outcome[key]?.done}>
                   <Reading
-                    compact={single}
+                    single={single}
                     task={t}
                     allow={can(t.apartmentId, 'meter:transition_confirm')}
                   />
@@ -213,7 +232,7 @@ export function Batch({
         {pending.length > 0 && (
           <small className="tw:text-caption tw:text-secondary tw:leading-relaxed">
             {single
-              ? '按应抄月份登记，费用以账单为准。'
+              ? '可先抄一项，另一项留空待补。零用量请填上期读数。'
               : '提交后将按应抄月份登记读数，实际出账金额以账单为准。'}
           </small>
         )}

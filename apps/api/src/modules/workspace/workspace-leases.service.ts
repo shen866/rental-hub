@@ -73,7 +73,7 @@ export class WorkspaceLeasesService {
         }
         WHERE l."deletedAt" IS NULL AND NOT EXISTS (SELECT FROM lease_import_handovers h
           WHERE h."leaseId"=l.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED')
-        AND ($2::text IS NULL OR strpos(lower(r."roomNo"),lower($2))>0 OR strpos(lower(t.name),lower($2))>0 OR strpos(lower(l.ref),lower($2))>0)
+        AND ($2::text IS NULL OR strpos(lower(r."roomNo"),lower($2))>0 OR strpos(lower(t.name),lower($2))>0 OR strpos(lower(l.ref),lower($2))>0 OR t.phone=$2)
       ) matches WHERE $3='ALL' OR ($3='OCCUPIED' AND "occupiesRoom")
       OR $3 = CASE
         WHEN NOT "occupiesRoom" THEN 'ENDED'

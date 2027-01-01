@@ -1,4 +1,4 @@
-import { actionRowClasses, cardClasses } from '@rental-hub/ui/styles';
+import { actionRowClasses } from '@rental-hub/ui/styles';
 import {
   apartmentAdminControllerAssign as assign,
   apartmentAdminControllerCreateRole as createRole,
@@ -349,17 +349,22 @@ export default function Team({
             change.reset();
           }}
         >
-          <b>{title}</b>
-          <small>
-            仅显示一次，请私下交给受邀人。有效期至{' '}
-            {businessTime(credential.expiresAt)}。
-          </small>
-          <code
-            data-drawer-surface=""
-            className={cardClasses + ' tw:break-all'}
+          <Flex
+            direction="column"
+            gap="md"
+            className="tw:min-w-0 tw:wrap-anywhere"
           >
-            {credential.token}
-          </code>
+            <b>{title}</b>
+            <small>
+              仅显示一次，请私下交给受邀人。有效期至{' '}
+              {businessTime(credential.expiresAt)}。
+            </small>
+            <Card>
+              <code className="tw:block tw:break-all tw:select-all">
+                {credential.token}
+              </code>
+            </Card>
+          </Flex>
         </Drawer>
       )}
       {editor && (

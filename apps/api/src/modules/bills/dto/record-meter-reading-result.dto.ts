@@ -5,10 +5,10 @@ import { MeterReading } from '../../apartments/entities/meter-reading.entity';
 /** 录入房间抄表读数的结果 */
 export class RecordMeterReadingResultDto {
   /** 水表读数记录 */
-  waterReading: MeterReading;
+  waterReading?: MeterReading;
 
   /** 电表读数记录 */
-  powerReading: MeterReading;
+  powerReading?: MeterReading;
 
   /** 读数归属的租约（读数日期内无生效租约时为 null） */
   lease: Lease | null;

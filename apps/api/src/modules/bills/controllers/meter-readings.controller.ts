@@ -43,7 +43,7 @@ import {
   RecordMeterReadingsBatchDto,
 } from '../dto/record-meter-readings-batch.dto';
 import { RecordMeterReadingResultDto } from '../dto/record-meter-reading-result.dto';
-import { RecordMeterReadingDto } from '../dto/record-meter-reading.dto';
+import { RoomMeterReadingDto } from '../dto/record-meter-reading.dto';
 import { MeterReadingsService } from '../services/meter-readings.service';
 
 /** 抄表接口（分表需 bill:view，总表可用 expense:view，录入需 bill:manage） */
@@ -109,7 +109,7 @@ export class MeterReadingsController {
   @ApiCreatedResponse({ type: RecordMeterReadingResultDto })
   @ApiNotFoundResponse({ description: '房间不存在' })
   @ApiBadRequestResponse({ description: '本期读数不能小于上期读数' })
-  record(@Body() dto: RecordMeterReadingDto, @CurrentUser() user: User) {
+  record(@Body() dto: RoomMeterReadingDto, @CurrentUser() user: User) {
     return this.meterReadingsService.record({
       ...dto,
       operatorPermissions: user.role?.permissions ?? [],

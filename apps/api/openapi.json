@@ -3638,6 +3638,58 @@
         "tags": ["Bills"]
       }
     },
+    "/api/v1/staff/bills/handover/{leaseId}": {
+      "get": {
+        "operationId": "BillsController_listHandover",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedHandoverBillDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "按租约查阅已交割的历史账单",
+        "tags": ["Bills"]
+      }
+    },
     "/api/v1/staff/bills/status-counts": {
       "get": {
         "operationId": "BillsController_statusCounts",
@@ -4558,7 +4610,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RecordMeterReadingDto"
+                "$ref": "#/components/schemas/RoomMeterReadingDto"
               }
             }
           }
@@ -15893,6 +15945,76 @@
         },
         "required": ["items", "total"]
       },
+      "HandoverBillDto": {
+        "type": "object",
+        "properties": {
+          "totalAmount": {
+            "type": "number",
+            "nullable": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string",
+            "description": "账单编号：ZD + 出账年月 + 4 位序号（如 ZD2026090001）"
+          },
+          "name": {
+            "type": "string",
+            "description": "费用名称。"
+          },
+          "billingDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "实际出账日期"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "status": {
+            "description": "账单状态：待收 / 待抄表 / 已结清 / 已作废 / 已核销",
+            "enum": [
+              "UNVERIFIED",
+              "UNPAID",
+              "PARTIAL",
+              "PENDING",
+              "REFUND_PENDING",
+              "PAID",
+              "VOID",
+              "WRITTEN_OFF"
+            ],
+            "type": "string"
+          },
+          "settlementOffsetAmount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "totalAmount",
+          "id",
+          "ref",
+          "name",
+          "billingDate",
+          "paidAmount",
+          "status",
+          "settlementOffsetAmount"
+        ]
+      },
+      "PaginatedHandoverBillDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HandoverBillDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
+      },
       "BillStatusCountsDto": {
         "type": "object",
         "properties": {
@@ -17353,6 +17475,16 @@
             "type": "string",
             "description": "租约起始日（缺初始读数任务展示用）"
           },
+          "currentWaterValue": {
+            "type": "number",
+            "nullable": true,
+            "description": "本月已登记的水表读数"
+          },
+          "currentPowerValue": {
+            "type": "number",
+            "nullable": true,
+            "description": "本月已登记的电表读数"
+          },
           "previousWaterMonth": {
             "type": "string",
             "nullable": true,
@@ -17412,6 +17544,8 @@
           "month",
           "billingDate",
           "startDate",
+          "currentWaterValue",
+          "currentPowerValue",
           "previousWaterMonth",
           "previousWaterValue",
           "previousPowerMonth",
@@ -17438,7 +17572,7 @@
         },
         "required": ["items", "total"]
       },
-      "RecordMeterReadingDto": {
+      "RoomMeterReadingDto": {
         "type": "object",
         "properties": {
           "roomId": {
@@ -17454,14 +17588,6 @@
             "description": "目标租约；历史月份补抄必填，禁止隐式关联当前租约",
             "format": "uuid"
           },
-          "waterValue": {
-            "type": "number",
-            "minimum": 0
-          },
-          "powerValue": {
-            "type": "number",
-            "minimum": 0
-          },
           "waterTransition": {
             "$ref": "#/components/schemas/MeterTransitionDto"
           },
@@ -17470,9 +17596,17 @@
           },
           "note": {
             "type": "string"
+          },
+          "waterValue": {
+            "type": "number",
+            "minimum": 0
+          },
+          "powerValue": {
+            "type": "number",
+            "minimum": 0
           }
         },
-        "required": ["roomId", "month", "waterValue", "powerValue"]
+        "required": ["roomId", "month"]
       },
       "Meter": {
         "type": "object",
@@ -17711,14 +17845,43 @@
             }
           }
         },
-        "required": [
-          "waterReading",
-          "powerReading",
-          "lease",
-          "room",
-          "pendingBillCount",
-          "completedBillIds"
-        ]
+        "required": ["lease", "room", "pendingBillCount", "completedBillIds"]
+      },
+      "RecordMeterReadingDto": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "leaseId": {
+            "type": "string",
+            "description": "目标租约；历史月份补抄必填，禁止隐式关联当前租约",
+            "format": "uuid"
+          },
+          "waterValue": {
+            "type": "number",
+            "minimum": 0
+          },
+          "powerValue": {
+            "type": "number",
+            "minimum": 0
+          },
+          "waterTransition": {
+            "$ref": "#/components/schemas/MeterTransitionDto"
+          },
+          "powerTransition": {
+            "$ref": "#/components/schemas/MeterTransitionDto"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": ["roomId", "month", "waterValue", "powerValue"]
       },
       "RecordMeterReadingsBatchDto": {
         "type": "object",

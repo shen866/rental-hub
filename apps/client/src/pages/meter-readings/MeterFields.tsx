@@ -10,6 +10,7 @@ export type MeterValues = {
 
 /** 读数和衔接方式并排展示，按需展开旧表与新表读数。 */
 export function MeterFields({
+  mode,
   title,
   prefix,
   allow,
@@ -19,6 +20,7 @@ export function MeterFields({
   reading,
   update,
 }: {
+  mode?: 'single' | 'batch';
   title: string;
   prefix: string;
   allow: boolean;
@@ -36,9 +38,9 @@ export function MeterFields({
           label={title + '本次读数'}
           decimal
           name={prefix}
-          required
-          min={minimum}
-          max={maximum}
+          required={mode !== 'single' || !!kind}
+          min={mode === 'batch' && !kind ? 0 : minimum}
+          max={mode === 'batch' ? undefined : maximum}
           value={value}
           onChange={(e) => update({ value: e.target.value })}
         />

@@ -80,6 +80,26 @@ const sampleLeaseRow = {
 };
 
 describe('HistoryExcelParser（迁入工作簿）', () => {
+  it('租金填文字时保留可纠错的原行和相邻正常租约', () => {
+    const { leases } = parser.parseMigrationWorkbook(
+      workbook({
+        apartments: [sampleApartmentRow],
+        leases: [
+          { ...sampleLeaseRow, rentAmount: '待定' },
+          { ...sampleLeaseRow, roomNo: '0102' },
+        ],
+      }),
+    );
+    expect(leases).toHaveLength(2);
+    expect(leases[0]).toMatchObject({ rowNumber: 2, roomNo: '0101' });
+    expect(leases[0].rentAmount).toBeUndefined();
+    expect(leases[1]).toMatchObject({
+      rowNumber: 3,
+      roomNo: '0102',
+      rentAmount: 1800,
+    });
+  });
+
   it('按两个工作表的列解析行数据，各表行号独立且与 Excel 展示一致', () => {
     const rows = parser.parseMigrationWorkbook(
       workbook({

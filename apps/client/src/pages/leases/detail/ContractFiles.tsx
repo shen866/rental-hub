@@ -109,7 +109,13 @@ export function ContractFiles({
             )}
         </Flex>
       ))}
-      {photo.data && <Photo blob={photo.data} />}
+      {photo.data && (
+        <Photo
+          key={photo.variables}
+          blob={photo.data}
+          name={files.find((f) => f.id === photo.variables)?.originalName}
+        />
+      )}
     </Card>
   );
 }

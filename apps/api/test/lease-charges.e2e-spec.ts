@@ -1,3 +1,4 @@
+import { ManagementHandover } from '../src/modules/master-leases/entities/management-handover.entity';
 import {
   createMember,
   createTestApp,
@@ -67,6 +68,69 @@ describe('合同外收费 (e2e)', () => {
       fees,
     });
   }
+
+  it('交割原账限账单查看权限，排除经营应收且拒绝收款和调差', async () => {
+    enterFixture(app, headers);
+    const { req, id } = await fixture(date, 600);
+    const path = '/api/v1/staff/bills/handover/' + id;
+    const account = await createMember(app, headers, 'partner');
+    const { masterLeaseId } = await db
+      .getRepository(Lease)
+      .findOneByOrFail({ id });
+    const rent = await db
+      .getRepository(Bill)
+      .findOneByOrFail({ leaseId: id, category: BillCategory.RENT });
+    await req
+      .get(path)
+      .set(headers)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.data.total).toBe(0);
+      });
+    await db.getRepository(ManagementHandover).insert({
+      masterLeaseId,
+      operatorId: account.userId,
+      handedOverAt: new Date(),
+      recipient: '历史接管方',
+      leases: [],
+    });
+    await db
+      .getRepository(Lease)
+      .update(id, { managementHandoverId: masterLeaseId });
+    await req.get(path).set(account.headers).expect(403);
+    const archived = await req.get(path).set(headers).expect(200);
+    expect(archived.body.data.items).toContainEqual(
+      expect.objectContaining({
+        ref: rent.ref,
+        totalAmount: 1000,
+        paidAmount: 600,
+      }),
+    );
+    const current = await req
+      .get('/api/v1/staff/bills')
+      .query({ leaseId: id })
+      .set(headers)
+      .expect(200);
+    expect(current.body.data.total).toBe(0);
+    await req
+      .post('/api/v1/staff/leases/' + id + '/payments')
+      .set(headers)
+      .send({ amount: 20, method: 'CASH', requestId: randomUUID() })
+      .expect(400);
+    await req
+      .post('/api/v1/staff/bills/' + rent.id + '/differences')
+      .set(headers)
+      .send({
+        type: 'REDUCTION',
+        amount: 20,
+        reason: '交割后减免',
+        revision: rent.revision,
+        requestId: randomUUID(),
+      })
+      .expect(400);
+    const after = await req.get(path).set(headers).expect(200);
+    expect(after.body.data).toEqual(archived.body.data);
+  });
 
   it('仅授予台账权限即可核对当月实收与剩余应收', async () => {
     enterFixture(app, headers);
@@ -2642,6 +2706,55 @@ describe('合同外收费 (e2e)', () => {
     await run();
     expect(await bills()).toEqual(issued);
     expect(await readings()).toEqual(saved);
+  });
+
+  it('单间先抄水再抄电，留空不写零，补录不重复收水费', async () => {
+    enterFixture(app, headers);
+    const f = await createPaidLease(app, headers, {
+      startDate: now.subtract(1, 'month').startOf('month').format('YYYY-MM-DD'),
+      billingHorizon: now.toDate(),
+      initialWaterReading: 100,
+      initialPowerReading: 50,
+      waterUnitPrice: 2.5,
+    });
+    const { roomId } = await db
+      .getRepository(Lease)
+      .findOneByOrFail({ id: f.id });
+    const month = now.format('YYYY-MM');
+    const path = '/api/v1/staff/meter-readings';
+    const record = (dto: object) =>
+      f.req
+        .post(path)
+        .set(headers)
+        .send({ roomId, leaseId: f.id, month, ...dto });
+    await record({}).expect(400);
+    const first = await record({ waterValue: 120 }).expect(201);
+    expect(first.body.data).not.toHaveProperty('powerReading');
+    const tasks = await f.req
+      .get(path + '/tasks')
+      .set(headers)
+      .query({ leaseId: f.id })
+      .expect(200);
+    expect(tasks.body.data.items).toContainEqual(
+      expect.objectContaining({
+        month,
+        currentWaterValue: 120,
+        currentPowerValue: null,
+      }),
+    );
+    const second = await record({ powerValue: 50 }).expect(201);
+    expect(second.body.data).not.toHaveProperty('waterReading');
+    const bills = await db.getRepository(Bill).findBy({
+      leaseId: f.id,
+      category: BillCategory.UTILITY,
+      source: BillSource.PERIODIC,
+    });
+    expect(bills.filter((b) => b.meterType === MeterType.WATER)).toMatchObject([
+      { totalAmount: 50 },
+    ]);
+    expect(bills.filter((b) => b.meterType === MeterType.POWER)).toMatchObject([
+      { totalAmount: 0 },
+    ]);
   });
 
   it('批量抄表缺值整批校验，跨期倒退只拒绝异常房，修正后不重算成功项', async () => {

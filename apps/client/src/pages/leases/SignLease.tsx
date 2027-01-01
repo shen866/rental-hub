@@ -2,6 +2,7 @@ import type { RoomReselection } from './useRecruitSelection';
 import { read } from '@rental-hub/frontend/read';
 import { clsx } from 'clsx';
 import {
+  ApiError,
   feeTypesControllerList,
   leasesControllerCreate,
   leasesControllerInitialRent,
@@ -465,7 +466,11 @@ export default function SignLease({
                   {money(draft.powerUnitPrice)}
                 </div>
               </Card>
-              <OperationError error={quote.error ?? create.error} />
+              {quote.error instanceof ApiError && quote.error.status === 400 ? (
+                <Notice message={quote.error.message} />
+              ) : (
+                <OperationError error={quote.error ?? create.error} />
+              )}
               {quote.data && (
                 <Card as="section" stack>
                   <h3>首期账单预览</h3>

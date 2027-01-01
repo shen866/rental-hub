@@ -40,6 +40,11 @@ export class MeterReadingTaskDto {
   /** 租约起始日（缺初始读数任务展示用） */
   startDate: Date;
 
+  /** 本月已登记的水表读数 */
+  currentWaterValue: number | null;
+  /** 本月已登记的电表读数 */
+  currentPowerValue: number | null;
+
   /** 应参照的上一期应抄月份（应抄序列前一期；首期任务为 null） */
   previousWaterMonth: string | null;
 
