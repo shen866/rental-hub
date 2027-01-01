@@ -141,6 +141,12 @@ export function Batch({
     back?.();
   }
   const canGoBack = back && !Object.keys(outcome).length;
+  function clearReadingError(key: string) {
+    const row = outcome[key];
+    if (!row?.note || row.done) return;
+    // 保留已提交标记，避免重选房间时丢失本批结果。
+    report((old) => ({ ...old, [key]: { ...row, note: '' } }));
+  }
   function updateLinkedReading(event: FormEvent<HTMLFormElement>) {
     const input = event.target;
     if (!(input instanceof HTMLInputElement) || !sources.has(input.name))
@@ -206,7 +212,7 @@ export function Batch({
                     </span>
                   </div>
                 </div>
-                {outcome[key] && (
+                {outcome[key]?.note && (
                   <span
                     role="status"
                     className={
@@ -222,6 +228,7 @@ export function Batch({
                   <Reading
                     single={single}
                     task={t}
+                    onEdit={() => clearReadingError(key)}
                     allow={can(t.apartmentId, 'meter:transition_confirm')}
                   />
                 </FieldStack>

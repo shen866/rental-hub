@@ -3,13 +3,13 @@ import { build } from 'vite';
 import { chromium } from 'playwright';
 
 /** 内存构建独立组件用例，不连接 API 或写入生产构建目录。 */
-async function fixture() {
+async function fixture(input = 'test/ModalFixture.tsx') {
   const { output } = await build({
     base: '/',
     logLevel: 'error',
     build: {
       write: false,
-      rolldownOptions: { input: 'test/ModalFixture.tsx' },
+      rolldownOptions: { input },
     },
   });
   const files = new Map(output.map((asset) => ['/' + asset.fileName, asset]));
@@ -512,18 +512,21 @@ async function verify(browser, serve, width) {
   const submitReading = button('提交读数');
   const usage = page.getByText(/本期用量/);
   assert(await submitReading.isDisabled());
+  await click('切换抄表模式');
   for (const [value, message] of [
     ['9', '不能小于 10'],
     ['26', '不能大于 25'],
     ['12.345', '最多保留两位小数'],
     ['', '请填写此项'],
   ]) {
+    if (!value) await click('切换抄表模式');
     await reading.fill(value);
     assert(await submitReading.isDisabled());
     assert.equal(await usage.innerText(), '本期用量 —');
     assert.equal(await reading.getAttribute('aria-invalid'), 'true');
     assert(await page.getByText(message, { exact: true }).isVisible());
   }
+  await click('切换抄表模式');
   for (const [value, expected] of [
     ['10', '0'],
     ['12.34', '2.34'],
@@ -584,11 +587,80 @@ async function verify(browser, serve, width) {
   await page.close();
   console.log(width, 'passed');
 }
+async function verifyRoomFeedback(browser, serve) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(4000);
+  await page.route('**/*', serve);
+  const submissions = [];
+  await page.route('**/meter-readings/batch', (route) => {
+    const { readings } = route.request().postDataJSON();
+    submissions.push(readings.map((r) => r.waterValue));
+    return route.fulfill({
+      json: readings.map(({ waterValue }) =>
+        waterValue < 10
+          ? { success: false, error: '本期读数小于上期读数' }
+          : { success: true },
+      ),
+    });
+  });
+  await page.goto('http://127.0.0.1/');
+  const water = page.locator('[name=aw]');
+  await water.fill('9');
+  await page.locator('[name=bw]').fill('12');
+  await page.getByRole('button', { name: '确认提交 2 项' }).click();
+  const failure = page.getByText('本期读数小于上期读数');
+  await failure.waitFor();
+  await water.fill('15');
+  await page.getByText(/本期用量.*5 吨/).waitFor();
+  assert.equal(await failure.count(), 0);
+  assert(await page.locator('[name=bw]').isDisabled());
+  const retry = page.getByRole('button', { name: '确认提交 1 项' });
+  await water.fill('');
+  assert(await retry.isDisabled());
+  await water.fill('15');
+  await retry.click();
+  await page.getByText('已录入').nth(1).waitFor();
+  assert.deepEqual(submissions, [[9, 12], [15]]);
+
+  for (const [view, targetRent] of [
+    ['room', 2000],
+    ['room', null],
+    ['leased', 2000],
+    ['leased', null],
+  ]) {
+    const { promise, resolve } = Promise.withResolvers();
+    await page.route(
+      '**/rooms/101',
+      async (route) => {
+        await promise;
+        await route.fulfill({ json: { targetRent, furnishings: [] } });
+      },
+      { times: 1 },
+    );
+    await page.goto('http://127.0.0.1/?' + view);
+    await page.getByText('挂牌月租').waitFor();
+    await page
+      .locator('div')
+      .filter({ hasText: /^挂牌月租\s*—$/ })
+      .first()
+      .waitFor();
+    assert.equal(await page.getByText('待定价').count(), 0);
+    resolve();
+    await page.getByText(targetRent == null ? '待定价' : /2,000\.00/).waitFor();
+  }
+  await page.close();
+  console.log('room feedback passed');
+}
+
 const serve = await fixture();
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
 });
 try {
+  await verifyRoomFeedback(
+    browser,
+    await fixture('test/RoomFeedbackFixture.jsx'),
+  );
   for (const width of [320, 390, 768, 1440])
     await verify(browser, serve, width);
 } finally {

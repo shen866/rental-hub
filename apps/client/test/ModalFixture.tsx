@@ -42,6 +42,7 @@ function ModalFixture() {
   const notify = useFeedback();
   const [expanded, expand] = useState(false);
   const [review, setReview] = useState('');
+  const [single, setSingle] = useState(false);
   const [locked, setLocked] = useState(false);
   const [busy, lock] = useState(false);
   const [open, show] = useState('');
@@ -202,7 +203,11 @@ function ModalFixture() {
           setReview(textValue(new FormData(e.currentTarget).get('water')));
         }}
       >
+        <Button type="button" onClick={() => setSingle(!single)}>
+          切换抄表模式
+        </Button>
         <MeterInput
+          single={single}
           prefix="water"
           meter="water"
           previous={10}

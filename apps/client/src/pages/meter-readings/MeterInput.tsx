@@ -11,6 +11,7 @@ export function MeterInput({
   previous,
   next,
   allow,
+  onEdit,
 }: {
   single: boolean;
   prefix: string;
@@ -18,6 +19,7 @@ export function MeterInput({
   previous: number | null;
   next: number | null;
   allow: boolean;
+  onEdit?: () => void;
 }) {
   const [fields, setFields] = useState<MeterValues>({
     value: '',
@@ -27,6 +29,7 @@ export function MeterInput({
   });
   const { value: current, old, initial, kind } = fields;
   function update(patch: Partial<MeterValues>) {
+    onEdit?.();
     setFields({
       ...fields,
       ...patch,
@@ -66,6 +69,7 @@ export function MeterInput({
       {kind && (
         <TextInput
           label="变更原因"
+          onChange={onEdit}
           name={prefix + 'reason'}
           required
           pattern=".*\S.*"

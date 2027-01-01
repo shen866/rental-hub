@@ -7,10 +7,12 @@ export function Reading({
   single,
   task,
   allow,
+  onEdit,
 }: {
   single: boolean;
   task: MeterReadingTaskDto;
   allow: boolean;
+  onEdit: () => void;
 }) {
   return (
     <Grid columns={1} gap={single ? 'sm' : 'lg'}>
@@ -33,6 +35,7 @@ export function Reading({
           previous={task.previousWaterValue}
           next={task.nextWaterValue}
           allow={allow}
+          onEdit={onEdit}
         />
       )}
       {task.currentPowerValue != null ? (
@@ -54,6 +57,7 @@ export function Reading({
           previous={task.previousPowerValue}
           next={task.nextPowerValue}
           allow={allow}
+          onEdit={onEdit}
         />
       )}
     </Grid>

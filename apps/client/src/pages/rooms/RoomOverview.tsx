@@ -43,7 +43,7 @@ export function RoomOverview({
   const { tone, badge, markers } = roomAppearance(data.day);
   const rows = [contactRow(data), scheduleRow(data, badge)];
   const rent = profile.data?.targetRent;
-  const listedRent = rent == null ? '待定价' : money(rent);
+  const listedRent = rent != null ? money(rent) : profile.data ? '待定价' : '—';
   return (
     <div>
       <DetailSummary
@@ -99,7 +99,7 @@ export function RoomOverview({
             <b>{value}</b>
           </Flex>
         ))}
-        {leased && rent != null && (
+        {leased && (
           <Flex align="center" justify="space-between" data-summary-row="">
             挂牌月租<b>{listedRent}</b>
           </Flex>
