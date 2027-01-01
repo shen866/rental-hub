@@ -227,13 +227,17 @@ async function readHandovers({ request, apartment }: Source) {
     entries.push({
       checkoutId: c.id,
       title:
-        (c.leaseId ? '租客' : '房东') +
-        '交接' +
+        (c.isTransferOut
+          ? '换房转出结算'
+          : c.leaseId
+            ? '退房结算'
+            : '房东交接') +
         (s?.voidedAt ? ' · 已作废' : s ? ' · 已结算' : ' · 未结算'),
       date: c.createdAt,
       detail: [
         apartment,
         c.lease?.room?.roomNo,
+        c.lease?.ref,
         c.lease?.tenant?.name,
         c.masterLease?.landlord?.name,
         c.terminateDate?.slice(0, 10),

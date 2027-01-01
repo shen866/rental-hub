@@ -69,6 +69,52 @@ describe('租约变更和资金回退', () => {
     };
   }
 
+  it('存量待首款合同整笔冲正后可作废，保留押金双向流水并释放房间', async () => {
+    enterFixture(app, headers);
+    const f = await createPaidLease(app, headers, {
+      startDate: date,
+      paymentAmount: 2000,
+    });
+    const initial = await state(f.id);
+    await f.req
+      .post('/api/v1/staff/payments/' + initial.cash[0].id + '/reverse')
+      .set(headers)
+      .send({ note: '原收款错误' })
+      .expect(201);
+    await db
+      .getRepository(Lease)
+      .update(f.id, { legacyStage: LegacyLeaseStage.PENDING_PAYMENT });
+    const before = await state(f.id);
+    expect(before.deposits[0].transactions).toHaveLength(2);
+    const response = await f.req
+      .post('/api/v1/staff/leases/' + f.id + '/void')
+      .set(headers)
+      .send({ reason: '解除未收合同' });
+    expect(response.status).toBe(201);
+    const detail = await f.req
+      .get('/api/v1/staff/leases/' + f.id)
+      .set(headers)
+      .expect(200);
+    expect(detail.body.data).toMatchObject({
+      isVoided: true,
+      voidReason: '解除未收合同',
+      voidedAt: expect.any(String),
+    });
+    const after = await state(f.id);
+    expect(after.room.status).toBe('VACANT');
+    expect(after.lease.legacyStage).toBe(LegacyLeaseStage.VOID);
+    expect(after.cash).toEqual(before.cash);
+    expect(after.deposits).toHaveLength(0);
+    expect(after.bills.map((b) => b.status)).toEqual(['VOID', 'VOID']);
+    const archive = await db.getRepository(Deposit).findOneOrFail({
+      where: { id: before.deposits[0].id },
+      withDeleted: true,
+      relations: { transactions: true },
+      order: { transactions: { id: 'ASC' } },
+    });
+    expect(archive.transactions).toEqual(before.deposits[0].transactions);
+  });
+
   it('存量待首款租约即使只有已结清的首期单有实收，也禁止作废和释放房间', async () => {
     enterFixture(app, headers);
     const f = await createPaidLease(app, headers, { paymentAmount: 1000 });

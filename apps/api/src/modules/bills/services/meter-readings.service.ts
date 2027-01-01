@@ -708,6 +708,21 @@ export class MeterReadingsService {
           lease,
           horizon.toDate(),
         );
+        if (query.leaseId && lease.terminatedAt && !lease.occupiesRoom) {
+          // 交接时刻不属于原约，按上海时间最后一毫秒确定可补抄月份。
+          const lastDay = businessDateStart(
+            new Date(lease.terminatedAt.getTime() - 1),
+          );
+          const lastMonth = monthOf(lastDay);
+          required = required.filter((entry) => entry.month <= lastMonth);
+          if (
+            lastMonth >= monthOf(lease.startDate) &&
+            !required.some(
+              (entry) => entry.month.getTime() === lastMonth.getTime(),
+            )
+          )
+            required.push({ month: lastMonth, billingDate: lastDay });
+        }
         calendars.set(key, required);
       }
       required.forEach((entry, index) => {

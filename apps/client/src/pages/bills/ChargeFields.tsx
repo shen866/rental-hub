@@ -14,6 +14,8 @@ export function ChargeFields({
   quantity,
   count,
   balance,
+  received,
+  collection,
   amount,
   error,
   disabled,
@@ -28,6 +30,8 @@ export function ChargeFields({
   quantity: string;
   count: (v: string) => void;
   balance: string;
+  received: boolean;
+  collection: ReactNode;
   amount: string;
   error?: ReactNode;
   disabled: boolean;
@@ -96,19 +100,22 @@ export function ChargeFields({
           />
         </Grid>
       </Card>
+      {collection}
       <DrawerFooter>
         {error}
         <div className="tw:flex tw:items-center tw:justify-between tw:mb-md">
           <div>
             本次收费
-            <small className="tw:block">加入后待收 {balance}</small>
+            <small className="tw:block">
+              {received ? '收清后待收' : '加入后待收'} {balance}
+            </small>
           </div>
           <b className="tw:text-total" aria-live="polite">
             {amount}
           </b>
         </div>
         <Button type="submit" disabled={disabled}>
-          加入待收账单
+          {received ? '确认出账并收清' : '加入待收账单'}
         </Button>
       </DrawerFooter>
     </>

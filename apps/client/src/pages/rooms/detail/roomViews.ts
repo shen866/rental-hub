@@ -7,6 +7,7 @@ export const roomTitles = {
   repair: '报修',
   orders: '处理工单',
   meterReading: '水电抄表',
+  days: '逐日房态',
   records: '租住与办理记录',
   analysis: '房间经营分析',
 };

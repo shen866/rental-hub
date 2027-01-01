@@ -54,13 +54,18 @@ export function RoomOverview({
             view={
               <div>
                 <Info label="房间">{title}</Info>
-                <Info label="楼层">{room.floor} 层</Info>
+                <Info label="楼层">
+                  {room.floor == null ? '未设置' : room.floor + ' 层'}
+                </Info>
                 <Info label="房态">
                   {[badge, markers].filter(Boolean).join(' · ')}
                 </Info>
                 {profile.data ? (
                   <>
                     <Info label="房型">{roomSpec(profile.data)}</Info>
+                    <Info label="家具家电">
+                      {profile.data.furnishings.join('、') || '未填写'}
+                    </Info>
                     <Info label="挂牌月租">{listedRent}</Info>
                   </>
                 ) : profile.error ? (

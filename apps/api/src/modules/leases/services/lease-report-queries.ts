@@ -49,3 +49,31 @@ export const cashLeasesSql = `SELECT id,"roomId","tenantId","deletedAt" FROM lea
 
 export const managedCashLeasesSql = `SELECT l.id,l."roomId" FROM leases l
  WHERE NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=l.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED')`;
+
+/** 仅导出预约意向，已办结的换房通过原有交接状态迁移。 */
+export async function transferPlansForExport(
+  manager: EntityManager,
+  leaseIds: string[],
+) {
+  if (!leaseIds.length) return new Map<string, string>();
+  const rows = await manager.query<
+    {
+      leaseId: string;
+      targetRoomNo: string;
+      handoverDate: string;
+      planNote: string | null;
+      initialWaterReading: number | null;
+      initialPowerReading: number | null;
+    }[]
+  >(
+    `
+  SELECT p."leaseId",r."roomNo" AS "targetRoomNo",p."handoverDate"::text,p.note AS "planNote",
+  p."initialWaterReading"::float8 AS "initialWaterReading",p."initialPowerReading"::float8 AS "initialPowerReading"
+  FROM lease_transfer_plans p JOIN rooms r ON r.id=p."targetRoomId" AND r."apartmentId"=p."scopeId"
+  WHERE p."leaseId"=ANY($1::uuid[])`,
+    [leaseIds],
+  );
+  return new Map(
+    rows.map(({ leaseId, ...snapshot }) => [leaseId, JSON.stringify(snapshot)]),
+  );
+}

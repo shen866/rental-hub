@@ -1,15 +1,17 @@
 import {
   leaseChargesControllerIncidental,
   type LeaseDetailResponseDto,
+  type PaymentMethod,
 } from '@rental-hub/api-client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
-import { OperationError } from '../../components/business';
+import { OperationError, PaymentMethodField } from '../../components/business';
 import {
   Button,
   Card,
   FormStack,
+  TextInput,
   useDrawerBusy,
   useSuccess,
 } from '@rental-hub/ui';
@@ -24,7 +26,7 @@ export type Props = {
   done: () => void;
 };
 
-/** 同一张表单沿用请求号，收费确认仅出账。 */
+/** 同一张表单沿用请求号，默认仅出账，实收需明确选择收款方式。 */
 export function ChargeForm({
   apartmentId,
   lease,
@@ -37,7 +39,11 @@ export function ChargeForm({
   fees: { name: string; unit: string; rate: string }[];
   summary: { totalDueAmount: number };
 }) {
-  const { scope, label } = useScope();
+  const { scope, label, can } = useScope();
+  const canCollect = can(apartmentId, 'payment:collect');
+  const [collect, setCollect] = useState(false);
+  const [method, setMethod] = useState<PaymentMethod>();
+  const received = canCollect && collect;
   const client = useQueryClient();
   const [requestId] = useState(() => crypto.randomUUID());
   const options = [...fees, { name: '自定义', unit: '次', rate: '' }];
@@ -49,20 +55,27 @@ export function ChargeForm({
   const product =
     Math.round(Number(rate) * 100) * Math.round(Number(quantity) * 100);
   const amount = Math.round(product / 100) / 100;
-  const balance = Number((summary.totalDueAmount + amount).toFixed(2));
+  const balance = Number(
+    (summary.totalDueAmount + (received ? 0 : amount)).toFixed(2),
+  );
   const amountError =
     Number(rate) > 0 &&
     Number(quantity) > 0 &&
     (!Number.isSafeInteger(product) || amount <= 0);
   const valid =
-    !!name.trim() && Number(rate) > 0 && Number(quantity) > 0 && !amountError;
+    (!received || !!method) &&
+    !!name.trim() &&
+    Number(rate) > 0 &&
+    Number(quantity) > 0 &&
+    !amountError;
   const success = useSuccess();
   const save = useMutation({
     mutationFn: async () =>
       leaseChargesControllerIncidental(
         lease.id,
         {
-          deferred: true,
+          deferred: !received,
+          method: received ? method : undefined,
           requestId,
           amount,
           name: name.trim(),
@@ -73,7 +86,10 @@ export function ChargeForm({
       ),
 
     onSuccess: ({ data }) => {
-      success('临时收费已加入待收账单 · ' + money(data.totalAmount ?? amount));
+      success(
+        (received ? '临时收费已收清 · ' : '临时收费已加入待收账单 · ') +
+          money(data.totalAmount ?? amount),
+      );
       done();
       void client.invalidateQueries({ queryKey: scope.queryKey });
     },
@@ -127,6 +143,26 @@ export function ChargeForm({
         count={count}
         amount={money(amount)}
         balance={money(balance)}
+        received={received}
+        collection={
+          canCollect && (
+            <Card stack>
+              <TextInput
+                type="checkbox"
+                label="同时登记本次费用已收清"
+                checked={received}
+                disabled={save.isPending}
+                onChange={(e) => {
+                  setCollect(e.target.checked);
+                  setMethod(undefined);
+                }}
+              />
+              {received && (
+                <PaymentMethodField label="收款方式" onChange={setMethod} />
+              )}
+            </Card>
+          )
+        }
         disabled={!valid || save.isPending}
         error={
           amountError ? (

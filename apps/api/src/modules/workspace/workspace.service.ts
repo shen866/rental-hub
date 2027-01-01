@@ -149,6 +149,7 @@ export class WorkspaceService {
           today,
           query.view ?? 'OCCUPIED',
           ledger && hasPermission(permissions, PERMISSIONS.DEPOSIT_VIEW),
+          query,
         ),
     );
     return {

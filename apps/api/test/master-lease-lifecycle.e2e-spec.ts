@@ -1829,6 +1829,44 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
       exitProgress: 'COMPLETED',
     });
     expect(await balances()).toEqual(before);
+    const req = request(app.getHttpServer());
+    const path = '/api/v1/staff/master-leases/' + masterLeaseId;
+    const lease = (await req.get(path).set(headers).expect(200)).body.data;
+    const correction = {
+      rentAmount: lease.rentAmount,
+      paymentDay: lease.paymentDay,
+      revision: lease.updatedAt,
+      depositAmount: 500,
+      reason: '退出后核对原押金',
+    };
+    const preview = (
+      await req
+        .post(path + '/corrections/preview')
+        .set(headers)
+        .send(correction)
+        .expect(200)
+    ).body.data;
+    expect(preview).toMatchObject({ periods: [], depositDifference: -500 });
+    await req
+      .post(path + '/corrections')
+      .set(headers)
+      .send({ ...correction, previewToken: preview.token })
+      .expect(204);
+    const after = await balances();
+    expect(after.deposit).toMatchObject({ amount: 500, paidAmount: 600 });
+    expect(after.transactions).toEqual(before.transactions);
+    expect(after.expenses).toContainEqual(
+      expect.objectContaining({
+        adjustsExpenseId: expense.id,
+        totalAmount: -500,
+      }),
+    );
+    expect(
+      await dataSource.manager.findOneByOrFail(MasterLease, {
+        id: masterLeaseId,
+      }),
+    ).toMatchObject({ exitIncome: 125, exitExpense: 30 });
+
     expect(await dataSource.manager.countBy(Checkout, { masterLeaseId })).toBe(
       0,
     );

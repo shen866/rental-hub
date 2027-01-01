@@ -1,3 +1,4 @@
+import { validOpeningSettlement } from '../validators/exported-bills';
 import { locatedLeaseByRef } from '../../leases';
 import { activeApartmentContract } from '../../master-leases';
 import { requireApartmentByCode } from '../../apartments';
@@ -34,6 +35,7 @@ export class OperationImporter {
   check(
     rows: RoomImportRow[],
     openingBills: OpeningBillImportRow[],
+    exportedIds: ReadonlySet<string> = new Set(),
   ): ImportRowError[] {
     const errors: ImportRowError[] = [];
     for (const row of rows) {
@@ -55,13 +57,14 @@ export class OperationImporter {
     for (const row of openingBills) {
       if (
         row.payableSource &&
-        (row.payableSource !== 'MANUAL' || row.direction !== '应付')
+        (!['MANUAL', 'CONTRACT'].includes(row.payableSource) ||
+          row.direction !== '应付')
       )
         errors.push({
           sheet: 'openingBills',
           rowNumber: row.rowNumber,
           field: 'payableSource',
-          message: '公寓直接应付须为手工或工单应付',
+          message: '应付来源仅支持手工、工单或系统迁出的拿房合同租金',
         });
       if (
         row.depositType &&
@@ -117,15 +120,17 @@ export class OperationImporter {
           sheet: 'openingBills',
           message: '账期、截止日和大于零的账单金额必填',
         });
-      if (
-        !Number.isFinite(row.settledAmount) ||
-        row.settledAmount !== row.amount
-      )
+      if (!validOpeningSettlement(row, exportedIds))
         errors.push({
           rowNumber: row.rowNumber,
           sheet: 'openingBills',
           field: 'settledAmount',
-          message: '只能迁入已结清账单，已结清金额须等于账单金额',
+          message:
+            row.payableSource === 'CONTRACT'
+              ? '迁出未清租金须与原拿房合同匹配，已付金额不能超过应付金额'
+              : row.sourceTenantId || row.openingOffsetAmount != null
+                ? '迁出应收须匹配原租约、房号与租客，抵扣及已结清金额不可超过账单金额'
+                : '只能迁入已结清账单，已结清金额须等于账单金额',
         });
     }
     return errors;
@@ -161,6 +166,7 @@ export class OperationImporter {
     openingBills: OpeningBillImportRow[],
     batchId: string,
     operatorId: string,
+    exportedIds: ReadonlySet<string> = new Set(),
   ) {
     const apartmentIds = new Set<string>();
     for (const row of rooms) {
@@ -191,7 +197,7 @@ export class OperationImporter {
     for (const apartmentId of apartmentIds)
       await this.roomLifecycle.recalculateCostShares(manager, apartmentId);
     for (const row of openingBills)
-      await this.saveOpeningBill(manager, row, operatorId);
+      await this.saveOpeningBill(manager, row, operatorId, exportedIds);
     return { rooms: rooms.length, openingBills: openingBills.length };
   }
 
@@ -199,14 +205,15 @@ export class OperationImporter {
     manager: EntityManager,
     row: OpeningBillImportRow,
     operatorId: string,
+    exportedIds: ReadonlySet<string>,
   ) {
     const period = new Date(`${normalizeHistoryDate(row.period!)}T00:00:00Z`);
     const dueDate = new Date(`${normalizeHistoryDate(row.dueDate!)}T00:00:00Z`);
     const settledAmount = row.settledAmount;
     if (
+      row.amount == null ||
       settledAmount == null ||
-      settledAmount !== row.amount ||
-      settledAmount <= 0
+      !validOpeningSettlement(row, exportedIds)
     )
       throw new BadRequestException('只能迁入全额结清的账单');
     if (row.direction === '应收') {
@@ -232,6 +239,7 @@ export class OperationImporter {
           dueDate,
           amount: row.amount,
           settledAmount,
+          openingOffsetAmount: row.openingOffsetAmount,
           operatorId,
         },
         manager,

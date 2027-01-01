@@ -4,7 +4,7 @@ import {
 } from '@rental-hub/api-client';
 import { useMutation, useQueries } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
-import { reconciled, matches } from './journalMetrics';
+import { reconciled, journalEntries } from './journalMetrics';
 import { downloadJournal } from './journalExport';
 
 /** 对账与导出均限定在所选公寓，导出前重新读取并核对快照。 */
@@ -42,16 +42,10 @@ export function useJournals(period: string, apt: string, category: string) {
   const complete =
     apartments.length > 0 && journals.length === apartments.length;
   const ready = complete && !queries.some((q) => q.isFetching);
-  const entries = journals
-    .flatMap((j) =>
-      j.entries.map((e) => ({
-        ...e,
-        id: j.totals.apartmentId,
-        name: label(j.totals.apartmentId, j.totals.apartmentName),
-      })),
-    )
-    .filter((e) => matches(category, e.category))
-    .sort((a, b) => b.day.localeCompare(a.day));
+  const entries = journalEntries(journals, category).map((e) => ({
+    ...e,
+    name: label(e.id, e.name),
+  }));
   const allowed = apartments.every((a) => can(a.apartmentId, 'data:export'));
   const exporting = useMutation({
     mutationFn: async () => {

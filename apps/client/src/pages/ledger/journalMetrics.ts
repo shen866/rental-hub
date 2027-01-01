@@ -88,3 +88,21 @@ export function reconciled(
     agrees(journal)
   );
 }
+
+/** 明细和整月导出按日期合并，保留各栋同日流水的服务端顺序。 */
+export function journalEntries(
+  journals: MonthlyJournalDto[],
+  category: string,
+) {
+  return journals
+    .flatMap((j) =>
+      j.entries
+        .filter((e) => matches(category, e.category))
+        .map((e) => ({
+          ...e,
+          id: j.totals.apartmentId,
+          name: j.totals.apartmentName,
+        })),
+    )
+    .sort((a, b) => b.day.localeCompare(a.day));
+}

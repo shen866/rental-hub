@@ -19,6 +19,7 @@ import { today } from '../../lib/today';
 export const termTitles = {
   amend: '协商变更',
   edit: '编辑合同',
+  depositCorrection: '更正押金',
   renew: '续签',
 };
 export type TermsTask = keyof typeof termTitles;
@@ -37,7 +38,8 @@ export function ContractTerms({
 }) {
   const ask = useConfirmation();
   const end = m.endDate.slice(0, 10);
-  const editing = task === 'edit',
+  const depositOnly = task === 'depositCorrection';
+  const editing = task === 'edit' || depositOnly,
     renew = task === 'renew';
   return (
     <OperatingAction
@@ -51,10 +53,12 @@ export function ContractTerms({
           const input = {
             reason,
             revision: m.updatedAt,
-            rentAmount: Number(read(f, 'amount')),
-            paymentDay: Number(read(f, 'paymentDay')),
+            rentAmount: depositOnly ? m.rentAmount : Number(read(f, 'amount')),
+            paymentDay: depositOnly
+              ? m.paymentDay
+              : Number(read(f, 'paymentDay')),
             depositAmount: Number(read(f, 'deposit')),
-            startDate: read(f, 'start'),
+            startDate: depositOnly ? undefined : read(f, 'start'),
             rentStartDate: read(f, 'rentStart') || undefined,
             endDate,
           };
@@ -135,7 +139,12 @@ export function ContractTerms({
       }}
     >
       <h3>{termTitles[task]}</h3>
-      {editing ? (
+      {depositOnly ? (
+        <small>
+          合同已退出，只更正原押金。原押金 {money(m.depositAmount)}
+          ，退出收支保持不变。
+        </small>
+      ) : editing ? (
         <>
           <small>
             仅用于更正原始录入，后续协商变更继续适用。更正原到期日请单独选择日期。
@@ -178,16 +187,21 @@ export function ContractTerms({
         </>
       ) : (
         <>
-          <Amount label="每期租金" defaultValue={m.rentAmount} />
-          <TextInput
-            label="付款日"
-            name="paymentDay"
-            type="number"
-            required
-            min={1}
-            max={31}
-            defaultValue={m.paymentDay}
-          />
+          {!depositOnly && (
+            <>
+              {' '}
+              <Amount label="每期租金" defaultValue={m.rentAmount} />
+              <TextInput
+                label="付款日"
+                name="paymentDay"
+                type="number"
+                required
+                min={1}
+                max={31}
+                defaultValue={m.paymentDay}
+              />
+            </>
+          )}
           <Amount
             label="押金"
             name="deposit"

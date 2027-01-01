@@ -653,6 +653,47 @@ describe('合同外收费 (e2e)', () => {
     ).toEqual([]);
   });
 
+  it('重试作废水费仅补一单，重复点击不影响同周期电费', async () => {
+    enterFixture(app, headers);
+    const f = await fixture(date);
+    await app
+      .get(BillingEngineService)
+      .billUpTo(f.id, { horizon: now.add(1, 'month').toDate() });
+    const repo = db.getRepository(Bill);
+    const period = { leaseId: f.id, source: BillSource.PERIODIC };
+    const water = await repo.findOneByOrFail({
+      ...period,
+      meterType: MeterType.WATER,
+    });
+    const power = await repo.findOneByOrFail({
+      ...period,
+      meterType: MeterType.POWER,
+    });
+    const post = (bill: Bill, action: string) =>
+      f.req.post('/api/v1/staff/bills/' + bill.id + '/' + action).set(headers);
+    await post(water, 'utility-reading')
+      .send({ currentReading: 10 })
+      .expect(201);
+    await post(power, 'utility-reading')
+      .send({ currentReading: 5 })
+      .expect(201);
+    const before = await repo.findOneByOrFail({ id: power.id });
+    await post(water, 'void').send({ reason: '核实水费重出' }).expect(201);
+    await Promise.all(
+      [1, 2].map(() => post(water, 'retry-billing').expect(201)),
+    );
+    const rows = await repo.findBy({ ...period, meterType: MeterType.WATER });
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.id === water.id)?.status).toBe('VOID');
+    expect(rows.find((row) => row.id !== water.id)).toMatchObject({
+      status: 'UNPAID',
+      totalAmount: 40,
+    });
+    expect(
+      await repo.findBy({ ...period, meterType: MeterType.POWER }),
+    ).toEqual([before]);
+  });
+
   it('水电各自补读数和结清，待抄表不阻塞租金出账，重出只补作废费用', async () => {
     enterFixture(app, headers);
     const f = await fixture(date, undefined, [{ name: '管理费', amount: 50 }]);
@@ -2237,6 +2278,14 @@ describe('合同外收费 (e2e)', () => {
       settlementNetAmount: number;
     };
     expect(settlementNetAmount).toBe(rentAdjustmentAmount + 35.5 + 18 - 100);
+    const history = await f.req
+      .get('/api/v1/staff/checkouts')
+      .query({ leaseId: f.id })
+      .set(headers)
+      .expect(200);
+    expect(history.body.data.items).toContainEqual(
+      expect.objectContaining({ leaseId: f.id, isTransferOut: true }),
+    );
     expect(
       await db.getRepository(Bill).findOneByOrFail({
         leaseId: f.id,

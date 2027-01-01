@@ -278,7 +278,7 @@ export class BillsController {
     description: '仅包含水电项目的账单需要重新出账',
   })
   async retryBilling(@Param('id', ParseUUIDPipe) id: string) {
-    return this.billingEngine.retryBillBilling(id);
+    return this.billingEngine.retryUtility(id);
   }
 
   @Post(':id/refunds')

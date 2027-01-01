@@ -610,7 +610,17 @@ describe('受限账号逐寓经营', () => {
     await a
       .post('work-orders', { ...repair, roomIds: [a.room.id, b.room.id] })
       .expect(400);
+    const missing = randomUUID();
+    await a.post('work-orders', { ...repair, assigneeId: missing }).expect(400);
     const order = await a.create('work-orders', repair);
+    expect(
+      (await a.get('work-orders?assigneeId=' + missing).expect(200)).body.data
+        .total,
+    ).toBe(0);
+    expect(
+      (await a.get('work-orders?assigneeId=' + order.assigneeId).expect(200))
+        .body.data.total,
+    ).toBe(1);
     expect((await a.get('work-orders').expect(200)).body.data.total).toBe(1);
     expect((await b.get('work-orders').expect(200)).body.data.total).toBe(0);
     await a

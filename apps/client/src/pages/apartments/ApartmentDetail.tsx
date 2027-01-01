@@ -1,11 +1,20 @@
-import type { WorkspaceCardDto } from '@rental-hub/api-client';
+import {
+  outboxControllerReplay,
+  type WorkspaceCardDto,
+} from '@rental-hub/api-client';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useScope } from '../../auth/useScope';
-import { Notice, SummaryActions } from '../../components/business';
+import { read } from '@rental-hub/frontend/read';
+import {
+  OperatingAction,
+  Notice,
+  SummaryActions,
+} from '../../components/business';
 import {
   ActionGrid,
+  TextInput,
   Drawer,
   LoadingState,
   useSuccess,
@@ -30,6 +39,7 @@ type Task =
   | 'contract'
   | 'meter'
   | 'data'
+  | 'replay'
   | 'create'
   | 'settings';
 
@@ -173,6 +183,13 @@ export function ApartmentDetail({
       icon: 'Upload',
       onClick: go('/imports'),
     });
+  if (can(id, 'outbox:replay'))
+    administration.push({
+      id: 'replay',
+      label: '重放失败事件',
+      icon: 'Reset',
+      onClick: () => open('replay'),
+    });
   if (admin)
     administration.push({
       id: 'data',
@@ -263,6 +280,33 @@ export function ApartmentDetail({
           apartment={a}
           onClose={back}
         />
+      );
+    if (task === 'replay' && can(id, 'outbox:replay'))
+      return (
+        <Drawer
+          title={name + ' · 重放失败事件'}
+          onBack={back}
+          onClose={close ?? back}
+        >
+          <OperatingAction
+            id={id}
+            title="提交重放申请"
+            confirm={'确认将' + name + '的这条事件重新加入投递队列？'}
+            done={back}
+            run={(f, r) => outboxControllerReplay(read(f, 'event').trim(), r)}
+          >
+            <p>
+              仅用于已耗尽自动重试次数的事件。请向运维人员核对事件编号。提交成功后系统会重新尝试投递。
+            </p>
+            <TextInput
+              label="事件编号"
+              name="event"
+              autoComplete="off"
+              required
+              pattern="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
+            />
+          </OperatingAction>
+        </Drawer>
       );
     if (task === 'data' && admin) return <ApartmentData id={id} close={back} />;
     if (task === 'meter' && canMeter)

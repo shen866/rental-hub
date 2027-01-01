@@ -1,5 +1,6 @@
 export {
   leaseById,
+  transferredLeaseIds,
   leaseExists,
   requireLockedLease,
   lockLeaseRow,
@@ -12,7 +13,12 @@ export {
 } from './services/lease-query.service';
 export { LeaseLifecycleService } from './services/lease-lifecycle.service';
 export { LeaseBillingCursorService } from './services/lease-billing-cursor.service';
-export { nextLeaseRef, LEASE_REF_PREFIX } from './services/lease-ref';
+export {
+  nextLeaseRef,
+  leaseRefNumber,
+  formatLeaseRef,
+  LEASE_REF_PREFIX,
+} from './services/lease-ref';
 export { isImportedLeaseManaged } from './entities/import-handover';
 export {
   rentDay,
@@ -78,6 +84,7 @@ export {
 export {
   leasesOverlappingPeriod,
   occupiedLeasesForExport,
+  transferPlansForExport,
   keyRecordsForExport,
   cashLeasesSql,
   managedCashLeasesSql,

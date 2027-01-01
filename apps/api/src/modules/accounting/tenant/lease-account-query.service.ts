@@ -1,3 +1,4 @@
+import { AuditService } from '../../audit';
 import { businessToday } from '../../../common/utils/date.util';
 import {
   checkoutRentPeriod,
@@ -11,7 +12,10 @@ import {
   PERMISSIONS,
 } from '../../identity/permissions.constants';
 import { LeaseChangesService } from './lease-changes.service';
-import { canSettleLease } from '../../leases/entities/lease.entity';
+import {
+  canSettleLease,
+  LegacyLeaseStage,
+} from '../../leases/entities/lease.entity';
 import { DepositService } from '../../deposit-accounts';
 import { LeaseChargesService } from '../../bills';
 import { addMoney } from '../../../common/utils/money.util';
@@ -19,6 +23,7 @@ import { Injectable } from '@nestjs/common';
 @Injectable()
 export class LeaseAccountQueryService {
   constructor(
+    private readonly audit: AuditService,
     private readonly changes: LeaseChangesService,
     private readonly leases: LeasesService,
     private readonly deposits: DepositService,
@@ -63,6 +68,9 @@ export class LeaseAccountQueryService {
       );
     return presentLease({
       ...lease,
+      ...(lease.legacyStage === LegacyLeaseStage.VOID
+        ? { isVoided: true, ...(await this.audit.leaseVoidRecord(id)) }
+        : {}),
       ...(await this.leases.transferDetails(lease)),
       transferDefaults: lease.plannedTransferDate
         ? presentLease(

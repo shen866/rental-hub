@@ -12,7 +12,11 @@ import {
 } from '../../deposit-accounts';
 import { expensesForExport } from '../../expenses';
 import { activeContractsForExport } from '../../master-leases';
-import { occupiedLeasesForExport, keyRecordsForExport } from '../../leases';
+import {
+  transferPlansForExport,
+  occupiedLeasesForExport,
+  keyRecordsForExport,
+} from '../../leases';
 import { roomsForExport, latestReadingsForExport } from '../../apartments';
 import { exportedBillingMonth } from '../billing/billing-month';
 import { KeyRecord } from '../../leases/entities/key-record.entity';
@@ -36,6 +40,7 @@ import { MeterReading } from '../../apartments/entities/meter-reading.entity';
 import {
   Expense,
   ExpenseSource,
+  ExpenseBillKind,
   ExpenseStatus,
 } from '../../expenses/entities/expense.entity';
 import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
@@ -97,6 +102,7 @@ export async function loadMigrationRows(
     keys,
     charges,
     today,
+    await transferPlansForExport(manager, leaseIds),
   );
 }
 
@@ -112,6 +118,7 @@ export function migrationRows(
   keys: KeyRecord[] = [],
   charges: LeaseCharge[] = [],
   today = businessToday(),
+  transfers = new Map<string, string>(),
 ): MigrationBatchRows {
   const codes = new Map(
     contracts.map((c) => [c.apartmentId, apartmentCode(c)]),
@@ -130,7 +137,7 @@ export function migrationRows(
         .map((d) => d.billId),
     ),
   );
-  const roomNumbers = new Map(leases.map((l) => [l.id, l.room.roomNo]));
+  const leaseById = new Map(leases.map((l) => [l.id, l]));
   const latest = new Map(
     readings.map((r) => [`${r.leaseId}:${r.meter.type}`, r.value]),
   );
@@ -268,6 +275,7 @@ export function migrationRows(
                 ? '计划退租'
                 : '换房待交接'
               : undefined,
+        transferPlan: transfers.get(l.id),
         checkoutPlan: l.checkoutPlan
           ? JSON.stringify(l.checkoutPlan)
           : undefined,
@@ -344,8 +352,12 @@ export function migrationRows(
           (b): b is Bill & { confirmedAmount: number } =>
             b.confirmedAmount !== null &&
             b.confirmedAmount > 0 &&
-            b.confirmedAmount === b.paidAmount &&
-            b.status === BillStatus.PAID,
+            ((b.confirmedAmount === b.paidAmount &&
+              b.status === BillStatus.PAID) ||
+              (b.paidAmount >= 0 &&
+                b.paidAmount < b.confirmedAmount &&
+                (b.status === BillStatus.UNPAID ||
+                  b.status === BillStatus.PARTIAL))),
         )
         .map((b) => ({
           sourceBillId: `bill-${b.id}`,
@@ -353,7 +365,13 @@ export function migrationRows(
           depositType: roomDepositBills.has(b.id)
             ? DepositType.ROOM
             : undefined,
-          roomNo: roomNumbers.get(b.leaseId),
+          roomNo: leaseById.get(b.leaseId)?.room.roomNo,
+          leaseRef: leaseById.get(b.leaseId)?.ref,
+          sourceTenantId: leaseById.get(b.leaseId)?.tenantId,
+          openingOffsetAmount: addMoney(
+            b.settlementOffsetAmount ?? 0,
+            ...(b.allocations ?? []).map((a) => a.discountAmount),
+          ),
           apartmentCode: leaseCodes.get(b.leaseId),
           billType: receivableCategoryLabels[b.category],
           sourceBillName: b.name,
@@ -366,15 +384,24 @@ export function migrationRows(
         .filter(
           (e) =>
             e.totalAmount > 0 &&
-            e.totalAmount === e.paidAmount &&
-            e.status === ExpenseStatus.PAID,
+            ((e.totalAmount === e.paidAmount &&
+              e.status === ExpenseStatus.PAID) ||
+              (e.status === ExpenseStatus.UNPAID &&
+                e.source === ExpenseSource.CONTRACT &&
+                e.masterLeaseId &&
+                !e.adjustsExpenseId &&
+                e.billKind === ExpenseBillKind.RENT &&
+                e.paidAmount >= 0 &&
+                e.paidAmount < e.totalAmount)),
         )
         .map((e) => ({
           sourceBillId: e.openingSourceId ?? `expense-${e.id}`,
           payableSource:
-            e.source === ExpenseSource.MANUAL && !e.masterLeaseId
-              ? e.source
-              : undefined,
+            e.status === ExpenseStatus.UNPAID
+              ? ExpenseSource.CONTRACT
+              : e.source === ExpenseSource.MANUAL && !e.masterLeaseId
+                ? e.source
+                : undefined,
           direction: '应付',
           apartmentCode: e.masterLeaseId
             ? contractCodes.get(e.masterLeaseId)

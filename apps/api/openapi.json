@@ -10165,6 +10165,15 @@
             }
           },
           {
+            "name": "assigneeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "scope",
             "required": false,
             "in": "query",
@@ -19617,6 +19626,14 @@
             "maxLength": 4096,
             "description": "沿用上一页返回的游标，409 时清空列表并重新查询"
           },
+          "sortBy": {
+            "enum": ["ROOM", "SIGNED"],
+            "type": "string"
+          },
+          "startPeriod": {
+            "enum": ["WEEK", "MONTH"],
+            "type": "string"
+          },
           "view": {
             "enum": [
               "ALL",
@@ -21250,6 +21267,16 @@
             "items": {
               "$ref": "#/components/schemas/LeaseRentChangeRecord"
             }
+          },
+          "isVoided": {
+            "type": "boolean"
+          },
+          "voidedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "voidReason": {
+            "type": "string"
           },
           "transferDefaults": {
             "$ref": "#/components/schemas/LeaseWithRelationsDto"
@@ -23138,6 +23165,10 @@
               "$ref": "#/components/schemas/Bill"
             }
           },
+          "isTransferOut": {
+            "type": "boolean",
+            "description": "本次结算对应原租约换出，作废的旧退房单不随之后的换房改变。"
+          },
           "extraFees": {
             "type": "array",
             "items": {
@@ -23236,6 +23267,7 @@
         "required": [
           "settlement",
           "settlementBills",
+          "isTransferOut",
           "extraFees",
           "returnedKeyCount",
           "keyRefundAmount",
@@ -26012,6 +26044,10 @@
       "CreateWorkOrderDto": {
         "type": "object",
         "properties": {
+          "assigneeId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "apartmentId": {
             "type": "string",
             "format": "uuid"

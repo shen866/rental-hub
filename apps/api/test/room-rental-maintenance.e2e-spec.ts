@@ -137,6 +137,15 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
         .expect(200);
       expect(result.body.data.total).toBe(0);
     }
+    const range = (
+      await read({ roomId, pageSize: 1, from: key(-61), to: key(0) }).expect(
+        200,
+      )
+    ).body.data;
+    expect(range.items).toHaveLength(1);
+    expect(range.items[0].days).toHaveLength(62);
+    expect(range.items[0].days[0].day).toBe(key(-61));
+    expect(range.items[0].days[61].day).toBe(key(0));
     await read({ from: key(1), to: key(0) }).expect(400);
     await read({ from: key(0), to: key(62) }).expect(400);
     await read({ to: key(60), pageSize: 1000 }).expect(400);

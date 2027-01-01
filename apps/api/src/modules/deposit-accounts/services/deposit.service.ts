@@ -428,6 +428,11 @@ export class DepositService {
   }
 
   async remove(id: string, manager?: EntityManager): Promise<void> {
+    // 冲正后余额可为零，流水仍需关联原台账，不能级联删除。
+    if (await this.transactions(manager).existsBy({ depositId: id })) {
+      await this.deposits(manager).softDelete(id);
+      return;
+    }
     await this.deposits(manager).delete(id);
   }
 

@@ -109,6 +109,7 @@ export class StatementDataService {
             ? statementViews[view]
             : 'TRUE';
     const [sql, params] = amounts.getQueryAndParameters();
+    const todayIndex = params.push(filter?.today ?? null);
     return queryWindow<
       StatementRow,
       { collectibleAmount: number; refundAmount: number }
@@ -120,7 +121,10 @@ export class StatementDataService {
         CASE WHEN collectible>0 THEN CASE WHEN partial THEN 'PARTIAL' ELSE 'UNPAID' END
              WHEN refund>0 THEN 'REFUND' WHEN voided THEN 'VOID' WHEN written THEN 'WRITTEN_OFF'
              WHEN pending THEN 'PENDING' ELSE 'PAID' END AS status,
-        collectible AS "collectibleAmount",refund AS "refundAmount",CASE WHEN collectible>0 THEN '0:' ELSE '1:' END||"dueDate"||':'||id AS "sortKey"
+        collectible AS "collectibleAmount",refund AS "refundAmount",CASE
+          WHEN collectible>0 AND "dueDate"::date < $${todayIndex}::date THEN '0:'
+          WHEN collectible=0 AND refund=0 AND NOT written AND pending THEN '2:'
+          ELSE '1:' END||"dueDate"||':'||coalesce(lpad(substring(ref from '[0-9]+$'),20,'0'),'')||':'||ref||':'||id AS "sortKey"
       FROM (${sql}) s WHERE ${predicate}`,
       params,
       `coalesce(sum("collectibleAmount"),0)::float8 AS "collectibleAmount",

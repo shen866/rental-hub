@@ -21,7 +21,7 @@ import { BuildingLink } from './BuildingLink';
 import { InventoryCard, type InventoryRow } from './InventoryCard';
 
 const views = ['速览', '日历', '列表'] as const;
-/** 速览、日历与列表共用公寓选择。房号搜索和房态条件只作用于列表。 */
+/** 速览、日历与列表共用公寓选择。房号搜索、楼层和房态条件只作用于列表。 */
 export function InventoryView({
   rooms,
   apartments,
@@ -72,6 +72,13 @@ export function InventoryView({
   const [query, search] = useState('');
   const [status, filter] = useState(onlyVacant ? 'vacant' : 'all');
 
+  const [floor, chooseFloor] = useState('all');
+  const floors = Array.from(
+    new Set(
+      rooms.filter((r) => apt === 'all' || r.apt === apt).map((r) => r.floor),
+    ),
+  ).sort((a, b) => (a === b ? 0 : a == null ? 1 : b == null ? -1 : b - a));
+  const selectedFloor = floors.some((f) => String(f) === floor) ? floor : 'all';
   const keyword = query.trim();
   function matchesRoom(r: InventoryRow) {
     return (
@@ -84,6 +91,7 @@ export function InventoryView({
       (apt === 'all' || String(r.apt) === apt) &&
       (mode !== 2 ||
         (matchesRoom(r) &&
+          (selectedFloor === 'all' || String(r.floor) === selectedFloor) &&
           (status === 'all' ||
             (status === 'vacant'
               ? r.vacant
@@ -131,7 +139,10 @@ export function InventoryView({
               })),
             ]}
             value={apt}
-            onChange={choose}
+            onChange={(value) => {
+              chooseFloor('all');
+              choose(value);
+            }}
           />
         ) : !choose ? (
           <strong className="tw:text-caption tw:text-right tw:wrap-anywhere">
@@ -216,12 +227,12 @@ export function InventoryView({
           <StickyToolbar
             padded={false}
             belowToolbar
-            className="tw:flex tw:gap-sm tw:py-1.5"
+            className="tw:flex tw:flex-wrap tw:gap-sm tw:py-1.5"
           >
             <TextInput
               aria-label="搜索公寓或房号"
               placeholder="公寓或房号"
-              className="tw:flex-1 tw:max-w-90 tw:text-label tw:px-2.25"
+              className="tw:flex-1 tw:basis-32 tw:max-w-90 tw:text-label tw:px-2.25"
               value={query}
               onChange={(e) => search(e.target.value)}
             />
@@ -235,6 +246,19 @@ export function InventoryView({
                 ...Object.entries(labels).map(([value, label]) => ({
                   value,
                   label,
+                })),
+              ]}
+            />
+            <Choice
+              autoWidth
+              label="楼层"
+              value={selectedFloor}
+              onChange={chooseFloor}
+              options={[
+                { value: 'all', label: '全部楼层' },
+                ...floors.map((f) => ({
+                  value: String(f),
+                  label: f == null ? '未设置' : f + ' 层',
                 })),
               ]}
             />

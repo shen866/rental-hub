@@ -2,6 +2,7 @@ import {
   feeTypesControllerCreate,
   feeTypesControllerManagement,
   feeTypesControllerRename,
+  feeTypesControllerRemove,
   type FeeOptionDto,
 } from '@rental-hub/api-client';
 import { useState } from 'react';
@@ -62,9 +63,22 @@ export function Fees({ id: apt }: { id: string }) {
                 : t.defaultPrice + ' 元/' + t.unit}
             </span>
             {can(id, 'settings:manage') && (
-              <Button appearance="link" onClick={() => edit({ item: t })}>
-                编辑费用类型
-              </Button>
+              <Flex align="center" gap="sm">
+                <Button appearance="link" onClick={() => edit({ item: t })}>
+                  编辑费用类型
+                </Button>
+                <OperatingAction
+                  inline
+                  id={id}
+                  title="删除费用类型"
+                  confirm={
+                    '确认删除“' +
+                    t.name +
+                    '”？删除后新收费不能再选用，已签合同保持不变。'
+                  }
+                  run={(_, request) => feeTypesControllerRemove(t.id, request)}
+                />
+              </Flex>
             )}
           </Card>
         )}

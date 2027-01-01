@@ -76,6 +76,16 @@ const leaseViews = [
   'UNCHARGED',
 ] as const;
 export class WorkspaceLeasesQueryDto extends WorkspacePageQueryDto {
+  @ApiPropertyOptional({ enum: ['ROOM', 'SIGNED'] })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsIn(['ROOM', 'SIGNED'])
+  sortBy?: 'ROOM' | 'SIGNED';
+
+  @ApiPropertyOptional({ enum: ['WEEK', 'MONTH'] })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsIn(['WEEK', 'MONTH'])
+  startPeriod?: 'WEEK' | 'MONTH';
+
   @ApiPropertyOptional({ enum: leaseViews, default: 'OCCUPIED' })
   @ValidateIf((_, value) => value !== undefined)
   @IsIn(leaseViews)

@@ -101,14 +101,20 @@ export function BillDetail({
     </>
   );
   const tasks: Task[] = [];
+  const retryableMeter =
+    (b.status === 'VOID' || b.status === 'PENDING') &&
+    b.category === 'UTILITY' &&
+    !!b.meterType &&
+    !b.adjustmentType &&
+    (b.source === 'INITIAL' || b.source === 'PERIODIC');
+  if (retryableMeter && can(id, 'bill:manage'))
+    tasks.push({
+      id: 'retry',
+      label: '重试计费',
+      icon: 'Reset',
+      render: (close) => <RetryBilling id={id} close={close} item={item} />,
+    });
   if (b.status !== 'VOID') {
-    if (b.status === 'UNVERIFIED' && can(id, 'bill:manage'))
-      tasks.push({
-        id: 'retry',
-        label: '重试计费',
-        icon: 'Reset',
-        render: (close) => <RetryBilling id={id} close={close} item={item} />,
-      });
     if (can(id, 'bill:adjust'))
       tasks.push({
         id: 'adjust',

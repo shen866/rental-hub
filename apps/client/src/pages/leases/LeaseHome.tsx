@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { BillDetail } from '../bills/BillDetail';
+import { Drawer } from '@rental-hub/ui';
 import { canStartCheckout } from './directoryRules';
 import { type LeasePanel, panelTitles } from './leasePanels';
 import { useRead } from '../../auth/useRead';
@@ -59,6 +62,20 @@ export default function LeaseHome({
   const allow = (key: string) => can(apartmentId, key);
   const check = allow('bill:view');
   const archived = !!lease.managementHandoverId;
+  const [fee, inspect] = useState('');
+  const pendingUtilities = useRead(
+    apartmentId,
+    ['pending-utilities', lease.id],
+    (r) =>
+      billsControllerList(
+        { leaseId: lease.id, status: 'PENDING', page: 1, pageSize: 100 },
+        r,
+      ),
+    check && !archived && !lease.isVoided,
+  );
+  const meters = pendingUtilities.data?.items.filter(
+    (row) => row.category === 'UTILITY',
+  );
   const unverified = useRead(
     apartmentId,
     ['unverified', lease.id],
@@ -126,6 +143,14 @@ export default function LeaseHome({
   if (!archived && summary?.totalDueAmount && allow('payment:collect'))
     add('collect', 'Charge');
   if (lease.canSettle && allow('bill:manage')) add('incidental', 'Extra');
+  if (
+    !archived &&
+    !lease.isVoided &&
+    lease.terminatedAt &&
+    check &&
+    allow('meter:record')
+  )
+    add('meterMonths', 'Meter');
   if (deposit) add('deposit', 'Bankcard');
   if (canStartCheckout(lease, today, manage)) add('checkout', 'Receipt');
   if (moveIn) add('moveIn', 'Key');
@@ -230,11 +255,11 @@ export default function LeaseHome({
           >
             合同 ·{' '}
             <span>
-              {
-                { active: '生效', expired: '到期', terminated: '终止' }[
-                  contract
-                ]
-              }
+              {lease.isVoided
+                ? '已作废'
+                : { active: '生效', expired: '到期', terminated: '终止' }[
+                    contract
+                  ]}
             </span>
           </Tag>
           <Tag tone={lease.occupiesRoom ? 'info' : 'neutral'}>
@@ -263,6 +288,26 @@ export default function LeaseHome({
           }
         />
       </DetailSummary>
+      {pendingUtilities.isError && <p>待确认水电读取失败，请刷新重试。</p>}
+      {!!meters?.length && (
+        <Disclosure summary={'待确认水电 · ' + meters.length + ' 笔'}>
+          {meters.map((row) => (
+            <Button
+              key={row.id}
+              appearance="link"
+              onClick={() => inspect(row.id)}
+            >
+              {row.name} · {row.periodStart.slice(0, 10)} 至{' '}
+              {row.periodEnd.slice(0, 10)}
+            </Button>
+          ))}
+        </Disclosure>
+      )}
+      {fee && (
+        <Drawer title="水电费用详情" onClose={() => inspect('')}>
+          <BillDetail id={apartmentId} item={fee} inspect={inspect} />
+        </Drawer>
+      )}
       {unverified.isError && <p>期初金额读取失败，请刷新重试。</p>}
       {unverified.data?.total ? (
         <Disclosure summary={'期初待核对 · ' + unverified.data.total + ' 笔'}>

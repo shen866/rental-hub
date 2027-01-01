@@ -101,6 +101,8 @@ it('正式工作簿迁入空库后保留公寓应付、月费进度、换房与�
             room('02', '待入住', tomorrow),
             room('03', '待退房'),
             room('04', '待入住', tomorrow),
+            room('05', '已租'),
+            room('06', '空置'),
           ],
           leases: [
             {
@@ -152,6 +154,19 @@ it('正式工作簿迁入空库后保留公寓应付、月费进度、换房与�
               startDate: tomorrow,
               depositAmount: 150,
               depositPaidAmount: 0,
+            },
+            {
+              ...lease,
+              rowNumber: 6,
+              roomNo: '05',
+              newLeaseRef: 'ZL0042',
+              transferPlan: JSON.stringify({
+                targetRoomNo: '06',
+                handoverDate: tomorrow,
+                planNote: '换至六号',
+                initialWaterReading: 0,
+                initialPowerReading: 7.5,
+              }),
             },
           ],
         },
@@ -250,7 +265,18 @@ it('正式工作簿迁入空库后保留公寓应付、月费进度、换房与�
       'OCCUPIED',
       'PENDING_MOVE_OUT',
       'OCCUPIED',
+      'OCCUPIED',
+      'VACANT',
     ]);
+    const restored = await db.manager.findOneByOrFail(Lease, { ref: 'ZL0042' });
+    expect(restored.plannedTransferRoomId).toBe(rooms[5].id);
+    expect(restored.plannedTransferDate).toBe(tomorrow);
+    expect(
+      await db.query(
+        'SELECT note,"initialWaterReading"::float8 AS water,"initialPowerReading"::float8 AS power FROM lease_transfer_plans WHERE "leaseId"=$1',
+        [restored.id],
+      ),
+    ).toEqual([{ note: '换至六号', water: 0, power: 7.5 }]);
     await app.get(BillingEngineService).billUpTo(signed.id, { horizon });
     const linked = await db.manager.findOneByOrFail(Deposit, {
       leaseId: signed.id,

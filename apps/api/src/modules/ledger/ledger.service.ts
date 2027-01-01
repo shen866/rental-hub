@@ -210,15 +210,17 @@ export class LedgerService {
       const entries = await manager.query<JournalEntryDto[]>(
         `
  ${progressSql}, movements AS (${depositMovementsSql} ), lines AS (
- SELECT day::date::text AS day,'到期应收' AS category,due AS amount,id AS "sourceId",'bill' AS "sourceType",id AS "transactionId","roomNo" AS subject FROM bill_amounts
- UNION ALL SELECT day::date::text,'到期应付',due,id,'expense',id,subject FROM expense_amounts
+ SELECT day::date::text AS day,'到期应收' AS category,due AS amount,id AS "sourceId",'bill' AS "sourceType",id AS "transactionId","roomNo" AS subject,NULL::timestamptz AS instant,NULL::boolean AS incoming,NULL::text AS origin FROM bill_amounts
+ UNION ALL SELECT day::date::text,'到期应付',due,id,'expense',id,subject,NULL,NULL,NULL FROM expense_amounts
  UNION ALL SELECT to_char("occurredAt" AT TIME ZONE 'Asia/Shanghai','YYYY-MM-DD'),CASE WHEN incoming THEN '经营实收' ELSE '经营实付' END,
- amount,COALESCE("sourceId","transactionId"),kind,"transactionId",subject FROM (${operatingCashSql}) c
+ amount,COALESCE("sourceId","transactionId"),kind,"transactionId",subject,"occurredAt",incoming,origin FROM (${operatingCashSql}) c
  WHERE "apartmentId"=ANY($1) AND "occurredAt">=$2 AND "occurredAt"<$3 AND amount<>0
- UNION ALL SELECT to_char(at AT TIME ZONE 'Asia/Shanghai','YYYY-MM-DD'),category,amount,source,kind,id,subject FROM movements WHERE at>=$2
- UNION ALL SELECT '期初',category,sum(amount),NULL,NULL,NULL,NULL FROM movements WHERE at<$2 GROUP BY category
+ UNION ALL SELECT to_char(at AT TIME ZONE 'Asia/Shanghai','YYYY-MM-DD'),category,amount,source,kind,id,subject,NULL,NULL,NULL FROM movements WHERE at>=$2
+ UNION ALL SELECT '期初',category,sum(amount),NULL,NULL,NULL,NULL,NULL,NULL,NULL FROM movements WHERE at<$2 GROUP BY category
  )
- SELECT day,category,amount::float8,"sourceId","sourceType","transactionId",subject FROM lines ORDER BY day,category,"transactionId"`,
+ SELECT day,category,amount::float8,"sourceId","sourceType",
+ CASE WHEN origin='booking-refund' THEN "transactionId"::text || '-refund' ELSE "transactionId"::text END AS "transactionId",subject
+ FROM lines ORDER BY day DESC,instant DESC NULLS LAST,incoming,amount,origin,lines."transactionId",category`,
         [[apt.id], cashStart, cashEnd, start, end],
       );
       const grants: Record<string, string> = {

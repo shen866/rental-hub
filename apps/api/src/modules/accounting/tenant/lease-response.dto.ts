@@ -163,6 +163,9 @@ export class LeaseDetailResponseDto extends LeaseWithRelationsDto {
 
   rentChanges?: LeaseRentChangeRecord[];
 
+  isVoided?: boolean;
+  voidedAt?: Date;
+  voidReason?: string;
   transferDefaults?: LeaseWithRelationsDto;
   transferSuccessorId?: string;
   planNote?: string;

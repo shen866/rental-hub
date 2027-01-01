@@ -360,6 +360,20 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
       assigneeId: operatorId,
     });
 
+    const assigned = await service.create(
+      {
+        apartmentId: fixture.apartment.id,
+        roomIds: [fixture.room.id],
+        type: WorkOrderType.REPAIR,
+        description: '初始派工',
+        affectsRental: false,
+        expectedCompletionAt: '2026-11-20T10:00:00.000Z',
+        assigneeId: assignee.id,
+      },
+      operator,
+    );
+    expect(assigned.assigneeId).toEqual(assignee.id);
+    expect(assigned.assignments).toHaveLength(1);
     await service.transfer(order.id, assignee.id);
     await service.complete(order.id, { cost: 0 });
     expect(

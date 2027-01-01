@@ -26,14 +26,24 @@ import { InvoiceSummary } from './InvoiceSummary';
 /** 优先核销选中整单，提交期间锁定金额及收款方式。 */
 export default function Collection({
   row,
+  priorities,
   done,
 }: {
   row: Omit<StatementRowDto, 'status'>;
+  priorities?: Pick<StatementRowDto, 'id' | 'ref' | 'collectibleAmount'>[];
   done?: () => void;
 }) {
   const { scope, refresh, label, can } = useScope();
   const success = useSuccess();
-  const [amountText, setAmount] = useState(String(row.collectibleAmount));
+  const initial = priorities?.length
+    ? priorities.reduce(
+        (sum, v) => sum + Math.round(v.collectibleAmount * 100),
+        0,
+      ) / 100
+    : row.collectibleAmount;
+  const [amountText, setAmount] = useState(
+    priorities?.length === 0 ? '' : String(initial),
+  );
   const payment = useMutation({
     mutationFn: async ({
       amount,
@@ -47,7 +57,11 @@ export default function Collection({
       const target = await scope.enter(row.apartmentId);
       return target.cash.collect({
         leaseId: row.leaseId,
-        statementId: row.id,
+        statementId: priorities ? (priorities[0]?.id ?? null) : row.id,
+        additionalStatementIds:
+          priorities && priorities.length > 1
+            ? priorities.slice(1).map((s) => s.id)
+            : undefined,
         amount,
         method,
         requestId,
@@ -72,36 +86,57 @@ export default function Collection({
   }
   return (
     <FormStack step onSubmit={submit}>
-      <InvoiceSummary
-        title={
-          label(row.apartmentId, row.apartmentName) +
-          ' · ' +
-          (row.roomNo ?? row.ref)
-        }
-        tenant={row.tenantName}
-        period={'应收日 ' + row.dueDate.slice(0, 10)}
-        tag={
-          <Tag tone="neutral">{row.paidAmount > 0 ? '部分收款' : '未收'}</Tag>
-        }
-        due={money(row.collectibleAmount)}
-        total={money(row.totalAmount)}
-        paid={money(row.paidAmount)}
-        actions={
-          payment.isIdle &&
-          can(row.apartmentId, 'bill:view') && (
-            <SummaryActions
-              name="账单"
-              view={
-                <InvoiceDetails
-                  apartmentId={row.apartmentId}
-                  item={row.id}
-                  tenant={row.tenantName}
-                />
-              }
-            />
-          )
-        }
-      />
+      {priorities && priorities.length !== 1 ? (
+        <div>
+          <h3>
+            {label(row.apartmentId, row.apartmentName)} · {row.roomNo} ·{' '}
+            {row.tenantName}
+          </h3>
+          {priorities.length ? (
+            <>
+              <p>优先分摊顺序 · 合计 {money(initial)}</p>
+              {priorities.map((s, i) => (
+                <p key={s.id}>
+                  {i + 1}. {s.ref} · {money(s.collectibleAmount)}
+                </p>
+              ))}
+            </>
+          ) : (
+            <p>不指定优先账单，按账期分摊，余款留作本租约预付。</p>
+          )}
+        </div>
+      ) : (
+        <InvoiceSummary
+          title={
+            label(row.apartmentId, row.apartmentName) +
+            ' · ' +
+            (row.roomNo ?? row.ref)
+          }
+          tenant={row.tenantName}
+          period={'应收日 ' + row.dueDate.slice(0, 10)}
+          tag={
+            <Tag tone="neutral">{row.paidAmount > 0 ? '部分收款' : '未收'}</Tag>
+          }
+          due={money(row.collectibleAmount)}
+          total={money(row.totalAmount)}
+          paid={money(row.paidAmount)}
+          actions={
+            payment.isIdle &&
+            can(row.apartmentId, 'bill:view') && (
+              <SummaryActions
+                name="账单"
+                view={
+                  <InvoiceDetails
+                    apartmentId={row.apartmentId}
+                    item={row.id}
+                    tenant={row.tenantName}
+                  />
+                }
+              />
+            )
+          }
+        />
+      )}
       <FieldStack disabled={!payment.isIdle}>
         <TextInput
           decimal
@@ -112,9 +147,9 @@ export default function Collection({
           value={amountText}
           onChange={(e) => setAmount(e.target.value)}
         />
-        {Number(amountText) > row.collectibleAmount && (
+        {priorities?.length !== 0 && Number(amountText) > initial && (
           <small role="status">
-            超过本单待收的部分将按租约分摊到其他可收账单，余款留作预付，不追缴核销尾款。
+            超过所选待收的部分将按租约分摊到其他可收账单，余款留作预付，不追缴核销尾款。
           </small>
         )}
         <PaymentMethodField

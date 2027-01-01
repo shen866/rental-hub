@@ -327,6 +327,7 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
                           <span className="tw:whitespace-nowrap">
                             {row.dueDate.slice(0, 10)} 应收
                           </span>
+                          <span className="tw:block">整单 {row.ref}</span>
                           {due && row.paidAmount > 0 && (
                             <span className="tw:block">
                               已收 {money(row.paidAmount)}
@@ -416,7 +417,7 @@ export default function BillsPage({ quick }: { quick?: () => void }) {
           collect={
             blocked.has(detail.apartmentId)
               ? undefined
-              : () => setSelected(detail)
+              : (current) => setSelected({ ...detail, ...current })
           }
           close={() => show(undefined)}
         />

@@ -272,6 +272,39 @@ test('收款在发出前断网时，只允许用同一公寓原请求号和原�
   assert.equal(storage.size, 1);
 });
 
+for (const ids of [[], ['second', 'first']]) {
+  test(
+    '断网后原号重试保留分摊顺序 ' + (ids.join(',') || '默认账期'),
+    async (t) => {
+      const attempts = [];
+      mockApi(t, (_, init) => {
+        if (init.method === 'GET') return ok({ items: [] });
+        attempts.push(JSON.parse(init.body));
+        if (attempts.length === 1) throw Error('offline');
+        return ok([{ id: 'paid' }]);
+      });
+      const { cash } = await (
+        await createOperatingSession().select(all)
+      ).enter('a');
+      await assert.rejects(
+        cash.collect({
+          leaseId: 'lease',
+          requestId: 'original',
+          statementId: ids[0] ?? null,
+          additionalStatementIds: ids.slice(1),
+          method: 'CASH',
+          amount: 180,
+        }),
+        /offline/,
+      );
+      const { receipt } = await cash.reconcile();
+      await cash.collect(receipt);
+      assert.deepEqual(attempts[0].statementIds, ids.length ? ids : undefined);
+      assert.deepEqual(attempts[1], attempts[0]);
+    },
+  );
+}
+
 test('切换公寓组合后延迟到账的收款只能在原公寓匹配流水，不能误认其他租约', async (t) => {
   const late = Promise.withResolvers();
   const input = {

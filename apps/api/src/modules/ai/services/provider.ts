@@ -254,6 +254,12 @@ const statusHints: Record<number, string> = {
   429: '请求受限，请检查额度或稍后重试',
 };
 
+export class ModelTimeoutException extends BadRequestException {
+  constructor() {
+    super('模型连接超时，请检查网络或增加等待时间');
+  }
+}
+
 /** 校验并固定本次连接地址，不跟随重定向。请求与响应均有资源上限。 */
 export async function ask(o: Provider, prompt: string): Promise<unknown> {
   if (Buffer.byteLength(prompt) + o.maxOutputTokens + 256 > o.contextWindow)
@@ -424,11 +430,11 @@ function requestModel(
       reject(
         error instanceof BadRequestException
           ? error
-          : new BadRequestException(
-              signal.aborted
-                ? '模型连接超时，请检查网络或增加等待时间'
-                : '无法连接模型服务，请检查服务器网络、代理或 TLS 证书',
-            ),
+          : signal.aborted
+            ? new ModelTimeoutException()
+            : new BadRequestException(
+                '无法连接模型服务，请检查服务器网络、代理或 TLS 证书',
+              ),
       ),
     );
     req.end(body);

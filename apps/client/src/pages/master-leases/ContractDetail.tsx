@@ -32,6 +32,7 @@ type TaskId =
   | `cancel-${string}`
   | 'amend'
   | 'edit'
+  | 'depositCorrection'
   | 'renew'
   | 'takeover'
   | 'exit'
@@ -126,7 +127,8 @@ export function ContractDetail({
     terms('amend', 'Terms');
     terms('renew', 'Loop');
   }
-  if (manage && !ended && can(id, 'expense:manage')) terms('edit', 'EditS');
+  if (manage && can(id, 'expense:manage'))
+    terms(ended ? 'depositCorrection' : 'edit', 'EditS');
   if (manage && m.performanceStatus === 'AWAITING_TAKEOVER')
     links.push({
       id: 'takeover',

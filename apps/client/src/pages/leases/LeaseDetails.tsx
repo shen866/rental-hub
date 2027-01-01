@@ -1,3 +1,4 @@
+import { MeterMonths } from '../rooms/RoomMeterTask';
 import { ArchivedBills } from './detail/ArchivedBills';
 import { canStartCheckout } from './directoryRules';
 import { type LeasePanel } from './leasePanels';
@@ -244,6 +245,27 @@ export default function LeaseDetails({
       {tab === 'collect' && !lease.managementHandoverId && (
         <LeaseCollection {...info} done={finish} />
       )}
+      {tab === 'meterMonths' &&
+        lease.terminatedAt &&
+        !lease.managementHandoverId &&
+        !lease.isVoided &&
+        can(apartmentId, 'bill:view') &&
+        can(apartmentId, 'meter:record') && (
+          <>
+            <p>
+              {title} · 原租约 {lease.startDate.slice(0, 10)} 起
+            </p>
+            <MeterMonths
+              apartmentId={apartmentId}
+              roomId={lease.roomId}
+              roomNo={lease.room.roomNo}
+              apartmentName={label(apartmentId)}
+              leaseId={lease.id}
+              occupied
+              complete={finish}
+            />
+          </>
+        )}
       {tab === 'incidental' && (
         <Incidental
           apartmentId={apartmentId}

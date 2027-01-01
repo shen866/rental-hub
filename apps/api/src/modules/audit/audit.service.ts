@@ -56,6 +56,29 @@ export class AuditService {
           },
     );
   }
+  /** 仅向当前公寓的租约详情提供作废时间和原因。 */
+  async leaseVoidRecord(id: string) {
+    const current = businessContext.getStore();
+    if (!current) throw Error('缺少公寓上下文');
+    const row = await this.auditsRepository.findOne({
+      where: {
+        apartmentId: current.apartmentId,
+        targetId: id,
+        targetType: 'lease',
+        action: 'lease.void',
+      },
+      select: { createdAt: true, details: true },
+      order: { createdAt: 'DESC' },
+    });
+    return {
+      voidedAt: row?.createdAt,
+      voidReason:
+        typeof row?.details?.reason === 'string'
+          ? row.details.reason
+          : undefined,
+    };
+  }
+
   async cancelledCheckouts(id: string) {
     const current = businessContext.getStore();
     if (!current) throw Error('缺少公寓上下文');

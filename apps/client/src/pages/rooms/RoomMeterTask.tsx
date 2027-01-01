@@ -29,6 +29,41 @@ export function RoomMeterTask({
   const day = room.days[0];
   const occupied = day.occupancy === 'OCCUPIED';
   const leaseId = occupied ? day.leaseId : undefined;
+  return (
+    <MeterMonths
+      {...{
+        apartmentId,
+        roomId,
+        roomNo,
+        apartmentName,
+        occupied,
+        leaseId,
+        complete,
+        records,
+      }}
+    />
+  );
+}
+
+/** 从历史租约进入时只取指定合同，不回退到当前入住人。 */
+export function MeterMonths({
+  apartmentId,
+  roomId,
+  roomNo,
+  apartmentName,
+  occupied,
+  leaseId,
+  complete,
+  records,
+}: Pick<
+  WorkspaceRoomDto,
+  'apartmentId' | 'roomId' | 'roomNo' | 'apartmentName'
+> & {
+  occupied: boolean;
+  leaseId?: string;
+  complete: () => void;
+  records?: (month?: string) => void;
+}) {
   const [selected, select] = useState('');
   const tasks = useRead(
     apartmentId,
@@ -76,9 +111,11 @@ export function RoomMeterTask({
         </strong>
         <p>{task.month} 已有读数，存在倒退，请核对抄表记录。</p>
         <DrawerFooter>
-          <Button appearance="link" onClick={() => records(task.month)}>
-            查看该月抄表记录
-          </Button>
+          {records && (
+            <Button appearance="link" onClick={() => records(task.month)}>
+              查看该月抄表记录
+            </Button>
+          )}
           {pending.length > 1 && (
             <Button appearance="soft" onClick={() => select('')}>
               上一步
@@ -123,13 +160,15 @@ export function RoomMeterTask({
       ) : (
         <>
           <Empty icon="Meter">
-            <p>{occupied ? '当前租约暂无待抄月份' : '当前房间暂无在租租约'}</p>
+            <p>{occupied ? '该租约暂无待抄月份' : '当前房间暂无在租租约'}</p>
           </Empty>
-          <DrawerFooter>
-            <Button appearance="link" onClick={() => records()}>
-              查看抄表记录
-            </Button>
-          </DrawerFooter>
+          {records && (
+            <DrawerFooter>
+              <Button appearance="link" onClick={() => records()}>
+                查看抄表记录
+              </Button>
+            </DrawerFooter>
+          )}
         </>
       )}
     </Card>

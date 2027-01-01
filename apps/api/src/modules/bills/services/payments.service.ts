@@ -1047,7 +1047,8 @@ export class PaymentsService {
     );
     const payments = await this.findRequest(requestId, manager);
     // 回调可能换用新的请求键。交易号命中时仍须核对原收款目标及载荷，唯一约束冲突后同样适用。
-    if (!payments.length && input.transactionId) {
+    const replayByTransaction = !payments.length && !!input.transactionId;
+    if (replayByTransaction && input.transactionId) {
       const original = await this.findTransaction(input.transactionId, manager);
       if (!original) return null;
       if (original.requestId)
@@ -1056,6 +1057,7 @@ export class PaymentsService {
           input,
           scope,
           manager ?? this.dataSource.manager,
+          true,
         );
       else if (scope.statementIds?.length)
         throw new ConflictException('原交易缺少账单选择记录，无法重放');
@@ -1094,7 +1096,11 @@ export class PaymentsService {
         payments.some((payment) => payment.leaseId !== scope.leaseId)) ||
       !payloadMatches
     )
-      throw new ConflictException('同一 requestId 不能用于不同收款请求');
+      throw new ConflictException(
+        replayByTransaction
+          ? '同一外部交易号不能用于不同收款请求'
+          : '同一请求编号不能用于不同收款请求',
+      );
     for (const payment of payments) {
       payment.bill = payment.primaryBills?.[0] ?? null;
       delete payment.primaryBills;
@@ -1129,6 +1135,7 @@ export class PaymentsService {
     input: RecordPaymentInput,
     scope: PaymentReplayScope,
     manager: EntityManager,
+    replayByTransaction = false,
   ) {
     const rows: Array<{
       kind: string;
@@ -1158,7 +1165,11 @@ export class PaymentsService {
           ))) ||
       actualPaidAt !== expectedPaidAt
     )
-      throw new ConflictException('同一 requestId 不能用于不同收款请求');
+      throw new ConflictException(
+        replayByTransaction
+          ? '同一外部交易号不能用于不同收款请求'
+          : '同一请求编号不能用于不同收款请求',
+      );
   }
 
   /** 为新收付款登记请求键，重放请求沿用原流水。 */

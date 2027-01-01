@@ -1,3 +1,4 @@
+import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { createTestApp, nextPhone } from './helpers';
 const auth = '/api/v1/staff/auth',
@@ -61,6 +62,45 @@ it('仅系统管理员可创建无授权账号，重复创建冲突且日志不�
     const operations = platform + '/operations';
     await http.get(operations).expect(401);
     await http.get(operations).set(member).expect(403);
+    const phone = nextPhone();
+    await app
+      .get(DataSource)
+      .query(
+        'UPDATE users SET account=$1,phone=$1,"smsRegistered"=true,"activatedAt"=now() WHERE id=$2',
+        [phone, self.body.data.id],
+      );
+    const reason = '核对仅健康权限的运维访问范围';
+    await http
+      .put(platform + '/roles')
+      .set(root)
+      .send({
+        name: '仅健康',
+        description: '运行状态',
+        permissions: ['health'],
+        reason,
+      })
+      .expect(200);
+    const roles = (
+      await http
+        .get(platform + '/roles')
+        .set(root)
+        .expect(200)
+    ).body.data.roles;
+    const health = roles.find(
+      (role: { name: string }) => role.name === '仅健康',
+    );
+    await http
+      .put(platform + '/users/' + self.body.data.id + '/roles')
+      .set(root)
+      .send({ roleIds: [health.id], reason })
+      .expect(200);
+    const observer = await login(phone);
+    const access = await http
+      .get(auth + '/access')
+      .set(observer)
+      .expect(200);
+    expect(access.body.data.grants).toEqual(['health']);
+    await http.get(operations).set(observer).expect(403);
     const status = await http
       .get(operations)
       .set(root)

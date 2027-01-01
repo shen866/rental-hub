@@ -724,7 +724,6 @@ export class ExpenseEngineService {
     lease: MasterLease,
     amount: number,
   ) {
-    if (lease.terminatedAt) return undefined;
     const prior = await this.landlordDeposits.findByMasterLease(
       lease.id,
       manager,
@@ -740,6 +739,8 @@ export class ExpenseEngineService {
       },
       order: { createdAt: 'ASC', id: 'ASC' },
     });
+    // 已退出合同只调整已有押金应付，不能因更正档案新增原始应付。
+    if (lease.terminatedAt && !original) return undefined;
     const delta = original
       ? subMoney(amount, prior?.amount ?? lease.depositAmount)
       : subMoney(amount, prior?.paidAmount ?? 0);

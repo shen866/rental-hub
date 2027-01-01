@@ -1,7 +1,17 @@
-import { billsControllerStatements } from '@rental-hub/api-client';
+import {
+  billsControllerStatements,
+  type StatementRowDto,
+} from '@rental-hub/api-client';
 import { useState } from 'react';
 import { Notice } from '../../components/business';
-import { ListRow, Pager, LoadingState, Empty } from '@rental-hub/ui';
+import {
+  Button,
+  DrawerFooter,
+  ListRow,
+  Pager,
+  LoadingState,
+  Empty,
+} from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { useRead } from '../../auth/useRead';
 import Collection from '../bills/Collection';
@@ -23,7 +33,8 @@ export function LeaseCollection({
   done: () => void;
 }) {
   const [page, set] = useState(1);
-  const [selected, select] = useState('');
+  const [selected, select] = useState<Omit<StatementRowDto, 'status'>[]>([]);
+  const [confirm, proceed] = useState(false);
   const query = useRead(apartmentId, ['lease-statements', id, page], (r) =>
     billsControllerStatements(
       { leaseId: id, view: 'COLLECTIBLE', page, pageSize: 20 },
@@ -41,27 +52,49 @@ export function LeaseCollection({
   if (!query.data) return <LoadingState>正在读取待收账单…</LoadingState>;
   const { items, total } = query.data;
   if (!total) return <Empty>暂无待收账单</Empty>;
-  const item =
-    items.find((i) => i.id === selected) ??
-    (total === 1 ? items[0] : undefined);
-  if (item)
+  const rows = items.map((item) => ({
+    ...item,
+    apartmentId,
+    apartmentName,
+    tenantName,
+    roomNo,
+  }));
+  if (confirm || total === 1)
     return (
       <Collection
         done={done}
-        row={{ ...item, apartmentId, apartmentName, tenantName, roomNo }}
+        row={selected[0] ?? rows[0]}
+        priorities={total === 1 && !confirm ? undefined : selected}
       />
     );
   return (
     <>
-      {items.map((i) => (
-        <ListRow
-          key={i.id}
-          title={i.ref}
-          description={i.dueDate}
-          tail={'待收 ' + money(i.collectibleAmount)}
-          onClick={() => select(i.id)}
-        />
-      ))}
+      <p>按点选顺序优先收款，再点取消。不选则按账期分摊。</p>
+      {rows.map((i) => {
+        const index = selected.findIndex((item) => item.id === i.id);
+        return (
+          <ListRow
+            key={i.id}
+            title={(index < 0 ? '' : '第' + (index + 1) + '项 · ') + i.ref}
+            description={i.dueDate}
+            tail={'待收 ' + money(i.collectibleAmount)}
+            onClick={() =>
+              select(
+                index < 0
+                  ? [...selected, i]
+                  : selected.filter((item) => item.id !== i.id),
+              )
+            }
+          />
+        );
+      })}
+      <DrawerFooter>
+        <Button onClick={() => proceed(true)}>
+          {selected.length
+            ? '优先收取所选 ' + selected.length + ' 单'
+            : '按账期收款'}
+        </Button>
+      </DrawerFooter>
       <Pager page={page} total={total} onPageChange={set} />
     </>
   );

@@ -173,8 +173,10 @@ export function RecruitRooms({
             {!items.length
               ? browse
                 ? '暂无可带看的房间'
-                : '暂无可出租的房间'
-              : '没有符合条件的房间'}
+                : '暂无可出租的房间。如房间有待迁入租约，请先完成迁入。'
+              : browse
+                ? '没有符合条件的房间'
+                : '没有符合条件的房间。如房间有待迁入租约，请先完成迁入。'}
           </Empty>
         )}
         {Array.from(

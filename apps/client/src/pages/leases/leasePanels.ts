@@ -4,6 +4,7 @@ export const panelTitles = {
   archivedBills: '历史账单',
   home: '租约详情',
   collect: '登记收款',
+  meterMonths: '补抄水电',
   incidental: '临时收费',
   deposit: '押金详情',
   depositHistory: '押金记录',

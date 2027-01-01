@@ -47,3 +47,15 @@ export const readServiceAgreements = (value: string) =>
   readSnapshot(charges, value);
 export const readCheckoutPlan = (value: string) =>
   readSnapshot(checkout, value);
+
+const transfer = z
+  .object({
+    targetRoomNo: z.string().trim().min(1).max(100),
+    handoverDate: z.iso.date(),
+    planNote: z.string().max(500).nullish(),
+    initialWaterReading: z.number().nonnegative().multipleOf(0.01).nullish(),
+    initialPowerReading: z.number().nonnegative().multipleOf(0.01).nullish(),
+  })
+  .strict();
+export const readTransferPlan = (value: string) =>
+  readSnapshot(transfer, value);

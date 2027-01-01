@@ -9,13 +9,17 @@ export function roomData(fields: FormData) {
     bedroomCount: number('bedroomCount'),
     bathroomCount: number('bathroomCount'),
     livingRoomCount: number('livingRoomCount'),
-    furnishings: [
-      ...new Set(
-        read(fields, 'furnishings')
-          .split(/[,，、]/)
-          .map((s) => s.trim())
-          .filter(Boolean),
-      ),
-    ],
+    furnishings: parseFurnishings(read(fields, 'furnishings')),
   };
+}
+
+export function parseFurnishings(text: string) {
+  return [
+    ...new Set(
+      text
+        .split(/[,，、]/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  ];
 }

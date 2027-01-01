@@ -1,3 +1,4 @@
+import { RoomDays } from './RoomDays';
 import { useTaskDraft } from '../../components/business/useTaskDraft';
 import { type LeasePanel } from '../leases/leasePanels';
 import type { WorkspaceRoomDto } from '@rental-hub/api-client';
@@ -140,6 +141,8 @@ export default function RoomDetails({
         return data.canRecord ? (
           <RoomMeterTask room={room} complete={back} records={openRecords} />
         ) : null;
+      case 'days':
+        return <RoomDays room={room} today={today} />;
       case 'records':
         return <RoomRecords room={room} openLease={openLease} />;
       case 'analysis':

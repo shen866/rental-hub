@@ -221,9 +221,8 @@ export default function DashboardPage() {
       {data.partial && (
         <Notice
           message={
-            '有 ' +
-            data.failedApartmentIds.length +
-            ' 栋读取失败，以下仅统计已加载公寓'
+            data.failedApartmentIds.map((id) => label(id)).join('、') +
+            ' 读取失败，以下仅统计已加载公寓'
           }
           retry={refresh}
         />

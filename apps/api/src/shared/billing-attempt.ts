@@ -1,8 +1,25 @@
-import { Logger, ServiceUnavailableException } from '@nestjs/common';
-import { diagnostic } from '../common/utils/diagnostic';
+import {
+  BadRequestException,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { diagnostic, isConnectionTimeout } from '../common/utils/diagnostic';
 import { DataSource, IsNull } from 'typeorm';
 import { BillingAttempt } from './database/billing-attempt.entity';
 import { dateKeyOf } from '../common/utils/date.util';
+
+const unfinished = '任务未完成，可安全重试';
+const invalidData = '出账数据校验失败，请核对合同和费用设置后重试';
+const unavailable = '数据库连接超时，请稍后重试';
+const retry = '系统处理出账时发生异常，请重试，若仍失败请联系管理员';
+
+/** 旧失败记录可能包含诊断堆栈，只向操作员返回已知提示。 */
+export function billingFailureHint(error: string | null) {
+  if (error === 'DB_CONNECTION_TIMEOUT') return unavailable;
+  return error && [unfinished, invalidData, unavailable].includes(error)
+    ? error
+    : retry;
+}
 
 /** 各目标独立处理；持久化失败也不可用时抛出，避免虚报批量成功。 */
 export async function runBillingTarget(
@@ -19,7 +36,7 @@ export async function runBillingTarget(
     targetId,
     throughDate: dateKeyOf(today),
     generatedIds: [],
-    error: '任务未完成，可安全重试',
+    error: unfinished,
     resolvedAt: null,
   });
   try {
@@ -45,7 +62,13 @@ export async function runBillingTarget(
       `出账失败 side=${side} targetId=${targetId} attemptId=${attempt.id} reason=${reason}`,
       'BillingAttempt',
     );
-    await repo.update(attempt.id, { error: reason });
+    await repo.update(attempt.id, {
+      error: isConnectionTimeout(error)
+        ? unavailable
+        : error instanceof BadRequestException
+          ? invalidData
+          : retry,
+    });
     if (!failedIds)
       throw new ServiceUnavailableException('出账重试失败，请检查失败记录');
     failedIds.push(targetId);
@@ -53,9 +76,17 @@ export async function runBillingTarget(
   }
 }
 
-export const pendingBillingAttempts = (dataSource: DataSource, side: string) =>
-  dataSource.getRepository(BillingAttempt).find({
+export const pendingBillingAttempts = async (
+  dataSource: DataSource,
+  side: string,
+) => {
+  const attempts = await dataSource.getRepository(BillingAttempt).find({
     where: { side, resolvedAt: IsNull() },
     order: { createdAt: 'DESC' },
     take: 100,
   });
+  return attempts.map((attempt) => ({
+    ...attempt,
+    error: billingFailureHint(attempt.error),
+  }));
+};

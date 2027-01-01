@@ -17,7 +17,7 @@ import {
 import { decideReview } from './decision';
 import { bounds, intersects, rebuild } from './regions';
 import { planTarget, roomExtras } from './plan';
-import { ask, type Provider } from '../../ai';
+import { ask, ModelTimeoutException, type Provider } from '../../ai';
 
 const proposal = z.strictObject({
   target: z.enum(['rooms', 'leases', 'apartments', 'openingBills']),
@@ -409,6 +409,7 @@ export async function assist(
   const templates = new Map(saved.map((t) => [t.signature, t.mapping]));
   let matched = false;
   let failed = false;
+  let timedOut = false;
   smart.modelCalls = 0;
   if (provider)
     smart.modelVersion = provider.format + '/' + provider.model + '/plan-v1';
@@ -476,11 +477,15 @@ export async function assist(
       if (!plan.mapping.length) continue;
       recommend(candidate, plan, '大模型');
       if (candidate !== r) sheet.regions[sheet.regions.indexOf(r)] = candidate;
-    } catch {
+    } catch (error) {
+      if (error instanceof ModelTimeoutException) timedOut = true;
       failed = true;
     }
   }
-  if (failed) smart.assistance = '部分模型建议不可用或未通过校验，请按原表核对';
+  if (timedOut)
+    smart.assistance = '模型连接超时，部分建议不可用，请按原表核对或稍后重试';
+  else if (failed)
+    smart.assistance = '部分模型建议不可用或未通过校验，请按原表核对';
   else if (smart.modelCalls)
     smart.assistance = '模型建议仅供核对，确认后才会采用';
   else if (matched) smart.assistance = '已匹配本人的历史模板，请核对字段';

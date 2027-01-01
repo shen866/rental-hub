@@ -936,6 +936,27 @@ describe('MeterReadingsService', () => {
       });
     });
 
+    it.each([
+      ['00:00', []],
+      ['00:01', ['2025-02']],
+    ] as const)(
+      '指定已结束合同按上海时间 %s 确定最后可抄月份',
+      async (time, months) => {
+        leaseQueryService.findById.mockResolvedValue({
+          ...makeLease('l1', '101'),
+          occupiesRoom: false,
+          terminatedAt: new Date('2025-02-01T' + time + ':00+08:00'),
+        });
+        taskReadings.mockResolvedValue([
+          reading('l1', MeterType.WATER, '2025-01', 5),
+          reading('l1', MeterType.POWER, '2025-01', 8),
+        ]);
+        mockRequired({ l1: [] });
+        const result = await service.listTasks({ leaseId: 'l1' });
+        expect(result.items.map((item) => item.month)).toEqual(months);
+      },
+    );
+
     it('leaseId 深链定位单个租约（不受活跃列表分页限制）', async () => {
       leaseQueryService.findById.mockResolvedValue(makeLease('l1', '101'));
       taskReadings.mockResolvedValue([]);

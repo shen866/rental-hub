@@ -29,7 +29,9 @@ type Collection = {
   requestId: string;
   amount: number;
   method: RecordLeasePaymentDto['method'];
-  statementId: string;
+  /** null 表示按账期分摊。保留原单号字段，兼容旧版待核对交易。 */
+  statementId: string | null;
+  additionalStatementIds?: string[];
 };
 type Settlement = {
   kind: 'settlement';
@@ -107,9 +109,10 @@ export function cashOperations(
   options: (receipt?: string) => RequestInit,
   assertCurrent: () => void,
 ) {
-  /** 仅保存指定整单的原始收款参数，不读取后续改动的表单。 */
+  /** 仅保存原始分摊顺序和收款参数，不读取后续改动的表单。 */
   function collect(input: Omit<Collection, 'kind'>) {
     const { leaseId, requestId, amount, method, statementId } = input;
+    const additionalStatementIds = input.additionalStatementIds;
     const receipt: Collection = {
       kind: 'collection',
       leaseId,
@@ -117,10 +120,19 @@ export function cashOperations(
       amount,
       method,
       statementId,
+      additionalStatementIds,
     };
     return leasePaymentsControllerRecordLeasePayment(
       leaseId,
-      { requestId, amount, method, statementIds: [statementId] },
+      {
+        requestId,
+        amount,
+        method,
+        statementIds:
+          statementId === null
+            ? undefined
+            : [statementId, ...(additionalStatementIds ?? [])],
+      },
       options(JSON.stringify(receipt)),
     );
   }

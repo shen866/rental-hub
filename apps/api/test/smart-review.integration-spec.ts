@@ -144,6 +144,19 @@ describe('可追溯智能迁入', () => {
       .data as BatchReviewDto;
     expect(batch.workbookReview!.issues).toEqual([]);
     const db = app.get(DataSource);
+    // 即使持有甲已完成复核的批次号和准确版本，乙的同栋迁入权限也不能沿用确认。
+    await req
+      .post(url + '/confirm')
+      .set(other.headers)
+      .query({ revision: batch.updatedAt })
+      .expect(409)
+      .expect(({ body }) => expect(body.message).toContain('预览过期'));
+    expect(
+      await db.query(
+        'SELECT id FROM master_leases WHERE "apartmentId" = (SELECT id FROM apartments WHERE name=$1)',
+        ['合成公寓甲'],
+      ),
+    ).toHaveLength(0);
     await db.query('UPDATE import_batches SET "sourceFile"=$1 WHERE id=$2', [
       Buffer.from('changed'),
       batch.id,

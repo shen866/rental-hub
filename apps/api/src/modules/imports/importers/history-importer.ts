@@ -8,7 +8,10 @@ import {
   allocatedLeaseRefs,
   roomLeaseHistory,
   LeaseLifecycleService,
+  LeaseTransferPlansService,
   nextLeaseRef,
+  leaseRefNumber,
+  formatLeaseRef,
 } from '../../leases';
 import {
   sourceTenant,
@@ -29,6 +32,7 @@ import { standardFeeRates } from '../billing/apartment-lease-defaults';
 import {
   readServiceAgreements,
   readCheckoutPlan,
+  readTransferPlan,
 } from '../parsers/formal-lease-snapshot';
 import { firstImportedCycle } from '../billing/billing-month';
 import {
@@ -118,6 +122,7 @@ export class HistoryImporter {
     private readonly tenants: TenantsService,
     private readonly meters: MetersService,
     private readonly charges: LeaseChargeAgreementsService,
+    private readonly transfers: LeaseTransferPlansService,
   ) {}
 
   /**
@@ -165,6 +170,22 @@ export class HistoryImporter {
     const today = businessToday();
     const outcomes: ImportRowOutcome[] = [];
     const refs = new Set(await allocatedLeaseRefs(manager));
+    const reserved = new Map<number, string>();
+    for (const row of rows) {
+      const ref = row.newLeaseRef;
+      const number = ref && leaseRefNumber(ref);
+      if (
+        ref &&
+        number &&
+        Number.isSafeInteger(number) &&
+        formatLeaseRef(number) === ref &&
+        !refs.has(ref)
+      ) {
+        reserved.set(row.rowNumber, ref);
+        refs.add(ref);
+      }
+    }
+    const plans: { apartmentId: string; leaseId: string; value: string }[] = [];
     for (const row of rows) {
       if (row.leaseRef) {
         outcomes.push(await this.updateLease(manager, row));
@@ -174,7 +195,7 @@ export class HistoryImporter {
           row,
           resolveApartment,
         );
-        const leaseRef = this.allocateRef(refs);
+        const leaseRef = reserved.get(row.rowNumber) ?? this.allocateRef(refs);
         outcomes.push(
           await this.createLease(
             manager,
@@ -187,7 +208,26 @@ export class HistoryImporter {
             operatorId,
           ),
         );
+        if (row.transferPlan)
+          plans.push({
+            apartmentId: apartment.id,
+            leaseId: outcomes[outcomes.length - 1].leaseId,
+            value: row.transferPlan,
+          });
       }
+    }
+    for (const { apartmentId, leaseId, value } of plans) {
+      const plan = readTransferPlan(value);
+      if (!plan) throw new BadRequestException('无效的换房预约');
+      const room = await roomByNumber(manager, apartmentId, plan.targetRoomNo);
+      if (!room) throw new BadRequestException('换房目标房间不存在');
+      await this.transfers.scheduleInTransaction(manager, leaseId, {
+        targetRoomId: room.id,
+        handoverDate: plan.handoverDate,
+        planNote: plan.planNote ?? undefined,
+        initialWaterReading: plan.initialWaterReading ?? undefined,
+        initialPowerReading: plan.initialPowerReading ?? undefined,
+      });
     }
     return { outcomes, warnings: [] };
   }

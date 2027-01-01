@@ -40,6 +40,16 @@ export function LeaseHistory({
     can(apartmentId, 'lease:view'),
   );
   const events = [
+    ...(lease.voidedAt
+      ? [
+          {
+            date: lease.voidedAt,
+            heading: '作废合同',
+            icon: <Icon name="File" size={18} />,
+            body: lease.voidReason || '未填写原因',
+          },
+        ]
+      : []),
     ...(cancelled.data ?? []).map((c) => ({
       date: c.createdAt,
       heading: '取消退房预约',
@@ -114,6 +124,12 @@ export function LeaseHistory({
               {money(change.depositAmount)}
             </p>
           )}
+          {change.waterUnitPrice != null && (
+            <p>水价 {money(change.waterUnitPrice)} / 吨</p>
+          )}
+          {change.powerUnitPrice != null && (
+            <p>电价 {money(change.powerUnitPrice)} / 度</p>
+          )}
           {change.rentAmount != null && <p>租金 {money(change.rentAmount)}</p>}
         </div>
       ),
@@ -143,7 +159,7 @@ export function LeaseHistory({
     ...records.map((c) => {
       return {
         date: c.createdAt,
-        heading: '退房结算',
+        heading: c.isTransferOut ? '换房转出结算' : '退房结算',
         icon: <Icon name="Receipt" size={18} />,
         body: <CheckoutRecord record={c} />,
       };

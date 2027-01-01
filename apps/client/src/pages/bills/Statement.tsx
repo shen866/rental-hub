@@ -4,6 +4,7 @@ import {
   type StatementOperation,
 } from './statementOperations';
 import {
+  type BillStatementDto,
   type StatementRowDto,
   billsControllerStatement,
 } from '@rental-hub/api-client';
@@ -42,7 +43,7 @@ export function Statement({
     'id' | 'apartmentId' | 'roomNo' | 'tenantName' | 'apartmentName'
   >;
   view?: 'detail' | 'share';
-  collect?: () => void;
+  collect?: (statement: BillStatementDto) => void;
   close: () => void;
 }) {
   const { can, label } = useScope();
@@ -98,7 +99,7 @@ export function Statement({
   }
   if (b.collectibleAmount > 0) {
     if (collect && can(id, 'payment:collect'))
-      add('collect', 'Charge', () => collect());
+      add('collect', 'Charge', () => collect(b));
   }
   const canRecover = b.recoverableAmount > 0 && can(id, 'payment:collect');
   if (canRecover) add('recover', 'Charge');

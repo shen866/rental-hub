@@ -1,3 +1,4 @@
+import { transferredLeaseIds } from '../../leases';
 import { visibleSettlementBills } from '../../bills';
 import {
   ForbiddenException,
@@ -8,7 +9,10 @@ import { DataSource } from 'typeorm';
 import { InspectionQueryService } from '../../inspections';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { Bill } from '../../bills/entities/bill.entity';
-import { Checkout } from '../../inspections/entities/checkout.entity';
+import {
+  Checkout,
+  CheckoutStatus,
+} from '../../inspections/entities/checkout.entity';
 import { ListCheckoutsQueryDto } from '../dto/list-checkouts-query.dto';
 import { Settlement } from '../entities/settlement.entity';
 import { assertCheckoutView, CheckoutAccess } from './checkout-access';
@@ -33,6 +37,7 @@ export class CheckoutQueryService {
       Checkout & {
         /** 当前结算单快照，全部作废时显示最后一张 */
         settlement: Settlement | null;
+        isTransferOut: boolean;
         /** 结算账单：收付状态载体（待补收 / 待退付 / 已结清） */
         settlementBills: Bill[];
       }
@@ -59,7 +64,10 @@ export class CheckoutQueryService {
     if (checkouts.length === 0) return { ...result, items: [] };
 
     const checkoutIds = checkouts.map((checkout) => checkout.id);
-    const settlements = await this.settlementSnapshots(checkoutIds);
+    const [settlements, transfers] = await Promise.all([
+      this.settlementSnapshots(checkoutIds),
+      this.transferCheckouts(checkouts),
+    ]);
     const settlementByCheckout = new Map(
       settlements.map((settlement) => [settlement.checkoutId, settlement]),
     );
@@ -76,6 +84,7 @@ export class CheckoutQueryService {
       ...result,
       items: checkouts.map((checkout) => ({
         ...checkout,
+        isTransferOut: transfers.has(checkout.id),
         settlement: settlementByCheckout.get(checkout.id) ?? null,
         settlementBills: (checkout.settlementBillIds ?? []).flatMap((id) => {
           const bill = billById.get(id);
@@ -97,7 +106,28 @@ export class CheckoutQueryService {
           checkout.settlementBillIds,
         )
       : [];
-    return { ...checkout, settlement: settlement ?? null, settlementBills };
+    const transfers = await this.transferCheckouts([checkout]);
+    return {
+      ...checkout,
+      isTransferOut: transfers.has(id),
+      settlement: settlement ?? null,
+      settlementBills,
+    };
+  }
+
+  private async transferCheckouts(rows: Checkout[]) {
+    const candidates = rows.flatMap((c) =>
+      c.status === CheckoutStatus.SETTLED && c.leaseId
+        ? [{ id: c.id, leaseId: c.leaseId }]
+        : [],
+    );
+    const leases = await transferredLeaseIds(
+      this.dataSource.manager,
+      candidates.map((c) => c.leaseId),
+    );
+    return new Set(
+      candidates.filter((c) => leases.has(c.leaseId)).map((c) => c.id),
+    );
   }
   /** 每张验收单取有效结算；仅剩作废凭据时，保留最近一份供查询。 */
   private settlementSnapshots(checkoutIds: string[]) {

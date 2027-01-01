@@ -2,7 +2,7 @@ import type { Room, WorkspaceRoomDto } from '@rental-hub/api-client';
 import { roomDisplay } from './status';
 import { roomLayout } from './roomFacts';
 
-/** 从结构化户型生成旧房间的初始展示值，原始房间编号和设施不参与挂牌修改。 */
+/** 从结构化户型生成旧房间的初始展示值，单间专属字段由房间编辑页处理。 */
 export function listing(room: WorkspaceRoomDto, profile: Room) {
   return {
     id: room.roomId,

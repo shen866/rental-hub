@@ -19,6 +19,7 @@ export class WorkspaceLeasesService {
     today: string,
     view: NonNullable<WorkspaceLeasesQueryDto['view']>,
     ledger = false,
+    filters: Pick<WorkspaceLeasesQueryDto, 'sortBy' | 'startPeriod'> = {},
   ) {
     const result = await queryWindow<
       {
@@ -57,7 +58,7 @@ export class WorkspaceLeasesService {
           (l."occupiesRoom" AND l."endDate" BETWEEN $1::date AND $1::date+30) IS TRUE AS expiring,
           (l."occupiesRoom" AND l."endDate" BETWEEN $1::date AND $1::date+7) IS TRUE AS "expiringSoon",
           ${ledger ? 'l."depositAmount"::float AS "depositAmount", balances.*,' : ''}
-          (CASE WHEN p."leaseId" IS NOT NULL THEN '0' ELSE '1' END)||':'||coalesce(l."endDate"::text,'9999-12-31')||':'||l.id AS "sortKey"
+          ${leaseSortKey(filters.sortBy)} AS "sortKey"
         FROM leases l LEFT JOIN rooms r ON r.id=l."roomId" AND r."deletedAt" IS NULL
         LEFT JOIN tenants t ON t.id=l."tenantId" AND t."deletedAt" IS NULL
         LEFT JOIN lease_transfer_plans tr ON tr."leaseId"=l.id AND l."occupiesRoom"
@@ -73,6 +74,8 @@ export class WorkspaceLeasesService {
         }
         WHERE l."deletedAt" IS NULL AND NOT EXISTS (SELECT FROM lease_import_handovers h
           WHERE h."leaseId"=l.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED')
+        AND ($4::text IS NULL OR ($4='WEEK' AND date_trunc('week',l."startDate"::timestamp)=date_trunc('week',$1::date::timestamp))
+        OR ($4='MONTH' AND date_trunc('month',l."startDate"::timestamp)=date_trunc('month',$1::date::timestamp)))
         AND ($2::text IS NULL OR strpos(lower(r."roomNo"),lower($2))>0 OR strpos(lower(t.name),lower($2))>0 OR strpos(lower(l.ref),lower($2))>0 OR t.phone=$2)
       ) matches WHERE $3='ALL' OR ($3='OCCUPIED' AND "occupiesRoom")
       OR $3 = CASE
@@ -86,7 +89,7 @@ export class WorkspaceLeasesService {
       OR ($3='URGENT' AND ("expiringSoon" OR "checkoutDate" IS NOT NULL))
       ${ledger ? `OR (("occupiesRoom" OR received>0 OR "keyBalance">0) AND ($3='DEPOSITS' OR ($3='HELD' AND "roomBalance">0) OR ($3='RETURNED' AND received>0 AND "roomBalance"=0) OR ($3='UNCHARGED' AND received=0)))` : ''}
       OR ($3='EXPIRING' AND expiring) OR ($3='CHECKOUT' AND "checkoutDate" IS NOT NULL)`,
-      [today, window.keyword ?? null, view],
+      [today, window.keyword ?? null, view, filters.startPeriod ?? null],
       `count(*) FILTER (WHERE expiring)::int AS expiring,count("checkoutDate")::int AS planned,count(*) FILTER (WHERE "expiringSoon")::int AS "expiringSoon"
       ${ledger ? ',sum("roomBalance")::float AS "roomTotal", sum("keyBalance")::float AS "keyTotal"' : ''}`,
     );
@@ -110,4 +113,15 @@ export class WorkspaceLeasesService {
       })),
     };
   }
+}
+
+/** 跨公寓游标按字节比较。逐段编码房号中的数字长度，同号再按签约时间和主键稳定排序。 */
+function leaseSortKey(sortBy: WorkspaceLeasesQueryDto['sortBy']) {
+  const signed = `lpad((999999999999999999-extract(epoch from l."createdAt")*1000000)::bigint::text,18,'0')||':'||l.id`;
+  if (sortBy === 'SIGNED') return signed;
+  if (sortBy === 'ROOM')
+    return `coalesce((SELECT string_agg(CASE WHEN part[1] ~ '^[0-9]' THEN
+ '0'||lpad(length(ltrim(part[1],'0'))::text,10,'0')||ltrim(part[1],'0') ELSE lower(part[1]) END,'' ORDER BY ord)
+ FROM regexp_matches(r."roomNo",'[0-9]+|[^0-9]+','g') WITH ORDINALITY AS tokens(part,ord)), '')||chr(1)||${signed}`;
+  return `(CASE WHEN p."leaseId" IS NOT NULL THEN '0' ELSE '1' END)||':'||coalesce(l."endDate"::text,'9999-12-31')||':'||l.id`;
 }

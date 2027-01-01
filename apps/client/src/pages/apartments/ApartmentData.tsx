@@ -42,10 +42,12 @@ export function ApartmentData({
   const a = query.data;
   const [token, open] = useState('');
   const [name, set] = useState('');
+  const [code, setCode] = useState('');
   const [agree, check] = useState(false);
   const valid =
     !!a &&
     a.token === token &&
+    code === (a.code ?? id) &&
     name === a.name &&
     agree &&
     !query.error &&
@@ -73,6 +75,7 @@ export function ApartmentData({
       if (error instanceof ApiError && error.status === 409) {
         check(false);
         set('');
+        setCode('');
         await query.refetch();
       }
     },
@@ -88,6 +91,7 @@ export function ApartmentData({
   });
   const back = () => {
     set('');
+    setCode('');
     check(false);
     open('');
     remove.reset();
@@ -168,6 +172,12 @@ export function ApartmentData({
             <Notice message="范围已变化，请返回重新核对。" retry={back} />
           ) : (
             <Card stack>
+              <TextInput
+                label="输入公寓编号确认"
+                autoComplete="off"
+                value={code}
+                onChange={(ev) => setCode(ev.target.value)}
+              />
               <TextInput
                 label="输入完整公寓名称确认"
                 autoComplete="off"

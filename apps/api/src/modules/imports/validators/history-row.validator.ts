@@ -2,6 +2,7 @@ import { standardFeeRates } from '../billing/apartment-lease-defaults';
 import {
   readServiceAgreements,
   readCheckoutPlan,
+  readTransferPlan,
 } from '../parsers/formal-lease-snapshot';
 import { validBillingMonth } from '../billing/billing-month';
 import { importChoices } from '../sheets/import-choices';
@@ -120,6 +121,23 @@ export class HistoryRowValidator {
       !['待入住', '计划退租', '换房待交接'].includes(row.handoverState)
     )
       errors.push(this.error(row.rowNumber, 'handoverState', '交接状态无效'));
+    if (row.transferPlan) {
+      const plan = readTransferPlan(row.transferPlan);
+      if (
+        !plan ||
+        row.leaseRef ||
+        row.checkoutPlan ||
+        row.handoverState ||
+        plan.targetRoomNo === row.roomNo
+      )
+        errors.push(
+          this.error(
+            row.rowNumber,
+            'transferPlan',
+            '换房预约须包含不同的目标房号、有效交接日期和表底，不能与其他交接状态并存',
+          ),
+        );
+    }
     if (
       (row.handoverState === '计划退租') !== !!row.checkoutPlan ||
       (row.checkoutPlan && !readCheckoutPlan(row.checkoutPlan))

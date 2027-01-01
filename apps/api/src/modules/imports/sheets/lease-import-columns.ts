@@ -112,6 +112,7 @@ export const IMPORT_COLUMNS: ImportColumnDescriptor[] = [
   { header: '来源租客标识', field: 'sourceTenantId', systemManaged: true },
   { header: '已结算租约状态', field: 'settledStatus', systemManaged: true },
   { header: '租约交接状态', field: 'handoverState', systemManaged: true },
+  { header: '换房预约JSON', field: 'transferPlan', systemManaged: true },
   { header: '退租意向JSON', field: 'checkoutPlan', systemManaged: true },
 ];
 

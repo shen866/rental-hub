@@ -1,9 +1,13 @@
-import { workOrdersControllerList } from '@rental-hub/api-client';
+import { useRead } from '../../auth/useRead';
+import {
+  workOrdersControllerList,
+  usersControllerListOptions,
+} from '@rental-hub/api-client';
 import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Notice } from '../../components/business';
-import { Grid, Pager, Empty, LoadingState } from '@rental-hub/ui';
+import { Choice, Grid, Pager, Empty, LoadingState } from '@rental-hub/ui';
 import { useScope } from '../../auth/useScope';
 import { WorkOrderCard } from './WorkOrderCard';
 import { OrderDetail } from './OrderDetail';
@@ -25,11 +29,28 @@ export function Orders({
 }) {
   const [page, go] = useState(1);
   const [selected, select] = useState<string>();
-  const { scope: workspace, label } = useScope();
+  const { scope: workspace, label, can } = useScope();
   const multi = ids.length > 1;
+  const [person, setPerson] = useState('');
+  const canFilter = !multi && can(ids[0], 'work_order:manage');
+  const people = useRead(
+    ids[0],
+    ['assignees'],
+    usersControllerListOptions,
+    canFilter,
+  );
+  const assigneeId = canFilter && person ? person : undefined;
   function request(id: string, index: number) {
     return {
-      queryKey: [...workspace.queryKey, id, 'orders', scope, index, roomId],
+      queryKey: [
+        ...workspace.queryKey,
+        id,
+        'orders',
+        scope,
+        index,
+        roomId,
+        assigneeId,
+      ],
       queryFn: async ({ signal }: { signal: AbortSignal }) => {
         const target = await workspace.enter(id);
         return (
@@ -37,6 +58,7 @@ export function Orders({
             {
               scope: scope === 'LOG' ? undefined : scope,
               page: index,
+              assigneeId,
               pageSize,
               roomId,
             },
@@ -75,6 +97,24 @@ export function Orders({
   const current = items.find((o) => o.id === selected);
   return (
     <>
+      {canFilter && people.error && (
+        <Notice error={people.error} retry={() => void people.refetch()} />
+      )}
+      {canFilter && people.data && (
+        <Choice
+          autoWidth
+          label="筛选负责人"
+          value={person}
+          onChange={(value) => {
+            go(1);
+            setPerson(value);
+          }}
+          options={[
+            { value: '', label: '全部负责人' },
+            ...people.data.map((u) => ({ value: u.id, label: u.username })),
+          ]}
+        />
+      )}
       {failed.length > 0 && (
         <Notice
           message="部分工单加载失败，当前结果可能不完整"

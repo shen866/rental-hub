@@ -200,6 +200,9 @@ const setup = () => {
     new TenantsService(undefined as never, undefined as never),
     new MetersService(undefined as never),
     new LeaseChargeAgreementsService(),
+    {
+      scheduleInTransaction: jest.fn(),
+    } as unknown as import('../../leases').LeaseTransferPlansService,
   );
   return {
     repos,

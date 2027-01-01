@@ -48,7 +48,12 @@ export function Amendment({
   const [rentInput, setRent] = useState(String(monthlyRent));
   const [nextEnd, setEnd] = useState(end ?? '');
   const changeRent = Number(rentInput) !== monthlyRent;
-  const changed = changeRent || nextEnd !== (end ?? '');
+  const [water, setWater] = useState(String(lease.waterUnitPrice));
+  const [power, setPower] = useState(String(lease.powerUnitPrice));
+  const changeWater = Number(water) !== lease.waterUnitPrice;
+  const changePower = Number(power) !== lease.powerUnitPrice;
+  const changePrices = changeRent || changeWater || changePower;
+  const changed = changePrices || nextEnd !== (end ?? '');
   const preview = useMutation({
     mutationFn: async (input: LeaseAmendmentDto) => {
       const { data } = await leasesControllerPreviewAmendment(
@@ -78,7 +83,9 @@ export function Amendment({
     const rent = Number(rentInput);
     if (!changed || preview.isPending || save.isPending) return;
     preview.mutate({
-      effectiveDate: changeRent ? read(form, 'date') : today,
+      effectiveDate: changePrices ? read(form, 'date') : today,
+      waterUnitPrice: changeWater ? Number(water) : undefined,
+      powerUnitPrice: changePower ? Number(power) : undefined,
       rentAmount: changeRent
         ? (Math.round(rent * 100) * months) / 100
         : undefined,
@@ -103,7 +110,7 @@ export function Amendment({
       {draft && (
         <>
           <div>
-            <Info label={draft.rentAmount ? '月租生效日期' : '租期生效日期'}>
+            <Info label={changePrices ? '费用生效日期' : '租期生效日期'}>
               {draft.expectedEffectiveDate}
             </Info>
             <Info label="变更后月租">
@@ -111,8 +118,14 @@ export function Amendment({
                 draft.rentAmount ? draft.rentAmount / months : monthlyRent,
               )}
             </Info>
+            {draft.waterUnitPrice != null && (
+              <Info label="变更后水价">{money(draft.waterUnitPrice)} / 吨</Info>
+            )}
+            {draft.powerUnitPrice != null && (
+              <Info label="变更后电价">{money(draft.powerUnitPrice)} / 度</Info>
+            )}
             <Info label="变更后到期日">{draft.endDate ?? end ?? '不定期'}</Info>
-            {draft.endDate && draft.rentAmount != null && (
+            {draft.endDate && changePrices && (
               <Info label="租期生效时间">确认后立即生效</Info>
             )}
             <Info label="变更原因">{draft.reason}</Info>
@@ -159,14 +172,32 @@ export function Amendment({
             onChange={(e) => setRent(e.target.value)}
             required
           />
-          {changeRent && (
+          <TextInput
+            decimal
+            label="变更后水价（元/吨）"
+            min={0}
+            max={99999999.99}
+            value={water}
+            onChange={(e) => setWater(e.target.value)}
+            required
+          />
+          <TextInput
+            decimal
+            label="变更后电价（元/度）"
+            min={0}
+            max={99999999.99}
+            value={power}
+            onChange={(e) => setPower(e.target.value)}
+            required
+          />
+          {changePrices && (
             <FormItem
-              label="月租约定变更日"
+              label="费用约定变更日"
               help="从约定日或之后首个未出账的完整账期起执行，试算后显示实际生效日。"
             >
               <DateField
                 name="date"
-                label="月租约定变更日"
+                label="费用约定变更日"
                 value={requestedDay}
                 onChange={requestDay}
                 min={today}
@@ -194,7 +225,9 @@ export function Amendment({
             required
             maxLength={500}
           />
-          {!changed && <small role="status">请修改月租或到期日</small>}
+          {!changed && (
+            <small role="status">请修改月租、水电单价或到期日</small>
+          )}
           <DrawerFooter>
             <Button type="submit" disabled={!changed}>
               试算变更

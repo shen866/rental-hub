@@ -23,6 +23,10 @@ export enum WorkOrderScope {
 
 export class ListWorkOrdersQueryDto extends PaginationQueryDto {
   @IsOptional()
+  @IsUUID()
+  assigneeId?: string;
+
+  @IsOptional()
   @IsEnum(WorkOrderScope)
   scope?: WorkOrderScope;
 
@@ -44,6 +48,10 @@ export class ListWorkOrdersQueryDto extends PaginationQueryDto {
 }
 
 export class CreateWorkOrderDto {
+  @IsOptional()
+  @IsUUID()
+  assigneeId?: string;
+
   @IsUUID()
   apartmentId: string;
 

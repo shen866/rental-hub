@@ -405,6 +405,7 @@ export class BillingEngineService {
       dueDate: Date;
       amount: number;
       settledAmount: number;
+      openingOffsetAmount?: number;
       operatorId: string;
     },
     manager: EntityManager,
@@ -435,7 +436,11 @@ export class BillingEngineService {
       totalAmount: input.amount,
       confirmedAmount: input.amount,
       paidAmount: input.settledAmount,
-      openingPaidAmount: input.settledAmount,
+      openingPaidAmount: subMoney(
+        input.settledAmount,
+        input.openingOffsetAmount ?? 0,
+      ),
+      settlementOffsetAmount: input.openingOffsetAmount ?? 0,
       amountLockedAt: status === BillStatus.PAID ? new Date() : null,
       historicalRef: `OPENING-${input.operatorId}-${Date.now()}`,
       note: '外部导入，导入前已核销金额非当日现金流水',
@@ -697,6 +702,83 @@ export class BillingEngineService {
       });
     }
     return input.items.map((item) => results.get(item.billId)!);
+  }
+
+  /** 手工重出与定时补账共用租约锁。原单保留，只补该期该表的缺项。 */
+  async retryUtility(billId: string) {
+    return this.dataSource.transaction(async (manager) => {
+      const repo = this.bills(manager);
+      const original = await repo.findOneBy({ id: billId });
+      if (
+        original?.status === BillStatus.PENDING &&
+        original.category === BillCategory.UTILITY
+      ) {
+        const result = await this.retryBillBilling(
+          billId,
+          manager,
+          undefined,
+          randomUUID(),
+        );
+        if (
+          !result.statementId ||
+          result.confirmation !== AmountConfirmation.CONFIRMED
+        )
+          throw new BadRequestException('请补齐并核对水电读数后重试');
+        return result;
+      }
+      if (!original || original.status !== BillStatus.VOID)
+        return this.retryBillBilling(billId, manager);
+      const { leaseId, source, category, meterType, billingCycleStart } =
+        original;
+      if (
+        !meterType ||
+        category !== BillCategory.UTILITY ||
+        ![BillSource.INITIAL, BillSource.PERIODIC].includes(source) ||
+        original.adjustmentType ||
+        original.supersededByCheckout
+      )
+        throw new BadRequestException('仅可重出已作废的原始水电费用');
+      const locked = await lockLeaseRow(manager, leaseId);
+      if (!locked || locked.managementHandoverId || !this.isBillable(locked))
+        throw new BadRequestException('当前租约不能重新出账');
+      const existing = await repo.findOneBy({
+        leaseId,
+        source,
+        category,
+        meterType,
+        billingCycleStart,
+        status: Not(BillStatus.VOID),
+      });
+      if (existing) return existing;
+      const lease = await leaseWithBillingTerms(manager, leaseId);
+      if (!lease) throw new NotFoundException('租约不存在');
+      const periods = this.calculateBillingPeriods(lease, billingCycleStart);
+      const { items } = await this.resolveUtilityItems(lease, periods, manager);
+      const item = items.find((line) => line.meterType === meterType);
+      if (
+        !item ||
+        item.amount == null ||
+        !startOfDay(periods.postpaid.start).isSame(
+          startOfDay(original.periodStart),
+          'day',
+        ) ||
+        !startOfDay(periods.postpaid.end).isSame(
+          startOfDay(original.periodEnd),
+          'day',
+        )
+      )
+        throw new BadRequestException('请核对原账期和水电读数后重试');
+      const [replacement] = await this.persistBills(
+        lease,
+        billingCycleStart,
+        [item],
+        manager,
+        randomUUID(),
+      );
+      if (!replacement)
+        throw new BadRequestException('该期已有费用，请刷新核对');
+      return replacement;
+    });
   }
 
   /** 按已有抄表读数重算账单水电条目；读数不足或倒退时保持原状 */
@@ -1255,7 +1337,7 @@ export class BillingEngineService {
       const historical = {
         leaseId: lease.id,
         source: BillSource.HISTORY,
-        status: BillStatus.PAID,
+        status: In([BillStatus.PAID, BillStatus.PARTIAL, BillStatus.UNPAID]),
         category: item.category,
         billingCycleStart: Between(
           month.startOf('month').toDate(),

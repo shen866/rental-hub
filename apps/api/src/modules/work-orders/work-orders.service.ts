@@ -65,6 +65,10 @@ export class WorkOrdersService {
       query.andWhere('workOrder.apartmentId = :apartmentId', {
         apartmentId: filters.apartmentId,
       });
+    if (filters.assigneeId)
+      query.andWhere('workOrder.assigneeId = :assigneeId', {
+        assigneeId: filters.assigneeId,
+      });
     if (filters.roomId)
       query.andWhere(
         `EXISTS (SELECT 1 FROM work_order_rooms link
@@ -101,7 +105,7 @@ export class WorkOrdersService {
     };
   }
 
-  /** 登记后直接进入执行中，创建者为初始执行负责人。 */
+  /** 登记后直接进入执行中，未指定时由创建者负责。 */
   async create(dto: CreateWorkOrderDto, operator: User) {
     const description = dto.description.trim();
     if (!description) throw new BadRequestException('请填写工单事项');
@@ -113,11 +117,17 @@ export class WorkOrdersService {
       );
       if (rooms.length !== dto.roomIds.length)
         throw new BadRequestException('所选房间不存在或不属于当前公寓');
+      const assignee = dto.assigneeId
+        ? await this.assignmentName(manager, dto.apartmentId, dto.assigneeId)
+        : operator.username;
       const order = await manager.getRepository(WorkOrder).save({
         type: dto.type,
         description,
-        assigneeId: operator.id,
-        assignee: operator.username,
+        assigneeId: dto.assigneeId ?? operator.id,
+        assignee,
+        assignments: dto.assigneeId
+          ? [{ at: new Date().toISOString(), name: assignee }]
+          : [],
         apartmentId: dto.apartmentId,
         rooms,
         affectsRental: dto.affectsRental,
@@ -129,18 +139,30 @@ export class WorkOrdersService {
     });
   }
 
+  private async assignmentName(
+    manager: EntityManager,
+    apartmentId: string,
+    userId: string,
+  ) {
+    const name = await this.members.activeNameForAssignment(
+      manager,
+      apartmentId,
+      userId,
+    );
+    if (name == null) throw new BadRequestException('负责人不在本公寓或已停用');
+    return name;
+  }
+
   /** 未完成工单可以流转给任意在职团队成员，原子条件避免覆盖已完成状态。 */
   async transfer(id: string, assigneeId: string) {
     return this.dataSource.transaction(async (manager) => {
       const current = businessContext.getStore();
       if (!current) throw new BadRequestException('请先进入公寓');
-      const assignee = await this.members.activeNameForAssignment(
+      const assignee = await this.assignmentName(
         manager,
         current.apartmentId,
         assigneeId,
       );
-      if (assignee == null)
-        throw new BadRequestException('负责人不在本公寓或已停用');
       const orders = manager.getRepository(WorkOrder);
       const order = await this.lockOrder(manager, id);
       if (!OPEN_STATUSES.includes(order.status))

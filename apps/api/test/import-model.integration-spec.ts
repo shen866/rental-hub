@@ -725,6 +725,9 @@ describe('模型配置与智能导入', () => {
       expect(uploaded.body.data.workbookReview.smart.assistance).toContain(
         '不可用',
       );
+      expect(uploaded.body.data.workbookReview.smart.assistance).toContain(
+        '模型连接超时',
+      );
       expect(uploaded.text).not.toContain(settings.apiKey);
       expect(calls).toHaveLength(2);
       expect(await counts()).toEqual(before);

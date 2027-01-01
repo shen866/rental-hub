@@ -30,6 +30,7 @@ export interface ImportBatchRowFields {
   handoverState: string;
   sourceTenantId: string;
   settledStatus: string;
+  transferPlan: string;
   checkoutPlan: string;
   autoRenew: string;
   rentCycle: string;

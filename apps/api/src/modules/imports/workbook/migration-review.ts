@@ -1,3 +1,7 @@
+import {
+  exportedBillIds,
+  validOpeningSettlement,
+} from '../validators/exported-bills';
 import { businessToday } from '../../../common/utils/date.util';
 import { firstImportedCycle } from '../billing/billing-month';
 import type { MigrationReviewDto } from '../dto/migration-batch-detail.dto';
@@ -28,12 +32,18 @@ export function migrationReview(
       .map((row) => row.roomNo),
   );
   const byRoom = new Map<string | undefined, number>();
+  const exportedIds = exportedBillIds(rows);
   let received = 0;
   let paid = 0;
   for (const bill of rows.openingBills ?? []) {
-    if (!bill.amount || bill.amount <= 0 || bill.amount !== bill.settledAmount)
+    if (
+      bill.settledAmount == null ||
+      !validOpeningSettlement(bill, exportedIds)
+    )
       continue;
-    const cents = Math.round(bill.amount * 100);
+    const cents = Math.round(
+      (bill.settledAmount - (bill.openingOffsetAmount ?? 0)) * 100,
+    );
     if (bill.direction === '应收') {
       received += cents;
       byRoom.set(bill.roomNo, (byRoom.get(bill.roomNo) ?? 0) + cents);

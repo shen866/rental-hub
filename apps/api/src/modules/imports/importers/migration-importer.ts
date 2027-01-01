@@ -1,3 +1,4 @@
+import { exportedBillIds } from '../validators/exported-bills';
 import { locatedLeasesByRef } from '../../leases';
 import { activeApartmentContract } from '../../master-leases';
 import {
@@ -76,6 +77,7 @@ export class MigrationImporter {
     const operationErrors = this.operationImporter.check(
       rows.rooms ?? [],
       rows.openingBills ?? [],
+      exportedBillIds(rows),
     );
     return [
       ...(await this.checkOccupancy(manager, rows)),
@@ -429,6 +431,7 @@ export class MigrationImporter {
       openingBills,
       batchId,
       operatorId,
+      exportedBillIds(rows),
     );
     for (const outcome of leaseResult.outcomes) {
       if (outcome.action === 'CREATED')

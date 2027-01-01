@@ -1,6 +1,9 @@
 import { useDirectoryReturn } from '../../hooks/useDirectoryReturn';
 import { panelTitles } from './leasePanels';
-import type { WorkspaceLeasesQueryDtoView } from '@rental-hub/api-client';
+import type {
+  WorkspaceLeasesQueryDtoView,
+  WorkspaceLeasesQueryDto,
+} from '@rental-hub/api-client';
 import { useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
@@ -58,6 +61,10 @@ export default function LeasesPage() {
     useLeasePanels(detail && from?.history ? ['history'] : []);
   const [status, setStatus] = useState('OCCUPIED');
   const [selectedApartment, setApartment] = useState('');
+  const [order, sort] = useState<WorkspaceLeasesQueryDto['sortBy'] | ''>('');
+  const [period, filterStart] = useState<
+    WorkspaceLeasesQueryDto['startPeriod'] | ''
+  >('');
   const [keyword, search] = useState('');
   const view =
     (
@@ -85,7 +92,10 @@ export default function LeasesPage() {
     '';
   const selectedStatus =
     statusOptions.find((option) => option.value === status) ?? statusOptions[0];
-  const query = useLeaseRows(selectedStatus.value, keyword, apartmentId);
+  const query = useLeaseRows(selectedStatus.value, keyword, apartmentId, true, {
+    sortBy: order || undefined,
+    startPeriod: period || undefined,
+  });
   const page = query.data?.pages[0];
   function change(key: WorkspaceLeasesQueryDtoView) {
     openRecords(undefined);
@@ -146,6 +156,32 @@ export default function LeasesPage() {
             onChange={setStatus}
             options={statusOptions}
           />
+          <Choice
+            compact
+            label="租约排序"
+            value={order ?? ''}
+            onChange={(value) =>
+              sort(value === 'ROOM' || value === 'SIGNED' ? value : '')
+            }
+            options={[
+              { value: '', label: '默认排序' },
+              { value: 'ROOM', label: '房号升序' },
+              { value: 'SIGNED', label: '签约时间倒序' },
+            ]}
+          />
+          <Choice
+            compact
+            label="起租日期"
+            value={period ?? ''}
+            onChange={(value) =>
+              filterStart(value === 'WEEK' || value === 'MONTH' ? value : '')
+            }
+            options={[
+              { value: '', label: '不限起租日' },
+              { value: 'WEEK', label: '本周起租' },
+              { value: 'MONTH', label: '本月起租' },
+            ]}
+          />
         </StickyToolbar>
       )}
       {page &&
@@ -164,11 +200,17 @@ export default function LeasesPage() {
       ))}
       <LeaseList
         reset={
-          keyword.trim() || apartmentId || status !== 'OCCUPIED'
+          keyword.trim() ||
+          apartmentId ||
+          period ||
+          order ||
+          status !== 'OCCUPIED'
             ? () => {
                 search('');
                 setApartment('');
                 setStatus('OCCUPIED');
+                sort('');
+                filterStart('');
               }
             : undefined
         }

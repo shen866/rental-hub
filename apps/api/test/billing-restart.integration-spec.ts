@@ -107,7 +107,7 @@ async function verifyMidnightRetry(
   const expenses = app.get(ExpenseEngineService);
   const data = {
     throughDate: '2026-03-01',
-    error: '模拟失败',
+    error: 'Error billing-engine.service.js:232:38',
     generatedIds: [],
   };
   const bill = await repo.save({
@@ -120,6 +120,11 @@ async function verifyMidnightRetry(
     side: 'PAYABLE',
     targetId: masterLeaseId,
   });
+  for (const engine of [bills, expenses]) {
+    expect(await engine.failures()).toMatchObject([
+      { error: '系统处理出账时发生异常，请重试，若仍失败请联系管理员' },
+    ]);
+  }
   const fault = jest
     .spyOn(bills, 'billUpTo')
     .mockRejectedValueOnce(new Error('secret-789'));

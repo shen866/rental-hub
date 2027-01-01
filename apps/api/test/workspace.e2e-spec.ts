@@ -35,6 +35,56 @@ describe('跨公寓经营查询', () => {
     await pair?.app.close();
   });
 
+  it('租约按自然房号及签约时间跨栋翻页，起租条件与分页游标绑定', async () => {
+    const { a, b, db } = pair;
+    async function rename(apt: typeof a, roomNo: string) {
+      await apt.run(() =>
+        db.query(
+          'UPDATE rooms SET "roomNo"=$1 WHERE id IN (SELECT "roomId" FROM leases)',
+          [roomNo],
+        ),
+      );
+    }
+    try {
+      await rename(a, '10');
+      await rename(b, '2');
+      const filters = {
+        view: 'ALL',
+        startPeriod: 'WEEK',
+        sortBy: 'ROOM',
+        limit: 1,
+      };
+      const first = (await post('leases', filters).expect(200)).body.data;
+      expect(first.items).toMatchObject([{ roomNo: '2' }]);
+      expect(first.total).toBe(2);
+      const second = (
+        await post('leases', { ...filters, cursor: first.nextCursor }).expect(
+          200,
+        )
+      ).body.data;
+      expect(second.items).toMatchObject([{ roomNo: '10' }]);
+      await post('leases', {
+        ...filters,
+        sortBy: 'SIGNED',
+        cursor: first.nextCursor,
+      }).expect(409);
+      const signed = (
+        await post('leases', {
+          view: 'ALL',
+          sortBy: 'SIGNED',
+          startPeriod: 'MONTH',
+        }).expect(200)
+      ).body.data;
+      expect(signed.items).toMatchObject([
+        { apartmentId: b.id },
+        { apartmentId: a.id },
+      ]);
+    } finally {
+      await rename(a, '101');
+      await rename(b, '101');
+    }
+  });
+
   it('完整手机号仅命中获授权的租约，不向列表返回手机号', async () => {
     const { a, b, app, db } = pair;
     const [{ phone }] = await a.run(() =>

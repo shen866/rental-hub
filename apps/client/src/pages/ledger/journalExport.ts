@@ -1,5 +1,5 @@
 import type { MonthlyJournalDto } from '@rental-hub/api-client';
-import { metrics, matches, sum } from './journalMetrics';
+import { metrics, journalEntries, sum } from './journalMetrics';
 
 function csvCell(value: string) {
   return (
@@ -43,17 +43,19 @@ function journalCsv(
         '',
         '',
       ]);
-    for (const e of j.entries)
-      if (matches(category, e.category))
-        table.push([
-          ...prefix,
-          e.category,
-          e.day,
-          e.amount.toFixed(2),
-          e.sourceId ?? '',
-          e.transactionId ?? '',
-          e.subject ?? '',
-        ]);
+  }
+  for (const e of journalEntries(journals, category)) {
+    table.push([
+      period,
+      e.name,
+      e.id,
+      e.category,
+      e.day,
+      e.amount.toFixed(2),
+      e.sourceId ?? '',
+      e.transactionId ?? '',
+      e.subject ?? '',
+    ]);
   }
   for (const [name, read] of Object.entries(metrics))
     table.push([

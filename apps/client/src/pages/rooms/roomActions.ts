@@ -102,6 +102,7 @@ export function roomActions(data: RoomDetailData, navigation: Navigation) {
     items.push(action('orders', '处理工单', 'Wrench', () => go('orders')));
   else if (data.manageOrders)
     items.push(action('repair', '报修', 'Wrench', () => go('repair')));
+  items.push(action('days', '逐日房态', 'History', () => go('days')));
   if (data.viewLease)
     items.push(action('records', '办理记录', 'History', () => go('records')));
   if (data.viewLedger)

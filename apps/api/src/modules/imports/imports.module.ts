@@ -1,3 +1,4 @@
+import { LeasesModule } from '../leases/leases.module';
 import { AiModule } from '../ai/ai.module';
 import { ImportTemplate } from './entities/import-model.entity';
 import { LeaseContinuationModule } from '../accounting/lease-continuation.module';
@@ -39,6 +40,7 @@ import { ImportsService } from './services/imports.service';
     MasterLeaseLifecycleModule,
     LeaseDepositModule,
     LeaseLifecycleModule,
+    LeasesModule,
     LeaseContinuationModule,
     TenantsModule,
     LandlordsModule,

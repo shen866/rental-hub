@@ -1,4 +1,9 @@
-import { createTestApp, createUser, enterFixture } from './helpers';
+import {
+  createMember,
+  createTestApp,
+  createUser,
+  enterFixture,
+} from './helpers';
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import request from 'supertest';
@@ -125,6 +130,15 @@ it('收款事件消费失败五次后并发重放，审计可追踪且不重复�
     expect(
       (await db.findOneByOrFail(OutboxEvent, { id: event.id })).lastError,
     ).not.toContain('secret-789');
+    const viewer = await createMember(app, owner.headers, ['bill:view']);
+    await request(app.getHttpServer())
+      .post('/api/v1/staff/outbox/' + event.id + '/replay')
+      .set(viewer.headers)
+      .expect(403);
+    enterFixture(app, owner.headers);
+    expect(
+      await db.findOneByOrFail(OutboxEvent, { id: event.id }),
+    ).toMatchObject({ status: OutboxStatus.FAILED, attempts: 5 });
     consume.mockResolvedValue(undefined);
     const replay = () =>
       request(app.getHttpServer())
@@ -141,6 +155,7 @@ it('收款事件消费失败五次后并发重放，审计可追踪且不重复�
       attempts: 1,
       lastError: null,
     });
+    await replay().expect(400);
     expect(consume).toHaveBeenCalledTimes(6);
     expect(await db.findBy(Payment, { leaseId: lease.id })).toEqual(payments);
     const ids = results.map((r) => String(r.headers['x-request-id']));

@@ -72,6 +72,7 @@ export function monthlyBills(
 
 export function billsForExport(manager: EntityManager, leaseIds: string[]) {
   return manager.find(Bill, {
+    relations: { allocations: true },
     where: {
       leaseId: In(leaseIds),
       status: In([

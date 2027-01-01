@@ -12,6 +12,8 @@ export interface RoomImportRow extends RoomCounts {
 export interface OpeningBillImportRow {
   rowNumber: number;
   sourceBillId?: string;
+  sourceTenantId?: string;
+  openingOffsetAmount?: number;
   depositType?: string;
   payableSource?: string;
   roomNo?: string;

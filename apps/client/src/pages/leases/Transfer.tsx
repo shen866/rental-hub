@@ -5,6 +5,7 @@ import {
   leaseTransferControllerSchedule,
   roomsControllerListOptions,
   type LeaseDetailResponseDto,
+  type LeaseTransferPlanDto,
   type TransferHandoverDto,
 } from '@rental-hub/api-client';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -13,6 +14,7 @@ import { useScope } from '../../auth/useScope';
 import { Notice, OperationError } from '../../components/business';
 import {
   Card,
+  DateField,
   LoadingState,
   Note,
   Button,
@@ -107,35 +109,22 @@ export default function Transfer({
       ).data;
     },
   });
+  const [reschedule, editDate] = useState<LeaseTransferPlanDto>();
   const plan = useMutation({
-    mutationFn: async (form: FormData | null) => {
+    mutationFn: async (input: LeaseTransferPlanDto | null) => {
       const { request } = await scope.enter(apartmentId);
-      if (!form) await leaseTransferControllerCancel(id, request);
-      else
-        await leaseTransferControllerSchedule(
-          id,
-          {
-            targetRoomId: form.get('target') as string,
-            handoverDate: day,
-            initialWaterReading: form.get('planWater')
-              ? Number(form.get('planWater'))
-              : undefined,
-            initialPowerReading: form.get('planPower')
-              ? Number(form.get('planPower'))
-              : undefined,
-            planNote: read(form, 'planNote') || undefined,
-          },
-          request,
-        );
+      if (!input) await leaseTransferControllerCancel(id, request);
+      else await leaseTransferControllerSchedule(id, input, request);
     },
-    onSuccess: (_, form) => {
-      if (!form) setDay(earliest);
+    onSuccess: (_, input) => {
+      setDay(input?.handoverDate ?? earliest);
+      editDate(undefined);
       prepare.reset();
       setBalance(undefined);
       setOffset(false);
       select('');
       setPage(1);
-      return changed(!!form);
+      return changed(!!input);
     },
   });
   const target = rooms.data?.items.find((r) => r.id === targetRoomId);
@@ -152,26 +141,49 @@ export default function Transfer({
     prepare.isPending || plan.isPending || quote.isPending || confirm.isPending;
   useDrawerBusy(pending);
   function previous() {
+    if (reschedule) {
+      editDate(undefined);
+      plan.reset();
+      return;
+    }
     if (review) {
       if (confirm.isError) prepare.mutate();
       confirm.reset();
       quote.reset();
     } else choose(true);
   }
-  const second = targetRoomId ? !!review : !choosing;
+  const second = !!reschedule || (targetRoomId ? !!review : !choosing);
   useLeaseTaskStep(task, second ? 1 : 0, second ? previous : undefined);
   /** 已确认的金额仅可随对应的试算快照提交一次。 */
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     if (pending) return;
+    if (reschedule) {
+      if (
+        reschedule.handoverDate &&
+        reschedule.handoverDate !== reschedule.previousDate
+      )
+        plan.mutate(reschedule);
+      return;
+    }
     if (!targetRoomId) {
       if (
         !choosing &&
         selected &&
         rooms.data?.items.some((item) => item.id === selected)
       )
-        plan.mutate(form);
+        plan.mutate({
+          targetRoomId: selected,
+          handoverDate: day,
+          initialWaterReading: form.get('planWater')
+            ? Number(form.get('planWater'))
+            : undefined,
+          initialPowerReading: form.get('planPower')
+            ? Number(form.get('planPower'))
+            : undefined,
+          planNote: read(form, 'planNote') || undefined,
+        });
     } else if (!balance || (balance.unpaidAmount > 0 && !offset)) return;
     else if (!review) {
       task.edit();
@@ -194,7 +206,31 @@ export default function Transfer({
       <OperationError
         error={prepare.error ?? plan.error ?? quote.error ?? confirm.error}
       />
-      {!targetRoomId ? (
+      {reschedule ? (
+        <Card stack>
+          <Info label="原预约日期">{reschedule.previousDate}</Info>
+          <Note>只修改交接日，目标房间、表底和预约说明不变。</Note>
+          <DateField
+            label="新换房日期"
+            min={earliest}
+            max={end}
+            value={reschedule.handoverDate}
+            onChange={(handoverDate) =>
+              editDate({ ...reschedule, handoverDate })
+            }
+          />
+          <Button
+            type="submit"
+            disabled={
+              pending ||
+              !reschedule.handoverDate ||
+              reschedule.handoverDate === reschedule.previousDate
+            }
+          >
+            确认改期
+          </Button>
+        </Card>
+      ) : !targetRoomId ? (
         <TransferSchedule
           {...{
             selected,
@@ -230,6 +266,25 @@ export default function Transfer({
                     ? money(target.targetRent)
                     : '交接时填写'}
                 </Info>
+              )}
+              {!balance && (
+                <Button
+                  type="button"
+                  disabled={pending}
+                  onClick={() =>
+                    editDate({
+                      previousRoomId: targetRoomId,
+                      previousDate: day,
+                      targetRoomId,
+                      handoverDate: day,
+                      initialWaterReading: lease.plannedWaterReading,
+                      initialPowerReading: lease.plannedPowerReading,
+                      planNote: lease.planNote,
+                    })
+                  }
+                >
+                  修改换房日期
+                </Button>
               )}
               <Button
                 appearance="link"

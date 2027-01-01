@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { type Unit } from '../../components/business';
 import {
   DrawerFooter,
@@ -45,12 +45,14 @@ const directions = [
 export function ListingEditor({
   rows,
   individual,
+  children,
   name,
   submit,
   busy = false,
 }: {
   rows: Listing[];
   individual?: boolean;
+  children?: ReactNode;
   name: string;
   submit: (values: Fields, enabled: (keyof Fields)[]) => void;
   busy?: boolean;
@@ -180,6 +182,7 @@ export function ListingEditor({
               </div>
             );
           })}
+          {children}
         </Card>
         <DrawerFooter>
           {error && <p role="alert">{error}</p>}

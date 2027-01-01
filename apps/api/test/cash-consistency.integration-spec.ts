@@ -102,6 +102,9 @@ describe('收款、退款与冲正并发一致性', () => {
     const [original] = await pay([a, b]);
     expect(await pay([a, b])).toMatchObject([{ id: original.id }]);
     await expect(pay([b, a])).rejects.toThrow(ConflictException);
+    await expect(pay([b, a])).rejects.toThrow(
+      '同一外部交易号不能用于不同收款请求',
+    );
     await expect(pay([])).rejects.toThrow(ConflictException);
     await expect(pay([a, b], original.paidAt.toISOString())).rejects.toThrow(
       ConflictException,

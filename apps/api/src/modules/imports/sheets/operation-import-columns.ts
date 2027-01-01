@@ -46,6 +46,13 @@ export const OPENING_BILL_IMPORT_COLUMNS: ImportColumnDescriptor[] = [
     systemManaged: true,
     note: '导出文件自动填写，用于识别已导入的账单，请保留。',
   },
+  { header: '来源租客标识', field: 'sourceTenantId', systemManaged: true },
+  {
+    header: '期初抵扣金额',
+    field: 'openingOffsetAmount',
+    numeric: true,
+    systemManaged: true,
+  },
   { header: '收付方向', field: 'direction', required: true },
   {
     header: '租约编号',

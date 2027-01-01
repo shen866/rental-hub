@@ -126,7 +126,6 @@ export function TransferSchedule({
           }}
           className="tw:when-hidden:hidden"
         >
-          <input type="hidden" name="target" value={selected} />
           <Card stack>
             <Info label="换入房间">{choice?.roomNo ?? '不可用'}</Info>
             <Info label="换房日期">{day}</Info>
