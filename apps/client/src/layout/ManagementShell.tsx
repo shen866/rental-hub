@@ -14,6 +14,7 @@ import {
 } from 'react-router-dom';
 import AccountAccess from '../auth/AccountAccess';
 import { Entry, type Panel } from '../auth/entry';
+import { DashboardSkeleton } from '../pages/dashboard/DashboardSkeleton';
 import OperatingView from '../auth/OperatingView';
 import ScopePicker, { all, type Selection } from '../auth/ScopePicker';
 import { Notice } from '../components/business';
@@ -165,6 +166,7 @@ export default function ManagementShell({
     if (personal && pathname === '/profile/' + panel)
       void navigate('/profile', { replace: true });
   };
+  const dashboardLoading = pathname === '/' ? <DashboardSkeleton /> : undefined;
   const accountStatus = profile.error ? (
     <Notice
       error={profile.error}
@@ -172,10 +174,11 @@ export default function ManagementShell({
       retry={() => void profile.refetch()}
     />
   ) : profile.isPending ? (
-    <LoadingState>正在验证账号…</LoadingState>
+    (dashboardLoading ?? <LoadingState>正在验证账号…</LoadingState>)
   ) : null;
   const operatingView = (
     <OperatingView
+      fallback={dashboardLoading}
       key={
         version +
         permission +

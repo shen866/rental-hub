@@ -53,6 +53,130 @@ describe('平台、账号与公寓授权', () => {
     await app?.close();
   });
 
+  it('只读经营按栋分项授权，原件不共享，副本可撤回', async () => {
+    const owner = await createUser(app, 'creator');
+    const { headers, id } = await createApartment(app, owner.headers);
+    const other = await createApartment(app, owner.headers, '其他公寓');
+    const old = await createMember(app, headers, 'partner');
+    const rooms = await createMember(app, headers, 'partner_r');
+    const viewer = await createMember(app, headers, 'partner_rec');
+    const limited = await createMember(app, headers, 'partner_e');
+    const foreign = await createMember(app, other.headers, 'partner_rec');
+    const base = '/api/v1/staff/';
+    const get = (path: string) => client().get(base + path);
+    await get('ledger/operating-rooms').set(old.headers).expect(403);
+    await get('ledger/operating-rooms').set(rooms.headers).expect(200);
+    await get('ledger/operating-rooms').set(limited.headers).expect(403);
+    const input = {
+      apartmentId: id,
+      expenseCategory: '不可披露',
+      amount: 35,
+      paid: false,
+      occurredDate: '2026-09-01',
+    };
+    const expense = (
+      await client()
+        .post(base + 'expenses/manual')
+        .set(headers)
+        .send(input)
+        .expect(201)
+    ).body.data.id;
+    const path = 'ledger/evidence/expense/' + expense;
+    await get(path).set(foreign.headers).expect(404);
+    await get(path).set(rooms.headers).expect(403);
+    const result = await get(path).set(limited.headers).expect(200);
+    expect(result.text).not.toContain('不可披露');
+    expect(result.body.data.copyAllowed).toBe(false);
+    const item = 'expenses/' + expense;
+    await get(item + '/voucher')
+      .set(viewer.headers)
+      .expect(403);
+    const copy = item + '/shared-copy';
+    await client()
+      .post(base + copy)
+      .set(headers)
+      .attach(
+        'file',
+        Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+          'base64',
+        ),
+        'copy.png',
+      )
+      .expect(201);
+    await get(copy).set(limited.headers).expect(403);
+    await get(copy).set(foreign.headers).expect(404);
+    expect(
+      (await get(copy).set(viewer.headers).expect(200)).body.data.image,
+    ).toMatch(/^data:image/);
+    await client()
+      .post(base + item + '/revoke-copy')
+      .set(viewer.headers)
+      .expect(403);
+    await client()
+      .post(base + item + '/revoke-copy')
+      .set(headers)
+      .expect(201);
+    expect(
+      (await get(copy).set(viewer.headers).expect(200)).body.data.shared,
+    ).toBe(false);
+  });
+  it('邀请预览与实际权限一致，降为基础合伙人后旧令牌不再可查房间', async () => {
+    const owner = await createUser(app, 'creator');
+    const { headers, id } = await createApartment(app, owner.headers);
+    const guest = await createUser(app);
+    await app
+      .get(DataSource)
+      .query(
+        'UPDATE users SET account=phone,"smsRegistered"=true WHERE id=$1',
+        [guest.userId],
+      );
+    const roleId = await role(headers, 'partner_rec');
+    await client()
+      .post(admin + '/invitations')
+      .set(headers)
+      .send({
+        phone: guest.phone,
+        roleId,
+        additionalRoleIds: [await role(headers, 'operator')],
+      })
+      .expect(400);
+    const issued = (await inviteTo(guest.phone)(headers, roleId).expect(201))
+      .body.data;
+    const [invitation] = (
+      await client()
+        .get(auth + '/invitations')
+        .set(guest.headers)
+        .expect(200)
+    ).body.data;
+    expect(invitation.permissions).toEqual([
+      'ledger:copy',
+      'ledger:evidence',
+      'ledger:rooms',
+      'ledger:view',
+    ]);
+    await redeem(
+      { token: issued.token, invitationId: invitation.id },
+      guest.headers,
+    ).expect(201);
+    const session = await enter(guest.headers, id);
+    const route = '/api/v1/staff/ledger/operating-rooms';
+    await client().get(route).set(session).expect(200);
+    const membership = (await getTeam(headers)).members.find(
+      (m: { roleId: string }) => m.roleId === roleId,
+    );
+    await client()
+      .put(admin + '/members/' + membership.membershipId + '/roles')
+      .set(headers)
+      .send({ roleId: await role(headers, 'partner') })
+      .expect(200);
+    const stale = await client().get(route).set(session);
+    expect([401, 403]).toContain(stale.status);
+    await client()
+      .get(route)
+      .set(await enter(guest.headers, id))
+      .expect(403);
+  });
   it('固定公寓仅限本人账号和有效成员关系，重复设置保持同一结果', async () => {
     const owner = await createUser(app, 'creator');
     const other = await createUser(app);
@@ -267,6 +391,11 @@ describe('平台、账号与公寓授权', () => {
       ]);
     const invite = inviteTo(third);
     await invite(ma, await role(first, 'administrator')).expect(403);
+    await invite(ma, await role(first, 'partner_rec')).expect(403);
+    expect(
+      team.roles.find((r: { code: string }) => r.code === 'partner_re')
+        .assignable,
+    ).toBe(true);
     expect((await getTeam(ma)).invitations).toHaveLength(0);
     const ordinary = team.roles.find(
       (r: { assignable: boolean }) => r.assignable,

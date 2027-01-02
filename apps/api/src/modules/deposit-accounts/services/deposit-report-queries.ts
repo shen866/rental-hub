@@ -67,3 +67,10 @@ export function tenantDepositTotals(
     [ids, roomId ?? null, cashEnd],
   );
 }
+
+export const depositEvidenceSql = `SELECT r."roomNo",t.type::text movement,t.amount FROM deposit_transactions t
+ JOIN deposits d ON d.id=t."depositId" AND d."deletedAt" IS NULL
+ JOIN (${cashLeasesSql}) l ON l.id=d."leaseId" AND l."deletedAt" IS NULL JOIN (${cashRoomsSql}) r ON r.id=l."roomId" AND r."deletedAt" IS NULL
+ WHERE r."apartmentId"=$1 AND t.id=$2
+ UNION ALL SELECT NULL,t.type::text,t.amount FROM landlord_deposit_transactions t JOIN landlord_deposits d ON d.id=t."landlordDepositId"
+ JOIN (${reportContractsSql}) m ON m.id=d."masterLeaseId" WHERE m."apartmentId"=$1 AND t.id=$2`;

@@ -59,6 +59,43 @@ it('月结台账汇总、原单标识和导出权限隔离', async () => {
         expect.objectContaining({ category: '到期应付', subject: '清洁1' }),
       ]),
     );
+    const partner = await createMember(app, b.headers, 'partner_rec');
+    const disclosed: MonthlyJournalDto = (
+      await journal(partner.headers).expect(200)
+    ).body.data;
+    for (const [category, total] of [
+      ['账期应收', disclosed.totals.receivable],
+      ['账期应付', disclosed.totals.payable],
+    ] as const) {
+      expect(
+        disclosed.accruals
+          ?.filter((e) => e.category === category)
+          .reduce((sum, e) => sum + e.amount, 0),
+      ).toBeCloseTo(total);
+    }
+    expect(disclosed.entries.some((e) => e.sourceId || e.subject)).toBe(false);
+    for (const kind of ['bill', 'payment', 'expense', 'deposit']) {
+      const row = disclosed.entries.find((e) => e.sourceType === kind);
+      expect(row?.evidenceId).toBeTruthy();
+      const detail = await api
+        .get(base + 'ledger/evidence/' + kind + '/' + row?.evidenceId)
+        .set(partner.headers)
+        .expect(200);
+      expect(detail.body.data.lines.length).toBeGreaterThan(0);
+    }
+    const rooms = await api
+      .get(base + 'ledger/operating-rooms')
+      .set(partner.headers)
+      .expect(200);
+    expect(rooms.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          roomNo: '101',
+          start: today,
+          monthly: expect.any(Number),
+        }),
+      ]),
+    );
     const reader = await createMember(app, b.headers, ['ledger:view']);
     const hidden: MonthlyJournalDto = (
       await journal(reader.headers).expect(200)

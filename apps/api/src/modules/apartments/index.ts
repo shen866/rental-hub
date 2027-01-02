@@ -73,3 +73,5 @@ export {
   lockImportedRoom,
 } from './services/property-import-queries';
 export { baselineById, baselineForMonth } from './services/baseline-queries';
+
+export { operatingRoomsSql } from './report-sql';

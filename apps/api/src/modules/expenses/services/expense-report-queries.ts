@@ -120,3 +120,9 @@ export const disbursementFlowsSql = `
  CASE WHEN d."reversalOfId" IS NOT NULL THEN '付款冲正' WHEN d.amount<0 THEN '追回' ELSE '付款' END,
  d.method::text,concat_ws(' · ',e."expenseCategory",e.payee),d.note,d."reversalOfId"
  FROM disbursements d JOIN expenses e ON e.id=d."expenseId"`;
+
+export const accruedCostsSql = `SELECT i."periodStart"::text AS day,'账期应付' category,i.amount::float8 amount,e.id "sourceId",'expense' "sourceType" FROM expense_items i JOIN expenses e ON e.id=i."expenseId" AND e."scopeId"=i."scopeId"
+WHERE i."scopeId"=$1 AND i."periodStart">=$2 AND i."periodStart"<$3 AND i."deletedAt" IS NULL
+AND NOT EXISTS(SELECT FROM ledger_expense_exclusions x WHERE x."scopeId"=$1 AND x."expenseId"=e.id)
+AND NOT EXISTS(SELECT FROM (${reportContractsSql}) m WHERE m.id=e."masterLeaseId" AND m."deletedAt" IS NOT NULL)
+ORDER BY i."periodStart",i.id`;

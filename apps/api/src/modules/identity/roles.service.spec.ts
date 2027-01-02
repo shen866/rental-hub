@@ -8,6 +8,9 @@ describe('公寓自定义岗位', () => {
   });
   it.each([
     '*',
+    'ledger:rooms',
+    'ledger:evidence',
+    'ledger:copy',
     'user:manage',
     'role:manage',
     'apartment:delete',

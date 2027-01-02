@@ -1,9 +1,10 @@
+import { TextSkeleton } from './Skeleton';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { useScope } from '../../auth/useScope';
-import { Button, LoadingState, FormStack, TextInput } from '@rental-hub/ui';
+import { Button, FormStack, TextInput } from '@rental-hub/ui';
 import { Notice } from '../../components/business';
 import { read } from '@rental-hub/frontend/read';
 import { AssistantMachine } from './AssistantMachine';
@@ -109,7 +110,7 @@ export function AssistantChat() {
         ) : query.isError && !started ? (
           <Notice error={query.error} retry={() => void query.refetch()} />
         ) : (!data && !started) || !records.data ? (
-          <LoadingState>正在查询…</LoadingState>
+          <TextSkeleton label="正在查询" />
         ) : (
           <>
             {query.isError && (
@@ -132,7 +133,7 @@ export function AssistantChat() {
               />
             ))}
             {agent.isPending ? (
-              <LoadingState>正在分析…</LoadingState>
+              <TextSkeleton label="正在分析" />
             ) : agent.isError ? (
               <Notice error={agent.error} retry={retry} />
             ) : (

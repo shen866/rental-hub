@@ -82,6 +82,7 @@ export class JournalEntryDto {
   day: string;
   category: string;
   amount: number;
+  evidenceId?: string;
   sourceId?: string;
   sourceType?: string;
   transactionId?: string;
@@ -89,4 +90,24 @@ export class JournalEntryDto {
 export class MonthlyJournalDto {
   totals: ApartmentPeriodResultDto;
   entries: JournalEntryDto[];
+  accruals?: JournalEntryDto[];
+}
+
+export class OperatingRoomDto {
+  roomNo: string;
+  floor?: number;
+  status: string;
+  maintenance: boolean;
+  bills?: string[];
+  repairs?: string[];
+  vacantSince?: string;
+  monthly?: number;
+  start?: string;
+  end?: string;
+  due: number;
+}
+export class EvidenceDto {
+  label: string;
+  lines: string[];
+  copyAllowed: boolean;
 }

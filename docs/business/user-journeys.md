@@ -1,41 +1,63 @@
 # 公寓经营用户故事
 
-我从房东手里租下整栋公寓，再把房间租给租客。平时我自己带看、签约、抄表、收租，遇到报修也要跟进到修好、付清。忙的时候，另一个人可能帮我跑现场。下面的故事都从我这个小型二房东的角度写，默认一个人就能办完。
+小型二房东通常自己管理整栋公寓，忙时有人搭手。几个人合伙拿房时，也可以由其中一人负责经营，其他人按授权看账。下文的“我”指当前故事的办理人或查看人，同一人在不同公寓可以承担不同职责。
 
-故事从登录后开始。两人一起经营时，各自能办哪些事取决于所在公寓的授权，见[业务分工](function-matrix.md#业务分工)。平台运维、账号安全和助手对话不在此范围内。
+管理人只在业务发生时记一次。合伙人从这些记录了解出租、收支和变化。系统不处理出资比例、股权、分红或合伙人之间的资金结算。
 
-按故事编号查阅[业务流程图](flows.md)和[验收矩阵](../acceptance/cases.md)。测试依据见[覆盖分析](../acceptance/coverage.md)。预约带看入口的启用条件见[客户端配置](../../apps/client/README.md#启动与配置)。
+**阅读说明**　故事描述目标和完成条件。“规划”标出拟新增或简化的体验。现行授权与目标范围见[功能权限矩阵](function-matrix.md)，办理顺序见[业务流程图](flows.md)。预约带看受[客户端配置](../../apps/client/README.md#启动与配置)控制。
+
+[现行验收矩阵](../acceptance/cases.md)和[覆盖分析](../acceptance/coverage.md)仍按原 S01–S16 用例执行。新增编号用于补全场景，已有功能也可能归入新故事。规划项不计入当前验收结论。
 
 ## 用户故事
 
-**S01 · 管好一栋公寓的账**　我自己管一栋公寓时，选中这栋就能查看账务，无需先邀请成员或分配岗位。有人帮忙时，我可以在[公寓管理](../../apps/client/src/pages/apartments/ApartmentDetail.tsx)里给对方安排岗位。以后多管几栋，我可以按[公寓组合](../../apps/client/src/pages/groups/GroupsPage.tsx)汇总账务。查看单栋档案时，当前组合保持不变。两栋中只有一栋有账单查看权限时，只统计这一栋。选择空组合时，结果为空。
+### 独立经营与接管
 
-**S02 · 接管公寓与建房**　刚租下整栋楼时，我要通过[房间管理](../../apps/client/src/pages/rooms/ManageRooms.tsx)建立房间档案，并在[拿房合同](../../apps/client/src/pages/master-leases/ContractDetail.tsx)中确认整栋接管，以便判断何时可以签约。尚未接管、合同已过期或房间有阻止出租的工单时，都不能新签租约。
+**S01 · 独立经营与共同管理**　我自己管一栋公寓时，选中这栋就能查看账务，无需先邀请成员或分配岗位。几个人一起拿房时，我可以在[公寓管理](../../apps/client/src/pages/apartments/ApartmentDetail.tsx)里指定一位合伙人负责日常经营。只需看账的合伙人按 S17 邀请，临时帮忙的人按任务授权。以后多管几栋，我可以按[公寓组合](../../apps/client/src/pages/groups/GroupsPage.tsx)汇总账务。查看单栋档案时，当前组合保持不变。两栋中只有一栋有账单查看权限时，只统计这一栋。选择空组合时，结果为空。
+
+**S02 · 接管公寓与建房**　刚租下整栋楼时，我要通过[房间管理](../../apps/client/src/pages/rooms/ManageRooms.tsx)建立房间档案，并在[拿房合同](../../apps/client/src/pages/master-leases/ContractDetail.tsx)中确认整栋接管，以便判断何时可以签约。尚未接管、合同已过期或房间有阻止出租的工单时，都不能新签租约。**规划**　新建公寓后，我可以按“刚拿房”或“已有台账”继续建档，随时再邀请成员。
 
 **S03 · 迁入旧台账**　之前用表格记账，改用系统时我要在[数据导入导出](../../apps/client/src/pages/imports/Migration.tsx)中选定公寓、上传台账并核对字段匹配结果。确认迁入前，我能定位并修正出错的行。迁入后，我能核对导入结果和首个接续账期。
 
-**S04 · 处理今日待办**　每天开始忙之前，我要从[工作台](../../apps/client/src/pages/dashboard/DashboardPage.tsx)的今日待办进入对应的[房源](../../apps/client/src/pages/rooms/RoomDetails.tsx)或租约，找到需要处理的房间。同一公寓组合下，待办数量与目标列表一致。办完后刷新，已完成的事项从待办中移除。
+### 管理人的日常工作
 
-**S05 · 从招租意向到签约**　我要在[招租](../../apps/client/src/pages/leases/RecruitView.tsx)中登记意向并匹配房间，按客户意愿收取定金留房或直接签约。预订仍有效时，只能从原单的[预订详情](../../apps/client/src/pages/leases/prospect/BookingDetails.tsx)进入[签约核对](../../apps/client/src/pages/leases/SignLease.tsx)，定金只抵扣一次。主动取消后的退款和预订到期后的定金留存都能分别追溯。
+**S04 · 处理今日待办**　每天开始忙之前，我要从[工作台](../../apps/client/src/pages/dashboard/DashboardPage.tsx)的今日待办进入对应的[房源](../../apps/client/src/pages/rooms/RoomDetails.tsx)或租约，找到需要处理的房间。同一公寓组合下，待办数量与目标列表一致。办完后刷新，已完成的事项从待办中移除。**规划**　我在现场输入房号就能找到该房当前能办的事，同名房间显示所属公寓。
 
-**S06 · 核实占用与办理入住**　我要结合[房态](../../apps/client/src/pages/rooms/status.ts)和[租约详情](../../apps/client/src/pages/leases/LeaseHome.tsx)确认房间由谁占用、合同是否到期，以及下一步是否需要[办理入住](../../apps/client/src/pages/leases/detail/MoveIn.tsx)。签约即占房，履约阶段取决于起租日，钥匙交接另行记录。我能同时看到预约和履约状态。
+**S05 · 直接签约或收定留房**　租客看中空房时，我要从房间直接签约，无需先登记意向。暂未成交时，我可以在[招租](../../apps/client/src/pages/leases/RecruitView.tsx)中按需登记带看意向或收取定金留房。预订仍有效时，只能从原单的[预订详情](../../apps/client/src/pages/leases/prospect/BookingDetails.tsx)进入[签约核对](../../apps/client/src/pages/leases/SignLease.tsx)，定金只抵扣一次。主动取消后的退款和预订到期后的定金留存都能分别追溯。
 
-**S07 · 续租与更正条款**　我要办理[续租](../../apps/client/src/pages/leases/Renewal.tsx)或通过合同[变更](../../apps/client/src/pages/leases/Amendment.tsx)更正条款，核对后变更生效。我能在[办理记录](../../apps/client/src/pages/leases/detail/LeaseHistory.tsx)中查到旧版本和变更依据，查看后返回原租约。
+**S06 · 核实占用与办理入住**　我要结合[房态](../../apps/client/src/pages/rooms/status.ts)和[租约详情](../../apps/client/src/pages/leases/LeaseHome.tsx)确认房间由谁占用、合同是否到期，以及下一步是否需要[办理入住](../../apps/client/src/pages/leases/detail/MoveIn.tsx)。签约即占房，履约阶段取决于起租日，钥匙交接另行记录。我能同时看到预约和履约状态。**规划**　签约后我可以接着登记实际收款或交钥匙，也可以先离开。未办理的事项不会自动标记完成。
 
-**S08 · 录入读数与处理异常**　抄水电表时，我要逐房录入读数或使用[批量抄表](../../apps/client/src/pages/meter-readings/Batch.tsx)，并从[读数详情](../../apps/client/src/pages/meter-readings/ReadingSummary.tsx)核对结果。换表时，我能用旧表终值和新表起值衔接用量。明确失败的项目可以单独重试，结果未知时先查记录。
+**S07 · 续租与更正条款**　我要办理[续租](../../apps/client/src/pages/leases/Renewal.tsx)或通过合同[变更](../../apps/client/src/pages/leases/Amendment.tsx)更正条款，核对后变更生效。我能在[办理记录](../../apps/client/src/pages/leases/detail/LeaseHistory.tsx)中查到旧版本和变更依据，查看后返回原租约。**规划**　原价续租时只需选新租期并核对沿用条款。改价时能对照新旧金额和生效日。
 
-**S09 · 收租与纠正误收**　租客转来房租后，我要从[账单](../../apps/client/src/pages/bills/BillsPage.tsx)登记[收款](../../apps/client/src/pages/bills/Collection.tsx)，并通过[押金台账](../../apps/client/src/pages/leases/DepositLedger.tsx)核对押金。部分收款后仍能看到待收余额，超收部分转为预付款。从[原交易](../../apps/client/src/pages/bills/PaymentActions.tsx)办理退款或误收冲正后，余额与押金流水应当一致。
+**S08 · 录入读数与处理异常**　抄水电表时，我要逐房录入读数或使用[批量抄表](../../apps/client/src/pages/meter-readings/Batch.tsx)，并从[读数详情](../../apps/client/src/pages/meter-readings/ReadingSummary.tsx)核对结果。换表时，我能用旧表终值和新表起值衔接用量。明确失败的项目可以单独重试，结果未知时先查记录。**规划**　我能按楼层和房号连续抄表，跳过进不去的房间。中断后能从未完成项继续，最后核对遗漏、异常和出账结果。
 
-**S10 · 维修验收与付款**　我要通过[维修工单](../../apps/client/src/pages/work-orders/Orders.tsx)限制受影响房间的出租，修好后我确认维修结果和费用，再到[应付与支出](../../apps/client/src/pages/expenses/ExpenseDetail.tsx)核对并登记付款。工单完成后解除该工单造成的出租限制。有费用的工单验收后只生成一张对应的应付单，超付款项可以追回。
+**S09 · 收租与纠正误收**　租客转来房租后，我要从[账单](../../apps/client/src/pages/bills/BillsPage.tsx)登记[收款](../../apps/client/src/pages/bills/Collection.tsx)，并通过[押金台账](../../apps/client/src/pages/leases/DepositLedger.tsx)核对押金。部分收款后仍能看到待收余额，超过所选账单的款项按规则分摊后，余款转为预付款。从[原交易](../../apps/client/src/pages/bills/PaymentActions.tsx)办理退款或误收冲正后，余额与押金流水应当一致。**规划**　足额收一张账单时只需核对房号、金额和方式。涉及多期或金额不符时，确认前能看到抵扣顺序和剩余欠款或预付。
 
-**S11 · 核对房东水电应付**　我要从公寓档案、拿房合同或应付计划进入[公寓总表](../../apps/client/src/pages/expenses/UtilityMeter.tsx)，选定公寓、合同和期间，核对起止读数、用量及房东水电应付的来源。发现缺少读数时，我可以补录。
+**S10 · 维修验收与付款**　维修不能当场完成时，我用[维修工单](../../apps/client/src/pages/work-orders/Orders.tsx)跟进进度，必要时限制出租。修好后我确认维修结果和费用，再到[应付与支出](../../apps/client/src/pages/expenses/ExpenseDetail.tsx)核对并登记付款。工单完成后解除该工单造成的出租限制。有费用的工单验收后只生成一张对应的应付单，超付款项可以追回。**规划**　现场已经处理完的维修，我能一次补记房间、事项、实际费用和付款情况。有费用但未付款的保留待付，已付款的只记一次支出和付款。
 
-**S12 · 退房与释放房间**　我要从[租约详情](../../apps/client/src/pages/leases/LeaseDetails.tsx)预约退房或当场办理[退房结算](../../apps/client/src/pages/checkouts/Checkout.tsx)，结清后释放房间。预约和取消预约都不释放房间。核对净额后，同一笔结算只办结一次，符合条件时才可作废并恢复占用。
+**S22 · 随手记一笔日常支出**　作为管理人，我买了楼道灯后，要在[登记支出](../../apps/client/src/pages/expenses/Manual.tsx)中记录事项、分类和金额，日期默认今天，可附凭证。已付时同时登记付款方式和流水，未付时保留待付。已有工单应付的费用从原单付款，避免重复记账。**规划**　默认收起收款方、到期日和凭证号，需要时再展开。
 
-**S13 · 同栋换房与交接**　我要为租客安排同栋[换房](../../apps/client/src/pages/leases/Transfer.tsx)，完成[交接](../../apps/client/src/pages/leases/TransferHandover.tsx)和结算核对后再释放原房。取消预约时保留原房占用。办结后，原租约和新租约可互相查阅，房租押金结转，钥匙押金单独结算。
+**S11 · 核对房东租金和水电付款**　我要从公寓档案、拿房合同或应付计划进入[公寓总表](../../apps/client/src/pages/expenses/UtilityMeter.tsx)，选定公寓、合同和期间，核对起止读数、用量及房东水电应付的来源。发现缺少读数时，我可以补录。**规划**　付款前我能按合同和期间一起核对租金、水电、到期日、已付与待付，区分预计额和已确认应付。分次付款后能查到各笔付款对应的应付单。
 
-**S14 · 核对月度经营结果**　月底算账时，我要通过[经营月报](../../apps/client/src/pages/ledger/Ledger.tsx)和[收支流水](../../apps/client/src/pages/bills/Receipts.tsx)核对毛利、现金和空置情况，并追溯数据来源。毛利按账期核算，现金按实际发生月统计，押金单列。缺失数据不能显示为零，即使历史记录跨越多年，也能查到指定月份。
+**S12 · 退房与释放房间**　我要从[租约详情](../../apps/client/src/pages/leases/LeaseDetails.tsx)预约退房或当场办理[退房结算](../../apps/client/src/pages/checkouts/Checkout.tsx)，结清后释放房间。预约和取消预约都不释放房间。核对净额后，同一笔结算只办结一次，符合条件时才可作废并恢复占用。**规划**　正常退房依次验房抄表、核对净额、确认收退。只有涉及定损、欠款或提前解约时才展开对应处理。
+
+**S13 · 同栋换房与交接**　我要为租客安排同栋[换房](../../apps/client/src/pages/leases/Transfer.tsx)，完成[交接](../../apps/client/src/pages/leases/TransferHandover.tsx)和结算核对后再释放原房。取消预约时保留原房占用。办结后，原租约和新租约可互相查阅，房租押金结转，钥匙押金单独结算。**规划**　换房时沿用已有租客资料，集中核对新房租金、押金差额和新旧房读数。
+
+### 月末核账与合伙人查阅
+
+**S14 · 核对月度经营结果**　作为管理人，月底算账时，我要通过[经营月报](../../apps/client/src/pages/ledger/Ledger.tsx)和[收支流水](../../apps/client/src/pages/bills/Receipts.tsx)核对毛利、现金和空置情况，并追溯数据来源。毛利按账期核算，现金按实际发生月统计，押金单列。缺失数据不能显示为零，即使历史记录跨越多年，也能查到指定月份。**规划**　只负责看账的合伙人也能从同一份月报了解经营变化，按 S18–S20 自行核实，无需我另填报表。
+
+**S17 · 邀请合伙人看账**　作为有邀请权限的成员，我要让一起拿房但不经手经营的合伙人用自己的账号查看指定公寓的月报。对方接受邀请后能看经营结果，不能收付款、改租约或管理成员。撤权后旧入口也不能继续取数。邀请时能预览对方可以查看的范围。对方进入只读公寓后优先看到经营概况。
+
+**S18 · 按房间核实出租情况**　作为只看账的合伙人，我发现出租率下降时，要能查到哪些房间空置、空了多久，哪些房间还在维修。已租房能核对约定租金、租期和待收金额。房间明细能与同范围的汇总对应，缺少历史数据时标明未知，不展示租客联系方式。
+
+**S19 · 核实一笔收入或支出**　作为只看账的合伙人，我要从收入查到对应房间、账期、应收和实收，从维修支出查到事项、费用和付款状态。押金收退单独核对。有权查看时能查脱敏凭证，未提供与无权查看应能区分。返回月报后仍在原公寓、月份和分类。
+
+**S20 · 解释经营变化（规划）**　作为合伙人，我想知道为什么本月出租率提高，经营毛利却下降了。我能对比同一范围两个月的收入、成本和核销损失，追到租金变更、维修、减免等记录。发生更正时能核对原金额、变化原因和更正结果。变化来自日常记录，无需管理人重复填报。
+
+**S21 · 在不同公寓承担不同职责**　我管理甲栋，只查看乙栋的经营结果。选中两栋时，我能汇总有权查看的月报，但只能给甲栋登记收款。切换到乙栋不会沿用甲栋的操作权限。工作台分别说明月报和收款范围，切换公寓后首页和可用操作随权限变化。
+
+### 续签、退出与误录清理
 
 **S15 · 续签拿房合同与退出经营**　我要从[拿房合同详情](../../apps/client/src/pages/master-leases/ContractDetail.tsx)办理续签或整栋退出经营，并保留旧账。退出前，我能核对影响范围。退出后，所有仍在履约的房间占用都已释放，历史欠款、押金和预付款仍然保留。
 
-**S16 · 清理误录公寓**　作为系统中的公寓所有者，我要从高级设置底部点击[删除公寓](../../apps/client/src/pages/apartments/ApartmentData.tsx)，确认目标公寓属于误录后再删除。我能区分误录删除与正常退出经营的影响，删除范围仅限指定公寓，人员资料和其他公寓的数据均保留。
+**S16 · 清理误录公寓**　作为系统中的公寓所有者，我要从高级设置底部点击[删除公寓](../../apps/client/src/pages/apartments/ApartmentData.tsx)，确认目标公寓属于误录后再删除。我能区分误录删除与正常退出经营的影响，删除范围仅限指定公寓，人员资料和其他公寓的数据均保留。 单项误录清理另按[数据管理](../domain/data-management.md)判断权限和影响范围。**规划**　真实收付发生错误时从原记录纠正，能查到原因和金额变化，避免通过清理误录抹去经营依据。

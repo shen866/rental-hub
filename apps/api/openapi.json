@@ -9208,6 +9208,98 @@
         "tags": ["Expenses"]
       }
     },
+    "/api/v1/staff/expenses/{id}/shared-copy": {
+      "get": {
+        "operationId": "ExpensesController_sharedCopy",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Expenses"]
+      },
+      "post": {
+        "operationId": "ExpensesController_shareCopy",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareCopyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Expenses"]
+      }
+    },
+    "/api/v1/staff/expenses/{id}/revoke-copy": {
+      "post": {
+        "operationId": "ExpensesController_revokeCopy",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Expenses"]
+      }
+    },
     "/api/v1/staff/expenses/{id}/voucher": {
       "get": {
         "operationId": "ExpensesController_voucher",
@@ -9770,6 +9862,64 @@
         },
         "summary": "付款流水冲正（整笔红冲负向流水，原流水留痕并重算应付状态）",
         "tags": ["Disbursements"]
+      }
+    },
+    "/api/v1/staff/ledger/operating-rooms": {
+      "get": {
+        "operationId": "LedgerController_operatingRooms",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OperatingRoomDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Ledger"]
+      }
+    },
+    "/api/v1/staff/ledger/evidence/{kind}/{id}": {
+      "get": {
+        "operationId": "LedgerController_evidence",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Ledger"]
       }
     },
     "/api/v1/staff/ledger/flows": {
@@ -18973,6 +19123,9 @@
               "master_lease:manage",
               "expense:view",
               "expense:manage",
+              "ledger:rooms",
+              "ledger:evidence",
+              "ledger:copy",
               "ledger:view",
               "work_order:view",
               "work_order:manage",
@@ -25070,6 +25223,28 @@
           "occurredDate"
         ]
       },
+      "CopyResultDto": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string"
+          },
+          "shared": {
+            "type": "boolean"
+          }
+        },
+        "required": ["shared"]
+      },
+      "ShareCopyDto": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary"
+          }
+        },
+        "required": ["file"]
+      },
       "AdjustManualExpenseDto": {
         "type": "object",
         "properties": {
@@ -25421,6 +25596,69 @@
         },
         "required": ["note"]
       },
+      "OperatingRoomDto": {
+        "type": "object",
+        "properties": {
+          "roomNo": {
+            "type": "string"
+          },
+          "floor": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "maintenance": {
+            "type": "boolean"
+          },
+          "bills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "repairs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "vacantSince": {
+            "type": "string"
+          },
+          "monthly": {
+            "type": "number"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "due": {
+            "type": "number"
+          }
+        },
+        "required": ["roomNo", "status", "maintenance", "due"]
+      },
+      "EvidenceDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "copyAllowed": {
+            "type": "boolean"
+          }
+        },
+        "required": ["label", "lines", "copyAllowed"]
+      },
       "FlowEntryDto": {
         "type": "object",
         "properties": {
@@ -25631,6 +25869,9 @@
           "amount": {
             "type": "number"
           },
+          "evidenceId": {
+            "type": "string"
+          },
           "sourceId": {
             "type": "string"
           },
@@ -25650,6 +25891,12 @@
             "$ref": "#/components/schemas/ApartmentPeriodResultDto"
           },
           "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JournalEntryDto"
+            }
+          },
+          "accruals": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/JournalEntryDto"

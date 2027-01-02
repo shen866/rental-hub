@@ -334,7 +334,12 @@ async function migrateMembers(manager: EntityManager, plan: Plan) {
       [id],
     );
     for (const member of item.members) {
-      if (member.roles.includes('partner') && member.roles.length !== 1)
+      if (
+        member.roles.some(
+          (code) => code === 'partner' || code.startsWith('partner_'),
+        ) &&
+        member.roles.length !== 1
+      )
         throw new Error('合伙人不能兼任');
       const [m] = await manager.query<{ id: string }[]>(
         'INSERT INTO apartment_members ("apartmentId","userId") SELECT $1,id FROM users WHERE id=$2 AND "disabledAt" IS NULL AND "activatedAt" IS NOT NULL RETURNING id',

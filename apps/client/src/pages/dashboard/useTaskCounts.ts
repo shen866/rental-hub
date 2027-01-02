@@ -78,6 +78,8 @@ export function useTaskCounts() {
   }
   return {
     count,
+    countsPending:
+      results.some((r) => r.isPending) && !results.some((r) => r.isError),
     failureCount: failures.reduce((sum, r) => sum + (r.data?.length ?? 0), 0),
     incompleteFailures: failures.some((r) => r.isPending || r.isError),
     failed:

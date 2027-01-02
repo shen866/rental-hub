@@ -1,0 +1,27 @@
+.bar {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.inverse {
+  background: color-mix(in srgb, var(--on-dashboard) 38%, transparent);
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bar {
+    animation: breathe 900ms ease-in-out infinite alternate;
+  }
+
+  :nth-child(2) > .bar {
+    animation-delay: 120ms;
+  }
+
+  :nth-child(3) > .bar {
+    animation-delay: 240ms;
+  }
+}

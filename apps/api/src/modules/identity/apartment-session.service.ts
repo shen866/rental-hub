@@ -16,6 +16,7 @@ import type {
 } from './dto/access.dto';
 import { AuditService } from '../audit';
 import {
+  systemGrantSql,
   employeePermissionCatalog,
   PERMISSIONS,
   hasPermission,
@@ -58,7 +59,7 @@ export class ApartmentSessionService {
  SELECT DISTINCT p.permission FROM apartment_member_roles l JOIN apartment_roles r ON r.id=l."roleId"
  CROSS JOIN LATERAL unnest(r.permissions) AS p(permission)
  WHERE l."subjectId"=m.id AND r."retiredAt" IS NULL AND (p.permission=ANY($3::text[]) OR
- (r.system AND r.code='administrator' AND p.permission='settings:manage'))
+ ${systemGrantSql})
  UNION SELECT 'user:manage' WHERE m."canManageMembers" AND EXISTS(
  SELECT FROM apartment_member_roles l JOIN apartment_roles r ON r.id=l."roleId"
  WHERE l."subjectId"=m.id AND r.system AND r.code='administrator' AND r."retiredAt" IS NULL)) END AS permissions

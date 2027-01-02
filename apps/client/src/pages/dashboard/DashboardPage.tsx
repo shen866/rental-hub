@@ -6,7 +6,7 @@ import WorkOrders from '../work-orders/WorkOrders';
 import RecruitPage from '../leases/RecruitPage';
 import { quickAccess } from './quickAccess';
 import { canCharge } from '../bills/ChargeFlow';
-import { Welcome } from './Welcome';
+import { ReviewSummary } from './ReviewSummary';
 import { useTaskCounts } from './useTaskCounts';
 import { ApartmentDetail } from '../apartments/ApartmentDetail';
 import { useQuery } from '@tanstack/react-query';
@@ -21,7 +21,6 @@ import {
   Card,
   Drawer,
   ListRow,
-  LoadingState,
   StickyGroup,
 } from '@rental-hub/ui';
 import { money } from '../../lib/money';
@@ -32,7 +31,9 @@ import { ApartmentGrid } from './ApartmentGrid';
 import { ApartmentHeading } from './ApartmentHeading';
 import { QuickActions } from './QuickActions';
 import { DashboardAside } from './DashboardAside';
-import { DashboardLayout } from './DashboardLayout';
+import { DashboardLayout, DashboardMain } from './DashboardLayout';
+import { DashboardSkeleton } from './DashboardSkeleton';
+import { RoomSkeleton, Skeleton } from './Skeleton';
 import { DashboardPanel } from './DashboardPanel';
 import { Overview } from './Overview';
 
@@ -41,7 +42,7 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const [task, show] = useState('');
   const open = useEntry();
-  const { scope, selection, refresh, label, can } = useScope();
+  const { scope, refresh, label, can } = useScope();
   const summary = useQuery({
     queryKey: [...scope.queryKey, 'summary'],
     queryFn: async ({ signal }) =>
@@ -60,11 +61,12 @@ export default function DashboardPage() {
     },
   });
   const rooms = useRooms();
-  const { count, failed, failureCount, incompleteFailures } = useTaskCounts();
+  const { count, countsPending, failed, failureCount, incompleteFailures } =
+    useTaskCounts();
   if (summary.error) return <Notice error={summary.error} retry={refresh} />;
   const data = summary.data;
-  if (!data) return <LoadingState>正在加载工作台…</LoadingState>;
-  if (!data.scopeCount) return <Welcome group={selection.type === 'GROUP'} />;
+  if (!data) return <DashboardSkeleton />;
+  if (!data.scopeCount) return <ReviewSummary only />;
   const access = quickAccess(data.apartments, can);
   const orders = count('orders');
   const combined =
@@ -113,7 +115,13 @@ export default function DashboardPage() {
     },
     {
       label: '近期到期',
-      value: urgent.data && !urgent.error ? urgent.data.total + ' 份' : '—',
+      value: urgent.isPending ? (
+        <Skeleton inverse className="tw:w-12 tw:h-5" />
+      ) : urgent.data && !urgent.error ? (
+        urgent.data.total + ' 份'
+      ) : (
+        '—'
+      ),
       count: urgent.data?.count ?? data.leaseScopeCount,
       onClick: go('/leases?view=URGENT'),
     },
@@ -208,11 +216,16 @@ export default function DashboardPage() {
         key={id}
         {...row}
         tail={
-          id === 'bills'
-            ? metrics[1].value
-            : amount == null
-              ? '—'
-              : amount + unit
+          id === 'bills' ? (
+            metrics[1].value
+          ) : countsPending &&
+            (id === 'orders' || id === 'meters' || id === 'bookings') ? (
+            <Skeleton className="tw:w-9 tw:h-3" />
+          ) : amount == null ? (
+            '—'
+          ) : (
+            amount + unit
+          )
         }
       />
     ));
@@ -248,8 +261,9 @@ export default function DashboardPage() {
         </Card>
       )}
       <DashboardLayout>
-        <div className="tw:max-desktop:contents tw:min-w-0 tw:desktop:grid tw:desktop:gap-[var(--group-gap)]">
+        <DashboardMain>
           <Overview date={data.businessDay} metrics={metrics} onTasks={tasks} />
+          <ReviewSummary only={false} />
           <div className="tw:min-w-0 tw:max-desktop:order-last tw:max-desktop:w-full">
             <StickyGroup
               headingClassName="tw:z-4 tw:mb-2.5 tw:max-desktop:mb-1.75 tw:max-desktop:mt-2.25"
@@ -314,7 +328,7 @@ export default function DashboardPage() {
                       }
                       onOpen={() => show(a.apartmentId)}
                       preview={
-                        items && (
+                        items ? (
                           <MiniMatrix
                             units={items.map((r) => ({
                               id: r.roomId,
@@ -323,7 +337,12 @@ export default function DashboardPage() {
                               tone: status(r.days[0]),
                             }))}
                           />
-                        )
+                        ) : rooms.loading &&
+                          !rooms.error &&
+                          !!a.rooms &&
+                          can(a.apartmentId, 'room:view') ? (
+                          <RoomSkeleton />
+                        ) : undefined
                       }
                       onRooms={
                         items
@@ -337,11 +356,8 @@ export default function DashboardPage() {
                 })}
               </ApartmentGrid>
             </StickyGroup>
-            {rooms.loading && !rooms.error && (
-              <small role="status">正在加载房态…</small>
-            )}
           </div>
-        </div>
+        </DashboardMain>
         <DashboardAside>
           <QuickActions
             items={[

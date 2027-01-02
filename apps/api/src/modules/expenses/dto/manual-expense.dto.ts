@@ -50,3 +50,11 @@ export class AdjustManualExpenseDto extends ManualExpenseFields {
   @IsInt() @Min(0) revision: number;
   @IsString() @Matches(/\S/) @MaxLength(1000) reason: string;
 }
+
+export class ShareCopyDto {
+  @ApiProperty({ type: 'string', format: 'binary' }) file: string;
+}
+export class CopyResultDto {
+  image?: string;
+  shared: boolean;
+}

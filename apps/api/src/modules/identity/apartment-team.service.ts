@@ -27,6 +27,7 @@ import {
 import { CreateRoleDto } from './dto/create-role.dto';
 import { RolesService } from './roles.service';
 import {
+  systemGrantSql,
   employeePermissionCatalog,
   PERMISSIONS,
 } from './permissions.constants';
@@ -124,7 +125,7 @@ export class ApartmentTeamService {
  JOIN apartment_roles r ON r.id=l."roleId" AND r."apartmentId"=i."apartmentId"
  CROSS JOIN LATERAL unnest(r.permissions) AS p(permission)
  WHERE l."subjectId"=i.id AND r."retiredAt" IS NULL AND (p.permission=ANY($2::text[])
- OR (r.system AND r.code='administrator' AND p.permission='settings:manage'))
+ OR ${systemGrantSql})
  ORDER BY p.permission) AS permissions
  FROM apartment_invitations i JOIN apartment_access x USING ("apartmentId") JOIN apartment_directory a ON a.id=i."apartmentId"
  JOIN apartment_members m ON m.id=i."inviterMembershipId" JOIN users u ON u.id=m."userId"
@@ -158,7 +159,8 @@ export class ApartmentTeamService {
     );
     if (
       rows.length !== ids.length ||
-      (ids.length > 1 && rows.some((r) => r.code === 'partner'))
+      (ids.length > 1 &&
+        rows.some((r) => r.code === 'partner' || r.code.startsWith('partner_')))
     )
       throw new BadRequestException('岗位不可用、重复或合伙人兼任');
     if (rows.some((role) => !this.assignable(role, caller)))

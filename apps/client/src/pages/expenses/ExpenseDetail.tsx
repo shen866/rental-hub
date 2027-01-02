@@ -1,3 +1,4 @@
+import { SharedCopy } from './SharedCopy';
 import { ReferenceNumber } from '../../components/business/ReferenceNumber';
 import { ExpenseHistory } from './ExpenseHistory';
 import { ExpensePayment } from './ExpensePayment';
@@ -203,6 +204,7 @@ export function ExpenseDetail({
         {e.note && <Info label="备注">{e.note}</Info>}
         <ReferenceNumber label="应付单编号" value={e.id} />
       </Card>
+      {can(id, 'expense:manage') && <SharedCopy id={id} item={item} manage />}
       {e.voucherName && (
         <Button
           appearance="link"

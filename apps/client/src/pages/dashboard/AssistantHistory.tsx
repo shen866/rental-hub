@@ -1,3 +1,4 @@
+import { TextSkeleton } from './Skeleton';
 import { useState } from 'react';
 import type { AssistantSessionDto } from '@rental-hub/api-client';
 import { Notice } from '../../components/business';
@@ -8,7 +9,6 @@ import {
   FormItem,
   FormStack,
   ListRow,
-  LoadingState,
   TextInput,
   useConfirmation,
 } from '@rental-hub/ui';
@@ -91,7 +91,7 @@ export function AssistantHistory({
           {error ? (
             <Notice error={error} retry={() => select(undefined)} />
           ) : loading ? (
-            <LoadingState>正在同步…</LoadingState>
+            <TextSkeleton label="正在同步" />
           ) : sessions.length ? (
             sessions.map((item) => (
               <div

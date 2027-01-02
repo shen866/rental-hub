@@ -10,6 +10,7 @@ import {
 } from '@rental-hub/ui';
 import { ReferenceNumber } from '../../components/business/ReferenceNumber';
 import { money } from '../../lib/money';
+import { Evidence } from './Evidence';
 import { Source, type Entry } from './Source';
 import { columns } from './journalMetrics';
 
@@ -21,8 +22,8 @@ export function JournalDetails({
   disabled,
 }: {
   entries: Entry[];
-  category: string;
-  select: (value: string) => void;
+  category?: string;
+  select?: (value: string) => void;
   disabled: boolean;
 }) {
   const [page, go] = useState(1);
@@ -30,21 +31,23 @@ export function JournalDetails({
   const current = Math.min(page, Math.max(1, Math.ceil(entries.length / size)));
   return (
     <>
-      <FormItem label="经营明细">
-        <Choice
-          label="经营明细"
-          value={category}
-          disabled={disabled}
-          onChange={select}
-          options={[
-            { value: '', label: '全部明细' },
-            ...['现金流水', ...Object.keys(columns)].map((k) => ({
-              value: k,
-              label: k,
-            })),
-          ]}
-        />
-      </FormItem>
+      {select && (
+        <FormItem label="经营明细">
+          <Choice
+            label="经营明细"
+            value={category}
+            disabled={disabled}
+            onChange={select}
+            options={[
+              { value: '', label: '全部明细' },
+              ...['现金流水', ...Object.keys(columns)].map((k) => ({
+                value: k,
+                label: k,
+              })),
+            ]}
+          />
+        </FormItem>
+      )}
       {entries.length ? (
         <>
           <Card flush className="tw:tabular-nums">
@@ -62,14 +65,14 @@ export function JournalDetails({
                   </span>
                   {e.day}
                 </small>
-                {e.sourceId && (
+                {(e.sourceId || e.evidenceId) && (
                   <Button
                     appearance="link"
                     disabled={disabled}
                     className="tw:max-desktop:row-start-1 tw:max-desktop:col-start-2 tw:max-desktop:row-span-2"
                     onClick={() => open(e)}
                   >
-                    查看原单
+                    {e.evidenceId ? '查看依据' : '查看原单'}
                   </Button>
                 )}
               </div>
@@ -85,7 +88,8 @@ export function JournalDetails({
       ) : (
         <Empty
           action={
-            category && (
+            category &&
+            select && (
               <Button
                 appearance="link"
                 disabled={disabled}
@@ -118,7 +122,15 @@ export function JournalDetails({
                 />
               )}
           </div>
-          <Source entry={entry} />
+          {entry.evidenceId && entry.sourceType ? (
+            <Evidence
+              id={entry.id}
+              item={entry.evidenceId}
+              kind={entry.sourceType}
+            />
+          ) : (
+            <Source entry={entry} />
+          )}
         </Drawer>
       )}
     </>

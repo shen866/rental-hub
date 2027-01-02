@@ -32,6 +32,9 @@ export const PERMISSIONS = {
   MASTER_LEASE_MANAGE: 'master_lease:manage',
   EXPENSE_VIEW: 'expense:view',
   EXPENSE_MANAGE: 'expense:manage',
+  REPORT_ROOMS: 'ledger:rooms',
+  REPORT_EVIDENCE: 'ledger:evidence',
+  REPORT_COPY: 'ledger:copy',
   LEDGER_VIEW: 'ledger:view',
   WORK_ORDER_VIEW: 'work_order:view',
   WORK_ORDER_MANAGE: 'work_order:manage',
@@ -70,6 +73,9 @@ export const permissionRequirements: Record<string, string[]> = {
 
 /** 自定义岗位可以获得的业务权限。敏感操作仅向指定预置岗位开放。 */
 const reservedPermissions = new Set<string>([
+  PERMISSIONS.REPORT_ROOMS,
+  PERMISSIONS.REPORT_EVIDENCE,
+  PERMISSIONS.REPORT_COPY,
   PERMISSIONS.USER_MANAGE,
   PERMISSIONS.SETTINGS_MANAGE,
   PERMISSIONS.ROLE_MANAGE,
@@ -93,3 +99,11 @@ export function settlementCashPermissions(granted: string[] = []) {
     canRefund: hasPermission(granted, PERMISSIONS.PAYMENT_REFUND),
   };
 }
+
+/** 邀请预览和成员会话共用的系统岗位专属权限，r 为岗位，p 为单项权限。 */
+export const systemGrantSql = `(r.system AND (
+ (r.code='administrator' AND p.permission='settings:manage') OR
+ (r.code IN ('administrator','partner_r','partner_re','partner_rec') AND p.permission='ledger:rooms') OR
+ (r.code IN ('administrator','partner_e','partner_re','partner_ec','partner_rec') AND p.permission='ledger:evidence') OR
+ (r.code IN ('partner_ec','partner_rec') AND p.permission='ledger:copy')
+))`;

@@ -286,39 +286,41 @@ export default function Team({
             </Button>
           )}
           <Grid>
-            {data.roles.map((r) => (
-              <Card stack key={r.id}>
-                <h3 className="tw:wrap-anywhere">
-                  {r.name} · {r.system ? '系统' : '自定义'}
-                </h3>
-                <PermissionSummary codes={r.permissions} />
-                {owner && !r.system && (
-                  <Flex align="center" justify="space-between" gap="sm" wrap>
-                    <Button
-                      appearance="link"
-                      disabled={busy}
-                      onClick={() => open({ kind: 'role', role: r })}
-                    >
-                      编辑岗位
-                    </Button>
-                    <Disclosure summary="更多操作">
+            {data.roles
+              .filter((r) => !r.system || !r.code.startsWith('partner_'))
+              .map((r) => (
+                <Card stack key={r.id}>
+                  <h3 className="tw:wrap-anywhere">
+                    {r.name} · {r.system ? '系统' : '自定义'}
+                  </h3>
+                  <PermissionSummary codes={r.permissions} />
+                  {owner && !r.system && (
+                    <Flex align="center" justify="space-between" gap="sm" wrap>
                       <Button
-                        appearance="plain"
-                        tone="danger"
+                        appearance="link"
                         disabled={busy}
-                        onClick={() =>
-                          confirm('停用岗位「' + r.name + '」？', () =>
-                            retireRole(r.id, request),
-                          )
-                        }
+                        onClick={() => open({ kind: 'role', role: r })}
                       >
-                        停用岗位
+                        编辑岗位
                       </Button>
-                    </Disclosure>
-                  </Flex>
-                )}
-              </Card>
-            ))}
+                      <Disclosure summary="更多操作">
+                        <Button
+                          appearance="plain"
+                          tone="danger"
+                          disabled={busy}
+                          onClick={() =>
+                            confirm('停用岗位「' + r.name + '」？', () =>
+                              retireRole(r.id, request),
+                            )
+                          }
+                        >
+                          停用岗位
+                        </Button>
+                      </Disclosure>
+                    </Flex>
+                  )}
+                </Card>
+              ))}
           </Grid>
           {owner && (
             <Disclosure

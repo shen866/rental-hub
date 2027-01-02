@@ -40,6 +40,8 @@ export const APARTMENT_ROLE_PRESETS = [
       PERMISSIONS.EXPENSE_VIEW,
       PERMISSIONS.EXPENSE_MANAGE,
       PERMISSIONS.LEDGER_VIEW,
+      PERMISSIONS.REPORT_ROOMS,
+      PERMISSIONS.REPORT_EVIDENCE,
       PERMISSIONS.IMPORT_MANAGE,
       PERMISSIONS.MASTER_LEASE_EXIT,
       PERMISSIONS.WORK_ORDER_MANAGE,
@@ -62,6 +64,22 @@ export const APARTMENT_ROLE_PRESETS = [
     name: '合伙人',
     permissions: [PERMISSIONS.LEDGER_VIEW],
   },
+  ...[
+    ['r', '房间'],
+    ['e', '依据'],
+    ['re', '房间及依据'],
+    ['ec', '依据及副本'],
+    ['rec', '房间、依据及副本'],
+  ].map(([flags, title]) => ({
+    code: 'partner_' + flags,
+    name: '合伙人 · ' + title,
+    permissions: [
+      PERMISSIONS.LEDGER_VIEW,
+      ...(flags.includes('r') ? [PERMISSIONS.REPORT_ROOMS] : []),
+      ...(flags.includes('e') ? [PERMISSIONS.REPORT_EVIDENCE] : []),
+      ...(flags.includes('c') ? [PERMISSIONS.REPORT_COPY] : []),
+    ],
+  })),
 ];
 
 @Injectable()

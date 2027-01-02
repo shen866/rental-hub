@@ -4,9 +4,11 @@
 
 ## 理解业务
 
-- **谁能做什么**　[系统功能与角色矩阵](business/function-matrix.md)按模块对照平台角色、公寓岗位和业务分工。
-- **用户要完成什么**　[用户故事](business/user-journeys.md)按 S01–S16 描述角色、目标和完成条件。
+- **谁能做什么**　[系统功能与角色矩阵](business/function-matrix.md)区分现行岗位授权与合伙查账的目标权限。
+- **用户要完成什么**　[用户故事](business/user-journeys.md)按 S01–S22 描述独立经营、合伙管理与只读查账。
 - **业务如何办理**　[业务流程图](business/flows.md)按故事编号展示跨领域协作和异常分支。
+- **哪些功能需要调整**　[功能调整清单](business/function-changes.md)按移除、新增、改造列出建议及实施顺序。
+- **第一阶段如何改造**　[经营透明化改造方案](business/phase-one.md)说明逐栋授权、工作台和只读查账交互。
 - **规则由谁维护**　[领域模型](domain/model.md)定义术语和领域边界，按[专题索引](domain/model.md#业务规则索引)查找权限、约束、状态转换和报表口径。
 
 ## 理解实现

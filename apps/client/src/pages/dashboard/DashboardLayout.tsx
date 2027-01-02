@@ -15,3 +15,11 @@ const dashClasses = clsx(
 export function DashboardLayout({ children }: { children: ReactNode }) {
   return <div className={dashClasses}>{children}</div>;
 }
+
+export function DashboardMain({ children }: { children: ReactNode }) {
+  return (
+    <div className="tw:max-desktop:contents tw:min-w-0 tw:desktop:grid tw:desktop:gap-[var(--group-gap)]">
+      {children}
+    </div>
+  );
+}

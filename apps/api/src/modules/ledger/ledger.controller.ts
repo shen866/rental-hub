@@ -1,10 +1,21 @@
 import { FlowResultDto, FlowQueryDto } from './dto/flow.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../identity/entities/user.entity';
-import { MonthlyJournalDto } from './dto/ledger-response.dto';
+import {
+  OperatingRoomDto,
+  EvidenceDto,
+  MonthlyJournalDto,
+} from './dto/ledger-response.dto';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { SessionScope } from '../../common/decorators/session-scope.decorator';
-import { Controller, Get, Param, Query, Res } from '@nestjs/common';
+import {
+  Controller,
+  ParseUUIDPipe,
+  Get,
+  Param,
+  Query,
+  Res,
+} from '@nestjs/common';
 import type { Response } from 'express';
 import {
   ApiOkResponse,
@@ -28,6 +39,22 @@ import { LedgerService } from './ledger.service';
 @Controller('staff/ledger')
 export class LedgerController {
   constructor(private readonly ledgerService: LedgerService) {}
+  @Get('operating-rooms')
+  @RequirePermissions(PERMISSIONS.LEDGER_VIEW, PERMISSIONS.REPORT_ROOMS)
+  @ApiOkResponse({ type: [OperatingRoomDto] })
+  operatingRooms(@CurrentUser() user: User) {
+    return this.ledgerService.operatingRooms(user.role?.permissions ?? []);
+  }
+  @Get('evidence/:kind/:id')
+  @RequirePermissions(PERMISSIONS.LEDGER_VIEW, PERMISSIONS.REPORT_EVIDENCE)
+  @ApiOkResponse({ type: EvidenceDto })
+  evidence(
+    @Param('kind') kind: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+  ) {
+    return this.ledgerService.evidence(kind, id, user.role?.permissions ?? []);
+  }
   @Get('flows')
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
   @ApiOkResponse({ type: FlowResultDto })

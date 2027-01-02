@@ -77,3 +77,22 @@ export async function transferPlansForExport(
     rows.map(({ leaseId, ...snapshot }) => [leaseId, JSON.stringify(snapshot)]),
   );
 }
+
+export async function reportingOccupants(
+  manager: EntityManager,
+  ids: string[],
+) {
+  return manager.find(Lease, {
+    select: {
+      id: true,
+      roomId: true,
+      startDate: true,
+      endDate: true,
+      rentAmount: true,
+      rentCycle: true,
+      rentChanges: true,
+      termsVersionId: true,
+    },
+    where: { roomId: Any(ids), occupiesRoom: true },
+  });
+}

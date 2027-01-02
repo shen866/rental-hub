@@ -1,3 +1,4 @@
+import { TextSkeleton } from './Skeleton';
 import { useState } from 'react';
 import { GettingStarted } from '../access/GettingStarted';
 import {
@@ -6,7 +7,7 @@ import {
   useAccountAccessControllerChoices,
 } from '@rental-hub/api-client';
 import { useEntry } from '../../auth/entry';
-import { Button, Card, Flex, ListRow, LoadingState } from '@rental-hub/ui';
+import { Button, Card, Flex, ListRow } from '@rental-hub/ui';
 import { Notice } from '../../components/business';
 
 /** 区分尚未加入、空组合、已有成员关系但没有查看权限。 */
@@ -34,10 +35,10 @@ export function Welcome({ group }: { group: boolean }) {
         retry={() => void choices.refetch()}
       />
     );
-  if (!choices.data) return <LoadingState>正在核对公寓…</LoadingState>;
+  if (!choices.data) return <TextSkeleton label="正在核对公寓" />;
   const firstUse = !group && !choices.data.data.length && !!accountId;
   if (firstUse && !skipped && inbox.isPending)
-    return <LoadingState>正在核对邀请…</LoadingState>;
+    return <TextSkeleton label="正在核对邀请" />;
   return (
     <Flex
       direction="column"

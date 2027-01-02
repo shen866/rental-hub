@@ -71,6 +71,13 @@ export function useJournals(period: string, apt: string, category: string) {
     },
   });
   return {
+    accruals: journalEntries(
+      journals.map((j) => ({ ...j, entries: j.accruals ?? [] })),
+      '',
+    ).map((e) => ({ ...e, name: label(e.id, e.name) })),
+    accrualCoverage: journals
+      .filter((j) => j.accruals)
+      .map((j) => label(j.totals.apartmentId)),
     validPeriod,
     apartments,
     missing,

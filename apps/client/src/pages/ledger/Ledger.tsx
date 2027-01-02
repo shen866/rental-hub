@@ -1,9 +1,11 @@
+import { RoomReviewLinks } from './RoomReviewLinks';
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { Notice } from '../../components/business';
 import {
   Button,
+  Disclosure,
   Card,
   Choice,
   Flex,
@@ -41,6 +43,8 @@ export default function Ledger() {
     ready,
     complete,
     entries,
+    accruals,
+    accrualCoverage,
     allowed,
     exporting,
     validPeriod,
@@ -64,6 +68,10 @@ export default function Ledger() {
       ref={top}
       className="tw:grid tw:grid-cols-1 tw:gap-card-gap tw:max-w-256 tw:mx-auto tw:scroll-mt-20"
     >
+      <RoomReviewLinks apt={apt} />
+      <small>
+        经营现金按实际发生月统计，押金单列。收支流水包含押金。账期应收应付与到期进度按不同日期汇总。
+      </small>
       <div className="tw:grid tw:grid-cols-1 tw:min-[380px]:grid-cols-2 tw:gap-md">
         <JournalPeriod
           value={period}
@@ -256,6 +264,16 @@ export default function Ledger() {
                 ))}
               </Grid>
             </>
+          )}
+          {complete && accrualCoverage.length > 0 && (
+            <Disclosure summary="查看账期应收与应付构成">
+              <p>明细覆盖 {accrualCoverage.join('、')}。预计额暂未出单。</p>
+              <JournalDetails
+                key={period + apt}
+                entries={accruals}
+                disabled={busy}
+              />
+            </Disclosure>
           )}
           <section
             ref={details}

@@ -1,3 +1,4 @@
+import { businessContext } from '../../../shared/database/business-context';
 import {
   ForbiddenException,
   BadRequestException,
@@ -165,6 +166,43 @@ export class ManualExpensesService {
     return expense;
   }
 
+  async sharedCopy(id: string) {
+    const apt = businessContext.getStore()?.apartmentId;
+    const [row] = await this.dataSource.query<{ image: string | null }[]>(
+      'SELECT "sharedCopy" image FROM expenses WHERE id=$1 AND "scopeId"=$2 AND "deletedAt" IS NULL',
+      [id, apt],
+    );
+    if (!row) throw new NotFoundException();
+    return { image: row.image ?? undefined, shared: !!row.image };
+  }
+  async changeCopy(id: string, operatorId: string, file?: Express.Multer.File) {
+    const type = file && sniffFileContentType(file.buffer);
+    if (file && (!type?.startsWith('image/') || type !== file.mimetype))
+      throw new BadRequestException('请上传脱敏图片');
+    const image = file
+      ? 'data:' + type + ';base64,' + file.buffer.toString('base64')
+      : null;
+    return this.dataSource.transaction(async (manager) => {
+      const [row] = await manager.query<{ shared: boolean }[]>(
+        'SELECT "sharedCopy" IS NOT NULL AS shared FROM expenses WHERE id=$1 AND "scopeId"=$2 AND "deletedAt" IS NULL FOR UPDATE',
+        [id, businessContext.getStore()?.apartmentId],
+      );
+      if (!row) throw new NotFoundException();
+      await manager.query(
+        'UPDATE expenses SET "sharedCopy"=$2 WHERE id=$1 AND "scopeId"=$3',
+        [id, image, businessContext.getStore()?.apartmentId],
+      );
+      await manager.insert(ExpenseAudit, {
+        expenseId: id,
+        operatorId,
+        action: image ? 'SHARE_COPY' : 'REVOKE_COPY',
+        reason: image ? '共享脱敏副本' : '撤回脱敏副本',
+        before: { shared: row.shared },
+        after: { shared: !!image },
+      });
+      return { shared: !!image };
+    });
+  }
   async voucher(id: string) {
     const data = await this.dataSource.getRepository(Expense).findOne({
       where: { id },

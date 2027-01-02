@@ -14,3 +14,7 @@ export {
   dueExpensesSql,
   disbursementFlowsSql,
 } from './services/expense-report-queries';
+
+export { repairExpensesSql, expenseEvidenceSql } from './report-sql';
+
+export { accruedCostsSql } from './services/expense-report-queries';

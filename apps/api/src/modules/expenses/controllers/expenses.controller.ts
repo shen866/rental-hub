@@ -1,5 +1,6 @@
 import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import {
+  Header,
   Body,
   Res,
   UseInterceptors,
@@ -25,6 +26,8 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import {
+  ShareCopyDto,
+  CopyResultDto,
   VoucherExpenseDto,
   ManualExpenseDto,
   AdjustManualExpenseDto,
@@ -33,6 +36,7 @@ import { ExpenseAudit } from '../entities/expense-audit.entity';
 import { ManualExpensesService } from '../services/manual-expenses.service';
 import { BillingAttempt } from '../../../shared/database/billing-attempt.entity';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+import { RequireAny } from '../../../common/decorators/require-any-permissions.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../../identity/permissions.constants';
@@ -98,6 +102,39 @@ export class ExpensesController {
       user.role?.permissions ?? [],
       file,
     );
+  }
+  @Get(':id/shared-copy')
+  @RequireAny(PERMISSIONS.REPORT_COPY, PERMISSIONS.EXPENSE_MANAGE)
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: CopyResultDto })
+  sharedCopy(@Param('id', ParseUUIDPipe) id: string) {
+    return this.manualExpenses.sharedCopy(id);
+  }
+  @Post(':id/shared-copy')
+  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+    }),
+  )
+  @ApiCreatedResponse({ type: CopyResultDto })
+  shareCopy(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() _input: ShareCopyDto,
+    @UploadedFile(new ParseFilePipe()) file: Express.Multer.File,
+    @CurrentUser() user: User,
+  ) {
+    return this.manualExpenses.changeCopy(id, user.id, file);
+  }
+  @Post(':id/revoke-copy')
+  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
+  @ApiCreatedResponse({ type: CopyResultDto })
+  revokeCopy(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+  ) {
+    return this.manualExpenses.changeCopy(id, user.id);
   }
   @Get(':id/voucher')
   @RequirePermissions(PERMISSIONS.EXPENSE_VIEW)

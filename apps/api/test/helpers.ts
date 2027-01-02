@@ -153,7 +153,14 @@ function apartmentContext(
 export async function createMember(
   app: INestApplication,
   headers: Record<string, string>,
-  role: 'operator' | 'administrator' | 'partner' | string[],
+  role:
+    | 'operator'
+    | 'administrator'
+    | 'partner'
+    | 'partner_rec'
+    | 'partner_e'
+    | 'partner_r'
+    | string[],
 ) {
   const { apartmentId } = apartmentContext(app, headers);
   const db = app.get(DataSource);

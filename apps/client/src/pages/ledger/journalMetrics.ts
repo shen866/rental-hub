@@ -72,6 +72,14 @@ export function reconciled(
   const t = journal?.totals;
   return (
     t?.apartmentId === id &&
+    (!journal.accruals ||
+      (['账期应收', '账期应付'] as const).every(
+        (key) =>
+          journal.accruals
+            ?.filter((row) => row.category === key)
+            .reduce((n, row) => n + cents(row.amount), 0) ===
+          cents(metrics[key](t)),
+      )) &&
     t.period === period &&
     [
       t.receivable,

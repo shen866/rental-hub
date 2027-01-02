@@ -118,7 +118,7 @@ export function ApartmentCard({
             </span>
           )}
         </Button>
-        {onRooms && (
+        {onRooms ? (
           <Button
             appearance="plain"
             className={clsx(
@@ -138,6 +138,8 @@ export function ApartmentCard({
               </>
             )}
           </Button>
+        ) : (
+          preview
         )}
       </div>
     </article>

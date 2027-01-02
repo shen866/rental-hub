@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { clsx } from 'clsx';
 import { heroClasses } from '../../components/business/styles';
 
@@ -6,7 +7,7 @@ import { Button, Icon } from '@rental-hub/ui';
 
 type Metric = {
   label: string;
-  value: string;
+  value: ReactNode;
   coverage?: string;
   hint?: string;
   onClick: () => void;

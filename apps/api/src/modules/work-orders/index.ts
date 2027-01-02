@@ -7,3 +7,5 @@ export {
   TransferWorkOrderDto,
   WorkOrderDto,
 } from './dto/work-order.dto';
+
+export { operatingOrdersSql } from './report-sql';

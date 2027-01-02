@@ -9,7 +9,7 @@ export async function syncApartmentRoles(
 ) {
   for (const role of APARTMENT_ROLE_PRESETS) {
     await manager.query(
-      `INSERT INTO apartment_roles ("apartmentId",code,name,permissions,system) VALUES ($1,$2,$3,$4,true)
+      `INSERT INTO apartment_roles ("apartmentId",code,name,permissions,system) VALUES ($1,$2,CASE WHEN EXISTS(SELECT FROM apartment_roles WHERE "apartmentId"=$1 AND name=$3 AND code<>$2 AND "retiredAt" IS NULL) THEN $3||' · '||$2 ELSE $3 END,$4,true)
    ON CONFLICT ("apartmentId",code) DO UPDATE SET name=excluded.name, permissions=excluded.permissions,"retiredAt"=NULL
    WHERE apartment_roles.system AND (apartment_roles.name<>excluded.name OR apartment_roles.permissions<>excluded.permissions OR apartment_roles."retiredAt" IS NOT NULL)`,
       [apartmentId, role.code, role.name, role.permissions],

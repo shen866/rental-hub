@@ -1,6 +1,10 @@
+import { BillCategory } from '../bills/entities/receivable.types';
+import { operatingRooms, evidence } from './operating-review';
 import {
   receivableProgressSql,
   monthlyBills,
+  receivableDueDate,
+  requireBillAmount,
   operatingReceiptEntriesSql,
 } from '../bills';
 import {
@@ -11,6 +15,7 @@ import {
 import {
   monthlyExpenseProgressSql,
   operatingExpenses,
+  accruedCostsSql,
   ExpenseEngineService,
 } from '../expenses';
 import { retainedBookingDeposits } from '../bookings';
@@ -33,7 +38,11 @@ import { hasPermission, PERMISSIONS } from '../identity/permissions.constants';
 import { businessContext } from '../../shared/database/business-context';
 import { resolvePagination } from '../../common/utils/paginate';
 import type { PaginatedResult } from '../../common/dto/paginated-result.dto';
-import { businessToday, businessDateStart } from '../../common/utils/date.util';
+import {
+  dateKeyOf,
+  businessToday,
+  businessDateStart,
+} from '../../common/utils/date.util';
 import { addMoney } from '../../common/utils/money.util';
 import { Apartment } from '../apartments/entities/apartment.entity';
 
@@ -46,7 +55,7 @@ import type {
   OperatingCashQueryDto,
 } from './dto/ledger-response.dto';
 import { calculateSnapshot } from './ledger-snapshot';
-import { resolvePeriod, overlapsPeriod } from './ledger-period';
+import { inPeriod, resolvePeriod, overlapsPeriod } from './ledger-period';
 import {
   receiptsAndExitCashSql,
   operatingCashSql,
@@ -199,14 +208,74 @@ export class LedgerService {
     };
   }
 
-  /** 逐栋在同一数据库快照中生成进度和明细。来源链接受各业务权限限制。 */
+  operatingRooms(permissions: string[]) {
+    const apt = businessContext.getStore()?.apartmentId;
+    if (!apt) throw new NotFoundException();
+    return this.dataSource.transaction('REPEATABLE READ', (m) =>
+      operatingRooms(
+        m,
+        apt,
+        hasPermission(permissions, PERMISSIONS.REPORT_EVIDENCE),
+      ),
+    );
+  }
+  evidence(kind: string, id: string, permissions: string[]) {
+    const apt = businessContext.getStore()?.apartmentId;
+    if (!apt) throw new NotFoundException();
+    return this.dataSource.transaction('REPEATABLE READ', (m) =>
+      evidence(
+        m,
+        apt,
+        kind,
+        id,
+        hasPermission(permissions, PERMISSIONS.REPORT_COPY),
+      ),
+    );
+  }
   async journal(period: string, permissions: string[]) {
     const scope = businessContext.getStore();
     if (!scope) throw new NotFoundException();
     const { start, end, cashStart, cashEnd } = resolvePeriod(period);
     return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
       const apt = await requireApartment(manager, scope.apartmentId);
-      const [totals] = await this.apartmentRows([apt], period, manager);
+      const accruals: JournalEntryDto[] | undefined = hasPermission(
+        permissions,
+        PERMISSIONS.REPORT_EVIDENCE,
+      )
+        ? []
+        : undefined;
+      const [totals] = await this.apartmentRows(
+        [apt],
+        period,
+        manager,
+        accruals,
+      );
+      if (accruals) {
+        accruals.push(
+          ...(await manager.query<JournalEntryDto[]>(accruedCostsSql, [
+            apt.id,
+            start,
+            end,
+          ])),
+        );
+        if (totals.expectedReceivable)
+          accruals.push({
+            category: '账期应收',
+            amount: totals.expectedReceivable,
+            day: '预计',
+          });
+        if (totals.expectedPayable)
+          accruals.push({
+            category: '账期应付',
+            amount: totals.expectedPayable,
+            day: '预计',
+          });
+        accruals.sort(
+          (a, b) =>
+            b.day.localeCompare(a.day) ||
+            String(a.sourceId).localeCompare(String(b.sourceId)),
+        );
+      }
       const entries = await manager.query<JournalEntryDto[]>(
         `
  ${progressSql}, movements AS (${depositMovementsSql} ), lines AS (
@@ -231,13 +300,28 @@ export class LedgerService {
         lease: PERMISSIONS.LEASE_VIEW,
         booking: PERMISSIONS.LEASE_VIEW,
       };
+      const project = (row: JournalEntryDto) =>
+        row.sourceType && hasPermission(permissions, grants[row.sourceType])
+          ? row
+          : {
+              day: row.day,
+              category: row.category,
+              amount: row.amount,
+              ...(row.category.endsWith('押金') &&
+              row.transactionId &&
+              hasPermission(permissions, PERMISSIONS.REPORT_EVIDENCE)
+                ? { sourceType: 'deposit', evidenceId: row.transactionId }
+                : row.sourceType &&
+                    ['bill', 'payment', 'expense'].includes(row.sourceType) &&
+                    row.sourceId &&
+                    hasPermission(permissions, PERMISSIONS.REPORT_EVIDENCE)
+                  ? { evidenceId: row.sourceId, sourceType: row.sourceType }
+                  : {}),
+            };
       return {
         totals,
-        entries: entries.map((row) =>
-          row.sourceType && hasPermission(permissions, grants[row.sourceType])
-            ? row
-            : { day: row.day, category: row.category, amount: row.amount },
-        ),
+        entries: entries.map(project),
+        ...(accruals ? { accruals: accruals.map(project) } : {}),
       };
     });
   }
@@ -247,10 +331,17 @@ export class LedgerService {
     apartments: Apartment[],
     period: string,
     manager: Pick<DataSource, 'query' | 'getRepository'>,
+    accruals?: JournalEntryDto[],
   ) {
     if (!apartments.length) return [];
     const ids = apartments.map((a) => a.id);
-    const snapshots = await this.snapshots(ids, period, undefined, manager);
+    const snapshots = await this.snapshots(
+      ids,
+      period,
+      undefined,
+      manager,
+      accruals,
+    );
     const { start, end, cashStart, cashEnd } = resolvePeriod(period);
     const balances = await manager.query<
       Array<{
@@ -310,6 +401,7 @@ export class LedgerService {
     period: string,
     roomId: string | undefined,
     manager: Pick<DataSource, 'query' | 'getRepository'>,
+    accruals?: JournalEntryDto[],
   ) {
     const { start, end, cashEnd } = resolvePeriod(period);
     const today = businessDateStart();
@@ -348,6 +440,29 @@ export class LedgerService {
           businessToday(),
         )
       : [];
+    if (accruals) {
+      for (const bill of bills) {
+        const date = receivableDueDate(bill);
+        if (
+          bill.totalAmount !== null &&
+          bill.category !== BillCategory.DEPOSIT &&
+          inPeriod(date, start, end)
+        )
+          accruals.push({
+            category: '账期应收',
+            day: dateKeyOf(date),
+            amount: requireBillAmount(bill),
+            sourceId: bill.id,
+            sourceType: 'bill',
+          });
+      }
+      for (const booking of retainedDeposits)
+        accruals.push({
+          category: '账期应收',
+          day: '留存定金',
+          amount: booking.depositAmount ?? 0,
+        });
+    }
     const expenses = await operatingExpenses(
       manager,
       ids,

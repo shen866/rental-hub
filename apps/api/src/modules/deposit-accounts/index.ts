@@ -26,3 +26,5 @@ export {
   depositMovementsSql,
   tenantDepositTotals,
 } from './services/deposit-report-queries';
+
+export { depositEvidenceSql } from './services/deposit-report-queries';

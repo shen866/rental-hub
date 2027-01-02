@@ -1,4 +1,7 @@
 const names: Record<string, string> = {
+  'ledger:rooms': '房间经营（只读）',
+  'ledger:evidence': '收支依据（只读）',
+  'ledger:copy': '脱敏凭证副本',
   'user:manage': '成员管理',
   'role:manage': '岗位管理',
   'ownership:transfer': '交接所有权',
