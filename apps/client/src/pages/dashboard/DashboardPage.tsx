@@ -205,7 +205,7 @@ export default function DashboardPage() {
       description: '已预订待签约',
       amount: count('bookings'),
       unit: ' 笔',
-      onClick: () => show('bookings'),
+      onClick: go('/rooms?filter=reserved'),
     },
   ] as const;
   const taskRows = todo
@@ -466,9 +466,7 @@ export default function DashboardPage() {
           )}
         </Drawer>
       )}
-      {((visitsEnabled && task === 'visits') ||
-        task === 'bookings' ||
-        task === 'sign') && (
+      {((visitsEnabled && task === 'visits') || task === 'sign') && (
         <RecruitPage
           task={{ view: task, back: tasks, close: () => show('') }}
         />

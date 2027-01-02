@@ -12,16 +12,27 @@ import {
   Button,
   Choice,
   Grid,
+  Icon,
   StickyGroup,
   StickyToolbar,
   Segments,
-  TextInput,
 } from '@rental-hub/ui';
+import { initial, matchesAttributes } from '../leases/viewing';
+import { InventoryFilter } from './InventoryFilter';
+import { InventoryToolbar } from './InventoryToolbar';
+import {
+  attributeTags,
+  matchesLocation,
+  matchesStatus,
+  onFloor,
+  quickSelected,
+  type RoomFilter,
+} from './inventoryFilters';
 import { BuildingLink } from './BuildingLink';
 import { InventoryCard, type InventoryRow } from './InventoryCard';
 
 const views = ['速览', '日历', '列表'] as const;
-/** 速览、日历与列表共用公寓选择。房号搜索、楼层和房态条件只作用于列表。 */
+/** 速览、日历与列表共用同一组匹配房间，时段与紧凑显示仅影响对应视图。 */
 export function InventoryView({
   rooms,
   apartments,
@@ -30,7 +41,12 @@ export function InventoryView({
   select,
   apt,
   choose,
-  onlyVacant,
+  filter,
+  apply,
+  editing,
+  edit,
+  pending,
+  today,
   pick,
   openApartment,
   manage,
@@ -43,11 +59,16 @@ export function InventoryView({
   select: (mode: number) => void;
   apt: string;
   choose?: (id: string) => void;
-  onlyVacant: boolean;
+  filter: RoomFilter;
+  apply: (value: RoomFilter) => void;
+  editing: boolean;
+  edit: (value: boolean) => void;
+  pending: boolean;
+  today: string;
   pick: (id: string) => void;
   openApartment: (id: string) => void;
   manage?: () => void;
-  calendar: ReactNode;
+  calendar: (ids: Set<string>, days: number) => ReactNode;
 }) {
   const highlighted = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -69,40 +90,31 @@ export function InventoryView({
         { duration: 1600 },
       );
   }, [focus, mode]);
-  const [query, search] = useState('');
-  const [status, filter] = useState(onlyVacant ? 'vacant' : 'all');
-
-  const [floor, chooseFloor] = useState('all');
-  const floors = Array.from(
-    new Set(
-      rooms.filter((r) => apt === 'all' || r.apt === apt).map((r) => r.floor),
-    ),
-  ).sort((a, b) => (a === b ? 0 : a == null ? 1 : b == null ? -1 : b - a));
-  const selectedFloor = floors.some((f) => String(f) === floor) ? floor : 'all';
-  const keyword = query.trim();
-  function matchesRoom(r: InventoryRow) {
-    return (
-      (r.apartment + ' · ' + r.no).includes(keyword) ||
-      (r.no + ' · ' + r.apartment).includes(keyword)
-    );
-  }
-  const rows = rooms.filter(
-    (r) =>
-      (apt === 'all' || String(r.apt) === apt) &&
-      (mode !== 2 ||
-        (matchesRoom(r) &&
-          (selectedFloor === 'all' || String(r.floor) === selectedFloor) &&
-          (status === 'all' ||
-            (status === 'vacant'
-              ? r.vacant
-              : status === 'occupied'
-                ? r.occupied
-                : r.tone === status)))),
+  const [days, period] = useState(7);
+  const [compact, hide] = useState(false);
+  const { statuses, floors, query, criteria } = filter;
+  const tags = [
+    ...statuses,
+    ...floors,
+    query.trim(),
+    ...attributeTags(criteria),
+  ].filter(Boolean);
+  const pool = rooms.filter(
+    (r) => matchesLocation(r, filter) && matchesAttributes(r, criteria),
   );
-  if (mode === 2) rows.sort((a, b) => Number(b.vacant) - Number(a.vacant));
-
+  const rows = pool.filter((r) => matchesStatus(r, statuses));
+  const ids = new Set(rows.map((r) => r.id));
+  const full = mode === 0 ? rooms.filter((r) => onFloor(r, floors)) : rows;
+  const dimmed = new Set(full.filter((r) => !ids.has(r.id)).map((r) => r.id));
+  const overview = compact ? rows : full;
+  if (mode === 2)
+    rows.sort(
+      (a, b) =>
+        Number(b.vacant) - Number(a.vacant) ||
+        (a.arrival ?? '9999').localeCompare(b.arrival ?? '9999'),
+    );
   const visible = Array.from(
-    Map.groupBy(rows, (r) => r.apt),
+    Map.groupBy(overview, (r) => r.apt),
     ([id, units]) => ({
       id: String(id),
       name: apartments.get(id),
@@ -110,46 +122,41 @@ export function InventoryView({
       free: units.filter((r) => r.vacant).length,
     }),
   );
-  const legend: Tone[] = ['occupied', 'vacant', 'repair'];
+  const legend: Tone[] = ['occupied', 'leaving', 'vacant', 'repair'];
   const extraTones = (['reserved', 'inactive', 'unknown'] as const).filter(
-    (tone) => rows.some((r) => r.tone === tone),
+    (tone) => rooms.some((r) => r.tone === tone),
   );
   const free = rows.filter((r) => r.vacant).length;
   return (
     <>
-      <div
-        className={clsx(
-          rowClasses,
-          'tw:-mt-1.5 tw:mb-1.5 tw:gap-1.5 tw:min-h-10',
-        )}
-      >
-        <div className="tw:text-caption tw:text-secondary tw:font-medium">
-          {rows.length} 间 · 在租 {rows.filter((r) => r.occupied).length} · 空置{' '}
-          {free}
+      {(apartments.size > 1 || !choose || (mode === 2 && manage)) && (
+        <div className={clsx(rowClasses, 'tw:mb-1.5 tw:min-h-10')}>
+          {mode === 2 && manage && (
+            <Button appearance="link" onClick={manage}>
+              房间管理
+            </Button>
+          )}
+          {choose && apartments.size > 1 ? (
+            <Choice
+              compact
+              label="筛选公寓"
+              options={[
+                { label: '不限公寓', value: 'all' },
+                ...Array.from(apartments.keys(), (id) => ({
+                  label: apartments.get(id),
+                  value: String(id),
+                })),
+              ]}
+              value={apt}
+              onChange={choose}
+            />
+          ) : !choose ? (
+            <strong className="tw:text-caption tw:text-right tw:wrap-anywhere">
+              {apartments.get(apt)}
+            </strong>
+          ) : null}
         </div>
-        {choose && apartments.size > 1 ? (
-          <Choice
-            compact
-            label="筛选公寓"
-            options={[
-              { label: '不限公寓', value: 'all' },
-              ...Array.from(apartments.keys(), (id) => ({
-                label: apartments.get(id),
-                value: String(id),
-              })),
-            ]}
-            value={apt}
-            onChange={(value) => {
-              chooseFloor('all');
-              choose(value);
-            }}
-          />
-        ) : !choose ? (
-          <strong className="tw:text-caption tw:text-right tw:wrap-anywhere">
-            {apartments.get(apt)}
-          </strong>
-        ) : null}
-      </div>
+      )}
       <StickyToolbar
         padded={false}
         layer={6}
@@ -197,7 +204,99 @@ export function InventoryView({
           onChange={(view) => select(views.indexOf(view))}
         />
       </StickyToolbar>
-      {mode === 0 ? (
+      <InventoryToolbar
+        available={pool.filter((r) => r.available).length}
+        leaving={pool.filter((r) => matchesStatus(r, ['将退房'])).length}
+        statuses={statuses}
+        change={(statuses) => apply({ ...filter, statuses })}
+        calendar={mode === 1}
+        today={today}
+        days={days}
+        period={period}
+        count={tags.length}
+        open={() => edit(true)}
+      />
+      <div
+        className={clsx(
+          rowClasses,
+          'tw:h-5 tw:mb-2.5 tw:text-caption tw:text-secondary tw:leading-5',
+        )}
+      >
+        <span>
+          {tags.length
+            ? '匹配 ' + rows.length + ' 间'
+            : rows.length +
+              ' 间 · 在租 ' +
+              rows.filter((r) => r.occupied).length +
+              ' · 空置 ' +
+              free}
+        </span>
+        {dimmed.size > 0 && rows.length > 0 && (
+          <Button
+            type="button"
+            appearance="plain"
+            role="checkbox"
+            aria-checked={compact}
+            onClick={() => hide(!compact)}
+            className="tw:relative tw:inline-flex tw:items-center tw:h-5 tw:min-h-5 tw:gap-1.5 tw:before:absolute tw:before:inset-x-0 tw:before:-inset-y-2.5 tw:text-caption tw:font-normal tw:text-secondary tw:aria-checked:text-accent"
+          >
+            <span
+              className={clsx(
+                'tw:grid tw:size-4 tw:place-items-center tw:rounded-xs tw:border tw:border-solid',
+                compact
+                  ? 'tw:bg-accent tw:border-accent tw:text-white'
+                  : 'tw:border-secondary tw:bg-surface',
+              )}
+            >
+              {compact && <Icon name="Check" size={13} />}
+            </span>
+            仅显示匹配房间
+          </Button>
+        )}
+      </div>
+      {tags.length > 0 && (
+        <div
+          className={clsx(
+            rowClasses,
+            'tw:mb-2 tw:text-caption tw:text-secondary tw:wrap-anywhere',
+          )}
+        >
+          <span>{tags.join(' · ')}</span>
+          <Button
+            className="tw:shrink-0"
+            appearance="link"
+            onClick={() =>
+              apply({ statuses: [], floors: [], query: '', criteria: initial })
+            }
+          >
+            清除条件
+          </Button>
+        </div>
+      )}
+      {editing && (
+        <InventoryFilter
+          value={filter}
+          rooms={rooms}
+          apply={apply}
+          close={() => edit(false)}
+          pending={pending}
+        />
+      )}
+      {!rows.length ? (
+        (rooms.length > 0 || mode === 2) && (
+          <>
+            <p>没有符合条件的房间</p>
+            {quickSelected(statuses) && (
+              <Button
+                appearance="link"
+                onClick={() => apply({ ...filter, statuses: [] })}
+              >
+                清除房态，保留其他条件
+              </Button>
+            )}
+          </>
+        )
+      ) : mode === 0 ? (
         <Grid gap="lg" className="tw:overflow-y-clip">
           {visible.map(({ name, id, units, free }) => (
             <StickyGroup
@@ -216,65 +315,22 @@ export function InventoryView({
                 </>
               }
             >
-              <Matrix units={units} onPick={(u) => pick(u.id)} />
+              <Matrix
+                dimmed={compact ? undefined : dimmed}
+                units={units}
+                onPick={(u) => pick(u.id)}
+              />
             </StickyGroup>
           ))}
         </Grid>
       ) : mode === 1 ? (
-        calendar
+        calendar(ids, days)
       ) : (
-        <>
-          <StickyToolbar
-            padded={false}
-            belowToolbar
-            className="tw:flex tw:flex-wrap tw:gap-sm tw:py-1.5"
-          >
-            <TextInput
-              aria-label="搜索公寓或房号"
-              placeholder="公寓或房号"
-              className="tw:flex-1 tw:basis-32 tw:max-w-90 tw:text-label tw:px-2.25"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-            <Choice
-              autoWidth
-              label="房态"
-              value={status}
-              onChange={filter}
-              options={[
-                { value: 'all', label: '全部房态' },
-                ...Object.entries(labels).map(([value, label]) => ({
-                  value,
-                  label,
-                })),
-              ]}
-            />
-            <Choice
-              autoWidth
-              label="楼层"
-              value={selectedFloor}
-              onChange={chooseFloor}
-              options={[
-                { value: 'all', label: '全部楼层' },
-                ...floors.map((f) => ({
-                  value: String(f),
-                  label: f == null ? '未设置' : f + ' 层',
-                })),
-              ]}
-            />
-            {manage && (
-              <Button appearance="link" onClick={manage}>
-                房间管理
-              </Button>
-            )}
-          </StickyToolbar>
-          <Grid gap="lg">
-            {rows.map((r) => (
-              <InventoryCard key={r.id} r={r} open={() => pick(r.id)} />
-            ))}
-            {!rows.length && <p>没有符合条件的房间</p>}
-          </Grid>
-        </>
+        <Grid gap="lg">
+          {rows.map((r) => (
+            <InventoryCard key={r.id} r={r} open={() => pick(r.id)} />
+          ))}
+        </Grid>
       )}
     </>
   );

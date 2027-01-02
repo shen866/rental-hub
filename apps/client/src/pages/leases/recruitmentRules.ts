@@ -1,19 +1,13 @@
-import type { Booking, Room, WorkspaceRoomDto } from '@rental-hub/api-client';
+import type { Room, WorkspaceRoomDto } from '@rental-hub/api-client';
 import { shiftDay } from '@rental-hub/ui';
 import { roomLayout } from '../rooms/roomFacts';
-import { roomCaption } from '../../components/business/Picker/roomSelection';
 import { visitSummary } from './viewing';
-import {
-  localTime,
-  type Lead,
-  type ProspectRow,
-} from './prospect/prospectData';
+import { localTime, type Lead } from './prospect/prospectData';
 
 const upcomingDays = 7;
 type Inventory = {
   rooms: Map<string, Room>;
   rents: Map<string, number>;
-  bookings: Map<string, Booking[]>;
 };
 export type RecruitUnit = ReturnType<typeof recruitUnit>;
 export function recruitUnit(
@@ -32,7 +26,6 @@ export function recruitUnit(
     : undefined;
   const expires = day.endDate;
   const reserved = day.booking === 'RESERVED';
-  const bookings = info.bookings.get(room.roomId) ?? [];
   const vacant = !reserved && day.signing === 'DIRECT';
   const planned =
     day.occupancy === 'OCCUPIED' &&
@@ -59,14 +52,9 @@ export function recruitUnit(
     price: rent != null ? '¥' + rent.toLocaleString('zh-CN') : '待定价',
 
     reserved,
-    bookings,
   };
 }
 
-/** 预订房在招租矩阵保留原单入口，不能进入新预订、直签或带看匹配。 */
-export function recruitmentRooms(units: RecruitUnit[]) {
-  return units.filter((u) => u.reserved || isViewable(u));
-}
 export function availableForViewing(units: RecruitUnit[]) {
   return units.filter(isViewable);
 }
@@ -79,41 +67,15 @@ function isViewable(u: RecruitUnit) {
     (u.vacant || u.planned)
   );
 }
-export function buildSchedule(
-  units: RecruitUnit[],
-  leads: Lead[] | undefined,
-  byApt: boolean,
-  today: string,
-) {
-  const entries: {
-    row: Lead | ProspectRow;
-    apartment: string;
-    title: string;
-    person: Pick<Booking, 'id' | 'contactName'>;
-    date: string;
-    time: string;
-    rent?: string;
-  }[] = leads
-    ? leads.map((row) => ({
-        row,
-        apartment: row.visit.region || '区域不限',
-        title: visitSummary(row.visit),
-        person: row.visit,
-        date: localTime(row.visit.startsAt).slice(0, 10),
-        time: localTime(row.visit.startsAt).slice(11),
-        rent: undefined,
-      }))
-    : units.flatMap((u) =>
-        u.bookings.map((booking) => ({
-          row: { ...u, booking },
-          apartment: u.apartment,
-          title: roomCaption(u.apartment, u.room),
-          person: booking,
-          date: booking.checkInDate,
-          time: '预计入住',
-          rent: u.rent == null ? undefined : u.price,
-        })),
-      );
+export function buildSchedule(leads: Lead[], byApt: boolean, today: string) {
+  const entries = leads.map((row) => ({
+    row,
+    apartment: row.visit.region || '区域不限',
+    title: visitSummary(row.visit),
+    person: row.visit,
+    date: localTime(row.visit.startsAt).slice(0, 10),
+    time: localTime(row.visit.startsAt).slice(11),
+  }));
   return entries
     .map((entry) => {
       const { date } = entry;

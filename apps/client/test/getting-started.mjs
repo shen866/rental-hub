@@ -50,13 +50,14 @@ await scenario(
       await page.evaluate(() => localStorage.setItem('token', 'test'));
       await go('/');
       await text('签约接管').waitFor();
-      await page.getByTitle('全部功能').click();
-      await click('成员与岗位', dialog);
+      await page.getByRole('link', { name: '菜单', exact: true }).click();
+      await click('成员与岗位');
       await text('选择公寓', dialog).waitFor();
       await page.mouse.click(8, 8);
-      await text('全部功能', dialog).waitFor();
-      await page.mouse.click(8, 8);
       await dialog.waitFor({ state: 'hidden' });
+      await page.getByLabel('搜索功能').waitFor();
+      await page.goBack();
+      await text('签约接管').waitFor();
       await check();
       await click('受邀加入');
       await click('加入公寓');

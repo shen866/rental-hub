@@ -18,20 +18,16 @@ import { directorySections } from './directoryItems';
 export type DirectoryPosition = { keyword: string; scrollTop: number };
 export type DirectoryNavigation = {
   position?: DirectoryPosition;
-  leave: (position?: DirectoryPosition) => void;
+  remember: (position: DirectoryPosition) => void;
 };
 
 /** 按业务模块分组，只暴露已有真实办理流程的操作。 */
-export default function Directory({
-  navigation,
-}: {
-  navigation?: DirectoryNavigation;
-}) {
+export default function Directory() {
   const access = useAccountAccessControllerSelf({
     request: { cache: 'no-store' },
   });
   const page = useOutletContext<{ directory?: DirectoryNavigation }>();
-  const source = navigation ?? page?.directory;
+  const source = page?.directory;
   const returnToDirectory = useDirectoryReturn();
   const root = useRef<HTMLDivElement>(null);
   const location = useLocation();
@@ -40,9 +36,7 @@ export default function Directory({
   const position = source?.position;
   const [keyword, setKeyword] = useState(position?.keyword ?? '');
   const scroller = () =>
-    root.current?.closest<HTMLElement>(
-      '[data-drawer-body], [data-page-scroll]',
-    );
+    root.current?.closest<HTMLElement>('[data-page-scroll]');
   useLayoutEffect(() => {
     const top = position?.scrollTop;
     if (top) {
@@ -89,7 +83,7 @@ export default function Directory({
       </div>
       {sections.map(({ title, tone, items }, index) => (
         <StickyGroup
-          sticky={!!navigation}
+          sticky={false}
           key={tone}
           style={{ '--module-color': 'var(--' + tone + ')' } as CSSProperties}
           header={<h3 className="tw:m-0 tw:text-body-size">{title}</h3>}
@@ -122,9 +116,20 @@ export default function Directory({
                   <span className="tw:text-text">{name}</span>
                 </>
               );
-              const rememberPosition = target.includes('?');
+              const task =
+                target.includes('?view=') || target.includes('?item=');
+              const remember = () =>
+                source?.remember({
+                  keyword,
+                  scrollTop: scroller()?.scrollTop ?? 0,
+                });
               const handleSelect =
-                target === 'team' ? () => open(target) : undefined;
+                target === 'team' || target === 'scope'
+                  ? () => {
+                      remember();
+                      open(target);
+                    }
+                  : undefined;
               return handleSelect ? (
                 <Button
                   appearance="plain"
@@ -139,7 +144,7 @@ export default function Directory({
                   key={name}
                   className={directoryItemClasses}
                   to={target}
-                  state={rememberPosition ? { fromDirectory: true } : undefined}
+                  state={task ? { fromDirectory: true } : undefined}
                   onClick={(event) => {
                     if (
                       !event.metaKey &&
@@ -147,11 +152,7 @@ export default function Directory({
                       !event.shiftKey &&
                       !event.altKey
                     )
-                      source?.leave(
-                        rememberPosition
-                          ? { keyword, scrollTop: scroller()?.scrollTop ?? 0 }
-                          : undefined,
-                      );
+                      remember();
                   }}
                 >
                   {body}

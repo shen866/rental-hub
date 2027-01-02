@@ -19,18 +19,14 @@ import OperatingView from '../auth/OperatingView';
 import ScopePicker, { all, type Selection } from '../auth/ScopePicker';
 import { Notice } from '../components/business';
 import {
-  drawerBodyPadding,
   headerIconClasses,
   mainContentClasses,
   mainFrameClasses,
 } from '@rental-hub/ui/styles';
-import { Button, Drawer, Icon, LoadingState } from '@rental-hub/ui';
+import { Button, Icon, LoadingState } from '@rental-hub/ui';
 import { operations } from '../pages/operations/routes';
 import ManagementApartmentPicker from './ManagementApartmentPicker';
-import Directory, {
-  type DirectoryPosition,
-  type DirectoryNavigation,
-} from './Directory';
+import { type DirectoryPosition, type DirectoryNavigation } from './Directory';
 import { viewTitles } from './directoryItems';
 import { PageHeader } from './PageHeader';
 import { PortfolioSwitch } from './PortfolioSwitch';
@@ -39,9 +35,9 @@ import { TabBar } from './TabBar';
 const primaryPages = [
   ['/', '工作台', 'App'],
   ['/bills', '账单', 'Bill'],
-  ['/recruit', '招租', 'Recruit'],
   ['/rooms', '房源', 'Home'],
   ['/leases', '租约', 'File'],
+  ['/all', '菜单', 'Tiles'],
 ] as const;
 
 /** 只恢复当前标签页同一账号的选择。成员身份与权限仍由服务端重新解析。 */
@@ -137,16 +133,10 @@ export default function ManagementShell({
   });
   const directory: DirectoryNavigation = {
     position,
-    leave(snapshot) {
-      setOrigin(
-        snapshot ? { key: location.key, position: snapshot } : undefined,
-      );
-      setPanel(null);
+    remember(snapshot) {
+      setOrigin({ key: location.key, position: snapshot });
     },
   };
-  useLayoutEffect(() => {
-    if (primary && position) setPanel('directory');
-  }, [primary, position]);
   const [chosen, setSelection] = useState<Selection>();
   const [version, refresh] = useReducer((n: number) => n + 1, 0);
   const key = 'operating-selection:' + profile.data?.id;
@@ -161,7 +151,6 @@ export default function ManagementShell({
     refresh();
   }
   const close = () => {
-    if (panel === 'directory') setOrigin(undefined);
     setPanel(null);
     if (personal && pathname === '/profile/' + panel)
       void navigate('/profile', { replace: true });
@@ -250,10 +239,10 @@ export default function ManagementShell({
       : ({
           '/apartments': params.get('apt') ? '公寓详情' : '公寓管理',
           '/apartment-groups': '公寓组合',
-          '/all': '全部功能',
+          '/recruit': '带看安排',
           '/imports': '数据导入导出',
           '/assistant': '小栖 AI',
-        }[pathname] ?? '全部功能'));
+        }[pathname] ?? '菜单'));
   function selectTeam(id: string) {
     close();
     void navigate('/apartments/' + id + '/team', {
@@ -356,26 +345,6 @@ export default function ManagementShell({
                     disabled={busy || !profile.data}
                     onClick={() => setPanel('scope')}
                   />
-                  <NavLink
-                    className={headerIconClasses}
-                    aria-label="全部"
-                    title="全部功能"
-                    aria-haspopup="dialog"
-                    to="/all"
-                    onClick={(e) => {
-                      if (
-                        !e.ctrlKey &&
-                        !e.metaKey &&
-                        !e.shiftKey &&
-                        !e.altKey
-                      ) {
-                        e.preventDefault();
-                        setPanel('directory');
-                      }
-                    }}
-                  >
-                    <Icon name="Tiles" />
-                  </NavLink>
                   <Button
                     appearance="plain"
                     className={headerIconClasses}
@@ -406,21 +375,8 @@ export default function ManagementShell({
           <ManagementApartmentPicker
             onSelect={selectTeam}
             onClose={close}
-            onBack={primary ? () => setPanel('directory') : undefined}
+            onBack={primary ? close : undefined}
           />
-        )}
-        {primary && panel === 'directory' && (
-          <Drawer
-            size="large"
-            grouped
-            title="全部功能"
-            onClose={close}
-            bodyClassName="tw:p-0"
-          >
-            <div className={drawerBodyPadding}>
-              <Directory navigation={directory} />
-            </div>
-          </Drawer>
         )}
       </Entry.Provider>
       {(panel === 'password' || panel === 'bind') && (

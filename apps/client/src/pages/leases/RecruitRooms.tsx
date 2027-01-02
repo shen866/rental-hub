@@ -7,7 +7,6 @@ import {
 } from '../../components/business';
 import { pickerStyle, resultsStyle } from '../../components/business/styles';
 import { Button, Empty, StickyGroup } from '@rental-hub/ui';
-import { LayoutChoice } from './LayoutChoice';
 import { FilterTrigger } from './FilterTrigger';
 import { RentalCell } from './RentalCell';
 import { RentalMatrix } from './RentalMatrix';
@@ -32,37 +31,28 @@ export type RoomSelection = {
 /** 入口先限定可办理房源，选房只在该范围内筛选，返回时按公寓与房间组成的 ID 回显。 */
 export function RecruitRooms({
   items,
-  mode,
   previous,
-  bookedOnly = false,
   pick,
 }: {
   items: RecruitUnit[];
-  mode: 'browse' | 'reserve' | 'sign';
   previous?: RoomSelection;
-  bookedOnly?: boolean;
   pick: (unit: RecruitUnit, selection: RoomSelection) => void;
 }) {
-  const browse = mode === 'browse';
-
   const panel = useRef<HTMLDivElement>(null);
   const state = usePickerSearch(items, previous?.query, previous?.apartment);
   const { body, query, scoped, apt, reset } = state;
   const [floors, setFloors] = useState(previous?.floors ?? []);
-  const [filter, setFilter] = useState(
-    previous?.filter ??
-      (bookedOnly ? { ...initial, status: '已预订' } : initial),
-  );
+  const [filter, setFilter] = useState(previous?.filter ?? initial);
   const [editing, edit] = useState(false);
   useLayoutEffect(() => {
-    if (browse || !previous) return;
+    if (!previous) return;
     // 横屏低高度下筛选区随列表滚动，只有可滚动的容器会接受原位置。
     const frame = requestAnimationFrame(() => {
       panel.current?.scrollTo(0, previous.scrollTop);
       body.current?.scrollTo(0, previous.scrollTop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [body, browse, previous]);
+  }, [body, previous]);
   const levels = [...new Set(scoped.map((r) => r.floor))].sort(compareFloors);
   const active = floors.filter((f) => levels.includes(f));
   const matched = scoped.filter(
@@ -73,14 +63,12 @@ export function RecruitRooms({
   const rows = matched.filter((r) => matchesViewing(r, filter));
   const selected = rows.find((r) => r.id === previous?.selected);
   const count = [
-    filter.status !== '全部',
     filter.layout.length,
     filter.direction.length,
     filter.rent.some(Boolean),
     filter.area.some(Boolean),
   ].filter(Boolean).length;
   const free = rows.filter((r) => r.vacant).length;
-  const booked = rows.filter((r) => r.reserved).length;
   function clear() {
     state.choose('');
     state.search('');
@@ -91,27 +79,13 @@ export function RecruitRooms({
   return (
     <div
       ref={panel}
-      data-drawer-picker={browse ? undefined : ''}
-      className={
-        browse ? 'tw:min-w-0' : clsx(pickerStyle, 'tw:short:overflow-y-auto')
-      }
+      data-drawer-picker=""
+      className={clsx(pickerStyle, 'tw:short:overflow-y-auto')}
     >
       <div className="tw:bg-surface tw:rounded-card tw:overflow-hidden tw:shrink-0 tw:pb-sm">
         <PickerSearch
           state={state}
           placeholder="搜房号"
-          primaryFilter={
-            browse ? (
-              <LayoutChoice
-                rooms={matched}
-                selected={filter.layout}
-                onChange={(layout) => {
-                  setFilter({ ...filter, layout });
-                  reset();
-                }}
-              />
-            ) : undefined
-          }
           onApartmentChange={() => setFloors([])}
         >
           <FilterTrigger inline count={count} open={() => edit(true)} />
@@ -141,22 +115,13 @@ export function RecruitRooms({
       </div>
       <div
         ref={body}
-        className={
-          browse
-            ? undefined
-            : clsx(resultsStyle, 'tw:short:shrink-0 tw:short:overflow-visible')
-        }
+        className={clsx(
+          resultsStyle,
+          'tw:short:shrink-0 tw:short:overflow-visible',
+        )}
       >
         <div className="tw:flex tw:items-center tw:gap-sm tw:flex-wrap tw:text-caption tw:py-sm tw:tabular-nums">
           <b className="tw:text-success-fg">可出租 {free} 间</b>
-          {browse && (
-            <>
-              <b className="tw:text-warning-fg">
-                即将退租 {rows.length - free - booked} 间
-              </b>
-              <b className="tw:text-info-fg">已预订 {booked} 间</b>
-            </>
-          )}
           {count || active.length || query || apt ? (
             <Button appearance="link" className="tw:ml-auto" onClick={clear}>
               清空筛选
@@ -171,12 +136,8 @@ export function RecruitRooms({
         {!rows.length && (
           <Empty>
             {!items.length
-              ? browse
-                ? '暂无可带看的房间'
-                : '暂无可出租的房间。如房间有待迁入租约，请先完成迁入。'
-              : browse
-                ? '没有符合条件的房间'
-                : '没有符合条件的房间。如房间有待迁入租约，请先完成迁入。'}
+              ? '暂无可出租的房间。如房间有待迁入租约，请先完成迁入。'
+              : '没有符合条件的房间。如房间有待迁入租约，请先完成迁入。'}
           </Empty>
         )}
         {Array.from(
@@ -187,9 +148,8 @@ export function RecruitRooms({
               title={units[0].apartment}
               count={units.length + ' 间'}
             >
-              <div className={clsx('tw:min-w-0', browse && 'tw:mb-card-gap')}>
+              <div className="tw:min-w-0">
                 <RentalMatrix
-                  expanded={browse}
                   groups={Array.from(Map.groupBy(units, (r) => r.floor))
                     .sort(([a], [b]) => compareFloors(a, b))
                     .map(([floor, list]) => [
@@ -202,7 +162,7 @@ export function RecruitRooms({
                     <RentalCell
                       key={r.id}
                       r={r}
-                      selected={browse ? undefined : selected?.id === r.id}
+                      selected={selected?.id === r.id}
                       open={() =>
                         pick(r, {
                           query,
@@ -227,7 +187,6 @@ export function RecruitRooms({
       {editing && (
         <ViewingFilter
           criteria={filter}
-          showStatus={browse}
           items={matched}
           apply={(v) => {
             setFilter(v);

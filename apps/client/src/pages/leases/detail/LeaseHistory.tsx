@@ -211,7 +211,7 @@ export function LeaseHistory({
       <small>
         此处展示合同、入住、押金与交接记录。
         {can(apartmentId, 'bill:view') &&
-          '收款与退款可在“全部功能 → 办理记录”查看。'}
+          '收款与退款可在“菜单 → 办理记录”查看。'}
       </small>
       <Card>
         <ol className="tw:m-0 tw:p-0 tw:list-none">

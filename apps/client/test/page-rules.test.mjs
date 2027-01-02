@@ -453,7 +453,7 @@ test('办理时间显示上海时区', () => {
   assert.match(businessTime('2026-01-31T16:30:01Z'), /2026.02.01 00:30:01/);
 });
 
-test('助手只推荐可查看的页面，未授权或未知问题回到全部功能', () => {
+test('助手只推荐可查看的页面，未授权或未知问题回到菜单', () => {
   assert.equal(
     assistantGuide('本月收支情况', (p) => p === 'bill:view').path,
     '/bills?view=flows',
@@ -463,6 +463,23 @@ test('助手只推荐可查看的页面，未授权或未知问题回到全部�
     '/orders',
   );
   assert.equal(assistantGuide('本月收支情况', () => false).path, '/all');
+  assert.equal(
+    assistantGuide('预订', (p) => p === 'room:view').path,
+    '/rooms?filter=reserved',
+  );
+  assert.equal(
+    assistantGuide('招租', (p) => p === 'room:view').path,
+    '/rooms?filter=available',
+  );
+  assert.equal(
+    assistantGuide('带看', () => true, true).path,
+    '/recruit?view=visits',
+  );
+  assert.equal(
+    assistantGuide('带看', () => true, false).path,
+    '/rooms?filter=available',
+  );
+  assert.equal(assistantGuide('预订', () => false).path, '/all');
   assert.equal(assistantGuide('天气', () => true).path, '/all');
 });
 

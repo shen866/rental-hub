@@ -3,6 +3,7 @@ import { Button } from '@rental-hub/ui';
 import { AssistantResult } from './AssistantResult';
 import { topics } from './assistantSessions';
 import type { AssistantTurnDto } from '@rental-hub/api-client';
+import { visitsEnabled } from '../../features';
 import { assistantGuide } from './assistantGuide';
 
 export function AssistantMessage({
@@ -20,7 +21,7 @@ export function AssistantMessage({
   const { reply, apartmentId } = turn;
   const cards = reply?.cards ?? [];
   const day = cards.find((c) => c.businessDay)?.businessDay;
-  const guide = assistantGuide(turn.input, allowed);
+  const guide = assistantGuide(turn.input, allowed, visitsEnabled);
   const link = (id: string) => {
     const target = topics.find((t) => t.id === id && available.includes(id));
     return target

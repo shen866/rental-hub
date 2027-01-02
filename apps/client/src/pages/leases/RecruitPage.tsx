@@ -31,19 +31,13 @@ import type {
 } from './prospect/prospectData';
 import { ProspectTask } from './prospect/ProspectTask';
 import { taskTitles } from './prospect/prospectViews';
-import { RecruitView } from './RecruitView';
 import { useTaskDraft } from '../../components/business/useTaskDraft';
 import { useRecruitSelection } from './useRecruitSelection';
 import { RecruitRooms } from './RecruitRooms';
 import { signingSteps } from './signingTerms';
 import SignLease, { signDrawerClasses } from './SignLease';
 import { useRecruitment } from './useRecruitment';
-import {
-  availableForViewing,
-  buildSchedule,
-  recruitmentRooms,
-  type RecruitUnit,
-} from './recruitmentRules';
+import { availableForViewing, buildSchedule } from './recruitmentRules';
 import { RecruitSchedule } from './RecruitSchedule';
 
 type Entry =
@@ -77,7 +71,7 @@ export default function RecruitPage({
   task,
 }: {
   task?: {
-    view: 'visits' | 'bookings' | 'sign';
+    view: 'visits' | 'sign';
     back: () => void;
     close: () => void;
   };
@@ -94,7 +88,7 @@ export default function RecruitPage({
       : requestedView;
   const client = useQueryClient();
   const success = useSuccess();
-  const [visit, setVisit] = useState(intent === 'visit' || intent === 'visits');
+  const visit = intent === 'visit' || intent === 'visits';
   const [byApt, setByApartment] = useState(false);
 
   const [trail, setTrail] = useState<Entry[]>(() =>
@@ -122,13 +116,7 @@ export default function RecruitPage({
     return (
       <Drawer
         size="large"
-        title={
-          task.view === 'sign'
-            ? '创建租约'
-            : task.view === 'visits'
-              ? '带看安排'
-              : '意向签约'
-        }
+        title={task.view === 'sign' ? '创建租约' : '带看安排'}
         onClose={task.close}
         onBack={task.back}
       >
@@ -142,30 +130,19 @@ export default function RecruitPage({
     return <LoadingState>正在读取预约…</LoadingState>;
   if (visit && visits.error)
     return <Notice error={visits.error} retry={() => void visits.refetch()} />;
-  const scheduleDenied = visit
-    ? !visits.data?.access
-    : !recruitment.hasBookingAccess;
+  const scheduleDenied = !visits.data?.access;
   const emptySchedule = scheduleDenied
-    ? visit
-      ? '当前范围没有可查看带看安排的公寓，请核对房间和租约查看权限。'
-      : '当前范围没有可查看预订的公寓，请核对房间和租约权限。'
-    : visit
-      ? '暂无待跟进带看'
-      : '暂无待签约预订';
-
-  const schedule =
-    visit || task?.view === 'bookings'
-      ? buildSchedule(
-          units,
-          visit
-            ? (visits.data?.items
-                .filter((v) => !v.closedAt)
-                .map((visit) => ({ visit })) ?? [])
-            : undefined,
-          byApt,
-          today,
-        )
-      : [];
+    ? '当前范围没有可查看带看安排的公寓，请核对房间和租约查看权限。'
+    : '暂无待跟进带看';
+  const schedule = visit
+    ? buildSchedule(
+        (visits.data?.items ?? [])
+          .filter((v) => !v.closedAt)
+          .map((visit) => ({ visit })),
+        byApt,
+        today,
+      )
+    : [];
   const push = (tab: ProspectTarget, row?: ProspectRow) =>
     setTrail((t) => [...t, { tab, row }]);
   const showVisit = (tab: VisitView, lead?: Lead) =>
@@ -177,9 +154,12 @@ export default function RecruitPage({
     if (task?.view === 'sign') task.close();
     else if (intents[intent] && returnToDirectory) returnToDirectory();
     else if (intents[intent])
-      void navigate(visit ? '/recruit?view=visits' : '/recruit', {
-        replace: true,
-      });
+      void navigate(
+        visit ? '/recruit?view=visits' : '/rooms?filter=available',
+        {
+          replace: true,
+        },
+      );
   };
   const canSign = scope.apartments.some(
     (a) =>
@@ -193,20 +173,7 @@ export default function RecruitPage({
       queryKey: visit ? ['operating'] : scope.queryKey,
     });
   }
-  function openRoom(unit: RecruitUnit) {
-    if (!unit.reserved) return push('viewingRoom', unit);
-    const bookingId = unit.room.days[0].bookingId;
-    const booking = bookingId
-      ? unit.bookings.find((b) => b.id === bookingId)
-      : unit.bookings.find((b) => b.checkInDate >= today);
-    if (booking) push('bookingDetails', { ...unit, booking });
-    else push('roomDetails', unit);
-  }
-  function openProspect(row: Lead | ProspectRow) {
-    if ('room' in row) push('bookingDetails', row);
-    else showVisit('visitDetails', row);
-  }
-  const picker = current?.tab === 'newBooking' ? 'reserve' : 'sign';
+  const openProspect = (row: Lead) => showVisit('visitDetails', row);
   const prior = trail.at(-2);
   const lead = current && isVisit(current) ? current.lead : undefined;
   const requested = new URLSearchParams(location.search).get('room');
@@ -231,7 +198,6 @@ export default function RecruitPage({
   const roomPicker =
     current && !isVisit(current) && manage && choosing ? (
       <RecruitRooms
-        mode={picker}
         previous={selection.previous}
         items={pool.filter(
           (u) => can(u.apartmentId, 'lease:manage') && u.vacant,
@@ -282,7 +248,7 @@ export default function RecruitPage({
         !current && (
           <Drawer
             size="large"
-            title={visit ? '带看安排' : '意向签约'}
+            title="带看安排"
             footer={
               visit &&
               manage && (
@@ -297,16 +263,16 @@ export default function RecruitPage({
             {scheduleDenied ? (
               <Notice message={emptySchedule} />
             ) : !schedule.length ? (
-              <Empty icon={visit ? 'Visit' : 'Book'}>{emptySchedule}</Empty>
+              <Empty icon="Visit">{emptySchedule}</Empty>
             ) : (
               <Card>
                 {schedule.map(({ row, title, person, date, time }) => (
                   <ListRow
                     key={person.id}
-                    icon={visit ? 'Visit' : 'Book'}
+                    icon="Visit"
                     title={title}
                     description={person.contactName + ' · ' + date + ' ' + time}
-                    tail={visit ? '带看' : '预订'}
+                    tail="带看"
                     onClick={() => openProspect(row)}
                   />
                 ))}
@@ -316,24 +282,10 @@ export default function RecruitPage({
         )
       ) : (
         <>
-          {!recruitment.hasRoomsAccess && !visit && !scope.apartments.length ? (
-            <>
-              <Notice message="当前组合没有可查看的房源。" />
-              {visitsEnabled && (
-                <Button appearance="soft" onClick={() => setVisit(true)}>
-                  预约带看
-                </Button>
-              )}
-            </>
-          ) : (
-            <RecruitView
-              pool={recruitmentRooms(units)}
-              bookedOnly={intent === 'bookings'}
-              pick={openRoom}
-              sign={canSign ? () => push('directSign') : undefined}
-              visit={visit}
-              toggleVisits={() => setVisit(!visit)}
-            />
+          {visit && canSign && (
+            <Button icon="Sign" onClick={() => push('directSign')}>
+              直接签约
+            </Button>
           )}
           {visit &&
             (scheduleDenied ? (
@@ -440,6 +392,8 @@ export default function RecruitPage({
             >
               {!manage && !row ? (
                 <Notice message="当前公寓范围仅可查看房源，预约带看、预订和签约需要租约管理权限。" />
+              ) : !row && requested && current.tab === 'directSign' ? (
+                <Notice message="所选房间当前不可签约，请返回房源核对房态和权限。" />
               ) : !row ? (
                 roomPicker
               ) : (

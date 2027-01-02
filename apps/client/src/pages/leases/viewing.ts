@@ -10,7 +10,10 @@ export type Candidate = PickerItem & {
 };
 const attrs = ['layout', 'direction'] as const;
 export const measures = ['rent', 'area'] as const;
-export const availability = ['全部', '可出租', '即将退租', '已预订'] as const;
+export type Attributes = Pick<
+  Candidate,
+  'rent' | 'area' | 'layout' | 'direction'
+>;
 export const initial = {
   status: '全部',
   layout: [] as string[],
@@ -23,6 +26,9 @@ export type Criteria = typeof initial;
 export function matchesViewing(r: Candidate, c: Criteria) {
   const status = r.reserved ? '已预订' : r.planned ? '即将退租' : '可出租';
   if (c.status !== '全部' && c.status !== status) return false;
+  return matchesAttributes(r, c);
+}
+export function matchesAttributes(r: Attributes, c: Criteria) {
   if (attrs.some((key) => c[key].length && !c[key].includes(r[key] ?? '')))
     return false;
   return measures.every((key) => {

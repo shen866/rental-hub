@@ -10,6 +10,8 @@ import Assistant from './pages/dashboard/Assistant';
 import Migration from './pages/imports/Migration';
 import LoginPage from './auth/LoginPage';
 import Directory from './layout/Directory';
+import { visitsEnabled } from './features';
+import { recruitRedirect } from './layout/recruitRedirect';
 import ManagementShell from './layout/ManagementShell';
 import GroupsPage from './pages/groups/GroupsPage';
 import ApartmentsPage from './pages/apartments/ApartmentsPage';
@@ -54,13 +56,25 @@ export default function App() {
         state={{ from: location.pathname + location.search }}
       />
     );
+  const rooms =
+    (location.pathname === '/recruit' || location.pathname === '/recruit/') &&
+    recruitRedirect(location.search, visitsEnabled);
+  if (rooms)
+    return <Navigate to={rooms} replace state={location.state as unknown} />;
+  const params = new URLSearchParams(location.search);
+  const roomView = params.get('view');
+  // 三个查房视图共用筛选，快捷任务在退出后独立卸载。
+  const roomKey =
+    roomView && ['initialize', 'new', 'manage'].includes(roomView)
+      ? location.key
+      : (params.get('filter') ?? params.get('tone') ?? '');
   const state = location.state as { from?: string } | null;
   return (
     <Routes>
       <Route
         path="system/*"
         element={
-          <Empty action={<Link to="/all">返回全部功能</Link>}>页面不存在</Empty>
+          <Empty action={<Link to="/all">返回菜单</Link>}>页面不存在</Empty>
         }
       />
       <Route element={<ManagementShell onLogout={() => changeAccount(null)} />}>
@@ -106,7 +120,7 @@ export default function App() {
             />
           }
         />
-        <Route path="rooms" element={<RoomsPage key={location.key} />} />
+        <Route path="rooms" element={<RoomsPage key={roomKey} />} />
       </Route>
       <Route
         path="*"

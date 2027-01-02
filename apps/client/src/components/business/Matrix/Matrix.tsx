@@ -16,8 +16,10 @@ export function Matrix({
   units,
   onPick,
   selection,
+  dimmed,
 }: {
   units: Unit[];
+  dimmed?: ReadonlySet<string>;
   onPick: (unit: Unit) => void;
   selection?: {
     onFloor: (ids: string[]) => void;
@@ -26,6 +28,8 @@ export function Matrix({
   };
 }) {
   const { visibleIds, selected = [], onFloor } = selection ?? {};
+  const unavailable = (id: string) =>
+    dimmed?.has(id) || (!!visibleIds && !visibleIds.has(id));
   const visible = visibleIds
     ? units.filter((u) => visibleIds.has(u.id))
     : units;
@@ -107,9 +111,7 @@ export function Matrix({
           }
         >
           {Array.from(floors, ([floor, row], i) => {
-            const keys = row
-              .map((u) => u.id)
-              .filter((id) => !visibleIds || visibleIds.has(id));
+            const keys = row.map((u) => u.id).filter((id) => !unavailable(id));
             return (
               <div key={floorLabel(floor)} className="tw:contents">
                 <small
@@ -141,6 +143,7 @@ export function Matrix({
                             ? 'mixed'
                             : false
                       }
+                      disabled={!keys.length}
                       onClick={() => onFloor(keys)}
                     >
                       {floorLabel(floor)}
@@ -166,7 +169,7 @@ export function Matrix({
                     )}
                     data-room-cell=""
                     data-tone={u.tone}
-                    disabled={visibleIds && !visibleIds.has(u.id)}
+                    disabled={unavailable(u.id)}
                     style={{
                       gridColumn:
                         (visibleIds ? positions.indexOf(column(u)) : j) + 2,

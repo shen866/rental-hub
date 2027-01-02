@@ -75,7 +75,7 @@ export function FlowDetail({
       id: 'booking',
       label: '查看预订',
       icon: 'Book',
-      onClick: () => void navigate('/recruit?view=bookings'),
+      onClick: () => void navigate('/rooms?filter=reserved'),
     });
   else if (row.source === 'exit')
     links.push({

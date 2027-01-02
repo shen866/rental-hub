@@ -4,7 +4,7 @@ import { scenario } from './session.mjs';
 
 async function checkAssistantHeaders(page) {
   const assistant = page.getByRole('link', { name: '小栖AI' });
-  for (const path of ['/', '/bills', '/recruit', '/rooms', '/leases']) {
+  for (const path of ['/', '/bills', '/rooms', '/leases', '/all']) {
     await page.goto(path);
     await assistant.waitFor();
     const source = page.url();

@@ -15,6 +15,8 @@ import Calendar from './Calendar';
 import { InventoryView } from './InventoryView';
 import ManageRooms from './ManageRooms';
 import RoomDetails from './RoomDetails';
+import { initial } from '../leases/viewing';
+import { attributeTags, type RoomFilter } from './inventoryFilters';
 import { useInventory } from './useInventory';
 import { useRooms } from './useRooms';
 
@@ -41,18 +43,45 @@ export default function RoomsPage() {
       : view === 'manage'
         ? 'manage'
         : '';
-  const mode = view === 'calendar' ? 1 : view === 'list' ? 2 : 0;
+  const preset = params.get('filter');
+  const mode =
+    view === 'calendar'
+      ? 1
+      : view === 'list' || (!view && preset === 'reserved')
+        ? 2
+        : 0;
+  const [filter, apply] = useState<RoomFilter>(() => ({
+    statuses:
+      preset === 'available'
+        ? ['空房']
+        : preset === 'reserved'
+          ? ['已预订']
+          : params.get('tone') === 'vacant'
+            ? ['全部空置']
+            : [],
+    floors: [],
+    query: '',
+    criteria: initial,
+  }));
+  const [editing, edit] = useState(false);
   const apt = params.get('apt') || 'all';
   const fromDetail = apt !== 'all' && params.get('from') === 'apartment';
-  /** 将视图和所选公寓同步到地址，清除上一视图的专用筛选。 */
+  /** 将视图和所选公寓同步到地址，保留入口标识以维持筛选状态。 */
   function changeMode(next: number, building = apt) {
     const search = new URLSearchParams();
     if (next === 1) search.set('view', 'calendar');
     if (next === 2) search.set('view', 'list');
     if (building !== 'all') search.set('apt', building);
     if (fromDetail) search.set('from', 'apartment');
-    if (next === 2 && mode === 2 && params.has('tone'))
-      search.set('tone', params.get('tone'));
+    if (preset) search.set('filter', preset);
+    if (next === 0 && preset === 'reserved') search.set('view', 'overview');
+    if (params.has('tone')) search.set('tone', params.get('tone'));
+    if (building !== apt)
+      apply({
+        ...filter,
+        floors: [],
+        criteria: { ...filter.criteria, layout: [], direction: [] },
+      });
     void navigate({ search: search.toString() }, { replace: true });
   }
   const [chosen, pick] = useState<WorkspaceRoomDto>();
@@ -75,7 +104,11 @@ export default function RoomsPage() {
   const buildings = Array.from(byApartment).filter(
     ([id]) => apt === 'all' || id === apt,
   );
-  const { rows, byId, failed } = useInventory(buildings, mode === 2);
+  const { rows, byId, failed, pending } = useInventory(
+    buildings,
+    mode === 2,
+    editing || attributeTags(filter.criteria).length > 0,
+  );
   const managers = scope.apartments.filter(
     ({ apartmentId: id }) =>
       can(id, 'room:manage') && (apt === 'all' || apt === id),
@@ -121,7 +154,12 @@ export default function RoomsPage() {
         select={changeMode}
         apt={apt}
         choose={fromDetail ? undefined : (id) => changeMode(mode, id)}
-        onlyVacant={params.get('tone') === 'vacant'}
+        filter={filter}
+        apply={apply}
+        editing={editing}
+        edit={edit}
+        pending={pending || loading}
+        today={last.businessDay}
         pick={(id) => pick(byId.get(id))}
         openApartment={(id) => {
           setTarget(id);
@@ -132,15 +170,18 @@ export default function RoomsPage() {
             ? () => setTask('manage')
             : undefined
         }
-        calendar={
-          mode === 1 && (
-            <Calendar
-              buildings={buildings}
-              today={last.businessDay}
-              onPick={pick}
-            />
-          )
-        }
+        calendar={(ids, days) => (
+          <Calendar
+            days={days}
+            key={days}
+            buildings={buildings.flatMap(([id, units]) => {
+              const matches = units.filter((r) => ids.has(id + ':' + r.roomId));
+              return matches.length ? [[id, matches]] : [];
+            })}
+            today={last.businessDay}
+            onPick={pick}
+          />
+        )}
       />
       {last.partial && (
         <Notice message="部分房态加载失败，结果不完整" retry={refresh} />

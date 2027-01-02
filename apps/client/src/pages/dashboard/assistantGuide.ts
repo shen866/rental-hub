@@ -36,9 +36,15 @@ export const destinations = [
     permission: 'lease:view',
   },
   {
-    words: /招租|带看|预订|签约/,
-    label: '招租',
-    path: '/recruit',
+    words: /预订|预定|订房/,
+    label: '已预订房间',
+    path: '/rooms?filter=reserved',
+    permission: 'room:view',
+  },
+  {
+    words: /招租|带看|签约|空房/,
+    label: '可出租房源',
+    path: '/rooms?filter=available',
     permission: 'room:view',
   },
 ];
@@ -46,9 +52,17 @@ export const destinations = [
 export function assistantGuide(
   input: string,
   allowed: (permission: string) => boolean,
+  visitsEnabled = false,
 ) {
+  if (
+    visitsEnabled &&
+    /带看/.test(input) &&
+    allowed('room:view') &&
+    allowed('lease:view')
+  )
+    return { label: '带看安排', path: '/recruit?view=visits' };
   const match = destinations.find((d) => d.words.test(input));
   return match && allowed(match.permission)
     ? { label: match.label, path: match.path }
-    : { label: '全部功能', path: '/all' };
+    : { label: '菜单', path: '/all' };
 }

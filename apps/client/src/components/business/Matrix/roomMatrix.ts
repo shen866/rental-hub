@@ -19,6 +19,7 @@ export const walkFloorStyle = clsx(
 );
 export const roomStatusLabels = {
   occupied: '在租',
+  leaving: '将退房',
   vacant: '空置',
   reserved: '已预订',
   repair: '维修中',

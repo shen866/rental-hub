@@ -5,7 +5,7 @@ import type { IconName } from '@rental-hub/ui';
 type Item = readonly [
   string,
   IconName,
-  Extract<Panel, 'team'> | `/${string}`,
+  Extract<Panel, 'team' | 'scope'> | `/${string}`,
   aliases?: readonly string[],
 ];
 export const groups: readonly [string, string, readonly Item[]][] = [
@@ -13,7 +13,10 @@ export const groups: readonly [string, string, readonly Item[]][] = [
     '招租',
     'prospect',
     [
-      ['招租', 'Recruit', '/recruit', ['出租']],
+      ['可出租房源', 'Recruit', '/rooms?filter=available', ['出租', '空房']],
+      ['新增预订', 'Book', '/recruit?view=reserve', ['预定', '订房']],
+      ['直接签约', 'Sign', '/recruit?view=sign'],
+      ['已预订房间', 'Calendar', '/rooms?filter=reserved', ['已预定']],
       ...(visitsEnabled
         ? [
             [
@@ -22,10 +25,14 @@ export const groups: readonly [string, string, readonly Item[]][] = [
               '/recruit?view=visit',
               ['看房', '租房意向', '安排带看'],
             ] as const,
+            [
+              '带看安排',
+              'Visit',
+              '/recruit?view=visits',
+              ['客户意向', '匹配房间'],
+            ] as const,
           ]
         : []),
-      ['新增预订', 'Book', '/recruit?view=reserve', ['预定', '订房']],
-      ['直接签约', 'Sign', '/recruit?view=sign'],
     ],
   ],
   [
@@ -81,7 +88,7 @@ export const groups: readonly [string, string, readonly Item[]][] = [
     'apt',
     [
       ['公寓档案', 'Manage', '/apartments', ['公寓管理', '新建公寓']],
-      ['公寓组合', 'Layers', '/profile/apartments', ['经营范围', '管理组合']],
+      ['公寓组合', 'Layers', 'scope', ['经营范围', '管理组合']],
       ['拿房合同', 'Landlord', '/contracts', ['房东合同']],
       ['房东档案', 'Landlord', '/owners', ['业主']],
       ['成员与岗位', 'Team', 'team', ['员工', '权限']],

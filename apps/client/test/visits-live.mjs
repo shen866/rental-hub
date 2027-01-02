@@ -21,7 +21,11 @@ await scenario(async (client) => {
   assert.equal(await d.text('预约带看').count(), 0);
   for (const path of ['/recruit?view=visit', '/recruit?view=visits']) {
     await go(path);
-    await d.text('101').waitFor();
+    await d.page.waitForURL('**/rooms?filter=available');
+    await d.page
+      .getByRole('button', { name: /^101.*空置/ })
+      .first()
+      .waitFor();
     assert.equal(await d.text('可带看').count(), 0);
     assert.equal(await d.text('预约带看').count(), 0);
     assert.equal(await dialog.count(), 0);
@@ -29,20 +33,31 @@ await scenario(async (client) => {
     assert.equal(await d.text('新增预订').count(), 0);
     assert.equal(await d.text('预订').count(), 0);
     assert.equal(await d.page.getByPlaceholder('搜房号').count(), 0);
-    await d.page.getByRole('button', { name: '筛选户型，全部户型' }).waitFor();
     await d.check();
   }
-  await d.click('全部户型');
-  await d.page.getByRole('option', { name: '1室', exact: true }).click();
-  await d.text('可出租 1 间').waitFor();
-  await d.text('102').waitFor();
-  assert.equal(await d.text('101').count(), 0);
-  await d.click('筛选 1');
+  const filters = () =>
+    d.page
+      .getByRole('button', { name: /^筛选(?: \d+)?$/ })
+      .first()
+      .click();
+  const matrix = d.page.locator('[data-room-cell]');
+  await d.click('速览');
+  await filters();
+  await press('1室');
+  await press('查看 1 间房');
+  await d.page
+    .getByText(/匹配 1 间/)
+    .first()
+    .waitFor();
+  assert(await matrix.filter({ hasText: '101' }).isDisabled());
+  assert(await matrix.filter({ hasText: '102' }).isEnabled());
+  await filters();
   await press('2室');
   await press('查看 3 间房');
-  await d.click('已选 2 种户型');
-  await d.page.getByRole('option', { name: '全部户型' }).click();
-  await d.text('可出租 3 间').waitFor();
+  await filters();
+  await press('重置');
+  await press('查看 3 间房');
+  assert.equal(await matrix.count(), 3);
   assert.equal(await d.text('清空筛选').count(), 0);
   for (const action of ['新增预订', '直接签约']) {
     await d.click('101');
@@ -61,8 +76,7 @@ await scenario(async (client) => {
   await dialog.getByRole('button', { name: '关闭', exact: true }).click();
   assert.deepEqual(requests, []);
   await enableVisits(d.page);
-  await go('/recruit');
-  await d.click('预约带看');
+  await go('/recruit?view=visits');
   await d.text('暂无待跟进带看').waitFor();
   await d.click('直接签约');
   await d.text('101', dialog).waitFor();
@@ -114,28 +128,27 @@ await scenario(async (client) => {
   await d.click('仅甲栋');
   await press('全部公寓');
   await dialog.waitFor({ state: 'hidden' });
+  await d.click('查看任务');
+  await press('意向签约');
+  await d.page.waitForURL('**/rooms?filter=reserved');
+  await d.page
+    .getByRole('button', { name: /201.*已预订/ })
+    .first()
+    .waitFor();
   await d.page.unroute('**/recruit*');
   await go('/recruit');
-  await d.text('已预订 1 间').waitFor();
-  await d.text('可出租 3 间').waitFor();
-  await d.text('201').waitFor();
-  const booked = d.page.getByRole('button', { name: /201.*已预订/ });
-  assert.doesNotMatch(await booked.innerText(), /已预订/);
+  await d.page.waitForURL('**/rooms?filter=available');
+  await d.click('速览');
+  const booked = matrix.filter({ hasText: '201' });
+  const available = matrix.filter({ hasText: '101' });
+  await booked.waitFor();
+  assert.equal(await booked.getAttribute('aria-label'), '201 已预订');
+  assert(await booked.isDisabled());
+  assert(await available.isEnabled());
   const background = (card) =>
     card.evaluate((element) => getComputedStyle(element).backgroundColor);
-  const available = d.page.getByRole('button', { name: /101.*可出租/ });
-  const bookedColor = await background(booked);
-  assert.notEqual(bookedColor, await background(available));
-  const foreground = (item) =>
-    item.evaluate((element) => getComputedStyle(element).color);
-  assert.equal(
-    await foreground(available),
-    await foreground(d.text('可出租 3 间')),
-  );
-  assert.equal(
-    await foreground(booked),
-    await foreground(d.text('已预订 1 间')),
-  );
+  const foreground = (card) =>
+    card.evaluate((element) => getComputedStyle(element).color);
   const availableColor = await background(available);
   await available.click();
   await d.text('新增预订', dialog).waitFor();
@@ -144,68 +157,82 @@ await scenario(async (client) => {
   assert.equal(await background(available), availableColor);
   assert.equal(await available.getAttribute('aria-pressed'), null);
   assert.equal(await d.page.getByText(/^已选 ·/).count(), 0);
-  const rentalNumber = await available
-    .getByText('101', { exact: true })
-    .evaluate((number) => ({
-      size: parseFloat(getComputedStyle(number).fontSize),
-      align: getComputedStyle(number).textAlign,
-    }));
-  assert.equal(rentalNumber.align, 'left');
-  assert(
-    (await available
-      .locator('b')
-      .evaluate((price) => parseFloat(getComputedStyle(price).fontSize))) >
-      rentalNumber.size,
-  );
+  await filters();
+  await press('重置');
+  await press('查看 4 间房');
+  await booked.waitFor();
+  assert(await booked.isEnabled());
+  assert.notEqual(await background(booked), availableColor);
+  assert.notEqual(await foreground(booked), await foreground(available));
   for (const width of [375, 1366, 320]) {
     await d.page.setViewportSize({ width, height: 844 });
-    const sizes = await d.page
-      .locator('[data-matrix-expanded] button')
-      .evaluateAll((cards) =>
-        cards.map((card) => ({
-          width: card.offsetWidth,
-          height: card.offsetHeight,
-          overflow: card.scrollHeight > card.clientHeight,
-        })),
-      );
+    const sizes = await matrix.evaluateAll((cards) =>
+      cards.map((card) => ({
+        width: card.offsetWidth,
+        height: card.offsetHeight,
+        overflow: card.scrollHeight > card.clientHeight,
+      })),
+    );
     assert.equal(sizes.length, 4);
-    assert.equal(sizes[0].height, 56);
     for (const size of sizes) {
+      assert(size.height > 0 && size.width > 0);
       assert.equal(size.height, sizes[0].height);
-      assert(Math.abs(size.width - sizes[0].width) <= 1);
       assert.equal(size.overflow, false);
     }
     await d.check();
   }
   await d.page.setViewportSize({ width: 375, height: 844 });
+  let pickerRoomNumberSize;
   for (const view of ['reserve', 'sign']) {
     await go('/recruit?view=' + view);
     await d.text('101', dialog).waitFor();
     assert.equal(await d.text('201', dialog).count(), 0);
+    const first = dialog.getByRole('button', { name: /^101.*可出租/ });
+    const number = await first
+      .getByText('101', { exact: true })
+      .evaluate((n) => ({
+        size: parseFloat(getComputedStyle(n).fontSize),
+        align: getComputedStyle(n).textAlign,
+      }));
+    pickerRoomNumberSize = number.size;
+    assert.equal(number.align, 'left');
+    assert(
+      (await first
+        .locator('b')
+        .evaluate((n) => parseFloat(getComputedStyle(n).fontSize))) >
+        number.size,
+    );
     await dialog.getByRole('button', { name: '关闭', exact: true }).click();
   }
-  await d.click('筛选');
-  await press('已预订');
-  await press('查看 1 间房');
-  await dialog.waitFor({ state: 'hidden' });
-  assert.equal(await d.text('101').count(), 0);
-  await d.click('201');
+  await go('/recruit?view=bookings');
+  await d.page.waitForURL('**/rooms?filter=reserved');
+  await d.click('列表');
+  await d.page
+    .getByText(/匹配 1 间/)
+    .first()
+    .waitFor();
+  assert.equal(
+    await d.page.getByRole('button', { name: /^101.*空置/ }).count(),
+    0,
+  );
+  await d.page
+    .getByRole('button', { name: /201.*已预订/ })
+    .first()
+    .click();
   await d.text('办理签约', dialog).waitFor();
+  await press('预订详情');
   await d.text('意向租客', dialog).waitFor();
   await d.check();
   await go('/rooms');
-  const room = d.page
-    .locator('[data-room-cell][data-tone="reserved"]')
-    .filter({ hasText: '201' });
-  await room.waitFor();
-  assert.equal(await room.getAttribute('aria-label'), '201 已预订');
-  assert.notEqual(await background(room), bookedColor);
-  const roomNumber = await room
+  await booked.waitFor();
+  assert.equal(await booked.getAttribute('aria-label'), '201 已预订');
+  assert.notEqual(await background(booked), availableColor);
+  const roomNumber = await booked
     .getByText('201', { exact: true })
     .evaluate((number) => ({
       size: parseFloat(getComputedStyle(number).fontSize),
       centered: getComputedStyle(number.parentElement).alignItems === 'center',
     }));
-  assert(roomNumber.centered && roomNumber.size > rentalNumber.size);
+  assert(roomNumber.centered && roomNumber.size > pickerRoomNumberSize);
   await d.check();
 });

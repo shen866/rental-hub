@@ -53,6 +53,7 @@ export function Timeline({
   );
   const current = dates.indexOf(today);
   const [first, setFirst] = useState(0);
+  const [canScrollForward, setCanScrollForward] = useState(false);
   const dayWidth = 52;
   useLayoutEffect(() => {
     ref.current.scrollLeft = Math.max(0, current - 1) * dayWidth;
@@ -62,7 +63,8 @@ export function Timeline({
     const rail = ref.current;
     function updateRange() {
       const offset = Math.max(0, rail.scrollLeft);
-      setFirst(Math.round(offset / dayWidth));
+      setFirst(Math.min(days - 1, Math.round(offset / dayWidth)));
+      setCanScrollForward(rail.scrollWidth > offset + rail.clientWidth + 1);
       onRange(
         Math.floor(offset / dayWidth),
         Math.ceil((offset + rail.clientWidth) / dayWidth),
@@ -75,7 +77,7 @@ export function Timeline({
       observer.disconnect();
       rail.removeEventListener('scroll', updateRange);
     };
-  }, [onRange]);
+  }, [onRange, days]);
   return (
     <div
       data-drawer-surface=""
@@ -105,6 +107,7 @@ export function Timeline({
           <Button
             className={navigationClasses}
             label="上周"
+            disabled={!first}
             icon="Left"
             appearance="round"
             iconSize={16}
@@ -121,6 +124,7 @@ export function Timeline({
           <Button
             className={navigationClasses}
             label="下周"
+            disabled={!canScrollForward}
             icon="Right"
             appearance="round"
             iconSize={16}
@@ -260,7 +264,8 @@ export function Timeline({
                           ? Math.floor(
                               (e.clientX -
                                 e.currentTarget.getBoundingClientRect().left) /
-                                dayWidth,
+                                (e.currentTarget.getBoundingClientRect().width /
+                                  (s.end - s.start + 1)),
                             )
                           : 0;
                         onPick(
@@ -272,7 +277,7 @@ export function Timeline({
                       <span
                         className={clsx(
                           'tw:sticky tw:left-[calc(var(--rail)_+_--spacing(0.25))] tw:grid tw:place-items-center',
-                          'tw:w-12.5 tw:min-h-8.5',
+                          'tw:w-12.5 tw:min-h-8.5 tw:wrap-anywhere',
                         )}
                       >
                         {labels[s.tone]}
@@ -295,7 +300,7 @@ const timelineStyle = [flatButtonClasses, 'tw:overflow-hidden tw:p-0'].join(
 
 const weekStyle = clsx(
   'tw:grid tw:items-center tw:isolate',
-  'tw:grid-cols-[var(--rail)_repeat(var(--days),var(--day-width))]',
+  'tw:grid-cols-[var(--rail)_repeat(var(--days),minmax(var(--day-width),1fr))]',
   'tw:text-center',
   'tw:min-h-11.5',
   'tw:divider-b',

@@ -115,7 +115,7 @@ export default function CashRecovery({
             <small>请回到原单，按原金额和方式重试。</small>
           )}
           {receipt.kind === 'booking' && (
-            <small>在招租页选择原房间，按原资料和金额重新预订。</small>
+            <small>在房源中选择原房间，按原资料和金额重新预订。</small>
           )}
           {'attempt' in receipt && can(apartmentId, 'lease:manage') && (
             <Button

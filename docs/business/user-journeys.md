@@ -22,7 +22,7 @@
 
 **S04 · 处理今日待办**　每天开始忙之前，我要从[工作台](../../apps/client/src/pages/dashboard/DashboardPage.tsx)的今日待办进入对应的[房源](../../apps/client/src/pages/rooms/RoomDetails.tsx)或租约，找到需要处理的房间。同一公寓组合下，待办数量与目标列表一致。办完后刷新，已完成的事项从待办中移除。我在现场输入房号就能找到该房当前能办的事，同名房间显示所属公寓。
 
-**S05 · 直接签约或收定留房**　租客看中空房时，我要从房间直接签约，无需先登记意向。暂未成交时，我可以在[招租](../../apps/client/src/pages/leases/RecruitView.tsx)中按需登记带看意向或收取定金留房。预订仍有效时，只能从原单的[预订详情](../../apps/client/src/pages/leases/prospect/BookingDetails.tsx)进入[签约核对](../../apps/client/src/pages/leases/SignLease.tsx)，定金只抵扣一次。主动取消后的退款和预订到期后的定金留存都能分别追溯。
+**S05 · 直接签约或收定留房**　租客看中空房时，我要从房间直接签约，无需先登记意向。暂未成交时，我可以从[菜单](../../apps/client/src/layout/Directory.tsx)按需登记带看意向，或从[房源](../../apps/client/src/pages/rooms/InventoryView.tsx)选房收取定金留房。预订仍有效时，只能从原单的[预订详情](../../apps/client/src/pages/leases/prospect/BookingDetails.tsx)进入[签约核对](../../apps/client/src/pages/leases/SignLease.tsx)，定金只抵扣一次。主动取消后的退款和预订到期后的定金留存都能分别追溯。
 
 **S06 · 核实占用与办理入住**　我要结合[房态](../../apps/client/src/pages/rooms/status.ts)和[租约详情](../../apps/client/src/pages/leases/LeaseHome.tsx)确认房间由谁占用、合同是否到期，以及下一步是否需要[办理入住](../../apps/client/src/pages/leases/detail/MoveIn.tsx)。签约即占房，履约阶段取决于起租日，钥匙交接另行记录。我能同时看到预约和履约状态。签约后我可以接着登记实际收款或交钥匙，也可以先离开。未办理的事项不会自动标记完成。
 

@@ -18,7 +18,7 @@
     "test": "node --experimental-strip-types --test test/*.test.mjs",
     "test:browser": "pnpm --filter @rental-hub/admin build && pnpm build && pnpm test:browser:built",
     "test:browser:built": "node test/browser.mjs",
-    "test:components": "node test/modal.mjs && node test/operating-review.mjs"
+    "test:components": "node test/modal.mjs && node test/operating-review.mjs && node test/inventory.mjs"
   },
   "dependencies": {
     "@rental-hub/api-client": "workspace:*",

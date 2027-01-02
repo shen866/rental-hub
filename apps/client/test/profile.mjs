@@ -139,17 +139,30 @@ await scenario(
       await page.goBack();
       assert.equal(await page.getByLabel('搜索功能').inputValue(), '签约');
       await go('/');
-      await page.getByTitle('全部功能').waitFor();
+      const menu = page.getByRole('link', { name: '菜单', exact: true });
+      await menu.waitFor();
+      assert.deepEqual(
+        await page
+          .getByRole('navigation', { name: '主导航' })
+          .getByRole('link')
+          .allTextContents(),
+        ['工作台', '账单', '房源', '租约', '菜单'],
+      );
+      assert.equal(await page.getByTitle('全部功能').count(), 0);
       assert.equal(await toAdmin.count(), 0);
       await check();
       const title = page.getByRole('heading', { name: '工作台', exact: true });
       assert(await title.evaluate((el) => el.clientWidth >= el.scrollWidth));
       const scope = page.getByTitle('经营范围');
       assert(await scope.evaluate((el) => el.clientWidth >= el.scrollWidth));
-      await page.getByTitle('全部功能').click();
-      assert.equal(await dialog.getByText('系统设置').count(), 0);
-      await page.keyboard.press('Escape');
-      await page.getByTitle('全部功能').click();
+      await menu.click();
+      await page.waitForURL('**/all');
+      await page.getByLabel('搜索功能').waitFor();
+      assert.equal(await dialog.count(), 0);
+      assert.equal(await text('系统设置').count(), 0);
+      await page.goBack();
+      await page.waitForURL((url) => url.pathname === '/');
+      await menu.click();
       await toAdmin.waitFor();
       await check();
       assert.equal(await toAdmin.innerText(), '切换到管理端');
@@ -172,7 +185,7 @@ await scenario(
       assert.equal(await toClient.innerText(), '切换到经营端');
       await toClient.click();
       await page.waitForURL((url) => url.pathname === '/');
-      await page.getByTitle('全部功能').click();
+      await menu.click();
       await toAdmin.waitFor();
       await go('/profile/system');
       await page.waitForURL('**/admin/');

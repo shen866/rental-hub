@@ -1,6 +1,6 @@
 import { Button, Empty, Grid, Tag, StickyGroup } from '@rental-hub/ui';
 import { LeaseCard } from './LeaseCard';
-import type { Lead, ProspectRow } from './prospect/prospectData';
+import type { Lead } from './prospect/prospectData';
 import { ScheduleTools } from './ScheduleTools';
 import type { buildSchedule } from './recruitmentRules';
 
@@ -17,7 +17,7 @@ export function RecruitSchedule({
   byApt: boolean;
   onSort: () => void;
   onAdd?: () => void;
-  onOpen: (row: Lead | ProspectRow) => void;
+  onOpen: (row: Lead) => void;
 }) {
   if (!schedule.length)
     return (
@@ -50,13 +50,12 @@ export function RecruitSchedule({
           >
             <div className="tw:mb-card-gap tw:min-w-0">
               <Grid gap="lg">
-                {group.map(({ row, title, rent, person, date, time }) => (
+                {group.map(({ row, title, person, date, time }) => (
                   <LeaseCard
                     key={person.id}
                     title={title}
                     person={person.contactName}
                     term={date + ' ' + time}
-                    rent={rent}
                     tag={
                       <Tag compact tone="info">
                         待带看

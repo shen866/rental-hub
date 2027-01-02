@@ -19,12 +19,16 @@ import { labels, roomDisplay } from './status';
 import { Timeline } from './Timeline';
 
 const windowDays = 60;
-const totalDays = 180;
+const fullCalendarDays = 180;
 const pageSize = 100;
 const historyDays = 80;
 const prefetchDays = 7;
 const calendarFreshMs = 60_000;
 const currentWindow = Math.floor(historyDays / windowDays);
+
+export function calendarStart(today: string, days: number) {
+  return days === fullCalendarDays ? shiftDay(today, -historyDays) : today;
+}
 
 function calendarError(error: unknown, action: string) {
   if (error instanceof ApiError && error.status === 429)
@@ -33,11 +37,11 @@ function calendarError(error: unknown, action: string) {
 }
 
 /** 每段最多返回 6000 个房间日，按房间和日期拼接，避免分页顺序变化造成错位。 */
-async function loadWindow(start: string, request: RequestInit) {
+async function loadWindow(start: string, count: number, request: RequestInit) {
   const items = new Map<string, RoomDayDto[]>();
   for (let page = 1; ; page++) {
     const { data } = await roomsControllerStatesByDay(
-      { from: start, to: shiftDay(start, windowDays - 1), page, pageSize },
+      { from: start, to: shiftDay(start, count - 1), page, pageSize },
       request,
     );
     for (const item of data.items) items.set(item.roomId, item.days);
@@ -48,23 +52,28 @@ async function loadWindow(start: string, request: RequestInit) {
 /** 同屏展示所选公寓，保留服务端的缺失、历史、当前和推演状态。 */
 export default function Calendar({
   buildings,
+  days: totalDays,
   today,
   onPick,
 }: {
   buildings: [string, WorkspaceRoomDto[]][];
+  days: number;
   today: string;
   onPick: (room: WorkspaceRoomDto) => void;
 }) {
   const { scope, label } = useScope();
   const [picked, setPicked] = useState<{ key: string; date: string }>();
-  const [windows, setWindows] = useState([currentWindow]);
-  const start = shiftDay(today, -historyDays);
+  const [loadedWindows, setWindows] = useState([currentWindow]);
+  const windows = totalDays === fullCalendarDays ? loadedWindows : [0];
+  const count = Math.min(totalDays, windowDays);
+  const start = calendarStart(today, totalDays);
+  const visible = buildings.filter(([, rooms]) => rooms.length > 0);
   const results = useQueries({
-    queries: buildings.flatMap(([id]) =>
+    queries: visible.flatMap(([id]) =>
       windows.map((index) => {
         const from = shiftDay(start, index * windowDays);
         return {
-          queryKey: [...scope.queryKey, id, 'calendar', from, windowDays],
+          queryKey: [...scope.queryKey, id, 'calendar', from, count],
           staleTime: calendarFreshMs,
           refetchOnWindowFocus: false,
           queryFn: async ({ signal }: { signal: AbortSignal }) => {
@@ -72,7 +81,7 @@ export default function Calendar({
               throw calendarError(error, '公寓授权请求');
             });
             signal.throwIfAborted();
-            return loadWindow(from, { ...target.request, signal }).catch(
+            return loadWindow(from, count, { ...target.request, signal }).catch(
               (error: unknown) => {
                 throw calendarError(error, '房态查询');
               },
@@ -83,20 +92,24 @@ export default function Calendar({
     ),
   });
   /** 靠近日期段边界时提前加载一周，已打开的区间保留在时间轴上。 */
-  const showRange = useCallback((first: number, last: number) => {
-    const left = Math.max(0, first - prefetchDays);
-    const right = Math.min(totalDays - 1, last + prefetchDays);
-    setWindows((previous) => {
-      const next = new Set(previous);
-      for (
-        let i = Math.floor(left / windowDays);
-        i <= Math.floor(right / windowDays);
-        i++
-      )
-        next.add(i);
-      return next.size === previous.length ? previous : [...next];
-    });
-  }, []);
+  const showRange = useCallback(
+    (first: number, last: number) => {
+      if (totalDays !== fullCalendarDays) return;
+      const left = Math.max(0, first - prefetchDays);
+      const right = Math.min(totalDays - 1, last + prefetchDays);
+      setWindows((previous) => {
+        const next = new Set(previous);
+        for (
+          let i = Math.floor(left / windowDays);
+          i <= Math.floor(right / windowDays);
+          i++
+        )
+          next.add(i);
+        return next.size === previous.length ? previous : [...next];
+      });
+    },
+    [totalDays],
+  );
   const failures = results.filter((q) => q.error);
   function retry() {
     for (const query of failures) void query.refetch({ cancelRefetch: false });
@@ -114,7 +127,7 @@ export default function Calendar({
   const dates = Array.from({ length: totalDays }, (_, i) => shiftDay(start, i));
   const byId = new Map<string, WorkspaceRoomDto>();
   const calendar = new Map<string, Map<string, RoomDayDto>>();
-  const groups = buildings.map(([id, rooms], i) => ({
+  const groups = visible.map(([id, rooms], i) => ({
     id,
     name: label(id, rooms[0].apartmentName),
     rooms: rooms.map((room) => {
@@ -146,6 +159,7 @@ export default function Calendar({
   return (
     <>
       <Timeline
+        key={totalDays}
         start={start}
         today={today}
         days={totalDays}
@@ -173,6 +187,9 @@ export default function Calendar({
                   }[day.source]
                 : '当日暂无记录'}
             </small>
+            {tone === 'leaving' && day?.planDate && (
+              <p>计划退房 {day.planDate}，实际交房前不可出租。</p>
+            )}
             {day?.endDate && <p>租约到期 {day.endDate}</p>}
             {markers && <p>{markers}</p>}
             {day?.maintenance === 'BLOCKING' && <p>维修工单尚未验收</p>}

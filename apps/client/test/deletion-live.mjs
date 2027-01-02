@@ -79,9 +79,16 @@ await scenario(async (client) => {
   await staff.text('未登记', staff.dialog).waitFor();
   assert.equal(await staff.text('删除工单').count(), 0);
   assert.equal(await staff.text('误录处理').count(), 0);
-  await staff.go('/recruit?view=bookings');
-  await staff.text('已预订 1 间').waitFor();
-  await staff.click('102');
+  await staff.go('/rooms?filter=reserved');
+  await staff.page
+    .getByText(/匹配 1 间/)
+    .first()
+    .waitFor();
+  await staff.page
+    .getByRole('button', { name: /102.*已预订/ })
+    .first()
+    .click();
+  await staff.press('预订详情');
   await staff.text('删除验收公寓 · 未分层 · 102', staff.dialog).waitFor();
   await staff.text('房间详情', staff.dialog).waitFor();
   assert.equal(await staff.text('删除预订').count(), 0);

@@ -20,7 +20,6 @@
   --dashboard-aside-min: 315px;
   --dashboard-aside-width: 302px;
   --grid-card-min: 340px;
-  --floor-min: 310px;
   --viewbar-height: 58px;
   --account-panel: #384966;
   --on-dashboard: #e0eeff;
@@ -252,6 +251,8 @@
   --deposit-solid: light-dark(var(--p-teal-500), var(--p-teal-300));
   --deposit-on: light-dark(var(--p-teal-0), var(--p-teal-900));
   --overdue-fg: light-dark(var(--p-red-600), var(--p-crimson));
+  --leaving-bg: light-dark(#dceeff, #123654);
+  --leaving-fg: light-dark(#075995, #9cd5ff);
   --occupied-fg: var(--success-fg);
   --occupied-bg: var(--success-bg);
   --occupied-solid: var(--success-solid);
@@ -408,6 +409,10 @@
   --ink: var(--text);
   --paper: var(--surface);
   --action: var(--button-fill);
+}
+[data-tone='leaving'] {
+  --tone: var(--leaving-bg);
+  --solid: var(--leaving-fg);
 }
 [data-tone='occupied'] {
   --tone: var(--occupied-bg);
@@ -606,6 +611,8 @@
   --color-overdue-border: var(--overdue-border);
   --color-overdue-solid: var(--overdue-solid);
   --color-overdue-on: var(--overdue-on);
+  --color-leaving-fg: var(--leaving-fg);
+  --color-leaving-bg: var(--leaving-bg);
   --color-occupied-fg: var(--occupied-fg);
   --color-occupied-bg: var(--occupied-bg);
   --color-occupied-border: var(--occupied-border);
