@@ -56,11 +56,13 @@ describe('CheckoutQueryService（验收单查询）', () => {
       items: [
         {
           ...first,
+          isTransferOut: false,
           settlement: latestFirst,
           settlementBills: [{ id: 'b1' }],
         },
         {
           ...second,
+          isTransferOut: false,
           settlement: latestSecond,
           settlementBills: [],
         },
@@ -111,6 +113,7 @@ describe('CheckoutQueryService（验收单查询）', () => {
 
     await expect(service.getById('c1', CHECKOUT_ALL_ACCESS)).resolves.toEqual({
       id: 'c1',
+      isTransferOut: false,
       settlement: { id: 's1' },
       settlementBills: [],
     });

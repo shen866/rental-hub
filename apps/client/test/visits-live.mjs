@@ -41,7 +41,7 @@ await scenario(async (client) => {
       .first()
       .click();
   const matrix = d.page.locator('[data-room-cell]');
-  await d.click('速览');
+  await d.page.getByLabel('速览', { exact: true }).click();
   await filters();
   await press('1室');
   await press('查看 1 间房');
@@ -58,7 +58,7 @@ await scenario(async (client) => {
   await press('重置');
   await press('查看 3 间房');
   assert.equal(await matrix.count(), 3);
-  assert.equal(await d.text('清空筛选').count(), 0);
+  assert.equal(await d.text('清除条件').count(), 0);
   for (const action of ['新增预订', '直接签约']) {
     await d.click('101');
     await press(action);
@@ -138,7 +138,7 @@ await scenario(async (client) => {
   await d.page.unroute('**/recruit*');
   await go('/recruit');
   await d.page.waitForURL('**/rooms?filter=available');
-  await d.click('速览');
+  await d.page.getByLabel('速览', { exact: true }).click();
   const booked = matrix.filter({ hasText: '201' });
   const available = matrix.filter({ hasText: '101' });
   await booked.waitFor();
@@ -206,7 +206,7 @@ await scenario(async (client) => {
   }
   await go('/recruit?view=bookings');
   await d.page.waitForURL('**/rooms?filter=reserved');
-  await d.click('列表');
+  await d.page.getByLabel('列表', { exact: true }).click();
   await d.page
     .getByText(/匹配 1 间/)
     .first()

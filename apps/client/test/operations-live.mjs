@@ -153,7 +153,7 @@ async function checkout(d, m) {
   assert.equal(await d.dialog.locator('input[name=date]').count(), 0);
   await d.fill({ rent: '1900', reason: '核对月租生效日' });
   await d.dialog.getByRole('button', { name: '试算变更', exact: true }).click();
-  await d.text('月租生效日期', d.dialog).waitFor();
+  await d.text('费用生效日期', d.dialog).waitFor();
   await d.press('返回修改');
   assert.equal(await d.field('reason').inputValue(), '核对月租生效日');
   for (const title of ['合同信息', '租约详情']) {
@@ -227,6 +227,8 @@ async function checkout(d, m) {
   await m.press('协商一致');
   await sameRow(m, 'keys', 'keyRefund');
   assert.equal(Number(await m.field('keyRefund').inputValue()), 0);
+  assert.equal(await m.field('damage').count(), 0);
+  await m.press('定损赔偿与其他费用（如有）');
   await m.fill({ damage: '100' });
   await m.press('核对结算单');
   await m.dialog.getByText(/1,655/).first().waitFor();

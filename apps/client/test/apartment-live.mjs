@@ -165,13 +165,12 @@ await scenario(async (client) => {
   await staff.text('1.2').waitFor();
   await staff.go('/');
   await staff.page.waitForURL((url) => url.pathname === '/');
-  const selected = staff.page.getByRole('button', {
-    name: '跨端测试公寓',
-    exact: true,
-  });
+  const selected = staff.page.getByTitle('跨端测试公寓', { exact: true });
   await selected.waitFor();
+  assert.equal(await staff.page.getByTitle('经营范围').count(), 0);
   await staff.page.reload();
   await selected.waitFor();
+  assert.equal(await staff.page.getByTitle('经营范围').count(), 0);
   await go('/profile/platformApts');
   const apartment = dialog
     .locator('summary')

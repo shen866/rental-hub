@@ -193,23 +193,64 @@ it('四表迁入后重跑首账，已结租金不重出，未结费用不漏出�
         powerBaseline: 0,
       },
     ]);
-    expect(rows.openingBills).toMatchObject([
-      {
-        direction: '应收',
-        roomNo: '001',
-        billType: '租金',
-        amount: 1500,
-        settledAmount: 1500,
-        period: first,
-      },
-      {
-        direction: '应付',
-        billType: '维修维护',
-        amount: 120,
-        settledAmount: 120,
-        period: previous,
-      },
-    ]);
+    // 两笔已结清的期初单和五笔未结单都应导出，每张来源单据只出现一次。
+    const outstanding = { direction: '应收', period: first, settledAmount: 0 };
+    const bills = rows.openingBills ?? [];
+    expect(bills).toHaveLength(7);
+    expect(new Set(bills.map((b) => b.sourceBillId)).size).toBe(7);
+    expect(bills).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          ...outstanding,
+          roomNo: '001',
+          billType: '租金',
+          amount: 1500,
+          settledAmount: 1500,
+        }),
+        expect.objectContaining({
+          ...outstanding,
+          roomNo: '001',
+          billType: '固定费用',
+          sourceBillName: '管理费',
+          amount: 30,
+        }),
+        expect.objectContaining({
+          ...outstanding,
+          roomNo: '001',
+          billType: '水电费用',
+          sourceBillName: '水费',
+          amount: 20,
+        }),
+        expect.objectContaining({
+          ...outstanding,
+          roomNo: '001',
+          billType: '水电费用',
+          sourceBillName: '电费',
+          amount: 25,
+        }),
+        expect.objectContaining({
+          ...outstanding,
+          roomNo: '002',
+          billType: '租金',
+          amount: 1800,
+        }),
+        expect.objectContaining({
+          direction: '应付',
+          billType: '维修维护',
+          amount: 120,
+          settledAmount: 120,
+          period: previous,
+        }),
+        expect.objectContaining({
+          direction: '应付',
+          billType: '租赁费用',
+          amount: 3000,
+          settledAmount: 0,
+          period: first,
+          payableSource: 'CONTRACT',
+        }),
+      ]),
+    );
   } finally {
     await app.close();
   }

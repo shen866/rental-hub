@@ -100,7 +100,12 @@ await scenario(
       await go('/');
       await text('切换公寓组合').waitFor();
       assert.equal(await text('跳过引导').count(), 0);
+      await page.getByTitle('样例公寓').waitFor();
+      assert.equal(await picker.count(), 0);
+      choices.push({ apartmentId: 'b', name: '另一栋', role: '财务' });
+      await go('/');
       await picker.click();
+      await text('另一栋', dialog).waitFor();
       await text('岗位 · 管家', dialog).waitFor();
       await text('甲路 1 号', dialog).waitFor();
       await click('岗位 · 管家', dialog);
