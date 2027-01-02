@@ -76,6 +76,10 @@ export class ExpensesService {
       )
       .addOrderBy('expense.dueDate', 'ASC')
       .addOrderBy('expense.id', 'ASC');
+    if (filters?.expenseType)
+      query.andWhere('expense.expenseType = :expenseType', {
+        expenseType: filters.expenseType,
+      });
     if (filters?.source)
       query.andWhere('expense.source = :source', { source: filters.source });
     if (filters?.apartmentId) {

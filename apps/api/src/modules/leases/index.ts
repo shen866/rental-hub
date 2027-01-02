@@ -106,4 +106,7 @@ export {
 } from './entities/lease.entity';
 export { leaseFeesOn } from './entities/dated-lease-fees';
 
-export { reportingOccupants } from './services/lease-report-queries';
+export {
+  reportingOccupants,
+  rentEvidenceSql,
+} from './services/lease-report-queries';

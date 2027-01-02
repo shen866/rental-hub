@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { businessToday, startOfDay } from '../src/common/utils/date.util';
 import { createApartmentPair } from './apartment-pair.fixture';
-import { createPaidLease } from './paid-lease.fixture';
+import { createPaidLease, createUnpaidFee } from './paid-lease.fixture';
 import { createMember, createUser, createApartment } from './helpers';
 import type { MonthlyJournalDto } from '../src/modules/ledger/dto/ledger-response.dto';
 
@@ -20,7 +20,7 @@ it('月结台账汇总、原单标识和导出权限隔离', async () => {
         landlordDeposit: 600,
       }),
     );
-    await b.run(() =>
+    const lease = await b.run(() =>
       createPaidLease(app, b.headers, {
         currentApartment: true,
         startDate: today,
@@ -134,6 +134,71 @@ it('月结台账汇总、原单标识和导出权限隔离', async () => {
       .auth(owner.token, { type: 'bearer' })
       .send({ name: '月结组合', apartmentIds: [a.id, b.id, c.id] })
       .expect(201);
+
+    const [rent] = await b.run(() =>
+      db.query<{ id: string }[]>(
+        `
+      SELECT id FROM bills WHERE "leaseId"=$1 AND category='RENT' AND source='INITIAL'
+    `,
+        [lease.id],
+      ),
+    );
+    await b.run(() =>
+      db.query(
+        `
+      UPDATE leases l SET "rentChanges"=jsonb_build_array(jsonb_build_object(
+        'effectiveDate', b."billingCycleStart"::text, 'previousRentAmount', 950,
+        'rentAmount',1000, 'reason','私密调租理由',
+        'termsVersionIds',jsonb_build_array(coalesce(b."termsVersionId",l.id))
+      )) FROM bills b WHERE b.id=$1 AND b."leaseId"=l.id
+    `,
+        [rent.id],
+      ),
+    );
+    const price = await api
+      .get(base + 'ledger/evidence/bill/' + rent.id)
+      .set(partner.headers)
+      .expect(200);
+    expect(price.body.data.lines).toContain(
+      '调租 · 登记时每期 ¥950.00 → 本期约定 ¥1000.00',
+    );
+    expect(price.text).not.toContain('私密');
+    const fee = await b.run(() =>
+      createUnpaidFee(app, lease.id, '私密事项', 120),
+    );
+    const path = base + 'ledger/evidence/bill/' + fee.id;
+    await api.get(path).set(reader.headers).expect(403);
+    await api.get(path).set(a.headers).expect(404);
+    await api
+      .post(base + 'bills/' + fee.id + '/differences')
+      .set(b.headers)
+      .send({
+        type: 'REDUCTION',
+        requestId: randomUUID(),
+        revision: fee.revision,
+        reason: '私密减免理由',
+        amount: 10,
+      })
+      .expect(201);
+    const detail = await api.get(path).set(partner.headers).expect(200);
+    expect(detail.body.data.lines).toContain(
+      '含有效调整的应收 ¥120.00 → ¥110.00',
+    );
+    expect(detail.text).not.toContain('私密');
+    const debt = await b.run(() =>
+      createUnpaidFee(app, lease.id, '私密欠款', 40),
+    );
+    await api
+      .post(base + 'bills/' + debt.id + '/write-off')
+      .set(b.headers)
+      .send({ note: '私密核销理由' })
+      .expect(201);
+    const loss = await api
+      .get(base + 'ledger/evidence/bill/' + debt.id)
+      .set(partner.headers)
+      .expect(200);
+    expect(loss.body.data.lines).toContain('核销 · 待收 ¥40.00 → ¥0.00');
+    expect(loss.text).not.toContain('私密');
   } finally {
     await app.close();
   }

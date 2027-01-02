@@ -14,7 +14,7 @@ export function OrderPicker({
   done,
 }: {
   close: () => void;
-  done: (id: string) => void;
+  done: (id: string, completed: boolean) => void;
 }) {
   const { scope, label, can, refresh } = useScope();
   const draft = useTaskDraft();
@@ -78,7 +78,7 @@ export function OrderPicker({
           hidden={!writing}
           id={draftApartment}
           rooms={writing ? chosen : []}
-          done={() => done(draftApartment)}
+          done={(completed) => done(draftApartment, completed)}
         />
       )}
       <Picker

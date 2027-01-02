@@ -697,6 +697,48 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     }
   });
 
+  it('维修补记在同一事务确认应付及可选付款，拒绝越权、跨栋和并发重报', async () => {
+    enterFixture(app, headers);
+    const other = await fixture();
+    const f = await fixture();
+    const operator = await createMember(app, headers, 'operator');
+    const input = {
+      apartmentId: f.apartmentId,
+      requestId: randomUUID(),
+      roomIds: [f.rooms[0].id],
+      description: '更换龙头',
+      cost: 35,
+      method: 'WECHAT',
+    };
+    const post = (changes = {}, auth = headers) =>
+      f.req
+        .post('/api/v1/staff/work-orders/repairs')
+        .set(auth)
+        .send({ ...input, ...changes });
+    await post({}, operator.headers).expect(403);
+    await post({ roomIds: [other.rooms[0].id] }).expect(400);
+    await post({ cost: 0 }).expect(400);
+    const results = await Promise.all([post(), post()]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    await post({ cost: 50 }).expect(409);
+    const read = () =>
+      dataSource.query(
+        `SELECT w.status,e."totalAmount"::int AS cost,e."paidAmount"::int AS paid,d.method
+       FROM maintenance_work_orders w LEFT JOIN expenses e ON e."sourceWorkOrderId"=w.id
+       LEFT JOIN disbursements d ON d."expenseId"=e.id WHERE w."apartmentId"=$1 ORDER BY w."createdAt"`,
+        [f.apartmentId],
+      );
+    await post({ requestId: randomUUID(), method: undefined }).expect(201);
+    await post({ requestId: randomUUID(), method: undefined, cost: 0 }).expect(
+      201,
+    );
+    expect(await read()).toEqual([
+      { status: 'COMPLETED', cost: 35, paid: 35, method: 'WECHAT' },
+      { status: 'COMPLETED', cost: 35, paid: 0, method: null },
+      { status: 'COMPLETED', cost: null, paid: null, method: null },
+    ]);
+  });
+
   it('统一工单支持多房间、筛选和相同的执行验收流程', async () => {
     enterFixture(app, headers);
     const f = await fixture();

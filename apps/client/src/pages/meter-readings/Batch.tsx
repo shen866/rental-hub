@@ -23,12 +23,14 @@ import { toBatchReading, linkReadings } from './batchReadings';
 
 /** 按公寓分组，分批最多 100 条。未知结果需查记录，只有明确失败的行可重新提交。 */
 export function Batch({
+  skip,
   single = false,
   rows,
   back,
   complete,
   hidden,
 }: {
+  skip?: (unknownResult: boolean) => void;
   single?: boolean;
   rows: MeterReadingTaskDto[];
   back?: () => void;
@@ -245,9 +247,9 @@ export function Batch({
         )}
       </FieldStack>
       <OperationError error={batch.error} />
-      {pending.length > 0 && (
+      {(pending.length > 0 || skip) && (
         <DrawerFooter>
-          <Grid columns={canGoBack ? 2 : 1}>
+          <Grid columns={canGoBack || (skip && pending.length) ? 2 : 1}>
             {canGoBack && (
               <Button
                 disabled={batch.isPending}
@@ -258,13 +260,27 @@ export function Batch({
                 {single ? '重选房间' : '上一步'}
               </Button>
             )}
-            <Button type="submit" disabled={batch.isPending}>
-              {batch.isPending
-                ? '提交中…'
-                : single
-                  ? '确认抄表'
-                  : '确认提交 ' + pending.length + ' 项'}
-            </Button>
+            {skip && (
+              <Button
+                type="button"
+                appearance="soft"
+                disabled={batch.isPending}
+                onClick={() => skip(!pending.length)}
+              >
+                {pending.length ? '跳过' : '标记待核对并继续'}
+              </Button>
+            )}
+            {pending.length > 0 && (
+              <Button type="submit" disabled={batch.isPending}>
+                {batch.isPending
+                  ? '提交中…'
+                  : skip
+                    ? '保存并下一项'
+                    : single
+                      ? '确认抄表'
+                      : '确认提交 ' + pending.length + ' 项'}
+              </Button>
+            )}
           </Grid>
         </DrawerFooter>
       )}

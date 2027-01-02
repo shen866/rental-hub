@@ -9,12 +9,14 @@ import {
   expensesControllerRetryFailure,
   type Expense,
   type ExpensesControllerListView,
+  ManualExpenseDtoExpenseType,
 } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { Notice, OperatingAction } from '../../components/business';
 import {
+  Choice,
   Button,
   Card,
   Drawer,
@@ -50,6 +52,9 @@ export default function Expenses() {
   const initial = params.get('item');
   const [view, filter] = useState<ExpensesControllerListView>(() =>
     params.get('view') === 'TODO' ? 'TODO' : 'ALL',
+  );
+  const [category, setCategory] = useState<ManualExpenseDtoExpenseType | ''>(
+    '',
   );
   const [tab, choose] = useState<(typeof tabs)[number]['value']>('plan');
   const members = scope.apartments.filter((a) => !apt || a.apartmentId === apt);
@@ -139,6 +144,25 @@ export default function Expenses() {
                 </Button>
               ))}
             </div>
+            <Choice
+              autoWidth
+              label="支出分类"
+              value={category}
+              options={[
+                { value: '', label: '全部分类' },
+                ...Object.values(ManualExpenseDtoExpenseType).map((t) => ({
+                  value: t,
+                  label: t,
+                })),
+              ]}
+              onChange={(v) =>
+                setCategory(
+                  Object.values(ManualExpenseDtoExpenseType).find(
+                    (t) => t === v,
+                  ) ?? '',
+                )
+              }
+            />
             {members.length > 0 && (
               <Button
                 appearance="link"
@@ -233,11 +257,17 @@ export default function Expenses() {
                 )
               : undefined
           }
-          queryKey={['expenses', view, contract]}
+          queryKey={['expenses', view, contract, category]}
           load={async (r, page, pageSize) =>
             (
               await expensesControllerList(
-                { page, pageSize, view, masterLeaseId: contract },
+                {
+                  page,
+                  pageSize,
+                  view,
+                  masterLeaseId: contract,
+                  expenseType: category || undefined,
+                },
                 r,
               )
             ).data

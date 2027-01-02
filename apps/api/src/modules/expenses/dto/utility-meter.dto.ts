@@ -18,5 +18,6 @@ export class UtilityMeterDto {
   base?: UtilityBase;
   records: UtilitySnapshot[];
   expenses: Expense[];
+  contractExpenses: Expense[];
   operating: boolean;
 }

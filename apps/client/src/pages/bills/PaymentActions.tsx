@@ -89,10 +89,21 @@ export function PaymentActions({
   }
   const records = (
     <>
+      {refunds.data?.length && !row.reversedAt ? (
+        <p>
+          原收款{' '}
+          {money(
+            available +
+              refunds.data.reduce((sum, item) => sum + item.amount, 0),
+          )}{' '}
+          · 退款后净收 {money(available)}
+        </p>
+      ) : null}
       {refunds.data?.map((f) => (
         <small key={f.id}>
           退款 {money(f.amount)} · {methods[f.method]} ·{' '}
           {businessDay(f.refundedAt)} · {f.id}
+          {f.note && ' · ' + f.note}
         </small>
       ))}
     </>
@@ -114,6 +125,7 @@ export function PaymentActions({
   );
   return (
     <Flex direction="column" gap="card-gap">
+      {row.reversedAt && <p>整笔冲正后净收 {money(0)}</p>}
       {row.note && <small>{row.note}</small>}
       <ReferenceNumber label="收款流水编号" value={row.id} />
       {row.reversalOfId && (

@@ -7,7 +7,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { Notice, TaskDrawer } from '../../components/business';
 import { ApartmentChoices } from '../../components/business/ApartmentChoices';
-import { Card, LoadingState, useSuccess, Empty } from '@rental-hub/ui';
+import { Button, Card, LoadingState, useSuccess, Empty } from '@rental-hub/ui';
 import { adminDrawerClasses } from '../../styles/drawerLayouts';
 import AddRooms from './AddRooms';
 import { ApartmentDetail } from '../apartments/ApartmentDetail';
@@ -102,7 +102,9 @@ export default function RoomsPage() {
   }
   async function saved(message = '已更新房间资料') {
     success(message);
-    closeTask();
+    if (view === 'initialize' && id && can(id, 'apartment:view')) {
+      void navigate('/apartments?apt=' + id, { replace: true });
+    } else closeTask();
     await client.invalidateQueries({ queryKey: scope.queryKey });
   }
   if (error) return <Notice error={error} retry={refresh} />;
@@ -234,7 +236,20 @@ export default function RoomsPage() {
                 {view === 'initialize' && (
                   <>
                     <h3>{apartments.get(id)} · 公寓已创建</h3>
-                    <small>可立即新增房间，也可关闭后从房间管理继续。</small>
+                    <small>
+                      刚拿房可在下方批量建房。建档后请核对拿房合同和接管状态。
+                    </small>
+                    {can(id, 'import:manage') && (
+                      <Button
+                        type="button"
+                        appearance="soft"
+                        onClick={() =>
+                          void navigate('/imports?apt=' + id, { replace: true })
+                        }
+                      >
+                        已有台账，转去导入
+                      </Button>
+                    )}
                   </>
                 )}
                 <AddRooms

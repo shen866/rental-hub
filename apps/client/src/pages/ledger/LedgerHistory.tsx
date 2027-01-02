@@ -1,6 +1,9 @@
+import { useState } from 'react';
+import { PeriodComparison } from './PeriodComparison';
+import { JournalPeriod } from './JournalPeriod';
 import { monthLabel } from '../../lib/today';
 import { Notice } from '../../components/business';
-import { Button, Card, Drawer } from '@rental-hub/ui';
+import { Button, Card, Drawer, Disclosure } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { cents } from './journalMetrics';
 import { useJournalHistory } from './useJournalHistory';
@@ -19,8 +22,29 @@ export function LedgerHistory({
   close: () => void;
 }) {
   const { months, history } = useJournalHistory(period, apt, apartments);
+  const [expanded, expand] = useState(false);
+  const [base, compare] = useState(months[0]);
   return (
     <Drawer size="large" title="历史月报" grouped onClose={close}>
+      {base && (
+        <Disclosure
+          summary="对比经营变化"
+          onToggle={(e) => expand(e.currentTarget.open)}
+        >
+          <p>选择与 {period} 比较的月份</p>
+          <JournalPeriod value={base} disabled={false} choose={compare} />
+          {!expanded ? null : base === period ? (
+            <p>请选择其他月份</p>
+          ) : (
+            <PeriodComparison
+              key={base + period + apt}
+              period={period}
+              base={base}
+              apt={apt}
+            />
+          )}
+        </Disclosure>
+      )}
       {history.map((q, i) => {
         const month = months[i];
         if (q.error)

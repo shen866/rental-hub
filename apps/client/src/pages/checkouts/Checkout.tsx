@@ -22,6 +22,7 @@ import {
 } from '../../components/business';
 import {
   Drawer,
+  Disclosure,
   LoadingState,
   DrawerFooter,
   Button,
@@ -404,23 +405,26 @@ export default function Checkout({
                     balance={current.keyDepositBalance}
                   />
                   <Card as="section" stack>
-                    <h3>其他费用</h3>
-                    <TextInput
-                      decimal
-                      label="定损赔偿（元）"
-                      name="damage"
-                      required
-                      min="0"
-                      defaultValue="0"
-                    />
-                    <TextInput
-                      decimal
-                      label="其他费用（元）"
-                      name="extra"
-                      min="0"
-                      defaultValue="0"
-                      required
-                    />
+                    <Disclosure summary="定损赔偿与其他费用（如有）">
+                      <div className="tw:grid tw:gap-md tw:mt-md">
+                        <TextInput
+                          decimal
+                          label="定损赔偿（元）"
+                          name="damage"
+                          required
+                          min="0"
+                          defaultValue="0"
+                        />
+                        <TextInput
+                          decimal
+                          label="其他费用（元）"
+                          name="extra"
+                          min="0"
+                          defaultValue="0"
+                          required
+                        />
+                      </div>
+                    </Disclosure>
                   </Card>
                   <Card as="section">
                     <h3>账款与押金</h3>

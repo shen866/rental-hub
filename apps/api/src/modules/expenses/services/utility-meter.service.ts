@@ -18,7 +18,11 @@ import {
 import { lockMasterLease } from '../../master-leases';
 import { ManualExpensesService } from './manual-expenses.service';
 import { ManualExpenseType } from '../dto/manual-expense.dto';
-import { Expense, ExpenseStatus } from '../entities/expense.entity';
+import {
+  Expense,
+  ExpenseSource,
+  ExpenseStatus,
+} from '../entities/expense.entity';
 import type { UtilityBillDto } from '../dto/utility-meter.dto';
 @Injectable()
 export class UtilityMeterService {
@@ -51,6 +55,14 @@ export class UtilityMeterService {
         base,
         records,
         expenses,
+        contractExpenses: await manager.find(Expense, {
+          where: {
+            masterLeaseId: id,
+            source: ExpenseSource.CONTRACT,
+            status: Not(ExpenseStatus.VOID),
+          },
+          order: { dueDate: 'ASC', id: 'ASC' },
+        }),
         operating: m.performanceStatus === 'OPERATING' && !m.exitMethod,
       };
     });

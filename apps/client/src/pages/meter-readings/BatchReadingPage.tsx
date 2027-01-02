@@ -3,6 +3,7 @@ import type { MeterReadingTaskDto } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { toggle } from '../../components/business';
 import { Button } from '@rental-hub/ui';
+import { ReadingWalk } from './ReadingWalk';
 import { MeterTask } from './MeterTask';
 import { useMeterCandidates } from './useMeterCandidates';
 import styles from './MeterPicker.module.css';
@@ -19,6 +20,19 @@ export function BatchReadingPage(props: {
   const chosen = candidates.items.filter(
     (i) => selection.includes(i.id) && !i.disabled,
   );
+  const [walking, walk] = useState(false);
+  if (walking)
+    return (
+      <ReadingWalk
+        rows={rows}
+        close={props.close}
+        back={() => {
+          walk(false);
+          setRows([]);
+          select([]);
+        }}
+      />
+    );
   const actions = (
     <div
       className={clsx(
@@ -32,6 +46,16 @@ export function BatchReadingPage(props: {
           .map((i) => i.apartment + ' ' + i.no + ' 应抄月份 ' + i.task.month)
           .join('、')}
       </small>
+      <Button
+        appearance="soft"
+        disabled={!chosen.length || chosen.length !== selection.length}
+        onClick={() => {
+          setRows(chosen.map((i) => i.task));
+          walk(true);
+        }}
+      >
+        连续抄表
+      </Button>
       <Button
         disabled={!chosen.length || chosen.length !== selection.length}
         onClick={() => {

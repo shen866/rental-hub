@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { useSuccess } from '@rental-hub/ui';
-import { RoomLease } from './detail/RoomLease';
+import { LeaseDrawer } from '../leases/LeaseDrawer';
 import { TaskDrawer, Notice } from '../../components/business';
 import { RoomMeterRecordsDrawer } from './RoomMeterRecordsDrawer';
 import { RoomOverview } from './RoomOverview';
@@ -73,7 +73,7 @@ export default function RoomDetails({
   }
   if (task.kind === 'lease')
     return (
-      <RoomLease
+      <LeaseDrawer
         apartmentId={room.apartmentId}
         leaseId={task.leaseId}
         initialPanel={task.panel}
@@ -108,7 +108,7 @@ export default function RoomDetails({
         onEdit={draft.edit}
         onClose={exit}
         onBack={previous}
-        onSigned={() => void finish('签约成功')}
+        closeSigned={close}
       />
     );
   function content(name: Exclude<RoomView, 'directSign' | 'bookingSign'>) {

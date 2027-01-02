@@ -1,3 +1,5 @@
+import { ReadingWalk } from '../src/pages/meter-readings/ReadingWalk';
+import { PeriodComparison } from '../src/pages/ledger/PeriodComparison';
 import DashboardPage from '../src/pages/dashboard/DashboardPage';
 import { Entry } from '../src/auth/entry';
 import { QuickActions } from '../src/pages/dashboard/QuickActions';
@@ -102,6 +104,47 @@ else
       },
     ],
   });
+const tasks = ['302', '201'].map((roomNo) => ({
+  roomNo,
+  roomId: roomNo,
+  taskId: roomNo,
+  leaseId: roomNo,
+  month: period,
+  apartmentId,
+  apartmentName: '测试公寓',
+  floor: Number(roomNo[0]),
+  previousWaterValue: 1,
+  previousPowerValue: 1,
+  currentWaterValue: null,
+  currentPowerValue: null,
+  nextWaterValue: null,
+  nextPowerValue: null,
+}));
+if (mode.startsWith('?compare')) {
+  for (const month of ['2026-12', '2027-01']) {
+    const receivable = month === '2026-12' ? 100 : 150;
+    client.setQueryData([...scope.queryKey, apartmentId, 'journal', month], {
+      entries: [],
+      totals: {
+        apartmentId,
+        period: month,
+        receivable,
+        payable: 50,
+        grossProfit: receivable - 50,
+        writeOffLoss: 0,
+        expectedPayable: 0,
+        expectedReceivable: 0,
+        utilityDiff: 0,
+        vacancyCost: null,
+        received: 0,
+        paid: 0,
+        tenantDepositNet: 0,
+        landlordDepositNet: 0,
+        billProgress: { receivable: 0, payable: 0 },
+      },
+    });
+  }
+}
 createRoot(document.getElementById('root')).render(
   <QueryClientProvider client={client}>
     <TaskScope value={scope}>
@@ -118,8 +161,20 @@ createRoot(document.getElementById('root')).render(
                   path="/"
                   element={
                     <main className="tw:p-md">
-                      {mode === '?loading-dashboard' ||
-                      mode === '?loading-rooms' ? (
+                      {mode === '?walk' ? (
+                        <ReadingWalk
+                          rows={tasks}
+                          close={() => window.close()}
+                          back={() => window.close()}
+                        />
+                      ) : mode === '?compare' ? (
+                        <PeriodComparison
+                          period="2027-01"
+                          base="2026-12"
+                          apt=""
+                        />
+                      ) : mode === '?loading-dashboard' ||
+                        mode === '?loading-rooms' ? (
                         <Entry value={(panel) => (document.title = panel)}>
                           <DashboardPage />
                         </Entry>

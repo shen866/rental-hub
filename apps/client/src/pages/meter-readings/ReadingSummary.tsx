@@ -89,6 +89,7 @@ export function ReadingSummary({
 
       {m.latest && (
         <DeleteRecord
+          standalone
           apartmentId={id}
           title={'删除' + name + '读数'}
           subject={[

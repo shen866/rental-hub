@@ -98,10 +98,10 @@ export default function WorkOrders({
       {creating && (
         <OrderPicker
           close={() => open(false)}
-          done={(target) => {
+          done={(target, completed) => {
             open(false);
             filter(target);
-            set('OPEN');
+            set(completed ? 'CLOSED' : 'OPEN');
           }}
         />
       )}

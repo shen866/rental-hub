@@ -1,3 +1,4 @@
+import { PaymentMethod } from '../../../shared/payment-method.enum';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayNotEmpty,
@@ -84,6 +85,19 @@ export class CompleteWorkOrderDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   cost: number;
+}
+
+export class RecordRepairDto extends CompleteWorkOrderDto {
+  @IsUUID() requestId: string;
+  @IsUUID() apartmentId: string;
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  roomIds: string[];
+  @IsString() @IsNotEmpty() description: string;
+  /** 已实际付清时填写，缺省保留待付。 */
+  @IsOptional() @IsEnum(PaymentMethod) method?: PaymentMethod;
 }
 
 class WorkOrderApartmentDto {

@@ -1,4 +1,5 @@
 import type { BatchReviewDto } from '@rental-hub/api-client';
+import { useScope } from '../../auth/useScope';
 import { Link } from 'react-router-dom';
 import { Card } from '@rental-hub/ui';
 import { getSheetRows } from './rows';
@@ -11,6 +12,7 @@ export function MigrationResult({
   batch: BatchReviewDto;
   id: string;
 }) {
+  const { can } = useScope();
   const leases = getSheetRows(batch.result, 'leases'),
     contracts = getSheetRows(batch.result, 'apartments');
   return (
@@ -44,6 +46,9 @@ export function MigrationResult({
               ›
             </Link>
           ),
+      )}
+      {can(id, 'apartment:view') && (
+        <Link to={'/apartments?apt=' + id}>核对拿房合同与接管状态 ›</Link>
       )}
       <Link to={'/rooms?apt=' + id}>核对房态 ›</Link>
       <Link to={'/bills?apt=' + id + '&view=ALL'}>核对历史账单 ›</Link>

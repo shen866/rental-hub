@@ -109,7 +109,12 @@ export function OrderDetail({
                 维修成本 {o.cost == null ? '未登记' : money(o.cost)}
                 。验收后解除此工单的出租限制，有费用时生成应付单。
               </p>
-              <AcceptOrder id={id} orderId={o.id} close={accepted} />
+              <AcceptOrder
+                cost={o.cost ?? 0}
+                id={id}
+                orderId={o.id}
+                close={accepted}
+              />
             </>
           )}
         </div>

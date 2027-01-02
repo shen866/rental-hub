@@ -1,3 +1,4 @@
+import { ManualExpenseType } from '../dto/manual-expense.dto';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { MasterLeaseLifecycleService } from '../../master-leases';
@@ -64,6 +65,33 @@ describe('ExpensesService.void / remove', () => {
     }).compile();
     service = module.get(ExpensesService);
   });
+
+  it.each([ManualExpenseType.CLEANING, ManualExpenseType.OTHER])(
+    '旧分类 %s 使用原值过滤计数和分页',
+    async (expenseType) => {
+      const query = {
+        orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getCount: jest.fn().mockResolvedValue(0),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getMany: jest.fn().mockResolvedValue([]),
+      };
+      Object.assign(expensesRepo, { createQueryBuilder: () => query });
+      expect(await service.list({ expenseType })).toEqual({
+        items: [],
+        total: 0,
+      });
+      expect(query.andWhere).toHaveBeenCalledWith(
+        'expense.expenseType = :expenseType',
+        { expenseType },
+      );
+      expect(query.andWhere.mock.invocationCallOrder[0]).toBeLessThan(
+        query.getCount.mock.invocationCallOrder[0],
+      );
+    },
+  );
 
   it('作废：保留原金额与条目、状态置 VOID、记录操作审计', async () => {
     expensesRepo.findOne.mockResolvedValueOnce({

@@ -416,7 +416,7 @@ export default function RecruitPage({
               visitId={row.visit?.id}
               onBack={back}
               onClose={exit}
-              onSigned={() => finish('签约成功')}
+              closeSigned={close}
             />
           ) : (
             <TaskDrawer

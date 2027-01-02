@@ -80,6 +80,8 @@ export const groups: readonly [string, string, readonly Item[]][] = [
     '公寓管理',
     'apt',
     [
+      ['公寓档案', 'Manage', '/apartments', ['公寓管理', '新建公寓']],
+      ['公寓组合', 'Layers', '/profile/apartments', ['经营范围', '管理组合']],
       ['拿房合同', 'Landlord', '/contracts', ['房东合同']],
       ['房东档案', 'Landlord', '/owners', ['业主']],
       ['成员与岗位', 'Team', 'team', ['员工', '权限']],

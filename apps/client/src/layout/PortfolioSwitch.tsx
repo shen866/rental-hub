@@ -1,15 +1,33 @@
+import { useAccountAccessControllerChoices } from '@rental-hub/api-client';
+import type { Selection } from '../auth/useScope';
 import { clsx } from 'clsx';
 import { Button, Icon } from '@rental-hub/ui';
 
 export function PortfolioSwitch({
-  name,
+  selection,
   onClick,
   disabled,
 }: {
-  name: string;
+  selection: Selection;
   onClick: () => void;
   disabled?: boolean;
 }) {
+  const choices = useAccountAccessControllerChoices();
+  const items = choices.isSuccess ? choices.data.data : [];
+  const only = items.length === 1 ? items[0] : undefined;
+  if (
+    only &&
+    (selection.type === 'ALL' ||
+      (selection.type === 'APARTMENT' && selection.id === only.apartmentId))
+  )
+    return (
+      <span
+        className="tw:min-w-0 tw:max-w-[24vw] tw:truncate tw:text-label tw:text-secondary"
+        title={only.name}
+      >
+        {only.name}
+      </span>
+    );
   return (
     <Button
       appearance="plain"
@@ -43,7 +61,7 @@ export function PortfolioSwitch({
           'tw:max-panel:max-w-[21vw]',
         )}
       >
-        {name}
+        {selection.name}
       </span>
       <Icon className="tw:flex-none" name="Switch" />
     </Button>

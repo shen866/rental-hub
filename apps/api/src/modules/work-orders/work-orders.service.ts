@@ -1,3 +1,7 @@
+import { requestRecordId } from '../../shared/database/request-record';
+import { ConflictException } from '@nestjs/common';
+import { RecordRepairDto } from './dto/work-order.dto';
+import { WorkOrderType } from './entities/work-order.entity';
 import { businessContext } from '../../shared/database/business-context';
 import {
   BadRequestException,
@@ -137,6 +141,50 @@ export class WorkOrdersService {
       });
       return this.getById(manager, order.id);
     });
+  }
+
+  /** 补记当日维修，在同一事务中交给正常验收入口。重复请求一律拒绝，避免二次付款。 */
+  async pendingRepair(
+    manager: EntityManager,
+    dto: RecordRepairDto,
+    operator: User,
+  ) {
+    const description = dto.description.trim();
+    if (
+      !description ||
+      dto.apartmentId !== businessContext.getStore()?.apartmentId
+    )
+      throw new BadRequestException('请核对公寓和维修事项');
+    const id = await requestRecordId(
+      manager,
+      'maintenance_work_orders',
+      dto.requestId,
+    );
+    const orders = manager.getRepository(WorkOrder);
+    if (await orders.exists({ where: { id }, withDeleted: true }))
+      throw new ConflictException('本次维修已登记，请核对已完成工单和付款记录');
+    const rooms = await this.properties.roomsInApartment(
+      manager,
+      dto.apartmentId,
+      dto.roomIds,
+    );
+    if (rooms.length !== dto.roomIds.length)
+      throw new BadRequestException('所选房间不存在或不属于当前公寓');
+    await orders.save({
+      id,
+      description,
+      rooms,
+      type: WorkOrderType.REPAIR,
+      apartmentId: dto.apartmentId,
+      expectedCompletionAt: new Date(),
+      assigneeId: operator.id,
+      assignee: operator.username,
+      createdById: operator.id,
+      affectsRental: false,
+      cost: dto.cost,
+      status: WorkOrderStatus.PENDING_ACCEPTANCE,
+    });
+    return id;
   }
 
   private async assignmentName(

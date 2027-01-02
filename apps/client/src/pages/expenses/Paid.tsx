@@ -107,6 +107,10 @@ export function Paid({
                   )
                 }
               >
+                <p>
+                  本笔净付 {money(row.amount)} → {money(0)}
+                  ，冲正将保留原流水和更正原因。
+                </p>
                 <Reason />
               </OperatingAction>
             </div>

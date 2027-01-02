@@ -58,7 +58,22 @@ export async function operatingRooms(
   });
 }
 
+const adjustments = {
+  REDUCTION: '减免',
+  SUPPLEMENT: '补收',
+  REFUND: '退款调整',
+};
+type Adjustment = keyof typeof adjustments;
 type Line = {
+  adjustment?: Adjustment;
+  changes?: Partial<Record<Adjustment, number>>;
+  rent?: [number, number];
+  losses?: {
+    action: string;
+    total: number;
+    paid: number;
+    recovered?: number;
+  }[];
   roomNo: string;
   day: string;
   category: string;
@@ -75,6 +90,49 @@ type Line = {
   amount: string;
   offset_amount: string;
 };
+function billChanges(line: Line) {
+  const lines: string[] = [];
+  if (line.rent) {
+    const [before, after] = line.rent;
+    lines.push(
+      '调租 · 登记时每期 ¥' +
+        before.toFixed(2) +
+        ' → 本期约定 ¥' +
+        after.toFixed(2),
+    );
+  }
+  if (line.adjustment && adjustments[line.adjustment])
+    lines.push(adjustments[line.adjustment] + '差额单');
+  if (line.changes) {
+    let cents = Math.round(Number(line.total) * 100);
+    for (const [key, label] of Object.entries(adjustments)) {
+      const delta = line.changes[key as Adjustment];
+      if (delta == null) continue;
+      cents += Math.round(delta * 100);
+      lines.push(label + '差额 ¥' + delta.toFixed(2));
+    }
+    lines.push(
+      '含有效调整的应收 ¥' + line.total + ' → ¥' + (cents / 100).toFixed(2),
+    );
+  }
+  for (const loss of line.losses ?? []) {
+    if (loss.total == null || loss.paid == null) continue;
+    const remaining = (Number(loss.total) - Number(loss.paid)).toFixed(2);
+    if (loss.action === 'WRITE_OFF')
+      lines.push('核销 · 待收 ¥' + remaining + ' → ¥0.00');
+    if (loss.action === 'RESTORE')
+      lines.push('恢复核销 · 待收 ¥0.00 → ¥' + remaining);
+    if (loss.action === 'WRITE_OFF_RECOVERY' && loss.recovered != null)
+      lines.push(
+        '追缴 · 核销余额 ¥' +
+          remaining +
+          ' → ¥' +
+          (Number(loss.total) - Number(loss.recovered)).toFixed(2),
+      );
+  }
+  return lines;
+}
+
 export async function evidence(
   manager: EntityManager,
   apt: string,
@@ -176,6 +234,7 @@ export async function evidence(
           ]
         : [
             '账期起始 ' + first.day,
+            ...billChanges(first),
             '应收 ¥' + first.total + ' · 已抵扣及收取 ¥' + first.paid,
             first.status === 'WRITTEN_OFF'
               ? '已核销'

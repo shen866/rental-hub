@@ -352,7 +352,7 @@ export default function ManagementShell({
               {primary && (
                 <>
                   <PortfolioSwitch
-                    name={selection.name}
+                    selection={selection}
                     disabled={busy || !profile.data}
                     onClick={() => setPanel('scope')}
                   />

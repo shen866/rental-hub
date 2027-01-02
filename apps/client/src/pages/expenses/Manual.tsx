@@ -4,6 +4,7 @@ import {
   expensesControllerCreateManual,
   expensesControllerWithVoucher,
   type Expense,
+  ManualExpenseDtoExpenseType,
   type ManualExpenseDto,
 } from '@rental-hub/api-client';
 import { useState, useRef } from 'react';
@@ -16,6 +17,7 @@ import {
   methods,
 } from '../../components/business';
 import {
+  Disclosure,
   Choice,
   Card,
   Info,
@@ -148,56 +150,15 @@ export function Manual({
             label="分类"
             name="type"
             defaultValue={e?.expenseType ?? '其他支出'}
-            options={[
-              ...[
-                '装修改造',
-                '卫生清洁',
-                '商务活动',
-                '其他',
-                '水电费用',
-                '维修维护',
-                '清洁保洁',
-                '中介服务',
-                '赔偿与损失',
-                '其他支出',
-              ].map((t) => ({ value: t, label: t })),
-            ]}
+            options={Object.values(ManualExpenseDtoExpenseType)
+              .filter(
+                (t) =>
+                  t === e?.expenseType || !['卫生清洁', '其他'].includes(t),
+              )
+              .map((t) => ({ value: t, label: t }))}
           />
         </FormItem>
         <Amount label="支出金额（元）" defaultValue={e?.totalAmount} />
-        <TextInput
-          label="收款方"
-          maxLength={200}
-          name="payee"
-          defaultValue={e?.payee ?? ''}
-        />
-        <Grid columns={2}>
-          <FormItem label="发生日">
-            <DateField
-              label="发生日"
-
-              name="date"
-              defaultValue={e?.occurredDate?.slice(0, 10) ?? today()}
-              required
-            />
-          </FormItem>
-          <FormItem label="到期日">
-            <DateField
-              label="到期日"
-
-              name="due"
-              defaultValue={e?.dueDate?.slice(0, 10)}
-            />
-          </FormItem>
-        </Grid>
-      </Card>
-      <Card stack>
-        <TextInput
-          label="凭证号"
-          name="voucher"
-          maxLength={2000}
-          defaultValue={e?.voucher ?? ''}
-        />
         {!e && (
           <TextInput
             type="file"
@@ -217,14 +178,50 @@ export function Manual({
             }}
           />
         )}
-        <TextInput
-          multiline
-          rows={2}
-          label="备注"
-          name="note"
-          maxLength={2000}
-          defaultValue={e?.note ?? ''}
-        />
+        <Disclosure open={!!e} summary="更多信息 · 收款方、日期、凭证号与备注">
+          <div className="tw:grid tw:gap-md tw:mt-md">
+            <TextInput
+              label="收款方"
+              maxLength={200}
+              name="payee"
+              defaultValue={e?.payee ?? ''}
+            />
+            <Grid columns={2}>
+              <FormItem label="发生日">
+                <DateField
+                  label="发生日"
+
+                  name="date"
+                  defaultValue={e?.occurredDate?.slice(0, 10) ?? today()}
+                  required
+                />
+              </FormItem>
+              <FormItem label="到期日">
+                <DateField
+                  label="到期日"
+
+                  name="due"
+                  defaultValue={e?.dueDate?.slice(0, 10)}
+                />
+              </FormItem>
+            </Grid>
+
+            <TextInput
+              label="凭证号"
+              name="voucher"
+              maxLength={2000}
+              defaultValue={e?.voucher ?? ''}
+            />
+            <TextInput
+              multiline
+              rows={2}
+              label="备注"
+              name="note"
+              maxLength={2000}
+              defaultValue={e?.note ?? ''}
+            />
+          </div>
+        </Disclosure>{' '}
         {e && <Reason />}
       </Card>
       {!e && (

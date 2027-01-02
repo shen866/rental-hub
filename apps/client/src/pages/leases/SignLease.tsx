@@ -11,7 +11,7 @@ import {
   type CreateLeaseDto,
   type WorkspaceRoomDto,
 } from '@rental-hub/api-client';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   useId,
   useLayoutEffect,
@@ -29,6 +29,7 @@ import {
   ReadingFields,
 } from '../../components/business';
 import {
+  useSuccess,
   Button,
   Card,
   Choice,
@@ -42,6 +43,7 @@ import {
   TextInput,
 } from '@rental-hub/ui';
 import { money } from '../../lib/money';
+import { LeaseDrawer } from './LeaseDrawer';
 import { MonthlyFees } from './MonthlyFees';
 import { SignBody } from './SignBody';
 import { signingSteps, termEnd } from './signingTerms';
@@ -52,7 +54,7 @@ import { SelectedRoom } from './SelectedRoom';
 export default function SignLease({
   room,
   today,
-  onSigned,
+  closeSigned,
   onClose,
   onBack,
   reselect,
@@ -70,7 +72,7 @@ export default function SignLease({
   visitId?: string;
   contact?: Pick<Booking, 'contactName' | 'phone'>;
   today: string;
-  onSigned: () => void;
+  closeSigned: () => void;
 }) {
   const { scope, can, label } = useScope();
   const selectedRoom = roomCaption(
@@ -123,8 +125,14 @@ export default function SignLease({
   });
   const draft = quote.variables;
   const total = quote.data?.netAmount;
+  const client = useQueryClient();
+  const success = useSuccess();
   const create = useMutation({
-    onSuccess: onSigned,
+    onSuccess: (lease) => {
+      success('签约成功');
+      void client.invalidateQueries({ queryKey: ['operating'] });
+      if (!lease || !can(room.apartmentId, 'lease:view')) closeSigned();
+    },
     mutationFn: async (data: CreateLeaseDto) => {
       const target = await scope.enter(room.apartmentId);
       return (
@@ -215,6 +223,16 @@ export default function SignLease({
   useLayoutEffect(() => {
     scroll.current?.scrollTo(0, 0);
   }, [step]);
+  if (create.isSuccess && create.data && can(room.apartmentId, 'lease:view'))
+    return (
+      <LeaseDrawer
+        apartmentId={room.apartmentId}
+        leaseId={create.data.id}
+        today={today}
+        back={closeSigned}
+        close={closeSigned}
+      />
+    );
   return (
     <Drawer
       size="large"

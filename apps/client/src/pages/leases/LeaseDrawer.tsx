@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { TaskDrawer } from '../../../components/business';
-import LeaseDetails from '../../leases/LeaseDetails';
-import { useLeasePanels } from '../../leases/useLeasePanels';
-import { panelTitles, type LeasePanel } from '../../leases/leasePanels';
+import { TaskDrawer } from '../../components/business';
+import LeaseDetails from './LeaseDetails';
+import { useLeasePanels } from './useLeasePanels';
+import { panelTitles, type LeasePanel } from './leasePanels';
 
-/** 关联租约独立维护办理栈，退出详情后返回原房间页面。 */
-export function RoomLease({
+/** 关联租约独立维护办理栈，退出详情后返回来源页面。 */
+export function LeaseDrawer({
   apartmentId,
   today,
   leaseId,

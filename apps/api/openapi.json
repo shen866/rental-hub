@@ -9089,6 +9089,26 @@
             }
           },
           {
+            "name": "expenseType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "装修改造",
+                "卫生清洁",
+                "商务活动",
+                "其他",
+                "水电费用",
+                "维修维护",
+                "清洁保洁",
+                "中介服务",
+                "赔偿与损失",
+                "其他支出"
+              ]
+            }
+          },
+          {
             "name": "source",
             "required": false,
             "in": "query",
@@ -10461,6 +10481,35 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateWorkOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["WorkOrders"]
+      }
+    },
+    "/api/v1/staff/work-orders/repairs": {
+      "post": {
+        "operationId": "WorkOrdersController_recordRepair",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordRepairDto"
               }
             }
           }
@@ -25020,11 +25069,17 @@
               "$ref": "#/components/schemas/Expense"
             }
           },
+          "contractExpenses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Expense"
+            }
+          },
           "operating": {
             "type": "boolean"
           }
         },
-        "required": ["records", "expenses", "operating"]
+        "required": ["records", "expenses", "contractExpenses", "operating"]
       },
       "DialDto": {
         "type": "object",
@@ -26412,6 +26467,47 @@
           "affectsRental",
           "expectedCompletionAt",
           "description"
+        ]
+      },
+      "RecordRepairDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "apartmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roomIds": {
+            "minItems": 1,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "description": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "description": "已实际付清时填写，缺省保留待付。",
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
+          },
+          "cost": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "requestId",
+          "apartmentId",
+          "roomIds",
+          "description",
+          "cost"
         ]
       },
       "TransferWorkOrderDto": {

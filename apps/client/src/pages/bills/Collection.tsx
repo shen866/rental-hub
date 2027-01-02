@@ -21,6 +21,7 @@ import {
 } from '@rental-hub/ui';
 import { money } from '../../lib/money';
 import { InvoiceDetails } from './InvoiceDetails';
+import { CollectionPreview } from './CollectionPreview';
 import { InvoiceSummary } from './InvoiceSummary';
 
 /** 优先核销选中整单，提交期间锁定金额及收款方式。 */
@@ -107,6 +108,9 @@ export default function Collection({
         </div>
       ) : (
         <InvoiceSummary
+          compact={
+            row.paidAmount === 0 && row.collectibleAmount === row.totalAmount
+          }
           title={
             label(row.apartmentId, row.apartmentName) +
             ' · ' +
@@ -147,10 +151,15 @@ export default function Collection({
           value={amountText}
           onChange={(e) => setAmount(e.target.value)}
         />
-        {priorities?.length !== 0 && Number(amountText) > initial && (
-          <small role="status">
-            超过所选待收的部分将按租约分摊到其他可收账单，余款留作预付，不追缴核销尾款。
-          </small>
+        {(priorities?.length === 0 ||
+          (priorities?.length ?? 1) > 1 ||
+          Number(amountText) !== initial) && (
+          <CollectionPreview
+            apartmentId={row.apartmentId}
+            leaseId={row.leaseId}
+            selected={priorities ?? [row]}
+            amount={Number(amountText)}
+          />
         )}
         <PaymentMethodField
           label="收款方式"

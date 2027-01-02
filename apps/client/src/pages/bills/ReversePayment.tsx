@@ -24,6 +24,9 @@ export function ReversePayment({
         paymentsControllerReverse(paymentId, { note: read(f, 'reason') }, r)
       }
     >
+      <p>
+        本笔净收 {money(amount)} → {money(0)}，冲正将保留原流水和更正原因。
+      </p>
       <Reason />
     </OperatingAction>
   );

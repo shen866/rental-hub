@@ -42,12 +42,14 @@ await scenario(async (client) => {
     await user.check();
   }
   assert.equal(await staff.text('删除租约').count(), 0);
+  assert.equal(await staff.text('误录处理').count(), 0);
   await staff.dialog
     .getByRole('button', { name: '合同信息', exact: true })
     .click();
   await staff.press('租客档案');
   await staff.text('姓名', staff.dialog).waitFor();
   assert.equal(await staff.text('删除租客').count(), 0);
+  assert.equal(await staff.text('误录处理').count(), 0);
   await staff.go('/rooms?view=manage');
   await staff.press('全选');
   await staff.text('已选 2 间', staff.dialog).waitFor();
@@ -56,6 +58,7 @@ await scenario(async (client) => {
   await staff.press('101');
   await staff.text('已选 1 间', staff.dialog).waitFor();
   assert.equal(await staff.text('删除房间').count(), 0);
+  assert.equal(await staff.text('误录处理').count(), 0);
   await staff.press('详情');
   await staff.press('抄表记录');
   for (const name of ['水表', '电表']) {
@@ -66,6 +69,7 @@ await scenario(async (client) => {
   await staff.go('/contracts?apt=' + apt + '&item=' + process.env.TEST_MASTER);
   await staff.text('实际接管', staff.dialog).waitFor();
   assert.equal(await staff.text('删除拿房合同').count(), 0);
+  assert.equal(await staff.text('误录处理').count(), 0);
   await staff.go('/orders?apt=' + apt);
   await staff.page
     .getByText(/验收维修水管/)
@@ -74,12 +78,14 @@ await scenario(async (client) => {
   await staff.text('维修成本', staff.dialog).waitFor();
   await staff.text('未登记', staff.dialog).waitFor();
   assert.equal(await staff.text('删除工单').count(), 0);
+  assert.equal(await staff.text('误录处理').count(), 0);
   await staff.go('/recruit?view=bookings');
   await staff.text('已预订 1 间').waitFor();
   await staff.click('102');
   await staff.text('删除验收公寓 · 未分层 · 102', staff.dialog).waitFor();
   await staff.text('房间详情', staff.dialog).waitFor();
   assert.equal(await staff.text('删除预订').count(), 0);
+  assert.equal(await staff.text('误录处理').count(), 0);
 
   const viewer = await client(390);
   await viewer.login(process.env.TEST_VIEWER, 'e2e-pass-123456');
@@ -120,15 +126,22 @@ await scenario(async (client) => {
     if (r.method() === 'DELETE' || r.url().endsWith('/batch-delete'))
       writes.push(r.url());
   });
-  await owner.press('删除租约');
+  assert.equal(await owner.text('删除租约').count(), 0);
+  await owner.press('误录处理');
+  await owner.text('查找原收付款流水').waitFor();
+  assert.equal(await owner.text('永久删除').count(), 0);
+  await owner.press('确属误录，核对删除');
+  await owner.text('删除租约', owner.dialog).waitFor();
   await owner.dialog.getByText(/无法恢复/).waitFor();
   await owner.press('取消');
-  await owner.text('删除租约', owner.dialog).waitFor();
+  await owner.text('误录处理', owner.dialog).waitFor();
   await owner.dialog
     .getByRole('button', { name: '合同信息', exact: true })
     .click();
   await owner.press('租客档案');
-  await owner.press('删除租客');
+  await owner.press('误录处理');
+  await owner.press('确属误录，核对删除');
+  await owner.text('删除租客', owner.dialog).waitFor();
   await owner.dialog.getByText(/全部租约/).waitFor();
   await owner.press('取消');
   assert.equal(writes.length, 0);
@@ -150,8 +163,11 @@ await scenario(async (client) => {
   await filter.fill('101');
   await owner.text('取消筛选或移除筛选外的选择后可删除').waitFor();
   assert.equal(await owner.text('批量删除').count(), 0);
+  assert.equal(await owner.text('误录处理').count(), 0);
   await filter.fill('');
-  await owner.press('批量删除');
+  await owner.press('误录处理');
+  await owner.press('确属误录，核对删除');
+  await owner.text('批量删除', owner.dialog).waitFor();
   await owner.dialog.getByText(/2 间房 · 101、102/).waitFor();
   await owner.check();
   await owner.press('永久删除');

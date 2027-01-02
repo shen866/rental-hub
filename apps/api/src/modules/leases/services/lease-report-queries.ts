@@ -96,3 +96,12 @@ export async function reportingOccupants(
     where: { roomId: Any(ids), occupiesRoom: true },
   });
 }
+
+/** 只投影生效日、版本和每期金额，不向报表传递合同备注或调租理由。 */
+export const rentEvidenceSql = `
+  SELECT l.id, c->>'effectiveDate' AS effective, c->'termsVersionIds' AS versions,
+         c->'previousRentAmount' AS previous, c->'rentAmount' AS agreed
+  FROM leases l CROSS JOIN LATERAL jsonb_array_elements(l."rentChanges") c
+  WHERE NOT (c ? 'cancelledAt') AND jsonb_typeof(c->'rentAmount')='number'
+    AND jsonb_typeof(c->'previousRentAmount')='number'
+    AND c->'rentAmount' <> c->'previousRentAmount'`;

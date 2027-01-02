@@ -233,6 +233,39 @@ try {
     assert(!(await check('凭证副本').isChecked()));
     await page.getByText('保存岗位').click();
     await page.waitForFunction(() => document.title === 'partner_r');
+    await page.goto('http://127.0.0.1/?compare');
+    await page.getByText(/经营毛利.*增加.*50/).waitFor();
+    await page.getByText(/空置损失.*无法比较/).waitFor();
+    const sent = [];
+    await page.route('**/meter-readings/batch', (r) => {
+      sent.push(r.request().postDataJSON().readings[0].roomId);
+      return r.fulfill({
+        json:
+          sent.length === 3
+            ? []
+            : [
+                sent.length === 1
+                  ? { success: false, error: '请更正' }
+                  : { success: true },
+              ],
+      });
+    });
+    await page.goto('http://127.0.0.1/?walk');
+    await page.locator('[name="201w"]').waitFor();
+    await page.getByText('跳过', { exact: true }).click();
+    for (const id of ['302', '201']) {
+      for (const suffix of ['w', 'p'])
+        await page.locator('[name="' + id + suffix + '"]').fill('5');
+      await page.getByText('保存并下一项').click();
+      if (id === '302') {
+        await page.getByText('请更正', { exact: true }).waitFor();
+        await page.getByText('保存并下一项').click();
+        await page.getByText('继续抄遗漏项').click();
+      }
+    }
+    await page.getByText('标记待核对并继续').click();
+    await page.getByText(/结果未知.*勿重复提交/).waitFor();
+    assert.deepEqual(sent, ['302', '302', '201']);
     console.log('review passed', width);
     await page.close();
   }

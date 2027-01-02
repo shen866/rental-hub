@@ -150,6 +150,11 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
       reason: '校正',
     }).expect(201);
     const history = await read();
+    expect(history.contractExpenses).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ masterLeaseId: id, source: 'CONTRACT' }),
+      ]),
+    );
     expect(
       history.records.map((r: { estimate: number }) => r.estimate),
     ).toEqual([19, 16]);

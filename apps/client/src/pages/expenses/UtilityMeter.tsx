@@ -1,3 +1,4 @@
+import { ContractPayables } from './ContractPayables';
 import { ExpensePayment } from './ExpensePayment';
 import { Manual } from './Manual';
 import {
@@ -72,6 +73,11 @@ export function UtilityMeter({
   const current = data?.records.filter((r) => !r.replaced) ?? [];
   const row = current.find((r) => r.day.startsWith(period));
   const e = data?.expenses.find((r) => r.utilityMonth === period);
+  function openBill(item: string) {
+    close();
+    if (inspect) return inspect(item);
+    void navigate('/expenses?apt=' + id + '&item=' + item);
+  }
   const edit = data?.operating && can(id, 'meter:record');
   const back = () =>
     task
@@ -208,6 +214,12 @@ export function UtilityMeter({
                   new Set([
                     today().slice(0, 7),
                     period,
+                    ...data.contractExpenses.map((b) =>
+                      b.periodStart.slice(0, 7),
+                    ),
+                    ...data.expenses.flatMap((b) =>
+                      b.utilityMonth ? [b.utilityMonth] : [],
+                    ),
                     ...current.map((r) => r.day.slice(0, 7)),
                   ]),
                 )
@@ -216,6 +228,15 @@ export function UtilityMeter({
                   .map((value) => ({ value, label: value }))}
                 value={period}
                 onChange={select}
+              />
+              <ContractPayables
+                bills={[
+                  ...data.contractExpenses.filter((b) =>
+                    b.periodStart.startsWith(period),
+                  ),
+                  ...(e ? [e] : []),
+                ]}
+                inspect={openBill}
               />
               <Card stack>
                 <h3>本期水电费用</h3>
@@ -332,14 +353,7 @@ export function UtilityMeter({
                     {e.paidAmount > 0 && (
                       <p>已登记付款。更正保留原付款，请另行核对差额。</p>
                     )}
-                    <Button
-                      appearance="link"
-                      onClick={() => {
-                        close();
-                        if (inspect) return inspect(e.id);
-                        void navigate('/expenses?apt=' + id + '&item=' + e.id);
-                      }}
-                    >
+                    <Button appearance="link" onClick={() => openBill(e.id)}>
                       查看应付单
                     </Button>
                   </>

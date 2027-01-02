@@ -24,6 +24,7 @@ import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import {
+  RecordRepairDto,
   CompleteWorkOrderDto,
   CreateWorkOrderDto,
   ListWorkOrdersQueryDto,
@@ -57,6 +58,16 @@ export class WorkOrdersController {
   @ApiCreatedResponse({ type: WorkOrderDto })
   create(@Body() dto: CreateWorkOrderDto, @CurrentUser() user: User) {
     return this.workOrders.create(dto, user);
+  }
+
+  @Post('repairs')
+  @RequirePermissions(
+    PERMISSIONS.WORK_ORDER_MANAGE,
+    PERMISSIONS.WORK_ORDER_ACCEPT,
+  )
+  @ApiCreatedResponse({ type: WorkOrderDto })
+  recordRepair(@Body() dto: RecordRepairDto, @CurrentUser() user: User) {
+    return this.acceptance.recordRepair(dto, user);
   }
 
   @Post(':id/transfer')

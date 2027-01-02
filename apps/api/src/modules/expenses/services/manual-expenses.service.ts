@@ -96,6 +96,13 @@ export class ManualExpensesService {
     const expense = await this.createUnpaid(input, operatorId, manager, {
       sourceWorkOrderId: workOrderId,
     });
+    if (input.paid && input.method)
+      await this.expensePayments.recordExpensePayment(
+        expense.id,
+        operatorId,
+        { amount: input.amount, method: input.method, paidAt: new Date() },
+        manager,
+      );
     return expense.id;
   }
 

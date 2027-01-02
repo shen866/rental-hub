@@ -32,6 +32,9 @@ export function ExpenseRow({
         <span className="tw:grid tw:flex-1 tw:min-w-0 tw:gap-xs tw:desktop:grid-cols-3 tw:desktop:items-center tw:desktop:gap-md">
           <span className="tw:min-w-0 tw:wrap-anywhere">
             <strong>{title(e)}</strong>
+            {e.expenseType && (
+              <small className="tw:block">{e.expenseType}</small>
+            )}
             {(apartment || payee) && (
               <small className="tw:block tw:wrap-anywhere">
                 {apartment}

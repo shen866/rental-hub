@@ -1,3 +1,4 @@
+import { ManualExpenseType } from './manual-expense.dto';
 import { IsEnum, IsOptional, IsUUID } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { ExpenseSource, ExpenseStatus } from '../entities/expense.entity';
@@ -12,6 +13,7 @@ export enum ExpenseListView {
 
 /** 应付列表查询参数 */
 export class ListExpensesQueryDto extends PaginationQueryDto {
+  @IsOptional() @IsEnum(ManualExpenseType) expenseType?: ManualExpenseType;
   @IsOptional() @IsEnum(ExpenseSource) source?: ExpenseSource;
   @IsOptional() @IsEnum(ExpenseStatus) status?: ExpenseStatus;
   @IsOptional() @IsEnum(ExpenseListView) view?: ExpenseListView;

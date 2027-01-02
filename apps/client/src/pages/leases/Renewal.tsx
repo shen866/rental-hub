@@ -94,7 +94,11 @@ export default function Renewal({
           renew.mutate(new FormData(event.currentTarget));
       }}
     >
+      <Info label="原到期日">{terms.currentEndDate}</Info>
       <Info label="续租月租">{money(terms.monthlyRent)}</Info>
+      <small>
+        沿用原合同的租金、押金和费用约定。需要改价时，请另办合同变更。
+      </small>
       <FormItem label="续租至">
         <DateField
           key={terms.currentEndDate}

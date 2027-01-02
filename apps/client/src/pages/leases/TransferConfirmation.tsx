@@ -41,7 +41,7 @@ export function TransferConfirmation({
         </strong>
       </DetailSummary>
       <strong>
-        转移押金 {money(review.carriedDepositAmount)} · 新月租{' '}
+        沿用原租客资料 · 转移押金 {money(review.carriedDepositAmount)} · 新月租{' '}
         {money(input.rentAmount)} · 到期 {input.newEndDate ?? '不定期'}
       </strong>
       <small>
