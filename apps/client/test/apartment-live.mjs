@@ -75,10 +75,8 @@ await scenario(async (client) => {
   await dialog.getByText('0 / 60', { exact: true }).waitFor();
   await dialog.getByText('0 / 2', { exact: true }).waitFor();
   assert.equal(await field('rooms').inputValue(), '');
-  assert.equal(
-    await field('rooms').getAttribute('placeholder'),
-    '系统默认 60 间',
-  );
+  assert.equal(await field('rooms').getAttribute('placeholder'), '默认');
+  await dialog.getByText('系统默认 60 间', { exact: true }).waitFor();
   await dialog.locator('input[name="rooms"][value=""]:enabled').waitFor();
   await field('rooms').fill('60');
   await press('保存配额');

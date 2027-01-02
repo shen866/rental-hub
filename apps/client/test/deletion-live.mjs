@@ -10,7 +10,7 @@ await scenario(async (client) => {
   ]) {
     await user.login(account, 'e2e-pass-123456');
     await user.go('/apartments?apt=' + process.env.TEST_APARTMENT);
-    await user.text('经营设置').waitFor();
+    await user.text('高级设置').waitFor();
     for (const label of [
       '数据管理',
       '数据迁移',
@@ -18,13 +18,11 @@ await scenario(async (client) => {
       '公寓高级设置',
     ])
       assert.equal(await user.text(label).count(), 0);
-    await user.click('经营设置');
-    await user.text('保存经营设置').waitFor();
-    if (user === staff)
-      assert.equal(await user.text('公寓高级设置').count(), 0);
+    await user.click('高级设置');
+    await user.text('出账与抄表').waitFor();
+    if (user === staff) assert.equal(await user.text('删除公寓').count(), 0);
     else {
-      await user.click('公寓高级设置');
-      await user.press('误录删除');
+      await user.press('删除公寓');
       assert(
         await user.dialog
           .getByRole('button', { name: '永久删除公寓' })

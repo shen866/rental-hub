@@ -3,7 +3,7 @@ import {
   type PlatformUserDto,
   type QuotaDto,
 } from '@rental-hub/api-client';
-import { TextInput } from '@rental-hub/ui';
+import { SettingNumber } from '@rental-hub/ui';
 import { read } from '@rental-hub/frontend/read';
 import { quotaLabel } from './platformLabels';
 import { Submit } from '@rental-hub/frontend/Submit';
@@ -88,17 +88,18 @@ export function UserQuotaForm({
       }
     >
       {resources.map(([key, label, unit]) => (
-        <TextInput
+        <SettingNumber
           key={key + ':' + user.overrides[key]}
-          label={label + '（' + unit + '）'}
+          label={label}
+          unit={unit}
           name={key}
-          type="number"
           min={0}
           max={2147483647}
           step={1}
           inputMode="numeric"
           defaultValue={user.overrides[key] < 0 ? '' : user.overrides[key]}
-          placeholder={hint(key, unit)}
+          help={hint(key, unit)}
+          placeholder={user.overrides[key] === -1 ? '不限' : '默认'}
         />
       ))}
       <small>留空使用系统默认值，填 0 表示禁止新增。</small>

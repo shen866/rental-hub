@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Segments, TextInput } from '@rental-hub/ui';
+import { Segments, SettingNumber } from '@rental-hub/ui';
 const modes = [
   { value: 'limit', label: '指定上限' },
   { value: 'unlimited', label: '不限' },
@@ -22,15 +22,16 @@ export function QuotaField({ value }: { value: number }) {
         onChange={setMode}
       />
       {mode === 'limit' ? (
-        <TextInput
-          type="number"
+        <SettingNumber
           name={name}
+          label="成员上限"
+          unit="人"
           aria-label={label}
           required
           min={min}
           max={2147483647}
           step={1}
-          placeholder={'请输入不小于 ' + min + ' 的整数'}
+          placeholder="至少 1 人"
           value={limit}
           onChange={(e) => setLimit(e.target.value)}
         />

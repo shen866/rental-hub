@@ -5,7 +5,7 @@ const names: Record<string, string> = {
   'data:purge': '清除经营数据',
   'data:export': '导出数据',
   '*': '全部权限',
-  'settings:manage': '经营设置',
+  'settings:manage': '高级设置',
   'import:manage': '数据导入',
   'master_lease:exit': '拿房退租',
   'meter:record': '登记抄表',

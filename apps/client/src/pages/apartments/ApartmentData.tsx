@@ -10,18 +10,15 @@ import { useNavigate } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import { Notice, OperationError } from '../../components/business';
 import {
-  ActionGrid,
   Button,
   Card,
   Drawer,
   Info,
   TextInput,
-  useConfirmation,
   useSuccess,
   LoadingState,
 } from '@rental-hub/ui';
 import { useRead } from '../../auth/useRead';
-import { apartmentHeaderClasses } from '../../components/business/styles';
 
 /** 误录清理单独授权。切换公寓或影响变化后不得复用名称确认。 */
 export function ApartmentData({
@@ -35,47 +32,33 @@ export function ApartmentData({
   const client = useQueryClient();
   const navigate = useNavigate();
   const success = useSuccess();
-  const ask = useConfirmation();
+
   const query = useRead(id, ['removal'], (r) =>
     apartmentsControllerRemoval(id, r),
   );
   const a = query.data;
-  const [token, open] = useState('');
-  const [name, set] = useState('');
-  const [code, setCode] = useState('');
-  const [agree, check] = useState(false);
+  const [token, setToken] = useState('');
+  const [name, setName] = useState('');
   const valid =
     !!a &&
     a.token === token &&
-    code === (a.code ?? id) &&
+    name.length > 0 &&
     name === a.name &&
-    agree &&
     !query.error &&
     !query.isFetching;
   const remove = useMutation({
     mutationFn: async () => {
-      if (
-        !a ||
-        !valid ||
-        !(await ask(name + ' · ' + id + ' 的经营数据将永久清除，无法撤销。', {
-          danger: true,
-          title: '永久删除误录公寓',
-          action: '确认永久删除',
-        }))
-      )
-        return false;
+      if (!a || !valid) return false;
       await apartmentsControllerRemoveMistake(
         id,
-        { name, acknowledged: agree, token },
+        { name, acknowledged: true, token },
         (await scope.enter(id)).request,
       );
       return true;
     },
     onError: async (error) => {
       if (error instanceof ApiError && error.status === 409) {
-        check(false);
-        set('');
-        setCode('');
+        setName('');
         await query.refetch();
       }
     },
@@ -89,22 +72,15 @@ export function ApartmentData({
       removed(id);
     },
   });
-  const back = () => {
-    set('');
-    setCode('');
-    check(false);
-    open('');
-    remove.reset();
-  };
   return (
     <Drawer
-      title={token ? '删除误录公寓' : '公寓高级设置'}
+      title="删除公寓"
       grouped
-      onBack={token ? back : close}
+      onBack={close}
       onClose={close}
       busy={remove.isPending}
       footer={
-        token && (
+        a && (
           <Button
             tone="danger"
             disabled={!valid || remove.isPending}
@@ -121,30 +97,6 @@ export function ApartmentData({
         ) : (
           <LoadingState>核对公寓数据…</LoadingState>
         )
-      ) : !token ? (
-        <>
-          <section className={apartmentHeaderClasses}>
-            <h2>{a.name}</h2>
-            <p>
-              {a.code ?? id} · {a.rooms} 间房 · 在履 {a.occupied} 份 · 拿房合同{' '}
-              {a.contracts} 份
-            </p>
-          </section>
-          <p>
-            仅公寓所有者可永久删除误录公寓。正常结束经营请在拿房合同中办理退出。
-          </p>
-          <ActionGrid
-            items={[
-              {
-                id: 'remove',
-                icon: 'Trash',
-                danger: true,
-                label: '误录删除',
-                onClick: () => open(a.token),
-              },
-            ]}
-          />
-        </>
       ) : (
         <>
           <Card stack>
@@ -168,32 +120,19 @@ export function ApartmentData({
             </Info>
           </Card>
           <p>
-            以上经营数据将永久清除，无法撤销。保留房东、租客和账号资料，其他公寓不受影响。
+            正常结束经营请在拿房合同中办理退出。删除后，以上经营数据将永久清除，无法撤销。保留房东、租客和账号资料，其他公寓不受影响。
           </p>
-          {token !== a.token ? (
-            <Notice message="范围已变化，请返回重新核对。" retry={back} />
-          ) : (
-            <Card stack>
-              <TextInput
-                label="输入公寓编号确认"
-                autoComplete="off"
-                value={code}
-                onChange={(ev) => setCode(ev.target.value)}
-              />
-              <TextInput
-                label="输入完整公寓名称确认"
-                autoComplete="off"
-                value={name}
-                onChange={(ev) => set(ev.target.value)}
-              />
-              <TextInput
-                type="checkbox"
-                label="我已核对公寓编号和永久删除范围"
-                checked={agree}
-                onChange={(ev) => check(ev.target.checked)}
-              />
-            </Card>
-          )}
+          <Card stack>
+            <TextInput
+              label="输入完整公寓名称确认"
+              autoComplete="off"
+              value={token === a.token ? name : ''}
+              onChange={(ev) => {
+                setToken(a.token);
+                setName(ev.target.value);
+              }}
+            />
+          </Card>
           <OperationError error={remove.error} />
         </>
       )}

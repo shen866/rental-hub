@@ -1,5 +1,5 @@
 import * as api from '@rental-hub/api-client';
-import { TextInput } from '@rental-hub/ui';
+import { SettingGroup, SettingNumber } from '@rental-hub/ui';
 import { QuotaField } from './QuotaField';
 import { read } from '@rental-hub/frontend/read';
 import { Submit } from '@rental-hub/frontend/Submit';
@@ -84,21 +84,23 @@ export function PlatformQuota({
     >
       {scope === 'defaults' ? (
         <>
-          {(['apartments', 'rooms'] as const).map((k) => (
-            <TextInput
-              key={k + ':' + values[k]}
-              name={k}
-              label={k === 'apartments' ? '公寓数（栋）' : '房间总数（间）'}
-              type="number"
-              inputMode="numeric"
-              required
-              min={0}
-              max={2147483647}
-              step={1}
-              defaultValue={values[k] < 0 ? '' : values[k]}
-              placeholder="请输入非负整数"
-            />
-          ))}
+          <SettingGroup title="每人默认上限" flush>
+            {(['apartments', 'rooms'] as const).map((k) => (
+              <SettingNumber
+                key={k + ':' + values[k]}
+                name={k}
+                label={k === 'apartments' ? '公寓数' : '房间总数'}
+                unit={k === 'apartments' ? '栋' : '间'}
+                inputMode="numeric"
+                required
+                min={0}
+                max={2147483647}
+                step={1}
+                defaultValue={values[k] < 0 ? '' : values[k]}
+                placeholder="非负整数"
+              />
+            ))}
+          </SettingGroup>
           <small>仅对未单独设置的项目生效。填 0 表示禁止新增。</small>
         </>
       ) : (

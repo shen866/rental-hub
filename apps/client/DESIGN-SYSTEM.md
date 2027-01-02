@@ -32,6 +32,14 @@
 
 ## 组件规范
 
+### 偏好设置
+
+- 使用 `SettingGroup` 按主题分卡，标题和分组操作放在卡片外。
+- 数值行左侧为名称，右侧为紧凑输入框和单位。独立生效的整数使用 `PreferenceNumber`，需整组提交的数值使用 `SettingNumber`。
+- 开关行使用 `SettingToggle`，左侧为标题与说明，右侧为开关。
+- 数值失焦或按回车时校验保存，开关切换即保存。保留当前页面，失败时恢复原值并提示。连续修改不能互相覆盖。
+- 危险操作与设置卡片保留间距，使用底部独立全宽按钮，按原流程确认。需要整体核对后提交的业务表单保留显式提交。
+
 ### 查阅组件
 
 开发前先查阅[交互示例](../guide/src/components/ComponentsPage.tsx)、已有的 [UI 组件](../../packages/ui/src) 和[组件组合](examples/patterns/catalog.ts)。

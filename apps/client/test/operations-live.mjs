@@ -330,29 +330,23 @@ async function verifyUtilities(d, m) {
   await m.text('公寓详情').waitFor();
   for (const label of ['数据管理', '数据迁移', '数据导入导出', '公寓高级设置'])
     assert.equal(await m.text(label).count(), 0);
-  await m.click('经营设置');
-  await m.click('公寓高级设置');
-  await m.text('公寓高级设置', m.dialog).waitFor();
-  await m.press('误录删除');
+  await m.click('高级设置');
+  await m.press('删除公寓');
   const button = m.dialog.getByRole('button', { name: '永久删除公寓' });
   assert(await button.isDisabled());
-  await m.dialog.getByLabel('输入完整公寓名称确认').fill('青松验收公寓');
+  const input = m.dialog.getByLabel('输入完整公寓名称确认');
+  assert.equal(await m.dialog.getByRole('checkbox').count(), 0);
+  assert.equal(await m.dialog.getByLabel('输入公寓编号确认').count(), 0);
+  await input.fill('青松验收');
   assert(await button.isDisabled());
-  const code = await m.dialog
-    .getByText('公寓编号', { exact: true })
-    .locator('..')
-    .locator(':scope > :last-child')
-    .innerText();
-  await m.dialog.getByLabel('输入公寓编号确认').fill(code);
-  assert(await button.isDisabled());
-  await m.dialog.getByRole('checkbox').check();
+  await input.fill('青松验收公寓');
   assert(await button.isEnabled());
   await m.check();
 }
 async function verifySingleApartmentSettings(m) {
   for (const [path, action] of [
     ['/fees', '添加费用类型'],
-    ['/preferences', '保存经营设置'],
+    ['/preferences', '出账与抄表'],
   ]) {
     await m.go(path);
     await m.text('办理公寓 · 青松验收公寓').waitFor();

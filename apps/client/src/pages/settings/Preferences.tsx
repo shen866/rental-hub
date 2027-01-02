@@ -1,29 +1,20 @@
 import {
-  apartmentAdminControllerSettings,
-  apartmentAdminControllerUpdateSettings,
-} from '@rental-hub/api-client';
-import { Notice, OperatingAction } from '../../components/business';
-import { Button, Card, TextInput, LoadingState } from '@rental-hub/ui';
-import { read } from '@rental-hub/frontend/read';
+  Button,
+  SettingGroup,
+  LoadingState,
+  SettingToggle,
+  PreferenceNumber,
+} from '@rental-hub/ui';
 import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
+import { Notice } from '../../components/business';
 import { ApartmentData } from '../apartments/ApartmentData';
-import { useRead } from '../../auth/useRead';
+import { usePreferences } from './usePreferences';
 
-/** 经营参数只应用于当前公寓，切换时重新读取。 */
-export default function Preferences({
-  id,
-  onSaved,
-}: {
-  id: string;
-  onSaved?: () => void;
-}) {
+export default function Preferences({ id }: { id: string }) {
   const { can } = useScope();
-  const [advanced, setAdvanced] = useState(false);
-  const q = useRead(id, ['settings'], (r) =>
-    apartmentAdminControllerSettings(r),
-  );
-  const d = q.data;
+  const [deleting, setDeleting] = useState(false);
+  const { query: q, settings: d, save, saving } = usePreferences(id);
   if (!d)
     return q.error ? (
       <Notice
@@ -32,73 +23,61 @@ export default function Preferences({
         retry={() => void q.refetch()}
       />
     ) : (
-      <LoadingState>正在读取经营设置…</LoadingState>
+      <LoadingState>正在读取高级设置…</LoadingState>
     );
   return (
-    <>
-      <Card stack>
-        <h2>出账与工单</h2>
-        <OperatingAction
-          id={id}
-          title="保存经营设置"
-          done={onSaved}
-          run={(f, r) =>
-            apartmentAdminControllerUpdateSettings(
-              {
-                billingLeadDays: Number(read(f, 'billingLeadDays')),
-                meterReadingReminderDays: Number(
-                  read(f, 'meterReadingReminderDays'),
-                ),
-                skipWorkOrderAcceptance: f.has('skipWorkOrderAcceptance'),
-              },
-              r,
-            )
+    <div className="tw:grid tw:grid-cols-1 tw:gap-lg">
+      <SettingGroup title="出账与抄表" flush>
+        <PreferenceNumber
+          min={0}
+          max={30}
+          unit="天"
+          label="提前出账"
+          aria-label="提前出账天数"
+          value={d.billingLeadDays}
+          onSave={(billingLeadDays) => save({ billingLeadDays })}
+        />
+        <PreferenceNumber
+          min={0}
+          max={30}
+          unit="天"
+          label="提前提醒抄表"
+          aria-label="提前提醒抄表天数"
+          value={d.meterReadingReminderDays}
+          onSave={(meterReadingReminderDays) =>
+            save({ meterReadingReminderDays })
           }
-        >
-          <TextInput
-            label="提前出账天数"
-            name="billingLeadDays"
-            type="number"
-            min={0}
-            max={30}
-            required
-            defaultValue={d.billingLeadDays}
-          />
-          <TextInput
-            label="提前提醒抄表天数"
-            name="meterReadingReminderDays"
-            type="number"
-            min={0}
-            max={30}
-            required
-            defaultValue={d.meterReadingReminderDays}
-          />
-          <TextInput
-            label="零成本维修完工后跳过验收"
-            name="skipWorkOrderAcceptance"
-            type="checkbox"
-            defaultChecked={d.skipWorkOrderAcceptance}
-          />
-          <small>
-            开启后，维修成本为 0
-            元的工单在登记完工时直接完成。有费用的工单仍需验收，已进入待验收的工单不受影响。
-          </small>
-        </OperatingAction>
-      </Card>
+        />
+      </SettingGroup>
+      <SettingGroup title="工单验收">
+        <SettingToggle
+          description="开启后，无维修费用的工单完工即完成。有费用或已进入待验收的工单仍需验收。"
+          label="零成本维修跳过验收"
+
+          checked={d.skipWorkOrderAcceptance}
+          onChange={(skipWorkOrderAcceptance) =>
+            save({ skipWorkOrderAcceptance })
+          }
+        />
+      </SettingGroup>
+      <span role="status" className="tw:sr-only">
+        {saving ? '正在保存设置' : ''}
+      </span>
       {can(id, 'apartment:delete') && (
         <>
           <Button
-            appearance="plain"
-            icon="Config"
-            onClick={() => setAdvanced(true)}
+            className="tw:w-full"
+            tone="danger"
+            icon="Trash"
+            onClick={() => setDeleting(true)}
           >
-            公寓高级设置
+            删除公寓
           </Button>
-          {advanced && (
-            <ApartmentData id={id} close={() => setAdvanced(false)} />
+          {deleting && (
+            <ApartmentData key={id} id={id} close={() => setDeleting(false)} />
           )}
         </>
       )}
-    </>
+    </div>
   );
 }

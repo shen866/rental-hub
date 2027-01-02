@@ -24,7 +24,7 @@
 表中列出普通角色的入口条件及管理员专属项。沿用 admin 的现有通行规则。页面按 self 过滤菜单、直达路径和查询，写操作仍由 API 逐项校验。系统角色与公寓成员角色分开，平台公寓管理不授予进入经营账本的资格。
 
 - **迁出**　按引用迁移 pages/access 下 Platform 系列、UserQuotas 和配额表单、平台权限与日志辅助代码，以及 pages/settings 下短信、模型和 AI 功能配置。交接与用户管理目前共用 PlatformUsers，保留两种操作语义。
-- **留在 Client**　个人资料、注册、首装、用户发起申诉、建寓引导、公寓团队与角色、经营设置 Preferences、智能导入和经营审计。pages/operations/routes.ts 中的七条经营路由全部保留，包括工单、费用和月报。
+- **留在 Client**　个人资料、注册、首装、用户发起申诉、建寓引导、公寓团队与角色、高级设置 Preferences、智能导入和经营审计。pages/operations/routes.ts 中的七条经营路由全部保留，包括工单、费用和月报。
 - **按调用方处理**　Setup 和服务配置都使用 Submit。先核对它与 Notice、ListEmpty、OperatingAction、read、businessTime 的依赖，只共享两端确实需要的无业务依赖部分。禁止整目录移动 access、settings 或 business。
 
 ## 入口与会话

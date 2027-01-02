@@ -12,7 +12,7 @@
 
 ## 平台管理端
 
-[Admin](../../apps/admin/README.md) 在同源 `/admin/` 下独立挂载路由与查询缓存。它只绑定账号凭据，按平台授权挂载[菜单和页面](../../apps/admin/src/access/Platform.tsx)，不创建经营视图。两端各自维护首页和导航，使用[顶栏切换入口](../../packages/frontend/src/SystemSwitch.tsx)进入另一端首页。Client 保留登录、个人中心、公寓角色及经营设置。旧系统设置链接与登录回跳按[目的地白名单](../../packages/frontend/src/adminRoutes.ts)整页跳转。管理端的 API 基路径与 Client 一致，静态资源使用 Admin 自己的基路径。账号失效时回经营端登录，成功后返回原管理功能。
+[Admin](../../apps/admin/README.md) 在同源 `/admin/` 下独立挂载路由与查询缓存。它只绑定账号凭据，按平台授权挂载[菜单和页面](../../apps/admin/src/access/Platform.tsx)，不创建经营视图。两端各自维护首页和导航，使用[顶栏切换入口](../../packages/frontend/src/SystemSwitch.tsx)进入另一端首页。Client 保留登录、个人中心、公寓角色及高级设置。旧系统设置链接与登录回跳按[目的地白名单](../../packages/frontend/src/adminRoutes.ts)整页跳转。管理端的 API 基路径与 Client 一致，静态资源使用 Admin 自己的基路径。账号失效时回经营端登录，成功后返回原管理功能。
 
 管理端将账号授权查询和[操作区缓存](../../apps/admin/src/GrantScope.tsx)分开。管理请求被拒绝时重新读取授权。授权变化会重建操作区并关闭旧表单和确认弹窗。两端共用[会话清理](../../packages/frontend/src/session.ts)，换号、退出或登录失效时清除该标签页的经营选择、助手会话和旧版目录返回位置，保留待核对的收付款记录。
 

@@ -2,7 +2,13 @@ import type { SmsFields } from './smsPresets';
 import type { ReactNode } from 'react';
 import { SmsCredential } from './SmsCredential';
 import type { SmsChannelDto } from '@rental-hub/api-client';
-import { Card, FormItem, Grid, Segments, TextInput } from '@rental-hub/ui';
+import {
+  SettingGroup,
+  FormItem,
+  Grid,
+  Segments,
+  TextInput,
+} from '@rental-hub/ui';
 
 const methods = (['GET', 'JSON', 'FORM'] as const).map((value) => ({
   value,
@@ -35,8 +41,7 @@ export function SmsHttpFields({
 
   return (
     <>
-      <Card stack>
-        <h3>接口连接</h3>
+      <SettingGroup stack title="接口连接">
         <TextInput
           label="HTTPS 接口地址"
           name="url"
@@ -85,10 +90,9 @@ export function SmsHttpFields({
                   ? '发送时自动使用此凭证，请勿在参数中填写明文。'
                   : '使用密钥请求头或密钥参数时填写。'}
         </small>
-      </Card>
+      </SettingGroup>
       {children}
-      <Card stack>
-        <h3>发送成功条件</h3>
+      <SettingGroup stack title="发送成功条件">
         <Grid columns={2}>
           <TextInput
             label="响应字段"
@@ -108,7 +112,7 @@ export function SmsHttpFields({
           />
         </Grid>
         <small>按服务商返回的 JSON 填写，嵌套字段用点号连接。</small>
-      </Card>
+      </SettingGroup>
     </>
   );
 }

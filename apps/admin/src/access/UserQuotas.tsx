@@ -4,6 +4,7 @@ import { apartmentNames } from '@rental-hub/frontend/apartmentNames';
 import { ListEmpty } from '@rental-hub/frontend/ListEmpty';
 import Notice from '@rental-hub/frontend/Notice';
 import {
+  SettingGroup,
   Card,
   Button,
   Drawer,
@@ -91,7 +92,13 @@ export function UserQuotas({
     selected.grants.every(can);
   if (step.kind === 'defaults' && d && can('defaults'))
     return (
-      <Drawer key="defaults" title="调整默认配额" onBack={list} onClose={close}>
+      <Drawer
+        grouped
+        key="defaults"
+        title="调整默认配额"
+        onBack={list}
+        onClose={close}
+      >
         <PlatformQuota
           values={d}
           scope="defaults"
@@ -134,9 +141,9 @@ export function UserQuotas({
             )}
           </Card>
           {editable && (
-            <Card>
+            <SettingGroup title="个人配额">
               <UserQuotaForm user={selected} defaults={d} footer />
-            </Card>
+            </SettingGroup>
           )}
           {can('access') && (
             <Card stack>

@@ -7,6 +7,8 @@ import {
   Choice,
   FormItem,
   TextInput,
+  SettingNumber,
+  SettingGroup,
   useConfirmation,
   useDrawerBusy,
   useSuccess,
@@ -65,6 +67,7 @@ export function ModelForm({
   return (
     <Drawer
       size="large"
+      grouped
       title={model ? '编辑模型' : '添加模型'}
       onClose={close}
     >
@@ -80,92 +83,95 @@ export function ModelForm({
           })
         }
       >
-        <div className="tw:flex tw:items-center tw:justify-between tw:gap-sm">
-          <div className="tw:min-w-0 tw:flex-1 tw:wrap-anywhere">
-            <small>服务商</small>
-            <h3>{service.name}</h3>
+        <SettingGroup stack title="模型信息">
+          <div className="tw:flex tw:items-center tw:justify-between tw:gap-sm">
+            <div className="tw:min-w-0 tw:flex-1 tw:wrap-anywhere">
+              <small>服务商</small>
+              <h3>{service.name}</h3>
+            </div>
+            {probe && service.supportsCatalog && (
+              <Button
+                disabled={busy}
+                appearance="soft"
+                icon="Loop"
+                onClick={() =>
+                  void ask('向「' + service.name + '」请求可用模型列表？').then(
+                    (ok) => {
+                      if (ok) catalog.mutate(service);
+                    },
+                  )
+                }
+              >
+                {catalog.isPending ? '正在获取…' : '获取模型列表'}
+              </Button>
+            )}
           </div>
-          {probe && service.supportsCatalog && (
-            <Button
-              disabled={busy}
-              appearance="soft"
-              icon="Loop"
-              onClick={() =>
-                void ask('向「' + service.name + '」请求可用模型列表？').then(
-                  (ok) => {
-                    if (ok) catalog.mutate(service);
-                  },
-                )
-              }
-            >
-              {catalog.isPending ? '正在获取…' : '获取模型列表'}
-            </Button>
-          )}
-        </div>
-        {catalog.error && <Notice error={catalog.error} />}
-        {models &&
-          (models.length ? (
-            <FormItem label="可用模型">
-              <Choice
-                label="可用模型"
-                value={models.some((m) => m.id === code) ? code : ''}
-                options={[
-                  { label: '手动填写', value: '' },
-                  ...models.map((m) => ({ label: m.id, value: m.id })),
-                ]}
-                onChange={(v) => {
-                  const selected = models.find((m) => m.id === v);
-                  setCode(v);
-                  setContext(String(selected?.contextWindow ?? 32768));
-                  setOutput(
-                    String(
-                      Math.min(
-                        selected?.maxOutputTokens ?? 4096,
-                        (selected?.contextWindow ?? 32768) - 1024,
+          {catalog.error && <Notice error={catalog.error} />}
+          {models &&
+            (models.length ? (
+              <FormItem label="可用模型">
+                <Choice
+                  label="可用模型"
+                  value={models.some((m) => m.id === code) ? code : ''}
+                  options={[
+                    { label: '手动填写', value: '' },
+                    ...models.map((m) => ({ label: m.id, value: m.id })),
+                  ]}
+                  onChange={(v) => {
+                    const selected = models.find((m) => m.id === v);
+                    setCode(v);
+                    setContext(String(selected?.contextWindow ?? 32768));
+                    setOutput(
+                      String(
+                        Math.min(
+                          selected?.maxOutputTokens ?? 4096,
+                          (selected?.contextWindow ?? 32768) - 1024,
+                        ),
                       ),
-                    ),
-                  );
-                }}
-              />
-            </FormItem>
-          ) : (
-            <small>未获取到可用模型，请手动填写模型 ID。</small>
-          ))}
-        <TextInput
-          name="model"
-          label="模型 ID"
-          required
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-        />
-        <TextInput
-          name="name"
-          label="显示名称"
-          maxLength={60}
-          defaultValue={model?.name}
-          placeholder="留空显示模型 ID"
-        />
-        <h3 className="tw:divider-t tw:pt-md">模型容量</h3>
-        <TextInput
-          name="contextWindow"
-          label="上下文长度（tokens）"
-          type="number"
-          required
-          min={2048}
-          max={4000000}
-          value={context}
-          onChange={(e) => setContext(e.target.value)}
-        />
-        <TextInput
-          name="maxOutputTokens"
-          label="输出上限（tokens）"
-          type="number"
-          min={128}
-          max={Number(context) - 1024}
-          required
-          value={output}
-          onChange={(e) => setOutput(e.target.value)}
-        />
+                    );
+                  }}
+                />
+              </FormItem>
+            ) : (
+              <small>未获取到可用模型，请手动填写模型 ID。</small>
+            ))}
+          <TextInput
+            name="model"
+            label="模型 ID"
+            required
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+          <TextInput
+            name="name"
+            label="显示名称"
+            maxLength={60}
+            defaultValue={model?.name}
+            placeholder="留空显示模型 ID"
+          />
+        </SettingGroup>
+        <SettingGroup title="模型容量" flush>
+          <SettingNumber
+            name="contextWindow"
+            label="上下文长度"
+            unit="tokens"
+            required
+            min={2048}
+            max={4000000}
+            value={context}
+            onChange={(e) => setContext(e.target.value)}
+          />
+          <SettingNumber
+            name="maxOutputTokens"
+            label="输出上限"
+            unit="tokens"
+            min={128}
+            max={Number(context) - 1024}
+            required
+            value={output}
+            onChange={(e) => setOutput(e.target.value)}
+          />
+        </SettingGroup>
         {probe && (
           <Button
             appearance="soft"

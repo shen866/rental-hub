@@ -1,5 +1,5 @@
 export const operations = [
-  ['/preferences', '经营设置', 'settings:manage'],
+  ['/preferences', '高级设置', 'settings:manage'],
   ['/fees', '费用类型', 'settings:manage'],
   ['/orders', '维修工单', 'work_order:view'],
   ['/expenses', '应付与支出', 'expense:view'],

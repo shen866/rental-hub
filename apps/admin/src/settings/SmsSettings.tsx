@@ -4,6 +4,7 @@ import Notice from '@rental-hub/frontend/Notice';
 import { useState } from 'react';
 import {
   Button,
+  SettingGroup,
   Card,
   DrawerFooter,
   FieldStack,
@@ -11,7 +12,7 @@ import {
   Icon,
   LoadingState,
   Tag,
-  Toggle,
+  SettingToggle,
   useConfirmation,
   useDrawerBusy,
   useSuccess,
@@ -109,27 +110,33 @@ export function SmsSettings() {
   return (
     <>
       <FieldStack disabled={action.isPending}>
-        <Card>
-          <Toggle
+        <SettingGroup title="短信服务">
+          <SettingToggle
             label="启用短信"
             checked={enabled}
             disabled={!current}
             onChange={(v) => current && select(current, v)}
-            className="tw:w-full tw:flex-row-reverse tw:justify-between tw:px-0 tw:font-semibold"
+            description={
+              !current
+                ? '请先新建短信通道，再启用短信。'
+                : enabled
+                  ? '登录、注册和账号验证使用当前通道。'
+                  : '短信已停用，仍可测试已保存的通道。'
+            }
           />
-          <p className="tw:text-caption tw:text-secondary">
-            {!current
-              ? '请先新建短信通道，再启用短信。'
-              : enabled
-                ? '登录、注册和账号验证使用当前通道。'
-                : '短信已停用，仍可测试已保存的通道。'}
-          </p>
-        </Card>
+        </SettingGroup>
         {action.error && <Notice error={action.error} />}
-        {current && card(current)}
+        {current && (
+          <section>
+            <h2 className="tw:mb-sm tw:text-label tw:text-secondary">
+              短信通道
+            </h2>
+            {card(current)}
+          </section>
+        )}
         {others.length > 0 && (
           <>
-            <h3>备用通道</h3>
+            <h2 className="tw:text-label tw:text-secondary">备用通道</h2>
             {others.map(card)}
           </>
         )}

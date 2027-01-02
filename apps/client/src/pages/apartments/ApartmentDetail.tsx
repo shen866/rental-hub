@@ -130,7 +130,7 @@ export function ApartmentDetail({
   if (settings)
     administration.push({
       id: 'settings',
-      label: '经营设置',
+      label: '高级设置',
       icon: 'Config',
       onClick: () => open('settings'),
     });
@@ -260,13 +260,13 @@ export function ApartmentDetail({
       return (
         <Drawer
           size="large"
-          title="经营设置"
+          title="高级设置"
           grouped
           onBack={back}
           onClose={close ?? back}
         >
           <h3 className="tw:mb-md">{name}</h3>
-          <Preferences id={id} onSaved={back} />
+          <Preferences key={id} id={id} />
         </Drawer>
       );
     if ((task === 'edit' || task === 'rates') && editable && a)

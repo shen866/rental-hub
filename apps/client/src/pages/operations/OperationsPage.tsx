@@ -9,7 +9,7 @@ import { Fees } from '../meter-readings/Fees';
 import WorkOrders from '../work-orders/WorkOrders';
 import { ApartmentPage } from './ApartmentPage';
 
-/** 组合列表由各页面按公寓授权汇总，合同和经营设置保留单栋上下文。 */
+/** 组合列表由各页面按公寓授权汇总，合同和高级设置保留单栋上下文。 */
 export default function OperationsPage() {
   const { pathname, search } = useLocation();
   const apt = new URLSearchParams(search).get('apt');

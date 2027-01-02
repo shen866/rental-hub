@@ -66,14 +66,20 @@ await scenario(async (client) => {
   await press('智能助手');
   await dialog.getByText('助手模型').waitFor();
   await page.getByRole('switch', { name: '启用 AI 辅助' }).click();
-  await press('保存助手设置');
+  assert.equal(
+    await dialog.getByText('保存助手设置', { exact: true }).count(),
+    0,
+  );
   await press('确认执行');
   await page.getByText('保存助手设置成功').waitFor();
   await page.getByRole('button', { name: '关闭提示' }).click();
   await page.keyboard.press('Escape');
   await press('智能导入');
   await page.getByRole('switch', { name: '启用 AI 辅助' }).click();
-  await press('保存导入设置');
+  assert.equal(
+    await dialog.getByText('保存导入设置', { exact: true }).count(),
+    0,
+  );
   await press('确认执行');
   await page.getByText('保存导入设置成功').waitFor({ timeout: 15000 });
   await page.keyboard.press('Escape');

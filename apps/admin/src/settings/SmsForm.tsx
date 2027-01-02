@@ -3,7 +3,7 @@ import {
   smsSettingsControllerSave,
   type SmsChannelDto,
 } from '@rental-hub/api-client';
-import { Drawer, Card, Button, TextInput } from '@rental-hub/ui';
+import { Drawer, SettingGroup, Button, TextInput } from '@rental-hub/ui';
 import { read } from '@rental-hub/frontend/read';
 import { Submit } from '@rental-hub/frontend/Submit';
 import { SmsHttpFields } from './SmsHttpFields';
@@ -105,13 +105,15 @@ export function SmsForm({
           })
         }
       >
-        <Card stack>
-          <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-xs">
-            <h3>通用 HTTP 接口</h3>
+        <SettingGroup
+          stack
+          title="通用 HTTP 接口"
+          action={
             <Button appearance="link" onClick={() => choose(true)}>
               选择预设
             </Button>
-          </div>
+          }
+        >
           <TextInput
             label="通道名称"
             required
@@ -127,7 +129,7 @@ export function SmsForm({
                 : '首条通道将自动选中，短信默认停用。'}
             </small>
           )}
-        </Card>
+        </SettingGroup>
         <SmsHttpFields
           key={formVersion}
           revision={revision}

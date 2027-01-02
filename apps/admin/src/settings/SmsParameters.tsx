@@ -1,5 +1,5 @@
 import type { SmsPreset } from './smsPresets';
-import { Button, Card, Choice, Note, TextInput } from '@rental-hub/ui';
+import { Button, SettingGroup, Choice, Note, TextInput } from '@rental-hub/ui';
 import { parameterSources, type SmsParameter } from './smsParameterMapping';
 
 export function SmsParameters({
@@ -17,9 +17,10 @@ export function SmsParameters({
     change(rows.map((row) => (row.id === id ? { ...row, ...changes } : row)));
   }
   return (
-    <Card stack>
-      <div className="tw:flex tw:items-center tw:justify-between">
-        <h3>请求参数</h3>
+    <SettingGroup
+      stack
+      title="请求参数"
+      action={
         <Button
           appearance="link"
           icon="Add"
@@ -38,7 +39,8 @@ export function SmsParameters({
         >
           添加参数
         </Button>
-      </div>
+      }
+    >
       <Note>
         {hint ? (
           <>
@@ -119,6 +121,6 @@ export function SmsParameters({
           </small>
         )}
       </div>
-    </Card>
+    </SettingGroup>
   );
 }

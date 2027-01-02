@@ -2,6 +2,7 @@ import { useState } from 'react';
 import * as api from '@rental-hub/api-client';
 import {
   Button,
+  SettingGroup,
   Drawer,
   Choice,
   FormItem,
@@ -44,6 +45,7 @@ export function ModelServiceForm({
   return (
     <Drawer
       size="large"
+      grouped
       title={service ? '编辑服务商' : '添加服务商'}
       onClose={close}
     >
@@ -76,49 +78,62 @@ export function ModelServiceForm({
           })
         }
       >
-        <div className="tw:flex tw:items-center tw:justify-between">
-          <h3>服务连接</h3>
-          <Button appearance="link" icon="Layers" onClick={() => pick(true)}>
-            选择预设
-          </Button>
-        </div>
-        <TextInput
-          label="服务商名称"
-          name="name"
-          required
-          maxLength={180}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="例如，内部推理服务"
-        />
-        <FormItem label="接口协议">
-          <Choice
-            label="接口协议"
-            options={Object.entries(protocols).map(([value, label]) => ({
-              value,
-              label,
-            }))}
-            value={format}
-            onChange={(v) => setFormat(v as typeof format)}
+        <SettingGroup
+          stack
+          title="服务连接"
+          action={
+            <Button appearance="link" icon="Layers" onClick={() => pick(true)}>
+              选择预设
+            </Button>
+          }
+        >
+          <TextInput
+            label="服务商名称"
+            name="name"
+            required
+            maxLength={180}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="例如，内部推理服务"
           />
-        </FormItem>
-        <TextInput
-          label="完整接口地址"
-          name="url"
-          placeholder="https://"
-          required
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-        />
-        <SecretInput
-          name="apiKey"
-          label={service?.hasKey ? 'API 密钥 · 留空保留原密钥' : 'API 密钥'}
-        />
-        {service?.hasKey && (
-          <TextInput type="checkbox" name="clearKey" label="清除已保存的密钥" />
-        )}
+          <FormItem label="接口协议">
+            <Choice
+              label="接口协议"
+              options={Object.entries(protocols).map(([value, label]) => ({
+                value,
+                label,
+              }))}
+              value={format}
+              onChange={(v) => setFormat(v as typeof format)}
+            />
+          </FormItem>
+          <TextInput
+            label="完整接口地址"
+            name="url"
+            placeholder="https://"
+            required
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+          />
+        </SettingGroup>
+        <SettingGroup title="接口凭证" stack>
+          <SecretInput
+            name="apiKey"
+            label={service?.hasKey ? 'API 密钥 · 留空保留原密钥' : 'API 密钥'}
+          />
+          {service?.hasKey && (
+            <TextInput
+              type="checkbox"
+              name="clearKey"
+              label="清除已保存的密钥"
+            />
+          )}
+          <small>
+            同一服务商下的模型共用接口和密钥。更换地址或协议时，请重新填写或清除密钥。
+          </small>
+        </SettingGroup>
         {format === 'custom' && (
-          <>
+          <SettingGroup title="自定义协议" stack>
             <TextInput
               name="keyHeader"
               label="密钥请求头"
@@ -141,11 +156,8 @@ export function ModelServiceForm({
               required
               defaultValue={service?.responsePath ?? '$'}
             />
-          </>
-        )}
-        <small>
-          同一服务商下的模型共用接口和密钥。更换地址或协议时，请重新填写或清除密钥。
-        </small>
+          </SettingGroup>
+        )}{' '}
       </Submit>
       {picker && (
         <Drawer title="选择预设" onClose={() => pick(false)}>

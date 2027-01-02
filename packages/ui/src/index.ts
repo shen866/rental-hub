@@ -46,3 +46,7 @@ export { shiftDay } from './DateField/dates';
 export { Stepped } from './formControl';
 export { feedback, FeedbackContent } from './FeedbackProvider/FeedbackContent';
 export { SettingsRow } from './SettingsRow';
+export { PreferenceNumber } from './PreferenceNumber';
+export { SettingNumber } from './SettingNumber';
+export { SettingToggle } from './SettingToggle';
+export { SettingGroup } from './SettingGroup';
