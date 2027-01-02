@@ -1,3 +1,5 @@
+import { useAccountAccessControllerSelf } from '@rental-hub/api-client';
+import { SystemSwitch } from '@rental-hub/frontend/SystemSwitch';
 import { clsx } from 'clsx';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { MeterPicker } from '../pages/meter-readings/MeterPicker';
@@ -25,6 +27,9 @@ export default function Directory({
 }: {
   navigation?: DirectoryNavigation;
 }) {
+  const access = useAccountAccessControllerSelf({
+    request: { cache: 'no-store' },
+  });
   const page = useOutletContext<{ directory?: DirectoryNavigation }>();
   const source = navigation ?? page?.directory;
   const returnToDirectory = useDirectoryReturn();
@@ -56,12 +61,19 @@ export default function Directory({
   return (
     <div ref={root} className="tw:flex tw:flex-col">
       {reading && <MeterPicker close={closeReading} />}
-      <SearchField
-        aria-label="搜索功能"
-        placeholder="搜索功能或分类"
-        value={keyword}
-        onChange={setKeyword}
-      />
+      <div className="tw:flex tw:items-center tw:gap-sm">
+        <div className="tw:min-w-0 tw:flex-1">
+          <SearchField
+            aria-label="搜索功能"
+            placeholder="搜索功能或分类"
+            value={keyword}
+            onChange={setKeyword}
+          />
+        </div>
+        {!access.error && !!access.data?.data.grants?.length && (
+          <SystemSwitch current="client" root={import.meta.env.BASE_URL} />
+        )}
+      </div>
       <div aria-live="polite">
         {!sections.length ? (
           <Empty>没有匹配的功能，请换个关键词</Empty>

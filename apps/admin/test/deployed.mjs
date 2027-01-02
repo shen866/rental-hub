@@ -41,6 +41,7 @@ try {
   await page.waitForURL(base + '/');
   await page.getByText('开始管理公寓').waitFor();
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByTitle('全部功能').click();
   await page.getByRole('link', { name: '切换到管理端' }).click();
   await page.waitForURL(base + '/admin/');
   await page.getByText('系统运维', { exact: true }).click();

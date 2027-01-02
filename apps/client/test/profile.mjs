@@ -105,6 +105,8 @@ await scenario(
       assert.equal(await text('系统设置').count(), 0);
       const toAdmin = page.getByRole('link', { name: '切换到管理端' });
       const toClient = page.getByRole('link', { name: '切换到经营端' });
+      await page.getByLabel('搜索功能').waitFor();
+      assert.equal(await toAdmin.count(), 0);
       await go('/');
       assert.equal(await toAdmin.count(), 0);
       await go('/system');
@@ -137,7 +139,8 @@ await scenario(
       await page.goBack();
       assert.equal(await page.getByLabel('搜索功能').inputValue(), '签约');
       await go('/');
-      await toAdmin.waitFor();
+      await page.getByTitle('全部功能').waitFor();
+      assert.equal(await toAdmin.count(), 0);
       await check();
       const title = page.getByRole('heading', { name: '工作台', exact: true });
       assert(await title.evaluate((el) => el.clientWidth >= el.scrollWidth));
@@ -146,6 +149,10 @@ await scenario(
       await page.getByTitle('全部功能').click();
       assert.equal(await dialog.getByText('系统设置').count(), 0);
       await page.keyboard.press('Escape');
+      await page.getByTitle('全部功能').click();
+      await toAdmin.waitFor();
+      await check();
+      assert.equal(await toAdmin.innerText(), '切换到管理端');
       await toAdmin.click();
       await page.waitForURL('**/admin/');
       await text('系统审计').waitFor();
@@ -162,8 +169,10 @@ await scenario(
         await page.getByRole('button', { name: '返回', exact: true }).count(),
         0,
       );
+      assert.equal(await toClient.innerText(), '切换到经营端');
       await toClient.click();
       await page.waitForURL((url) => url.pathname === '/');
+      await page.getByTitle('全部功能').click();
       await toAdmin.waitFor();
       await go('/profile/system');
       await page.waitForURL('**/admin/');
