@@ -38,8 +38,8 @@ export class OperatingRecordDeletionService {
     actorId: string,
   ) {
     await this.inDeletionTransaction(async (manager) => {
-      await removeApartment(manager, id, input);
-      await this.recordDeletion(manager, 'apartment', id, actorId);
+      const details = await removeApartment(manager, id, input);
+      await this.recordDeletion(manager, 'apartment', id, actorId, details);
     });
   }
 
@@ -56,8 +56,8 @@ export class OperatingRecordDeletionService {
         [id],
       );
       if (!root) throw new NotFoundException(`${label}不存在`);
-      await deleteOperatingRecords(manager, target, id);
-      await this.recordDeletion(manager, target, id, actorId);
+      const cashImpact = await deleteOperatingRecords(manager, target, id);
+      await this.recordDeletion(manager, target, id, actorId, { cashImpact });
     });
   }
 
@@ -75,10 +75,16 @@ export class OperatingRecordDeletionService {
         rooms.some((room) => room.apartmentId !== apartmentId)
       )
         throw new NotFoundException('部分房间不存在，请刷新后重新选择');
-      await deleteOperatingRecords(manager, 'room', ids);
+      const cashImpact = await deleteOperatingRecords(manager, 'room', ids);
       await this.rooms.recalculateCostShares(manager, apartmentId);
+      // 跨房间的共同支出只在首间审计中记录一次，其余房间引用同一汇总。
+      const summaryRoomId = rooms[0].id;
       for (const room of rooms)
-        await this.recordDeletion(manager, 'room', room.id, actorId);
+        await this.recordDeletion(manager, 'room', room.id, actorId, {
+          summaryRoomId,
+          roomCount: rooms.length,
+          ...(room.id === summaryRoomId && { cashImpact }),
+        });
     });
   }
 
@@ -131,9 +137,16 @@ export class OperatingRecordDeletionService {
     target: OperatingRecord | 'meterReading' | 'apartment',
     id: string,
     actorId: string,
+    details?: Record<string, unknown>,
   ) {
     await this.audit.record(
-      { action: `${target}.delete`, targetType: target, targetId: id, actorId },
+      {
+        action: `${target}.delete`,
+        targetType: target,
+        targetId: id,
+        actorId,
+        details,
+      },
       manager,
     );
   }

@@ -10,6 +10,7 @@ import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { SessionScope } from '../../common/decorators/session-scope.decorator';
 import {
   Controller,
+  Header,
   ParseUUIDPipe,
   Get,
   Param,
@@ -23,6 +24,7 @@ import {
   ApiTags,
   ApiProduces,
 } from '@nestjs/swagger';
+import { RequireAny } from '../../common/decorators/require-any-permissions.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { PERMISSIONS } from '../identity/permissions.constants';
 import {
@@ -40,12 +42,14 @@ import { LedgerService } from './ledger.service';
 export class LedgerController {
   constructor(private readonly ledgerService: LedgerService) {}
   @Get('operating-rooms')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions(PERMISSIONS.LEDGER_VIEW, PERMISSIONS.REPORT_ROOMS)
   @ApiOkResponse({ type: [OperatingRoomDto] })
   operatingRooms(@CurrentUser() user: User) {
     return this.ledgerService.operatingRooms(user.role?.permissions ?? []);
   }
   @Get('evidence/:kind/:id')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions(PERMISSIONS.LEDGER_VIEW, PERMISSIONS.REPORT_EVIDENCE)
   @ApiOkResponse({ type: EvidenceDto })
   evidence(
@@ -63,6 +67,7 @@ export class LedgerController {
   }
 
   @Get('journal')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions(PERMISSIONS.LEDGER_VIEW)
   @ApiOperation({ summary: '本月经营对账和授权单据来源' })
   @ApiOkResponse({ type: MonthlyJournalDto })
@@ -71,6 +76,7 @@ export class LedgerController {
   }
 
   @Get('journal/export')
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions(PERMISSIONS.LEDGER_VIEW, PERMISSIONS.DATA_EXPORT)
   @ApiOperation({ summary: '重新校验导出权限并获取当月对账快照' })
   @ApiOkResponse({ type: MonthlyJournalDto })
@@ -111,6 +117,8 @@ export class LedgerController {
   }
 
   @Get('rooms/:id')
+  @RequireAny(PERMISSIONS.ROOM_VIEW, PERMISSIONS.REPORT_ROOMS)
+  @Header('Cache-Control', 'no-store')
   @RequirePermissions(PERMISSIONS.LEDGER_VIEW)
   @ApiOperation({ summary: '单元账期经营下钻' })
   @ApiOkResponse({ type: ApartmentPeriodResultDto })

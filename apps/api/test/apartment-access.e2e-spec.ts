@@ -113,13 +113,74 @@ describe('平台、账号与公寓授权', () => {
       .post(base + item + '/revoke-copy')
       .set(viewer.headers)
       .expect(403);
+    const journal = 'ledger/journal?period=2026-09';
+    const full = await get(journal)
+      .set(viewer.headers)
+      .expect('Cache-Control', 'no-store')
+      .expect(200);
+    expect(full.body.data.totals.payable).toBe(35);
+    expect(full.body.data.accruals).toEqual([
+      expect.objectContaining({
+        category: '账期应付',
+        amount: 35,
+        evidenceId: expense,
+      }),
+    ]);
+    expect(full.text).not.toContain(input.expenseCategory);
+    // 同一账号在另一栋管理，切换范围不应获得本栋原件或共享图片。
+    await app.get(DataSource).query(
+      `
+      WITH m AS (INSERT INTO apartment_members ("apartmentId","userId") VALUES ($1,$2) RETURNING id)
+      INSERT INTO apartment_member_roles SELECT $1,m.id,r.id,true FROM m,apartment_roles r
+      WHERE r."apartmentId"=$1 AND r.code='administrator'`,
+      [other.id, viewer.userId],
+    );
+    const account = bearer(viewer.token);
+    const managed = await enter(account, other.id);
+    await get(copy).set(managed).expect(404);
+    await get(path).set(managed).expect(404);
+    const currentRole = await role(headers, 'partner_rec');
+    const member = (await getTeam(headers)).members.find(
+      (m: { roleId: string }) => m.roleId === currentRole,
+    );
+    const replaceRole = (roleId: string) =>
+      client()
+        .put(admin + '/members/' + member.membershipId + '/roles')
+        .set(headers)
+        .send({ roleId })
+        .expect(200);
+    await replaceRole(await role(headers, 'partner'));
+    const restricted = await enter(account, id);
+    for (const target of [path, copy, 'ledger/operating-rooms']) {
+      const denied = await get(target).set(viewer.headers);
+      expect([401, 403]).toContain(denied.status);
+      await get(target).set(restricted).expect(403);
+    }
+    const redacted = await get(journal).set(restricted).expect(200);
+    expect(redacted.body.data.totals).toEqual(full.body.data.totals);
+    expect(redacted.body.data.accruals).toBeUndefined();
+    expect(redacted.text).not.toContain(expense);
+    await client()
+      .post(base + 'expenses/manual')
+      .set(managed)
+      .send({ ...input, apartmentId: other.id, amount: 72 })
+      .expect(201);
+    expect(
+      (await get(journal).set(managed).expect(200)).body.data.totals.payable,
+    ).toBe(72);
+    await replaceRole(currentRole);
+    const restored = await enter(account, id);
+    await get(copy)
+      .set(restored)
+      .expect('Cache-Control', 'no-store')
+      .expect(200);
     await client()
       .post(base + item + '/revoke-copy')
       .set(headers)
       .expect(201);
-    expect(
-      (await get(copy).set(viewer.headers).expect(200)).body.data.shared,
-    ).toBe(false);
+    expect((await get(copy).set(restored).expect(200)).body.data.shared).toBe(
+      false,
+    );
   });
   it('邀请预览与实际权限一致，降为基础合伙人后旧令牌不再可查房间', async () => {
     const owner = await createUser(app, 'creator');

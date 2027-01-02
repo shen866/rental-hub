@@ -68,7 +68,7 @@ export async function deleteOperatingRecords(
     target === 'booking'
       ? 'SELECT $1::uuid AS id'
       : `SELECT id FROM bookings WHERE "roomId" IN (${rooms})`;
-  await deleteDependents(manager, {
+  const cashImpact = await deleteDependents(manager, {
     id,
     rootType,
     target,
@@ -80,6 +80,7 @@ export async function deleteOperatingRecords(
     bookings,
   });
   await restoreRoomStates(manager, roomIds, managementApartments);
+  return cashImpact;
 }
 
 type DeletionScope = {
@@ -135,22 +136,34 @@ async function deleteDependents(manager: EntityManager, scope: DeletionScope) {
     `SELECT id FROM settlements WHERE "checkoutId" IN (${checkouts})`,
     `SELECT id FROM disbursements WHERE "expenseId" IN (${expenses})`,
   ].join(' UNION ALL ');
+  // 仅汇总实际删除的现金流水，不再叠加核销、押金台账或已转入租约收款的预订。
   const queries = [
     `DELETE FROM outbox_events WHERE "aggregateId" IN (SELECT id::text FROM (${targets}) scoped)`,
     `DELETE FROM cash_request_ids WHERE "targetId" IN (SELECT id::text FROM (${targets}) scoped)
        OR "requestId" IN (SELECT "requestId" FROM cash_request_statements WHERE "statementId" IN (${statements}))`,
     `DELETE FROM billing_attempts WHERE "targetId" IN (${masterLeases} UNION ALL ${leases})`,
     `DELETE FROM lease_transfer_plans WHERE "targetRoomId" IN (${rooms})`,
-    `DELETE FROM bookings WHERE id IN (${bookings}) OR "paymentId" IN (${payments})`,
+    {
+      remove: `DELETE FROM bookings WHERE id IN (${bookings}) OR "paymentId" IN (${payments}) RETURNING "depositAmount","paymentId","refundedAt"`,
+      summary: `sum("depositAmount") FILTER (WHERE "paymentId" IS NULL) AS "bookingReceipts",
+      sum("depositAmount") FILTER (WHERE "refundedAt" IS NOT NULL) AS "bookingRefunds"`,
+    },
     `DELETE FROM lease_import_handovers WHERE "leaseId" IN (${leases})`,
     `UPDATE lease_import_handovers SET "waterReadingId"=NULL WHERE "waterReadingId" IN (${readings})`,
     `UPDATE lease_import_handovers SET "powerReadingId"=NULL WHERE "powerReadingId" IN (${readings})`,
     `DELETE FROM payment_allocations WHERE "paymentId" IN (${payments})`,
-    `DELETE FROM payment_refunds WHERE "paymentId" IN (${payments})`,
+    {
+      remove: `DELETE FROM payment_refunds WHERE "paymentId" IN (${payments}) RETURNING amount`,
+      summary: `sum(amount) AS refunds`,
+    },
     `DELETE FROM key_records WHERE "leaseId" IN (${leases})`,
     `DELETE FROM deposit_transactions WHERE "depositId" IN (${deposits})`,
     `DELETE FROM deposits WHERE id IN (${deposits})`,
-    `DELETE FROM payments WHERE id IN (${payments})`,
+    {
+      remove: `DELETE FROM payments WHERE id IN (${payments}) RETURNING amount,"reversalOfId"`,
+      summary: `sum(amount) FILTER (WHERE "reversalOfId" IS NULL) AS receipts,
+      sum(-amount) FILTER (WHERE "reversalOfId" IS NOT NULL) AS "receiptReversals"`,
+    },
     `DELETE FROM checkout_settlement_bills WHERE "billId" IN (${bills})`,
     `DELETE FROM bill_refunds WHERE "billId" IN (${bills})`,
     `DELETE FROM bill_audits WHERE "billId" IN (${bills})`,
@@ -160,7 +173,12 @@ async function deleteDependents(manager: EntityManager, scope: DeletionScope) {
     `DELETE FROM checkouts WHERE id IN (${checkouts})`,
     `DELETE FROM landlord_deposit_transactions WHERE "landlordDepositId" IN (${landlordDeposits})`,
     `DELETE FROM landlord_deposits WHERE id IN (${landlordDeposits})`,
-    `DELETE FROM disbursements WHERE "expenseId" IN (${expenses})`,
+    {
+      remove: `DELETE FROM disbursements WHERE "expenseId" IN (${expenses}) RETURNING amount,"reversalOfId"`,
+      summary: `sum(amount) FILTER (WHERE amount>0) AS disbursements,
+      sum(-amount) FILTER (WHERE "reversalOfId" IS NOT NULL) AS "disbursementReversals",
+      sum(-amount) FILTER (WHERE amount<0 AND "reversalOfId" IS NULL) AS recoveries`,
+    },
     `DELETE FROM expense_audits WHERE "expenseId" IN (${expenses})`,
     `DELETE FROM utility_statements WHERE "expenseId" IN (${expenses})`,
     `DELETE FROM expenses WHERE id IN (${expenses})`,
@@ -178,18 +196,31 @@ async function deleteDependents(manager: EntityManager, scope: DeletionScope) {
     `UPDATE apartment_management SET "lastEndedMasterLeaseId"=NULL WHERE "lastEndedMasterLeaseId" IN (${masterLeases})`,
     `DELETE FROM apartment_management WHERE "currentMasterLeaseId" IS NULL AND "lastEndedMasterLeaseId" IS NULL
        AND "apartmentId" IN (SELECT "apartmentId" FROM master_leases WHERE id IN (${masterLeases}))`,
-    `DELETE FROM master_leases WHERE id IN (${masterLeases})`,
+    {
+      remove: `DELETE FROM master_leases WHERE id IN (${masterLeases}) RETURNING "exitIncome","exitExpense"`,
+      summary: `sum("exitIncome") AS "exitIncome",sum("exitExpense") AS "exitExpense"`,
+    },
     `DELETE FROM room_operating_history WHERE "roomId" IN (${rooms})`,
     `DELETE FROM rooms WHERE id IN (${rooms})`,
   ];
   if (target === 'tenant') queries.push('DELETE FROM tenants WHERE id=$1');
+  // PostgreSQL numeric 保持十进制文本，以元为单位，未发生的分类不进入审计。
+  const cashImpact: Record<string, string> = {};
+  const args = `WITH deletion_args AS (SELECT $1::${rootType}, $2::uuid[])`;
   for (const query of queries) {
     // 始终绑定两个参数，避免作用域切换时出现无类型或缺失的参数。
-    await manager.query(
-      `WITH deletion_args AS (SELECT $1::${rootType}, $2::uuid[]) ${query}`,
+    if (typeof query === 'string') {
+      await manager.query(`${args} ${query}`, [id, leaseIds]);
+      continue;
+    }
+    const [totals] = await manager.query<Record<string, string | null>[]>(
+      `${args}, removed AS (${query.remove}) SELECT ${query.summary} FROM removed`,
       [id, leaseIds],
     );
+    for (const [key, value] of Object.entries(totals))
+      if (value !== null) cashImpact[key] = value;
   }
+  return cashImpact;
 }
 
 /** 剩余租约仍占用的房间保留房态，其余按公寓当前经营阶段释放。 */

@@ -739,6 +739,104 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     ]);
   });
 
+  it('维修补记按原单在月报核实账期和现金，合伙人只能按授权查看依据', async () => {
+    enterFixture(app, headers);
+    const f = await fixture();
+    const manager = await createMember(app, headers, [
+      'work_order:view',
+      'work_order:manage',
+      'work_order:accept',
+    ]);
+    const partner = await createMember(app, headers, 'partner_e');
+    const basic = await createMember(app, headers, 'partner');
+    const base = '/api/v1/staff/';
+    const get = (path: string, auth = headers) =>
+      f.req.get(base + path).set(auth);
+    const journal = async (auth = headers) =>
+      (
+        await get('ledger/journal', auth)
+          .query({ period: key(0).slice(0, 7) })
+          .expect(200)
+      ).body.data;
+    const before = (await journal()).totals;
+    const requestId = randomUUID();
+    const post = (auth: typeof headers, method?: string) =>
+      f.req
+        .post(base + 'work-orders/repairs')
+        .set(auth)
+        .send({
+          requestId,
+          apartmentId: f.apartmentId,
+          description: '不公开的维修备注',
+          roomIds: [f.rooms[0].id],
+          cost: 35.25,
+          method,
+        });
+    await post(partner.headers).expect(403);
+    await post(manager.headers, 'WECHAT').expect(403);
+    expect((await journal()).totals).toEqual(before);
+    const order = (await post(manager.headers).expect(201)).body.data;
+    const expense = 'expenses/' + order.expenseId;
+    const evidence = 'ledger/evidence/expense/' + order.expenseId;
+    await post(headers, 'CASH').expect(409);
+    const unpaid = (await journal()).totals;
+    expect(unpaid.payable - before.payable).toBeCloseTo(35.25);
+    expect(unpaid.grossProfit - before.grossProfit).toBeCloseTo(-35.25);
+    expect(unpaid.paid).toEqual(before.paid);
+    await get(expense, partner.headers).expect(403);
+    await get(evidence, basic.headers).expect(403);
+    const payment = {
+      requestId: randomUUID(),
+      amount: 35.25,
+      method: 'WECHAT',
+    };
+    const pay = (auth: typeof headers) =>
+      f.req
+        .post(base + expense + '/pay')
+        .set(auth)
+        .send(payment);
+    await pay(partner.headers).expect(403);
+    await pay(headers).expect(201);
+    const bill = (await get(expense).expect(200)).body.data;
+    expect(
+      await dataSource.query(
+        'SELECT "sourceWorkOrderId" FROM expenses WHERE id=$1',
+        [order.expenseId],
+      ),
+    ).toEqual([{ sourceWorkOrderId: order.id }]);
+    expect(bill).not.toHaveProperty('sourceWorkOrderId');
+    expect(bill).toMatchObject({
+      fromWorkOrder: true,
+      paidAmount: 35.25,
+      totalAmount: 35.25,
+      status: 'PAID',
+    });
+    expect(bill.disbursements).toHaveLength(1);
+    const report = await journal(partner.headers);
+    expect(report.totals.paid - before.paid).toBeCloseTo(35.25);
+    expect(report.totals.payable).toEqual(unpaid.payable);
+    expect(report.totals.grossProfit).toEqual(unpaid.grossProfit);
+    const linked = (row: { evidenceId?: string }) =>
+      row.evidenceId === order.expenseId;
+    expect(report.accruals.filter(linked)).toMatchObject([
+      { category: '账期应付', amount: 35.25 },
+    ]);
+    expect(report.entries.filter(linked)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ category: '到期应付', amount: 35.25 }),
+        expect.objectContaining({ category: '经营实付', amount: 35.25 }),
+      ]),
+    );
+    expect(report.entries.filter(linked)).toHaveLength(2);
+    expect(JSON.stringify(await journal(basic.headers))).not.toContain(
+      order.expenseId,
+    );
+    const detail = await get(evidence, partner.headers).expect(200);
+    expect(detail.body.data.label).toBe('维修支出 101');
+    expect(detail.text).toContain('累计实付 ¥35.25');
+    expect(detail.text).not.toContain('不公开的维修备注');
+  });
+
   it('统一工单支持多房间、筛选和相同的执行验收流程', async () => {
     enterFixture(app, headers);
     const f = await fixture();

@@ -97,6 +97,27 @@ it('月结台账汇总、原单标识和导出权限隔离', async () => {
       ]),
     );
     const reader = await createMember(app, b.headers, ['ledger:view']);
+    const [{ roomId }] = await b.run(() =>
+      db.query<{ roomId: string }[]>(
+        'SELECT "roomId" FROM leases WHERE id=$1',
+        [lease.id],
+      ),
+    );
+    const roomPeriod = (headers: Record<string, string>) =>
+      api
+        .get(base + 'ledger/rooms/' + roomId)
+        .query({ period: today.slice(0, 7) })
+        .set(headers);
+    await roomPeriod(reader.headers).expect(403);
+    await roomPeriod(partner.headers)
+      .expect('Cache-Control', 'no-store')
+      .expect(200);
+    const custom = await createMember(app, b.headers, [
+      'room:view',
+      'ledger:view',
+    ]);
+    await roomPeriod(custom.headers).expect(200);
+    await roomPeriod(a.headers).expect(404);
     const hidden: MonthlyJournalDto = (
       await journal(reader.headers).expect(200)
     ).body.data;

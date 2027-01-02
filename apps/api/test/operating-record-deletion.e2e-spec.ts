@@ -80,6 +80,51 @@ describe('经营记录永久删除 (e2e)', () => {
     return rows;
   }
 
+  async function deletionCash(action: string, target: string) {
+    const rows = await db.query<{ cash: Record<string, string> }[]>(
+      `SELECT details->'cashImpact' AS cash FROM operation_audits WHERE action=$1 AND "targetId"=$2 AND outcome='SUCCESS'`,
+      [action, target],
+    );
+    expect(rows).toHaveLength(1);
+    return rows[0].cash;
+  }
+
+  it('已退款和已冲正的租约清理后仅保留分类金额，不保留经办备注', async () => {
+    enterFixture(app, headers);
+    const { req, id } = await createPaidLease(app, headers, {
+      paymentAmount: 150.01,
+    });
+    const payments = db.getRepository(Payment);
+    const first = await payments.findOneByOrFail({ leaseId: id });
+    await req
+      .post('/api/v1/staff/payments/' + first.id + '/refunds')
+      .set(headers)
+      .send({ requestId: randomUUID(), amount: 10.02, method: 'CASH' })
+      .expect(201);
+    const requestId = randomUUID();
+    await req
+      .post('/api/v1/staff/leases/' + id + '/payments')
+      .set(headers)
+      .send({ requestId, amount: 25.99, method: 'CASH' })
+      .expect(201);
+    const second = await payments.findOneByOrFail({ leaseId: id, requestId });
+    await req
+      .post('/api/v1/staff/payments/' + second.id + '/reverse')
+      .set(headers)
+      .send({ note: '测试私密备注' })
+      .expect(201);
+    await req
+      .delete('/api/v1/staff/leases/' + id)
+      .set(headers)
+      .expect(200);
+    expect(await deletionCash('lease.delete', id)).toEqual({
+      receipts: '176.00',
+      refunds: '10.02',
+      receiptReversals: '25.99',
+    });
+    expect(await payments.countBy({ leaseId: id })).toBe(0);
+  });
+
   it('删除已收款租约后清除归属账务并释放房间，保留租客和其他房间', async () => {
     enterFixture(app, headers);
     const { req, id, apartmentId } = await createPaidLease(app, headers);
@@ -327,6 +372,9 @@ describe('经营记录永久删除 (e2e)', () => {
       .set(headers)
       .expect(200);
     expect(await other.run(snapshot)).toEqual(untouched);
+    expect(
+      await deletionCash('tenant.delete', original.tenantId),
+    ).not.toHaveProperty('bookingReceipts');
     expect(await db.getRepository(Lease).existsBy({ id: f.id })).toBe(false);
     expect(await db.getRepository(Lease).existsBy({ id: successor.id })).toBe(
       false,
@@ -472,6 +520,9 @@ describe('经营记录永久删除 (e2e)', () => {
       })
       .expect(201);
     await req.delete(`${bookings}/${booking.data.id}`).set(headers).expect(200);
+    expect(await deletionCash('booking.delete', booking.data.id)).toEqual({
+      bookingReceipts: '100.00',
+    });
     expect(
       await db.query('SELECT id FROM bookings WHERE id=$1', [booking.data.id]),
     ).toEqual([]);
@@ -520,6 +571,9 @@ describe('经营记录永久删除 (e2e)', () => {
       ]),
     ).toEqual([]);
     expect(await payments()).toEqual([]);
+    expect(await deletionCash('workOrder.delete', order.data.id)).toEqual({
+      disbursements: '20.00',
+    });
     expect(await db.getRepository(Room).existsBy({ id: room.id })).toBe(true);
   });
 
@@ -565,6 +619,9 @@ describe('经营记录永久删除 (e2e)', () => {
       expect(await db.getRepository(Payment).countBy({ leaseId: f.id })).toBe(
         1,
       );
+      const paid = await db
+        .getRepository(Payment)
+        .findOneByOrFail({ leaseId: f.id });
       await remove(ids.slice(0, 100)).expect(200);
       expect(await rooms.count({ withDeleted: true })).toBe(0);
       expect(await db.getRepository(Payment).countBy({ leaseId: f.id })).toBe(
@@ -575,6 +632,19 @@ describe('经营记录永久删除 (e2e)', () => {
         [a.id],
       );
       expect(audits.map((row) => row.targetId).sort()).toEqual([...ids].sort());
+      const batch = await db.query<
+        { summary: string; cash: Record<string, string> | null }[]
+      >(
+        `SELECT details->>'summaryRoomId' AS summary,details->'cashImpact' AS cash FROM operation_audits WHERE action='room.delete' AND "apartmentId"=$1 AND details->>'roomCount'='100'`,
+        [a.id],
+      );
+      expect(batch).toHaveLength(100);
+      expect(new Set(batch.map((row) => row.summary))).toEqual(
+        new Set([ids.slice(0, 100).sort()[0]]),
+      );
+      expect(batch.flatMap((row) => (row.cash ? [row.cash] : []))).toEqual([
+        { receipts: paid.amount.toFixed(2) },
+      ]);
     });
     expect(await b.run(snapshot)).toEqual(baseline);
   });

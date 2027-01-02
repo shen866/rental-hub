@@ -94,6 +94,17 @@ it('误录删除只清理隔离库内目标公寓，保留人员、审计及同�
     await remove(input, other.headers).expect(404);
     await remove({ ...input, name: '不匹配' }).expect(400);
     await remove({ ...input, acknowledged: false }).expect(400);
+    expect((await load()).body.data).toEqual(preview);
+    expect(preview).not.toHaveProperty('versions');
+    await admin.query(
+      `UPDATE rooms SET "roomNo"='222' WHERE "scopeId"=$1 AND "roomNo"='102'`,
+      [apartmentId],
+    );
+    await remove(input).expect(409);
+    const changed = (await load()).body.data;
+    expect(changed.token).not.toBe(preview.token);
+    expect({ ...changed, token: preview.token }).toEqual(preview);
+    input.token = changed.token;
     await req
       .post(path + '/rooms/batch')
       .set(headers)
@@ -151,6 +162,13 @@ it('误录删除只清理隔离库内目标公寓，保留人员、审计及同�
         [apartmentId],
       ),
     ).toHaveLength(1);
+    const [audit] = await admin.query(
+      `SELECT details FROM operation_audits WHERE action='apartment.delete' AND "apartmentId"=$1`,
+      [apartmentId],
+    );
+    expect(audit.details).toMatchObject({ rooms: 3, payments: 1, leases: 1 });
+    expect(audit.details).not.toHaveProperty('name');
+    expect(audit.details).not.toHaveProperty('token');
     const remaining = await req
       .get('/api/v1/staff/apartments/' + other.id + '/removal')
       .set(other.headers)

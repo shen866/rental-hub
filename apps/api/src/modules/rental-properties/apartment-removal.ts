@@ -10,11 +10,45 @@ import type {
   ApartmentRemovalDto,
 } from './dto/apartment-removal.dto';
 
+// 同一张表中即使总数不变，替换单据或改动金额也必须让旧预览失效。
+// 只比较当前快照中的行版本，不把原单内容带出数据库。
+const versionedRecords = [
+  'rooms',
+  'master_leases',
+  'leases',
+  'bookings',
+  'bills',
+  'expenses',
+  'payments',
+  'payment_refunds',
+  'disbursements',
+  'payment_allocations',
+  'deposits',
+  'landlord_deposits',
+  'deposit_transactions',
+  'landlord_deposit_transactions',
+  'checkouts',
+  'maintenance_work_orders',
+  'meter_readings',
+  'bill_audits',
+  'expense_audits',
+  'lease_amendments',
+  'work_order_rooms',
+];
+const versionsSql = versionedRecords
+  .map(
+    (table) =>
+      `(SELECT sum(hashtextextended(ctid::text, xmin::text::bigint))::text FROM ${table} WHERE "scopeId"=$1)`,
+  )
+  .join(',');
+
 /** 所有计数包含已归档记录，名称、编号和影响范围一并绑定本次确认。 */
 export async function removalImpact(manager: EntityManager, id: string) {
-  const [row] = await manager.query<Omit<ApartmentImpactDto, 'token'>[]>(
+  const [row] = await manager.query<
+    (Omit<ApartmentImpactDto, 'token'> & { versions: (string | null)[] })[]
+  >(
     `
- SELECT a.id,a.name,a.code,
+ SELECT a.id,a.name,a.code, ARRAY[${versionsSql}] versions,
  (SELECT count(*) FROM rooms)::int rooms,
  (SELECT count(*) FROM master_leases)::int contracts,
  (SELECT count(*) FROM leases WHERE "occupiesRoom" AND "deletedAt" IS NULL)::int occupied,
@@ -30,9 +64,12 @@ export async function removalImpact(manager: EntityManager, id: string) {
     [id],
   );
   if (!row) throw new NotFoundException('公寓不存在');
+  const { versions, ...impact } = row;
   return {
-    ...row,
-    token: createHash('sha256').update(JSON.stringify(row)).digest('hex'),
+    ...impact,
+    token: createHash('sha256')
+      .update(JSON.stringify([impact, versions]))
+      .digest('hex'),
   };
 }
 
@@ -132,4 +169,17 @@ export async function removeApartment(
     `UPDATE apartments SET name='已删除',address='已删除',"provinceCode"=NULL,"cityCode"=NULL,"countyCode"=NULL,"addressDetail"=NULL,code=NULL,floors=NULL,"defaultPowerUnitPrice"=NULL,"defaultWaterUnitPrice"=NULL,"deletedAt"=now(),"updatedAt"=now() WHERE id=$1`,
     [id],
   );
+  return {
+    rooms: impact.rooms,
+    contracts: impact.contracts,
+    leases: impact.leases,
+    occupied: impact.occupied,
+    bookings: impact.bookings,
+    bills: impact.bills,
+    payments: impact.payments,
+    deposits: impact.deposits,
+    exits: impact.exits,
+    orders: impact.orders,
+    readings: impact.readings,
+  };
 }
